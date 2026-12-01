@@ -18,3 +18,6 @@ memes.js adds ten fictional location-based jokes with separate postech.memes.v1 
 
 ## Campus NPC prototype
 Eight fictional student NPCs walk local loops and offer two original dialogue lines each. Separate postech.npc.talk.v1 collection. No real-person likenesses or schedule data. No NPC collision/pathfinding yet; browser tests pending.
+
+## Synthetic lighting and street furniture
+Added campus-lighting.js: device-clock-derived KST day/night (fixed stylized dawn/dusk, not astronomical time or weather), 24 original instanced streetlamps, two nearby point lights, window glow, stars, and shared box materials. Split crossing road surfaces to avoid z-fighting. No save/POI changes. These are fictional assets, not evidence-based reconstruction. Run `node tests/lighting.test.cjs`; actual WebGL/FPS/mobile visual review still pending. Mapillary remains blocked pending validated real campus geometry.
