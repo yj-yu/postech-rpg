@@ -30,9 +30,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: node ../tests/game-clock.test.cjs
+      - run: node --test public-endpoint.test.mjs
       - name: Deploy isolated worker
         if: github.event_name == 'workflow_dispatch' && inputs.deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npm run deploy
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Deploy the isolated Worker from main only"; exit 1
+          fi
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Required Cloudflare deployment secrets are not configured"; exit 1
+          fi
+          npm run deploy

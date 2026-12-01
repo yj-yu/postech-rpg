@@ -106,7 +106,7 @@ setInterval(() => { try { world.tick(); } catch (e) { console.warn(e); } }, 5000
 const serveStatic = staticHandler(STATIC, DATA);
 const server = http.createServer((req, res) => {
   let u; try { u = new URL(req.url, "http://x"); } catch { res.writeHead(400); return res.end(); }
-  if (u.pathname === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, v: 4, pstat: world.pstat, usage: world.usagePub(), online: world.onlineCount(), total: world.chars.size, channels: world.channels().length })); }
+  if (u.pathname === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, v: 4, build: "postech-v4-node", pstat: world.pstat, usage: world.usagePub(), online: world.onlineCount(), total: world.chars.size, channels: world.channels().length })); }
   if (u.pathname === "/channels") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, channels: world.channels() })); }
   const J = (status, o) => { res.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*" }); res.end(JSON.stringify(o)); };
   if (u.pathname === "/suggest") {
