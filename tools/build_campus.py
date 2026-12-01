@@ -148,17 +148,24 @@ for wid, (ids, tags) in ways.items():
         if len(cs) < 2: continue
         rs.append({'t': tags['highway'], 'n': tags.get('name'), 'p': [P(*c) for c in cs],
                    'tu': 1 if tags.get('tunnel') in ('yes', 'building_passage') else 0})
-    elif tags.get('waterway') in ('stream', 'river', 'canal', 'ditch'):
+    elif tags.get('waterway') in ('stream', 'river', 'canal', 'ditch', 'drain'):
         cs = coords(ids)
-        if len(cs) >= 2: rs.append({'t': 'waterway', 'n': tags.get('name'), 'p': [P(*c) for c in cs], 'tu': 0})
+        if len(cs) >= 2:
+            match = re.fullmatch(r'\s*(\d+(?:\.\d+)?)\s*(?:m)?\s*', tags.get('width',''))
+            width = float(match.group(1)) if match else None
+            defaults = {'stream':1.8,'river':8,'canal':4,'ditch':1,'drain':1}
+            rs.append({'t':'waterway','kind':tags['waterway'],'osm':int(wid),'n':tags.get('name'),'p':[P(*c) for c in cs],
+                       'width':width if width and 0.2<=width<=100 else defaults[tags['waterway']],
+                       'width_source':'osm' if width and 0.2<=width<=100 else 'estimated',
+                       'tu':1 if tags.get('tunnel') not in (None,'no','false','0') or tags.get('covered')=='yes' else 0})
     elif ids[0] == ids[-1] and 'building' not in tags and any(k in tags for k in AREA_KEYS):
-        t = tags.get('leisure') or tags.get('natural') or tags.get('landuse') or tags.get('amenity') or ('water' if 'water' in tags else None)
+        t = ('water' if tags.get('natural')=='water' or tags.get('waterway')=='riverbank' or tags.get('landuse')=='reservoir' or 'water' in tags else None) or tags.get('leisure') or tags.get('natural') or tags.get('landuse') or tags.get('amenity') or ('water' if 'water' in tags else None)
         if t: ar.append({'t': t, 'n': tags.get('name'), 'p': [P(*c) for c in coords(ids)[:-1]]})
 for rid, rel in rels.items():
     t = rel[1]
     if t.get('type') == 'multipolygon' and 'building' not in t and any(k in t for k in AREA_KEYS):
         for r in rings(rel):
-            ar.append({'t': t.get('leisure') or t.get('natural') or t.get('landuse') or t.get('amenity'), 'n': t.get('name'), 'p': [P(*c) for c in coords(r)[:-1]]})
+            ar.append({'t': ('water' if t.get('natural')=='water' or t.get('waterway')=='riverbank' or t.get('landuse')=='reservoir' or 'water' in t else None) or t.get('leisure') or t.get('natural') or t.get('landuse') or t.get('amenity'), 'n': t.get('name'), 'p': [P(*c) for c in coords(r)[:-1]]})
 rs.sort(key=lambda r: (r['t'], r['p'][0])); ar.sort(key=lambda a: (a['t'] or '', a['p'][0] if a['p'] else [0, 0]))
 for nid, (lon, lat, tags) in nodes.items():
     if not tags: continue

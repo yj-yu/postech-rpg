@@ -85,3 +85,6 @@ The screenshot reference is the *ui-polish.js* layout, not base ui.css. Imported
 
 ## UW Mapillary workflow and SNU building shell
 Fixed missing real-map prerequisite in evidence workflow by generating OSM/DEM, accept both secret names, download attributed review photos with UW approach. Imported SNU BuildingGeometry.shell; actual footprint, roof/wall materials, window/bay and floor textures. Reviewed photo profile gate keyed by OSM way ID, intentionally empty until photos reviewed. No unverified Mapillary photograph used. JS syntax checked; API and browser deployment pending.
+
+## SNU clock, sky and real waterways
+Direct Gwanak clock/speed controls, solar/lunar formulas, sky shader and palette (Pohang coordinates), stream renderer. Default starts 08:20 in game, 1 game minute per 10 actual seconds; local clock save. SNU multiplayer common clock is not yet integrated. OSM waterways now render, source widths distinguished from estimates, covered channels skipped. Existing Mapzen terrain elevation retained; no surveyed depth or new downloaded photos verified. JS syntax checked, actual map and browser verification pending. Sources: https://www.mapzen.com/blog/terrain-tile-service/ and https://wiki.openstreetmap.org/wiki/Waterways .

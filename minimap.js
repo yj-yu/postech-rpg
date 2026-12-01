@@ -7,7 +7,7 @@ PRPG.initMinimap=function(w){
  for(const a of D.a||[]){if(!a.p?.length)continue;ctx.fillStyle=/water|pond|lake/.test(a.t)?"#84b5c0":/forest|wood|grass/.test(a.t)?"#b8d2a7":"#d5d8cb";path(ctx,a.p,true);ctx.fill()}
  if(D.prototype){ctx.strokeStyle="#fff";ctx.lineWidth=8*m.k;for(const p of [[[-105,0],[105,0]],[[0,-105],[0,105]]]){path(ctx,p);ctx.stroke()}}
  for(const road of D.r||[]){
-  if(road.tu||road.t==="waterway"||!road.p?.length)continue;
+  if(road.tu||!road.p?.length)continue;if(road.t==="waterway"){ctx.strokeStyle="#6eafca";ctx.lineWidth=Math.max(1.5,(road.width||1.8)*m.k);ctx.setLineDash([]);path(ctx,road.p);ctx.stroke();continue;}
   const walking=road.t==="footway"||road.t==="pedestrian";
   ctx.strokeStyle=walking?"#875626":"#465565";
   ctx.lineWidth=Math.max(walking?2:3,PRPG.roadWidth(road.t)*m.k);

@@ -4,7 +4,7 @@ PRPG.seasonAt=function(epoch){const m=new Date(epoch+9*3600000).getUTCMonth()+1;
 PRPG.simWeather=function(epoch,season=PRPG.seasonAt(epoch)){const day=Math.floor((epoch+9*3600000)/86400000),slot=Math.floor(epoch/10800000),rand=n=>{const x=Math.sin(n*78.233+1.7)*43758.5453;return x-Math.floor(x)},c=PRPG.POHANG_CLIMATE[season],r=rand(day*17+slot),temperature=c.temp+(rand(slot+31)-.5)*10;return {temperature,kind:r<c.wet?(season==="winter"&&temperature<1?"snow":"rain"):r<c.wet+.18?"cloud":"clear"}};
 PRPG.initEnvironment=function(G){
  const low=matchMedia("(pointer:coarse)").matches||new URLSearchParams(location.search).get("gfx")==="low";let PTS=null,ptsKind=null;
- const hour=()=>((Math.floor(Date.now()/60000)+540)%1440+1440)%1440/60;
+ const hour=()=>((Math.floor(PRPG.environmentEpoch(G)/60000)+540)%1440+1440)%1440/60;
  function makeParticles(s){if(ptsKind===s)return;ptsKind=s;if(PTS){G.scene.remove(PTS);PTS.geometry.dispose();PTS.material.dispose();PTS=null;}
   const cfg={spring:{n:220,col:"#ffd3e0",size:0.4,fall:0.9,sway:1.4,top:13},autumn:{n:200,col:"#d9873e",size:0.45,fall:1.3,sway:1.8,top:14},winter:{n:240,col:"#ffffff",size:0.42,fall:2.2,sway:0.6,top:55},rain:{n:700,col:"#b9d6f5",size:.24,fall:18,sway:3,top:45},summer:{n:120,col:"#e8ff8a",size:0.35,fall:0,sway:0.8,night:true}}[s];
   if(!cfg)return;if(low)cfg.n=Math.ceil(cfg.n/3);const g=new THREE.BufferGeometry(),pos=new Float32Array(cfg.n*3),ph=new Float32Array(cfg.n);for(let i=0;i<cfg.n;i++){pos[i*3]=(Math.random()-.5)*160;pos[i*3+1]=Math.random()*(cfg.top||40);pos[i*3+2]=(Math.random()-.5)*160;ph[i]=Math.random()*6.28;}
@@ -26,8 +26,8 @@ let DOT=null;function dotTex(){if(DOT)return DOT;const c=document.createElement(
  const sky=new T.Color(),clearDay=new T.Color(0xb7cad1),clearNight=new T.Color(0x24354e),cloudDay=new T.Color(0x8c9da9),cloudNight=new T.Color(0x394354);
  const originalFog=G.scene.fog?.far||1400,originalNear=G.scene.fog?.near||80;
  G.environment=state;
- return (dt,t)=>{if(t-last>=1000){last=t;const epoch=Date.now();season=state.season==="auto"?PRPG.seasonAt(epoch):state.season;const wx=PRPG.simWeather(epoch,season);kind=state.weather==="auto"?wx.kind:state.weather;const d=PRPG.campusLightState(epoch).daylight;
- const cloudy=kind!=="clear";sky.copy(cloudy?cloudNight:clearNight).lerp(cloudy?cloudDay:clearDay,d);G.scene.background.copy(sky);if(G.scene.fog){G.scene.fog.color.copy(sky);G.scene.fog.near=cloudy?Math.min(originalNear,45):originalNear;G.scene.fog.far=kind==="rain"||kind==="snow"?Math.min(originalFog,260):kind==="cloud"?Math.min(originalFog,650):originalFog;}
+ return (dt,t)=>{if(t-last>=1000){last=t;const epoch=PRPG.environmentEpoch(G);season=state.season==="auto"?PRPG.seasonAt(epoch):state.season;const wx=PRPG.simWeather(epoch,season);kind=state.weather==="auto"?wx.kind:state.weather;const d=PRPG.campusLightState(epoch).daylight;state.kind=kind;
+ const cloudy=kind!=="clear";sky.copy(cloudy?cloudNight:clearNight).lerp(cloudy?cloudDay:clearDay,d);if(!G.skyActive)G.scene.background.copy(sky);if(!G.skyActive&&G.scene.fog){G.scene.fog.color.copy(sky);G.scene.fog.near=cloudy?Math.min(originalNear,45):originalNear;G.scene.fog.far=kind==="rain"||kind==="snow"?Math.min(originalFog,260):kind==="cloud"?Math.min(originalFog,650):originalFog;}
  if(terrain&&baseTint)terrain.material.color.copy(baseTint).lerp(new T.Color(tint[season]),.65);document.body.dataset.season=season;
  makeParticles(kind==="rain"?"rain":kind==="snow"?"winter":season==="winter"?null:season);
  const names={spring:"봄",summer:"여름",autumn:"가을",winter:"겨울"},wxNames={clear:"맑음",cloud:"흐림",rain:"비",snow:"눈"};label.textContent=names[season]+" · "+wxNames[kind]+" · "+Math.round(wx.temperature)+"°C (게임 날씨)";
