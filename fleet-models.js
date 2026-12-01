@@ -90,6 +90,28 @@ function wheel(s,x,y,z,r,thick,side,style){
     }
   }
 }
+// Keep the original Gwanak tyre vertices and materials, but pivot the assembly
+// at its axle. KAIST vehicles.js @ 39c6ee514e4fb74944348f688f30322d05aa93e4
+// uses YXZ yaw/roll and signed actual displacement / tyre radius.
+function wheelPart(root,x,y,z,r,thick,side,style,decorate){
+  const s=shape();
+  wheel(s,x,y,z,r,thick,side,style);
+  if(decorate)decorate(s);
+  const front=z>0;
+  const mesh=part(root,"wheel-"+(front?"front":"rear")+"-"+side,s,[style==="pcx"?0:x,y,z]);
+  mesh.userData.wheelRadius=r;
+  mesh.userData.frontWheel=front;
+  mesh.rotation.order="YXZ";
+  return mesh;
+}
+function poseWheels(root,travel,steer){
+  for(const mesh of root.children){
+    const r=mesh.userData.wheelRadius;
+    if(!(r>0))continue;
+    mesh.rotation.x=(mesh.rotation.x+travel/r)%(2*Math.PI);
+    mesh.rotation.y=mesh.userData.frontWheel?steer:0;
+  }
+}
 function cushion(s,x,y,z,w=.40){
   box(s,0x35373a,x,y,z,w,.105,.40);box(s,0x424347,x,y+.21,z-.16,w,.37,.10);
   box(s,0x383a3e,x,y+.45,z-.16,w*.62,.14,.095);
@@ -295,7 +317,7 @@ function shell(id,g,finish,spec){
         const point=t=>[side*(W+.008),R+(R+.062)*Math.sin(t),axle*L+(R+.062)*Math.cos(t)];
         beam(s,archColor,point(i*Math.PI/8),point((i+1)*Math.PI/8),style.boxy?.066:.040);
       }
-      wheel(s,side*(W-.091),R,axle*L,R,.20,side,id);
+      wheelPart(g,side*(W-.091),R,axle*L,R,.20,side,id);
     }
     if(style.truck)box(s,trim,side*W*.95,rocker+.05,.46*L,.086,.07,.66);
     else box(s,trim,side*W*.94,rocker,0,.065,.066,Math.max(.4,(frontAxle-rearAxle)*L-2*R));
@@ -615,7 +637,7 @@ function shuttle(g,spec){
       quad(shell,glass,[x,1.65,a],[x,1.65,b],[x,2.75,b],[x,2.75,a]);
       quad(shell,white,[x,2.75,a],[x,2.75,b],top(x,b),top(x,a));
     }
-    for(const a of [-2.8,2.9])wheel(shell,side*1.12,.49,a,.49,.24,side,"bus");
+    for(const a of [-2.8,2.9])wheelPart(g,side*1.12,.49,a,.49,.24,side,"bus");
   }
   for(const end of [-1,1]){
     const z=end*4.88;
@@ -647,7 +669,7 @@ function scooter(g,spec,finish){
     loft(s,paint,sections);
   };
   for(const z of [-.66,.655]){
-    for(const side of [-1,1])wheel(s,side*.036,.252,z,.252,.08,side,"pcx");
+    for(const side of [-1,1])wheelPart(g,side*.036,.252,z,.252,.08,side,"pcx");
   }
   pod(col,[[-.89,.10,.47,.18],[-.64,.216,.40,.31],[-.23,.221,.30,.39],[.04,.17,.22,.21],[.38,.20,.23,.26],[.55,.185,.40,.43],[.69,.13,.58,.24]]);
   pod(trim,[[-.77,.12,.73,.07],[-.56,.184,.76,.092],[-.32,.193,.71,.096],[-.18,.171,.66,.10],[.07,.14,.67,.075]]);
@@ -747,9 +769,9 @@ function template(id,finish){
   let slots;
   if(id==="shuttle")slots=shuttle(root,spec,finish);
   else if(id==="pcx")slots=scooter(root,spec,finish);
-  else if(id===policeID)slots=window.FleetPoliceModel?FleetPoliceModel.build(root,spec,{shape,tri,quad,beam,box,part,wheel,cushion,seatList}):shell(id,root,undefined,spec);
+  else if(id===policeID)slots=window.FleetPoliceModel?FleetPoliceModel.build(root,spec,{shape,tri,quad,beam,box,part,wheelPart,cushion,seatList}):shell(id,root,undefined,spec);
   else if(koreanCars.has(id))slots=shell(id,root,finish,spec);
-  else slots=FleetDetails.build(id,root,spec,finish,{shape,tri,quad,beam,box,part,wheel,cushion,seatList});
+  else slots=FleetDetails.build(id,root,spec,finish,{shape,tri,quad,beam,box,part,wheelPart,cushion,seatList});
   root.userData.seats=slots;
   if(id!=="shuttle"&&id!=="cybertruck")paintNormals(root);
   cache.set(key,root);return root;
@@ -875,5 +897,5 @@ function occupant(root,index,visible){
   }
   if(m)m.visible=!!visible;
 }
-window.FleetModels={specs,create,parked,parkedGeometry,door,doorKey,roof,thrust,occupant,seat,entry};
+window.FleetModels={specs,create,parked,parkedGeometry,poseWheels,door,doorKey,roof,thrust,occupant,seat,entry};
 })();
