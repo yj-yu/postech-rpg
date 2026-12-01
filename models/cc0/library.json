@@ -3,6 +3,24 @@
   "note": "CC0 에셋 라이브러리. asset-lib.js(window.AssetLib)가 읽는다. 텍스처 없이 정점색, 바닥 y=0, 앞 +Z, 단위 m. tools/asset_lib_build.py로 다시 만든다.",
   "dir": "models/cc0/",
   "items": {
+  "flower_stand": {
+    "file": "lib/flower_stand.glb",
+    "name": "꽃 진열대",
+    "cat": "plant",
+    "size": [
+      1.392,
+      1.1,
+      1.393
+    ],
+    "tris": 1712,
+    "verts": 3692,
+    "bytes": 114776,
+    "source": "Kenney Mini Shop 2.1",
+    "license": "CC0-1.0",
+    "author": "Kenney (kenney.nl)",
+    "url": "https://opengameart.org/content/mini-shop",
+    "orig": "display-flowers.glb"
+  },
     "bench_park": {
       "file": "lib/bench_park.glb",
       "name": "공원 벤치",

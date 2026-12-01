@@ -1,6 +1,6 @@
 /* CC0 campus furniture, original speculative placement. Not a survey of real objects. */
 PRPG.propPlan={
- pond:["bench_wood","bench_park","trash_bin","planter","bush"],
+ pond:["bench_wood","bench_park","trash_bin","planter","bush","flower_stand"],
  library:["bench_park","bike_rack","bicycle_b","plant_pot"],
  student:["bench_wood","trash_bin","bike_rack","banner_frame"],
  festival:["stall","canopy","banner_frame","parasol"],
