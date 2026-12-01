@@ -41,7 +41,7 @@ async function touchMove(page,start){
  const layout=await page.evaluate(()=>{const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,b:r.bottom}};return {hud:rect('hud'),mini:rect('pn-mini'),goal:rect('qn-tracker'),bar:rect('hx-bar'),width:innerWidth,height:innerHeight}});
  assert(layout.hud.x+layout.hud.w/2<layout.width/2&&layout.hud.y<layout.height/4,'HUD not top-left');
  assert(layout.mini.x+layout.mini.w/2>layout.width/2&&layout.mini.y<layout.height/4,'minimap not top-right');
- assert(layout.goal.x+layout.goal.w/2>layout.width/2,'goals not on right');
+ if(name==='desktop')assert(layout.goal.x+layout.goal.w/2>layout.width/2,'desktop goals not on right');else assert(layout.goal.x+layout.goal.w/2<layout.width/2&&layout.goal.h<50,'mobile goals should collapse into a compact left chip');
  if(name==='mobile')assert(await page.locator('#qn-tracker .pn-chipl').textContent().then(t=>t.includes('목표')),'mobile goal chip must remain visible');
  assert(layout.bar.b>layout.height*.8,'dock not at bottom');
  assert(await page.locator('#hx-clk').textContent()!=='--:--','clock not updated');

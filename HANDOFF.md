@@ -122,3 +122,6 @@ Imported POSTECH Times clock-tower dimensions and material description into both
 
 
 Mobile HUD layout fix: the Gwanak panel manager sets an inline left coordinate; force the goal tracker to the right column so its minimized chip sits below the minimap rather than overlapping the status panel.
+
+
+Responsive layout validation: desktop goal panel stays in the right column; on narrow phones the Gwanak panel manager intentionally collapses it to a compact chip under the left status panel while the minimap remains at top-right. Browser smoke now tests the two layouts separately.
