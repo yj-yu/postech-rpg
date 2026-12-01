@@ -121,7 +121,7 @@ def addb(ringids, tags, wid=None):
     if h: fl = lv or max(1, round(h / 3.7)); hs = 'height'
     elif lv: fl = lv; h = fl * 3.8 + 1.2; hs = 'levels'
     else:
-        fl, provenance = fallback_floors(n, tags.get('name:en'), tags, dflt)
+        fl, provenance = fallback_floors(n, tags.get('name:en'), tags, dflt, wid)
         h = fl * 3.7 + 1; hs = 'default'  # estimated metres even when floor count is documented
     en = tags.get('name:en')
     if en: en = REF.sub('', en).strip() or None
