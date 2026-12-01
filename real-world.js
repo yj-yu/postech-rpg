@@ -58,6 +58,24 @@ function addJigokBrickCourses(T, mesh, ring, height, floors) {
  courses.name = "jigok-brick-courses";
  mesh.add(courses);
 }
+// The POSTECH Times documents the 78-step central stair and its 13m total rise.
+// OSM supplies the path; each tread follows the local DEM to avoid floating geometry.
+function addDocumented78Stairs(T,scene,D,ground){
+ const feature=D.r.find(r=>r.t==="steps"&&r.n==="78계단"&&Array.isArray(r.p)&&r.p.length>=2);if(!feature)return null;
+ const path=feature.p,count=78,segments=[],total=0;let distance=0;
+ for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);if(length<.01)continue;segments.push({a,b,length,start:distance});distance+=length;}
+ if(distance<5)return null;
+ const at=s=>{const d=Math.max(0,Math.min(distance,s)),seg=segments.find(v=>d<=v.start+v.length)||segments[segments.length-1],t=Math.max(0,Math.min(1,(d-seg.start)/seg.length));return [seg.a[0]+(seg.b[0]-seg.a[0])*t,seg.a[1]+(seg.b[1]-seg.a[1])*t];};
+ const geo=new T.BoxGeometry(1,1,1),mat=new T.MeshStandardMaterial({color:0xa9a69e,roughness:.94}),steps=new T.InstancedMesh(geo,mat,count),pose=new T.Object3D();
+ steps.name="postech-78-stairs";steps.userData={documentedSteps:78,documentedRiseM:13,sampledRiseM:ground(...path[path.length-1])-ground(...path[0]),osmName:"78계단"};
+ const width=3.4,tread=distance/count;
+ for(let i=0;i<count;i++){
+  const d0=i*tread,d1=(i+1)*tread,mid=(d0+d1)/2,[x,z]=at(mid),[x0,z0]=at(d0),[x1,z1]=at(d1);
+  const dx=x1-x0,dz=z1-z0,angle=Math.atan2(dx,dz),h0=ground(x0,z0),h1=ground(x1,z1),rise=Math.max(.06,Math.abs(h1-h0));
+  pose.position.set(x,Math.max(h0,h1)-rise/2,z);pose.rotation.set(0,angle,0);pose.scale.set(width,rise,tread*1.03);pose.updateMatrix();steps.setMatrixAt(i,pose.matrix);
+ }
+ steps.instanceMatrix.needsUpdate=true;scene.add(steps);return steps;
+}
 PRPG.buildRealWorld=function(D,canvas){
  if(!PRPG.validRealMap(D))throw Error("실제 지도 데이터 검증 실패");
  const T=THREE,scene=new T.Scene(),renderer=new T.WebGLRenderer({canvas,antialias:true}),camera=new T.PerspectiveCamera(55,1,.1,1800),ground=PRPG.heightSampler(D),solids=[],bounds=D.bounds;
@@ -69,7 +87,7 @@ PRPG.buildRealWorld=function(D,canvas){
  for(const road of D.r){if(road.tu||!PRPG.isMotorRoad(road.t))continue;const path=road.displayPath||road.p;if(!Array.isArray(path))continue;for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.01)continue;const steps=Math.ceil(len/4);for(let j=0;j<steps;j++)roadPoints.push([a[0]+dx*(j+.5)/steps,a[1]+dz*(j+.5)/steps]);}}
  const asphaltVertices=[],footwayVertices=[];
  for(const road of D.r){
-  if(road.tu||road.t==='waterway'||!road.p?.length)continue;
+  if(road.tu||road.t==='waterway'||(road.t==='steps'&&road.n==='78계단')||!road.p?.length)continue;
   const vertices=PRPG.isWalkingRoad(road.t)?footwayVertices:asphaltVertices;
   for(const value of PRPG.roadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),ground))vertices.push(value);
  }
@@ -102,6 +120,7 @@ PRPG.buildRealWorld=function(D,canvas){
   if (Number(b.osm)===135973462 && b.c) addPoscoCurvedRoof(T,mesh,ring,b.c,height);
   if (isJigok) { addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); }
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
+ addDocumented78Stairs(T,scene,D,ground);
  const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;scene.add(m);}
  const clear=(x,z,r=1)=>PRPG.canStand(x,z,r,solids,bounds);
  const spawnCandidates=roadPoints.filter(([x,z])=>clear(x,z,3)&&clear(x-2,z-2,1)&&clear(x,z-2,1)).sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));if(!spawnCandidates.length)throw Error("안전한 실제 도로 시작점 없음");
