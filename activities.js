@@ -2,6 +2,7 @@
 PRPG.initActivities=function(w){
  PRPG.initScienceWar(w);
  PRPG.initPenaltyPractice(w);
+ PRPG.initFestivalSnack(w);
  const games={festival:["축제 응원","리듬에 맞춰 응원하기"],sports:["단합대회","계주 응원 박수"],marine:["가상 훈련장","체력 훈련 박수"],steel:["가상 물류 지구","안전 점검 확인"],pond:["연못 산책","추억 사진 기록"]};
  const b=document.createElement("button"),out=document.createElement("div");b.textContent="활동 시작";document.querySelector("aside").append(b,out);let count=0,deadline=0,current=null,done=new Set();try{done=new Set(JSON.parse(localStorage.getItem("postech.activities.v1")||"[]"))}catch{}
  function nearest(){const p=w.avatar.position;return w.D.poi.find(q=>games[q.id]&&Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17);}
@@ -131,3 +132,72 @@ PRPG.initPenaltyPractice=function(w){
  }
  dialog.addEventListener("close",()=>{phase="closed";PRPG.keys.clear();open.focus();});
 };
+
+/* Direct reuse: Gwanak researchgames.js @ bad7c252b41d4e4b9cb1c34152a1918d2faf9c8e, snackGame catalogue,
+ * preference matching, subset feasibility and scoring. Same-owner requested port.
+ * POSTECH adapter: fictional spring festival booth, local record, native dialog.
+ * No real menu, prices, people, dietary/allergy guidance or competition records. */
+(function(){
+ const BUD=10000;
+ const SNK=[["🍫","초코바",1500,["단것","초코"]],["🥜","견과 믹스",3000,["짭짤","견과"]],["🍪","쿠키",2500,["단것","밀가루"]],["🍙","삼각김밥",1300,["든든"]],["🍊","귤 한 봉지",4000,["과일"]],["🥨","프레첼",2000,["짭짤","밀가루"]],
+ ["🍵","녹차",1200,["음료"]],["🧃","사과 주스",1500,["음료","과일"]],["🍠","군고구마",3000,["든든"]],["🍬","민트 사탕",1000,["단것","민트"]],["🥛","두유",1300,["음료","콩"]],["🍘","쌀과자",1800,["짭짤"]]];
+const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가루","민트","콩","초코"];
+
+ const happy=(m,set)=>set.some(i=>SNK[i][3].includes(m.like)&&!(m.cant&&SNK[i][3].includes(m.cant)));
+ const solvable=ms=>{for(let mask=1;mask<1<<SNK.length;mask++){let cost=0;const set=[];for(let i=0;i<SNK.length;i++)if(mask>>i&1){cost+=SNK[i][2];set.push(i);}if(cost<=BUD&&ms.every(m=>happy(m,set)))return true;}return false;};
+ const WHO=["공연 준비 친구","부스 당번 친구","응원하러 온 친구","정리 담당 친구"];
+ const fallback=()=>WHO.map((n,i)=>({n,like:["단것","짭짤","든든","음료"][i],cant:null}));
+ PRPG.FESTIVAL_SNACKS=SNK;
+ PRPG.FESTIVAL_SOURCE="https://sunrise.postech.ac.kr/sunrise/index.do";
+ PRPG.festivalSnackRound=function(rng=Math.random){
+  const pk=a=>a[Math.min(a.length-1,Math.max(0,Math.floor(rng()*a.length)))];
+  for(let attempt=0;attempt<12;attempt++){
+   const ms=WHO.map(n=>({n,like:pk(LIKE),cant:rng()<.6?pk(CANT):null}));
+   if(solvable(ms))return ms;
+  }
+  return fallback();
+ };
+ PRPG.festivalSnackScore=function(ms,ids){
+  if(!Array.isArray(ids)||ids.some(i=>!Number.isInteger(i)||i<0||i>=SNK.length)||new Set(ids).size!==ids.length)return null;
+  const cost=ids.reduce((a,i)=>a+SNK[i][2],0),over=cost>BUD;
+  const h=over?0:ms.filter(m=>happy(m,ids)).length;
+  return {cost,happy:h,over,score:over?0:h*25+Math.floor((BUD-cost)/500)};
+ };
+ PRPG.festivalSnackRecord=function(previous,score){
+  const valid=n=>Number.isInteger(n)&&n>=0&&n<=360;
+  return Math.max(valid(previous)?previous:0,valid(score)?score:0);
+ };
+ PRPG.initFestivalSnack=function(w){
+  const key="postech.festival.snack.best.v1";
+  let best=0,round=0,score=0,satisfied=0,ms=[],sel=new Set(),phase="menu",generation=0;
+  try{best=PRPG.festivalSnackRecord(JSON.parse(localStorage.getItem(key)||"0"),0)}catch{}
+  const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
+  const btn=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=fn;return b;};
+  const dialog=el("dialog");dialog.id="festival-snack";dialog.setAttribute("aria-labelledby","festival-snack-title");
+  const title=el("h2","해맞이한마당 · 친구들의 간식 부스");title.id="festival-snack-title";
+  const intro=el("p","포스텍의 봄 축제에서 영감을 받은 창작 부스입니다. 실제 판매 품목·가격·친구가 아니며, 간식 태그는 게임 규칙일 뿐 실제 식품 성분이나 알레르기 안전 정보가 아닙니다.");
+  const link=el("a","2026 해맞이한마당 공식 안내");link.href=PRPG.FESTIVAL_SOURCE;link.target="_blank";link.rel="noopener noreferrer";
+  const root=el("section"),close=btn("캠퍼스로 돌아가기",()=>dialog.close());
+  dialog.append(title,intro,link,root,close);document.body.append(dialog);
+  const open=btn("해맞이한마당 간식 부스",()=>{
+   if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 축제에 참여하세요.";return;}
+   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
+  });open.id="festival-snack-open";document.querySelector("aside").append(open);
+  function menu(){generation++;phase="menu";root.replaceChildren(el("p","최고 기록 "+best+"점"+(best>=250?" · 축제 부스 도장":"")),el("p","지곡회관 앞 축제를 상상하며 네 친구의 메모를 읽고 1만 원 안에서 간식을 골라요. 세 번의 장보기, 시간 제한 없음. 기록은 이 기기에만 저장됩니다."),btn("부스 준비 시작",start));}
+  function start(){if(phase!=="menu"&&phase!=="finished")return;round=0;score=0;satisfied=0;next();}
+  function next(){round++;ms=PRPG.festivalSnackRound();sel=new Set();phase="select";render();}
+  function render(){
+   const g=++generation,live=()=>dialog.open&&phase==="select"&&generation===g;
+   root.replaceChildren(el("h3","장보기 "+round+"/3 · 누적 "+score+"점"));
+   const notes=el("ul");for(const m of ms)notes.append(el("li",m.n+": "+m.like+" 좋아함"+(m.cant?", "+m.cant+" 제외":"")+(happy(m,[...sel])?" ✓":"")));root.append(notes);
+   const cost=PRPG.festivalSnackScore(ms,[...sel]);const status=el("p","장바구니 "+cost.cost.toLocaleString()+"원 / 10,000원 · "+(cost.over?"예산 초과":cost.happy+"/4명 만족"));status.setAttribute("role","status");root.append(status);
+   const grid=el("div");grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px";
+   SNK.forEach((it,i)=>{const b=btn(it[0]+" "+it[1]+" · "+it[2].toLocaleString()+"원 · "+it[3].join(", "),()=>{if(!live())return;sel.has(i)?sel.delete(i):sel.add(i);render();root.children[3]?.children[i]?.focus();});b.setAttribute("aria-pressed",String(sel.has(i)));b.style.cssText="min-height:48px;white-space:normal";grid.append(b);});
+   root.append(grid,btn("계산하기",()=>{if(!live())return;phase="result";const result=PRPG.festivalSnackScore(ms,[...sel]);score+=result.score;satisfied+=result.happy;
+    root.replaceChildren(el("h3",round+"번째 장보기 · "+result.score+"점"),el("p",result.over?"예산 초과로 0점.":result.happy+"/4명 만족 · 남은 예산 "+(BUD-result.cost).toLocaleString()+"원"),btn(round===3?"최종 결과":"다음 장보기",()=>{if(phase!=="result"||generation!==g||!dialog.open)return;if(round===3)finish();else next();}));}));
+  }
+  function finish(){phase="finished";generation++;best=PRPG.festivalSnackRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+   root.replaceChildren(el("h3","부스 준비 완료 · "+score+"점"),el("p",satisfied+"/12명 만족"+(score>=250?" · 축제 부스 도장 획득!":" · 다음에는 친구 메모를 더 꼼꼼히.")),el("p","최고 기록 "+best+"점"),btn("다시 도전",start),btn("부스 메뉴",menu));}
+  dialog.addEventListener("close",()=>{phase="closed";generation++;PRPG.keys.clear();open.focus();});
+ };
+})();

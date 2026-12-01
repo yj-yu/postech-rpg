@@ -105,3 +105,7 @@ Mapillary token is authorized but the first successful API run found 0 image can
 Ported #30's PR-only Pages workflow (no deployment permissions on pull_request), real title-screen smoke path, HUD/minimap/goal/dock layout assertions, settings/quest/chat checks and delayed-dialog input fix. Ported #31 Gwanak bicycle-model steering with smoothed input and reverse-aware yaw; Node symmetry/wheelbase tests plus Chromium keyboard/multitouch browser test are now in Pages CI. Ported #32 Mapillary integer diagnostics while retaining 250m query radius and 80m building/heading filter. Run node tests/steering.test.cjs, python tests/engine-steering-browser.py, and python -m unittest discover -s tests -p 'test_mapillary*.py'.
 
 Mapillary query radius signature fixed: the collector now passes the configured 250m radius into the Graph API bbox as well as road-candidate filtering. Added a mocked URL regression asserting a 500m bbox width. Earlier run failed before API collection due a stale three-argument query signature; the next run is the first valid widened search.
+
+
+## Spring festival snack booth (2026-12-02)
+Reused Gwanak researchgames snack catalogue, preference matching and subset feasibility/scoring in a fictional POSTECH spring-festival booth. Added to the existing campus-life activity panel, 3 untimed shopping rounds, generated fictional friends, local-only best score key, explicit no-real-prices/no-allergy-advice disclaimer. The original PR #34's source and unit test are included; check browser smoke before release.
