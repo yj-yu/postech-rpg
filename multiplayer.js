@@ -1,5 +1,5 @@
 /* SNU WebSocket v4 adapter. POSTECH server only. */
-PRPG.netURL=function(raw){try{const u=new URL(String(raw||"").trim());if(u.protocol==="https:")u.protocol="wss:";if(u.protocol==="http:")u.protocol="ws:";if(u.protocol!=="wss:"&&!(u.protocol==="ws:"&&["localhost","127.0.0.1","[::1]"].includes(u.hostname)))return "";if(u.username||u.password||u.search||u.hash)return "";u.pathname=u.pathname.replace(/\/$/,"");if(!u.pathname.endsWith("/ws"))u.pathname+="/ws";return u.href}catch{return ""}};
+PRPG.netURL=function(raw){try{const u=new URL(String(raw||"").trim());if(u.protocol==="https:")u.protocol="wss:";if(u.protocol==="http:")u.protocol="ws:";if(u.protocol!=="wss:"&&!(u.protocol==="ws:"&&["localhost","127.0.0.1","[::1]"].includes(u.hostname)))return "";if(u.username||u.password||u.search||u.hash)return "";const p=u.pathname.replace(/\/+$/,"");u.pathname=p.endsWith("/ws")?p:p+"/ws";return u.href}catch{return ""}};
 PRPG.initMultiplayer=function(w){
  const T=THREE,$=id=>document.getElementById(id),peers=new Map(),chars=new Map(),dialog=$("multiplayer"),status=$("mp-status"),chip=$("b-multi"),rows=$("mp-chat-log"),endpoint=$("mp-server"),channels=$("mp-channel");
  let socket=null,you=null,token="",url="",ch=1,ready=false,base=0,dirty="",pending=null,lastSave=0,lastPose=null,lastSend=0,lastPing=0,blocked=new Set(),manual=false,retry=0,timer;
