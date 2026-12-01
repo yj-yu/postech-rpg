@@ -2,10 +2,10 @@ name: POSTECH multiplayer protocol
 on:
   push:
     branches: [main]
-    paths: ['server/**','multiplayer.js','fleet-specs.js','fleet-coast.js','.github/workflows/multiplayer.yml']
+    paths: ['server/**','multiplayer.js','game-clock.js','tests/game-clock.test.cjs','fleet-specs.js','fleet-coast.js','.github/workflows/multiplayer.yml']
   pull_request:
     branches: [main]
-    paths: ['server/**','multiplayer.js','fleet-specs.js','fleet-coast.js','.github/workflows/multiplayer.yml']
+    paths: ['server/**','multiplayer.js','game-clock.js','tests/game-clock.test.cjs','fleet-specs.js','fleet-coast.js','.github/workflows/multiplayer.yml']
   workflow_dispatch:
     inputs:
       deploy:
@@ -29,6 +29,7 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npm test
+      - run: node ../tests/game-clock.test.cjs
       - name: Deploy isolated worker
         if: github.event_name == 'workflow_dispatch' && inputs.deploy
         env:
