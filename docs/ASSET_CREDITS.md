@@ -14,3 +14,5 @@
 - SNU/Gwanak authored FleetSpecs, FleetModels, FleetDetails, FleetRoadster and FleetPoliceModel imported from commit a58d442588db098b307e39819497ffcd7a21982c. Procedural shuttle uses untextured base, not SNU-specific livery. UI layout adapted from KAIST HUD conventions. No upstream map or server settings.
 
 - Direct KAIST UI stylesheet: ebdc2710d7a6ea18964b6c9654c85f9e313d71bb (unchanged upstream file); POSTECH layout adapter separate. SNU vehicle-pose.js: a58d442588db098b307e39819497ffcd7a21982c (ground accessor adapter).
+
+- SNU/Gwanak building-geometry.js copied from a58d442588db098b307e39819497ffcd7a21982c; generic procedural facade textures authored for POSTECH using OSM building tags, not actual photographic reproductions. UW review download adapter from b8e5cb39efdbe41cfb5884e65f7fc762ed78c4cf.

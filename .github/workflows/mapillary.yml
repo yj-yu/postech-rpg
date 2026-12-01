@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tools/mapillary_evidence.py', 'tests/test_mapillary.py', '.github/workflows/mapillary.yml']
+    paths: ['tools/mapillary_evidence.py','tools/review_mapillary.py','tests/test_mapillary.py','.github/workflows/mapillary.yml']
   schedule:
     - cron: '23 19 * * 1'
 permissions:
@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   evidence:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,38 +24,36 @@ jobs:
           python-version: '3.12'
       - name: Unit tests (no token)
         run: |
-          python -m py_compile tools/mapillary_evidence.py
+          python -m py_compile tools/mapillary_evidence.py tools/review_mapillary.py
           python -m unittest discover -s tests -p test_mapillary.py
-      - name: Find real map
-        id: map
-        run: |
-          python - <<'PY'
-          import json, os
-          from pathlib import Path
-          from tools.mapillary_evidence import validate
-          for p in ('campus-real.json','campus.json'):
-              if not Path(p).is_file(): continue
-              try: validate(json.loads(Path(p).read_text()))
-              except ValueError: continue
-              with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('path='+p+'\n')
-              break
-          else:
-              with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write('**Blocked:** real campus map not available. No API request made.\n')
-          PY
-      - name: Validate and sample
-        if: steps.map.outputs.path != ''
+      - name: Check secret delivery
         env:
-          CAMPUS: ${{ steps.map.outputs.path }}
-        run: python tools/mapillary_evidence.py --campus "$CAMPUS" --dry-run
-      - name: Collect metadata
-        if: steps.map.outputs.path != ''
-        env:
-          CAMPUS: ${{ steps.map.outputs.path }}
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
-        run: python tools/mapillary_evidence.py --campus "$CAMPUS" --output evidence/mapillary-evidence.json
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          python -c 'from tools.mapillary_evidence import get_token; get_token(); print("Mapillary secret supplied; authentication not verified")'
+      - name: Generate actual campus
+        run: |
+          python -m pip install numpy Pillow
+          python tools/fetch_osm.py
+          python tools/build_campus.py
+          python tools/match_real_poi.py
+          python tests/test_osm_artifact.py
+          python tools/mapillary_evidence.py --campus campus-real.json --dry-run
+      - name: Collect street photo metadata
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: python tools/mapillary_evidence.py --campus campus-real.json --output evidence/mapillary-evidence.json
+      - name: Download attributed review images
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: python tools/review_mapillary.py --limit 30
       - uses: actions/upload-artifact@v4
-        if: steps.map.outputs.path != ''
+        if: always()
         with:
-          name: mapillary-evidence
-          path: evidence/mapillary-evidence.json
+          name: postech-mapillary-evidence
+          path: evidence/
           retention-days: 30
+          if-no-files-found: ignore

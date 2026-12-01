@@ -98,6 +98,13 @@ def street_candidate(row,p,origin):
         creator=(row.get("creator") or {}).get("username"),sequence=row.get("sequence"),
         camera_type=row.get("camera_type"),distance_m=round(d,2),license="CC BY-SA; verify applicable terms")
 
+def get_token():
+    for name in ("MAPILLARY_TOKEN", "MAPILLARY_ACCESS_TOKEN"):
+        token=os.environ.get(name,"").strip()
+        if token and not any(ch.isspace() or ord(ch)<33 or ord(ch)>126 for ch in token):
+            return token
+    raise ValueError("No usable Mapillary Actions secret delivered")
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--campus",default="campus-real.json")
@@ -119,9 +126,8 @@ def main():
         samples=[samples[i*len(samples)//args.max_queries] for i in range(args.max_queries)]
     if args.dry_run:
         print(json.dumps(dict(queries=len(samples),buildings=len(buildings),samples=[gps(*p,campus["origin"]) for p in samples]),ensure_ascii=False));return
-    token=os.environ.get("MAPILLARY_TOKEN","").strip()
-    if not token or any(ch.isspace() or ord(ch)<32 or ord(ch)>126 for ch in token):
-        parser.error("missing or malformed MAPILLARY_TOKEN; check repository secret")
+    try: token=get_token()
+    except ValueError as exc: parser.error(str(exc))
     rows={}; streets=[]
     for p in samples:
         found=[]

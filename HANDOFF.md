@@ -82,3 +82,6 @@ Added a separate five-shot penalty practice in the campus-life panel (생활). O
 
 ## Final SNU HUD layer
 The screenshot reference is the *ui-polish.js* layout, not base ui.css. Imported original CSS from Gwanak ui-polish.js and quest-nav.js, original Panels module (POSTECH storage namespace), original buildBar/buildMini shell functions with POSTECH actions. HUD top-left, clock/minimap top-right, goals beneath, bottom dock, left chat and right action column. No fake inventory/HP/rankings. Pages CSS cache bust and latest-only concurrency, smoke updated for actual visible dock; browser and live deployment pending.
+
+## UW Mapillary workflow and SNU building shell
+Fixed missing real-map prerequisite in evidence workflow by generating OSM/DEM, accept both secret names, download attributed review photos with UW approach. Imported SNU BuildingGeometry.shell; actual footprint, roof/wall materials, window/bay and floor textures. Reviewed photo profile gate keyed by OSM way ID, intentionally empty until photos reviewed. No unverified Mapillary photograph used. JS syntax checked; API and browser deployment pending.
