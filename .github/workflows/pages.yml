@@ -9,7 +9,7 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -54,6 +54,7 @@ jobs:
           rev=os.environ['GITHUB_SHA'][:12]
           html=p.read_text().replace('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js','vendor/three.min.js')
           html=re.sub(r'src="([a-zA-Z0-9_-]+\.js)"',lambda m:'src="'+m[1]+'?v='+rev+'"',html)
+          html=re.sub(r'href="([a-zA-Z0-9_-]+\.css)"',lambda m:'href="'+m[1]+'?v='+rev+'"',html)
           html=html.replace('</h1>','</h1><small id="build-version">Build '+rev+'</small>',1)
           p.write_text(html,encoding='utf-8')
           PY

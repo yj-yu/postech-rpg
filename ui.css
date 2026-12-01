@@ -22,3 +22,22 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
 #multiplayer{width:min(440px,94vw)}#multiplayer label{display:grid;gap:4px;margin:7px 0}#multiplayer input,#multiplayer select{max-width:100%;padding:7px;border:1px solid #aab3bf;border-radius:5px;font:inherit;user-select:text;touch-action:manipulation}#mp-chat-log{height:115px;overflow-y:auto;background:#eef1f5;padding:8px;border-radius:6px;font-size:12px;overflow-wrap:anywhere;touch-action:pan-y}#mp-chat-form{display:flex;gap:4px;margin:8px 0}#mp-chat{min-width:0;flex:1}#multiplayer button:disabled{opacity:.5}#menu #b-multi{min-width:44px;font-size:12px}
 
 #mp-chat-log{background:#243341;color:var(--ink);border:1px solid var(--line)}
+
+/* Local adapters for the original SNU final HUD layout. */
+#hud{overflow:visible;max-height:none}#hud #quest[hidden]{display:none!important}#hud .btns{display:none!important}
+#hud #hx-hudhead{padding-right:0;gap:5px}#hud .sub{display:none!important}
+#hud #build-version{font-size:9px;color:var(--muted);display:block}
+#hud #message{font-size:11px;max-height:44px;overflow:auto}
+#pn-mini{width:194px}#pn-mini .mb #mini{width:184px!important;height:184px!important}
+#qn-tracker{right:74px;width:275px}#qn-tracker .qh{gap:5px}#postech-target-list{display:grid;gap:5px}
+#net-box{position:fixed;left:8px;bottom:calc(var(--hud-bar-h) + 12px);width:min(310px,28vw);padding:5px;z-index:5}
+#net-box .ui-chathead{display:flex;gap:5px;align-items:center;font-size:12px}#net-box .ui-chathead b{flex:1}
+#net-box #mp-chat-log{height:126px;background:#1b2733a0;border:0;padding:6px}#net-box #mp-chat-form{margin:4px 0 0}#net-box input,#net-box select{background:#243341;border:1px solid var(--line);border-radius:5px;color:var(--ink);font:inherit;padding:5px;min-width:0}#net-box.chat-fold .postech-chat-body{display:none}
+#hx-more-ov,#hx-help-ov{z-index:28}
+#hx-bar{z-index:8}#action{bottom:calc(var(--hud-bar-h) + 8px);right:14px}#touch{bottom:calc(var(--hud-bar-h) + 10px);left:12px}
+#hint{bottom:calc(var(--hud-bar-h) + 9px);left:50%;transform:translateX(-50%);max-width:calc(100vw - 160px)}
+#hx-move{bottom:calc(var(--hud-bar-h) + 75px);gap:8px}#hx-sug{bottom:calc(var(--hud-bar-h) + 244px)}
+#side{max-height:calc(100dvh - 120px)}#postech-credits{pointer-events:auto}
+@media (min-width:761px){#touch{display:none}#action{display:none}#hx-move{bottom:82px}#hx-sug{bottom:250px}}
+@media(max-width:760px){#hud{right:134px!important;width:auto;max-height:145px;overflow:hidden}#hud #building-near,#hud #message{display:none}#hud #status{font-size:11px}#hud #weather-status{font-size:10px}#pn-mini{width:124px}#pn-mini .mb #mini{width:114px!important;height:114px!important}#pn-mini .msp{gap:1px}#pn-mini .msp button{min-width:22px;padding:0 2px}#pn-mini .clk{font-size:17px}
+ #qn-tracker{top:calc(var(--hud-right-b) + 5px)!important;right:8px!important;width:min(240px,65vw);max-height:20vh!important}#hx-move{display:none}#hx-sug{display:none}#net-box{width:min(240px,65vw);bottom:calc(var(--hud-bar-h) + 122px)}#touch{bottom:calc(var(--hud-bar-h) + 10px)}#action{bottom:calc(var(--hud-bar-h) + 12px)}#hint{bottom:calc(var(--hud-bar-h) + 128px);max-width:calc(100vw - 20px);font-size:11px}#hx-bar>button{min-width:0}#hx-bar>button .i{font-size:17px}}

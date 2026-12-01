@@ -1,0 +1,47 @@
+/* Original Gwanak ui-polish.js dock and mini-map shell, adapted to POSTECH capabilities (a58d442588db098b307e39819497ffcd7a21982c). */
+PRPG.initGwanakPolish=function(w){
+ const $=id=>document.getElementById(id),click=id=>{const b=$(id);if(b){b.click();return true}return false},snd=()=>{};
+ function overlay(id,title,items){let el=$(id);if(el)el.remove();el=document.createElement("div");el.id=id;el.className="ui-ov";const sheet=document.createElement("div");sheet.className="ui-sheet";sheet.style.width="min(420px,100%)";const head=document.createElement("div");head.className="ui-head";const h=document.createElement("h2");h.textContent=title;const x=document.createElement("button");x.textContent="✕";x.onclick=()=>el.remove();head.append(h,x);const body=document.createElement("div");body.className="ui-body";for(const [label,fn] of items){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>{el.remove();fn()};body.append(b)}sheet.append(head,body);el.append(sheet);el.onclick=e=>{if(e.target===el)el.remove()};document.body.append(el)}
+ function more(){overlay("hx-more-ov","더보기",[["⚙ 설정",()=>click("settings-open")],["🎥 시점 변경 (V)",()=>click("view-mode")],["📒 탐험 수첩",()=>click("quest-open")],["🔬 연구실 미니게임",()=>click("research-open")],["🌐 함께하기",()=>click("b-multi")],["💬 채팅",()=>{$("net-box").hidden=false}],["📋 생활",()=>click("sideToggle")],["✥ UI 배치 편집 (F2)",()=>window.Panels?.edit(true)],["↺ UI 배치 초기화",()=>window.Panels?.resetAll()],["💌 개발자 편지",()=>click("letter-open")],["💡 건의함",()=>window.open("https://github.com/yj-yu/postech-rpg/issues/new","_blank","noopener")]])}
+ function help(){overlay("hx-help-ov","조작 도움말",[["WASD / 방향키 · 이동",()=>{}],["Shift · 달리기",()=>{}],["E · 상호작용 / 승하차",()=>{}],["Space · 차량 제동",()=>{}],["Tab · 메뉴 / M · 지도 / O · 설정",()=>{}],["F2 · UI 배치",()=>window.Panels?.edit(true)]])}
+function buildBar(){if($("hx-bar"))return;const bar=document.createElement("nav");bar.id="hx-bar";bar.setAttribute("aria-label","행동 버튼");
+  const items=[
+    ["hx-menu","☰","메뉴","Tab",()=>window.GameMenu.open("char"),"게임 메뉴"],
+    ["hx-map","🗺️","지도","M",()=>window.__ui.openMap(),"캠퍼스 지도"],
+    ["hx-quest","📜","퀘스트","Q",()=>window.GameMenu.open("quests"),"퀘스트 수첩"],
+    ["hx-char","🎓","캐릭터","C",()=>window.GameMenu.open("char"),"캐릭터 정보"],
+    ["hx-life","📅","생활","",()=>click("sideToggle"),"캠퍼스 생활"],
+    ["hx-multi","🌐","함께하기","",()=>click("b-multi"),"멀티플레이 로비"],
+    ["hx-side","📒","수첩","",()=>click("quest-open"),"탐험 수첩"],
+    ["hx-more","⋯","더보기","",()=>more(),"모든 기능과 설정"],
+    ["hx-help","？","도움말","F1",()=>help(),"단축키 도움말"]];
+  for(const [id,i,n,k,fn,tip] of items){const b=document.createElement("button");b.type="button";b.id=id;b.title=tip+(k?` (${k})`:"");b.setAttribute("aria-label",n+(k?`, 단축키 ${k}`:""));
+    b.innerHTML=`<span class="i" aria-hidden="true">${i}</span><span>${n}</span>${k?`<kbd>${k}</kbd>`:""}`;b.onclick=()=>{snd("click");fn();};if(id==="hx-side"||id==="hx-help"||id==="hx-bag")b.classList.add("hx-desk");/* 휴대폰은 자리가 좁아 🎒 가방(☰ 메뉴, 더보기에도 있음), 수첩, 도움말을 더보기로 */bar.appendChild(b);}
+  document.body.appendChild(bar);
+  if(window.Panels)Panels.make(bar,{id:"bar",title:"행동 버튼",icon:"⌨️",handle:(()=>{const g=document.createElement("span");g.className="pn-grip";g.textContent="⠿";g.title="끌어서 옮기기";bar.prepend(g);return g;})(),min:false,close:false});}
+
+
+function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const box=document.createElement("div");box.id="pn-mini";box.className="panel";box.setAttribute("aria-label","미니맵과 시계");
+  box.innerHTML=`<div class="mh"><span class="clk" id="hx-clk">--:--</span><span class="dy" id="hx-day"></span><span class="msp"><button type="button" id="hx-settings" aria-label="설정">⚙</button><button type="button" id="hx-online" aria-label="함께하기">🌐</button></span></div><div class="mb"><span class="mtag">지도 M</span><div class="mz"><button type="button" data-z="in" aria-label="가까이" title="카메라 가까이">＋</button><button type="button" data-z="out" aria-label="멀리" title="카메라 멀리">－</button></div></div>`;
+  document.body.appendChild(box);box.querySelector(".mb").prepend(mini);$("hx-settings").onclick=()=>click("settings-open");$("hx-online").onclick=()=>click("b-multi");
+  box.querySelector('[data-z="in"]').onclick=e=>{e.stopPropagation();w.view.dist=Math.max(4,w.view.dist/1.15);};box.querySelector('[data-z="out"]').onclick=e=>{e.stopPropagation();w.view.dist=Math.min(90,w.view.dist*1.15);};
+  if(window.Notify){const b=Notify.bellBtn();box.querySelector(".mh").appendChild(b);}
+  // 시계는 본체가 #clock/#day 글자를 바꿀 때만 따라 바꾼다
+  const tag=box.querySelector(".mtag");const sync=()=>{const c=$("clock"),d=$("day");if(c&&$("hx-clk").textContent!==c.textContent)$("hx-clk").textContent=c.textContent;if(d){const t=d.textContent+", 지도 M";if(tag.textContent!==t)tag.textContent=t;$("hx-clk").title=d.textContent;}};sync();
+  const mo=new MutationObserver(sync);for(const id of ["clock","day"]){const el=$(id);if(el)mo.observe(el,{childList:true,characterData:true,subtree:true});}
+  if(window.Panels)Panels.make(box,{id:"mini",title:"미니맵",icon:"🗺️",handle:box.querySelector(".mh"),min:true,close:true});
+  const rb=()=>{const r=box.getBoundingClientRect();if(!box.classList.contains("pn-closed")&&r.height<80&&!box.classList.contains("pn-min"))return;const v=box.classList.contains("pn-closed")||!r.height?10:Math.round(r.bottom);document.documentElement.style.setProperty("--hud-right-b",v+"px");};
+  if(window.ResizeObserver)new ResizeObserver(rb).observe(box);rb();if(window.Panels)Panels.on("change",()=>setTimeout(rb,0));addEventListener("resize",rb);setInterval(rb,2000);}
+
+
+ const hud=$("hud"),head=hud.querySelector("h1").parentElement;head.id="hx-hudhead";
+ const tracker=document.createElement("section");tracker.id="qn-tracker";tracker.className="panel";tracker.innerHTML='<div class="qh"><b>🎯 목표</b><button type="button" id="postech-target-fold" aria-label="목표 접기">−</button></div><div id="postech-target-list"></div>';document.body.append(tracker);$("postech-target-fold").onclick=()=>tracker.classList.toggle("fold");
+ const quest=$("quest");quest.hidden=true; // keep original summary node and module contract
+ buildBar();buildMini();
+ const mv=document.createElement("div");mv.id="hx-move";for(const [id,i,n,k,fn] of [["hx-vh","🚗","승하차","E",()=>click("action")],["hx-view","🎥","시점","V",()=>click("view-mode")],["hx-settings-move","⚙","설정","O",()=>click("settings-open")]]){const b=document.createElement("button");b.className="hx-r";b.id=id;b.title=n;b.setAttribute("aria-label",n);b.innerHTML=i+'<kbd>'+k+'</kbd><span class="tip">'+n+'</span>';b.onclick=fn;mv.append(b)}document.body.append(mv);
+ const suggest=document.createElement("div");suggest.id="hx-sug";suggest.innerHTML='<button type="button" class="hx-r" title="건의함" aria-label="건의함">💡</button>';suggest.firstChild.onclick=()=>window.open("https://github.com/yj-yu/postech-rpg/issues/new","_blank","noopener");document.body.append(suggest);
+ const chat=document.createElement("section");chat.id="net-box";chat.className="panel";chat.innerHTML='<div class="ui-chathead"><b>💬 채팅</b> <button type="button" id="hx-chat-join">함께하기</button> <button type="button" id="hx-chat-fold">−</button></div><div class="postech-chat-body"></div>';document.body.append(chat);chat.querySelector(".postech-chat-body").append($("mp-chat-log"),$("mp-chat-form"));$("hx-chat-join").onclick=()=>click("b-multi");$("hx-chat-fold").onclick=()=>chat.classList.toggle("chat-fold");if(matchMedia("(max-width:760px)").matches)chat.classList.add("chat-fold");
+ if(window.Panels){Panels.make(hud,{id:"hud",title:"상태판",icon:"📊",handle:head,min:true,close:false});Panels.make(tracker,{id:"tracker",title:"목표",icon:"🎯",handle:tracker.querySelector(".qh b"),min:true,close:true,defMin:{desk:false,phone:true}});Panels.make(chat,{id:"chat",title:"채팅",icon:"💬",handle:chat.querySelector(".ui-chathead"),min:true,close:true})}
+ addEventListener("keydown",e=>{if(e.code==="F1"){e.preventDefault();help()}if(e.code==="Escape"){for(const id of ["hx-more-ov","hx-help-ov"])$(id)?.remove()}});
+ let sig="",last=-Infinity;return t=>{if(t-last<400)return;last=t;const v=PRPG.getVisited(),qs=PRPG.questProgress(v),next=qs.filter(q=>!q.complete).slice(0,3),k=next.map(q=>q.name+q.count).join("|");if(k!==sig){sig=k;const list=$("postech-target-list");list.replaceChildren();for(const [i,q] of next.entries()){const row=document.createElement("div");row.className="qr"+(i===0?" on":"");const ic=document.createElement("span");ic.className="ic";ic.textContent="📖";const tx=document.createElement("div");tx.className="tx";const title=document.createElement("div");title.className="t";title.textContent=q.name;const sub=document.createElement("div");sub.className="s";sub.textContent=q.story;const count=document.createElement("div");count.className="m";count.textContent=q.count+"/"+q.places.length+" · "+q.reward+" XP";tx.append(title,sub,count);const b=document.createElement("button");b.className="go";b.textContent="▶";b.onclick=()=>window.GameMenu.open("quests");row.append(ic,tx,b);list.append(row)}if(!next.length)list.textContent="탐험 목표 완료"}}
+};
