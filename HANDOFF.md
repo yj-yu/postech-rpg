@@ -48,3 +48,6 @@ Ported KAIST procedural student mesh and gait, replacing box avatar with a group
 
 ## Merge and release freshness
 Merged reviewed PRs #7–11 into main. Pages now stamps root script URLs and displays commit prefix, runs source-map artifact validation, and smoke-tests installed articulated student rig and camera preset switching. First-walk guidance no longer assumes a fixed compass direction. Public deployment and full browser tests not verified in this run.
+
+## Direct shared asset migration
+Both KAIST RPG (fc4b531458eb7b6962fd8b5ee5fbe38edb563b3f) and Gwanak/SNU RPG (15863d8b5f51132f42930b521da25ed253856e7e) are read-only upstream sources. Ported KAIST vehicle mesh factory, 3 vehicle body types and rotating/steering wheels; NPCs now use same articulated student model. Imported 14 CC0 Gwanak GLBs and r160 GLTFLoader, linked speculative props around named POIs away from road/building footprints. Map, save keys, quest IDs untouched. Model source credits retained. Syntax and pure math checked; WebGL model appearance, full collision, load/performance and live Pages still need validation. Existing GTA traffic/wanted/door transition not ported in this change.

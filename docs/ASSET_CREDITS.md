@@ -5,3 +5,6 @@
 - Minimap and road adapters are original implementations informed by KAIST cached map and road rendering architecture. No Daejeon or Seoul location-specific data reused.
 
 - Character geometry, student rig, and gait adapted directly from KAIST RPG player.js at 4e77c0dd0bc7f65929a1f57331f97a27c07a8f35 (same owner project); camera/input adapter follows its orbit math. No KAIST-specific map or save data imported.
+
+- KAIST vehicle shell, wheels, cabin and door geometry adapted from vehicles.js @ fc4b531458eb7b6962fd8b5ee5fbe38edb563b3f; Korean/English shuttle labels made generic. Same-owner authorized source reuse; no upstream map routes copied.
+- Gwanak RPG @ 15863d8b5f51132f42930b521da25ed253856e7e: 14 CC0 GLB props, per-asset author/source/license retained in models/cc0/library.json. Byte-identical to upstream. Three.js r160 GLTFLoader bundle (MIT) from same revision; Three.js MIT license distributed by Pages build in vendor/THREE-LICENSE.txt. Decorative placements are fictional.
