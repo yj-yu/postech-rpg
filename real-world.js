@@ -1,0 +1,26 @@
+/* Georeferenced OSM terrain renderer. The map's metre coordinates are never rescaled. */
+PRPG.heightSampler=function(D){
+ const [x0,z0,x1,z1]=D.bounds,n=D.hm.n,v=D.hm.v,base=Math.min(...v),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ return (x,z)=>{const u=clamp((x-x0)/(x1-x0)*(n-1),0,n-1),w=clamp((z-z0)/(z1-z0)*(n-1),0,n-1),i=Math.min(n-2,Math.floor(u)),j=Math.min(n-2,Math.floor(w)),a=u-i,b=w-j;return v[j*n+i]*(1-a)*(1-b)+v[j*n+i+1]*a*(1-b)+v[(j+1)*n+i]*(1-a)*b+v[(j+1)*n+i+1]*a*b-base};
+};
+PRPG.validRealMap=D=>!D.prototype&&Array.isArray(D.origin)&&D.origin.length===2&&D.origin.every(Number.isFinite)&&Array.isArray(D.bounds)&&D.bounds.length===4&&D.bounds.every(Number.isFinite)&&D.bounds[2]>D.bounds[0]&&D.bounds[3]>D.bounds[1]&&Number.isInteger(D.hm?.n)&&D.hm.n>=2&&D.hm.n<=256&&D.hm.v?.length===D.hm.n**2&&D.hm.v.every(Number.isFinite)&&D.b?.length>10&&D.r?.length>10;
+PRPG.buildRealWorld=function(D,canvas){
+ if(!PRPG.validRealMap(D))throw Error("실제 지도 데이터 검증 실패");
+ const T=THREE,scene=new T.Scene(),renderer=new T.WebGLRenderer({canvas,antialias:true}),camera=new T.PerspectiveCamera(55,1,.1,1800),ground=PRPG.heightSampler(D),solids=[],bounds=D.bounds;
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));scene.background=new T.Color(0xb7cad1);scene.fog=new T.Fog(0xb7cad1,250,1400);
+ const hemi=new T.HemisphereLight(0xffebd2,0x536b58,2),sun=new T.DirectionalLight(0xffc28a,2);sun.position.set(-50,80,30);scene.add(hemi,sun);
+ const [x0,z0,x1,z1]=bounds,n=D.hm.n,terrain=new T.PlaneGeometry(x1-x0,z1-z0,n-1,n-1);terrain.rotateX(-Math.PI/2);terrain.translate((x0+x1)/2,0,(z0+z1)/2);const pos=terrain.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,ground(pos.getX(i),pos.getZ(i)));terrain.computeVertexNormals();scene.add(new T.Mesh(terrain,new T.MeshStandardMaterial({color:0x789568})));
+ const roadVerts=[];const roadPoints=[];for(const r of D.r){if(r.tu||r.t==="waterway")continue;const p=r.displayPath||r.p;if(!Array.isArray(p))continue;const width=/^(primary|secondary|tertiary)$/.test(r.t)?8:/^(footway|path|steps|cycleway)$/.test(r.t)?2:4;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.01)continue;const ux=-dz/len*width/2,uz=dx/len*width/2,steps=Math.ceil(len/4);for(let j=0;j<steps;j++){const point=(t,side)=>{const x=a[0]+dx*t+ux*side,z=a[1]+dz*t+uz*side;return [x,ground(x,z)+.16,z]};const A=point(j/steps,1),B=point(j/steps,-1),C=point((j+1)/steps,1),E=point((j+1)/steps,-1);roadVerts.push(...A,...B,...C,...B,...E,...C);if(!/^(footway|path|steps|cycleway)$/.test(r.t))roadPoints.push([a[0]+dx*(j+.5)/steps,a[1]+dz*(j+.5)/steps]);}}}
+ const rg=new T.BufferGeometry();rg.setAttribute("position",new T.Float32BufferAttribute(roadVerts,3));rg.computeVertexNormals();scene.add(new T.Mesh(rg,new T.MeshStandardMaterial({color:0x777b7c,side:T.DoubleSide})));
+ const mats=new Map();function mat(color){if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));return mats.get(color);}
+ for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const shape=new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z))),height=Math.max(2,Math.min(80,Number(b.h)||8)),geo=new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false});geo.rotateX(-Math.PI/2);const ys=ring.map(([x,z])=>ground(x,z)),floor=Math.min(...ys),mesh=new T.Mesh(geo,mat(b.k==="library"?0xb6afa2:b.k==="lab"?0xb3a79b:0xa66b58));mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
+ const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;scene.add(m);}
+ const clear=(x,z,r=1)=>PRPG.canStand(x,z,r,solids,bounds);
+ const spawnCandidates=roadPoints.filter(([x,z])=>clear(x,z,3)&&clear(x-2,z-2,1)&&clear(x,z-2,1)).sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));if(!spawnCandidates.length)throw Error("안전한 실제 도로 시작점 없음");
+ const spawn=spawnCandidates[0],avatar=new T.Mesh(new T.BoxGeometry(1.2,2.2,1.2),mat(0x96344d));avatar.position.set(spawn[0],ground(...spawn)+1.1,spawn[1]);scene.add(avatar);
+ const markerMat=new T.MeshStandardMaterial({color:0xffcf67,emissive:0x704000});
+ for(const p of D.poi){if(!p.id||!p.c)continue;const m=new T.Mesh(new T.OctahedronGeometry(1.3),markerMat);m.position.set(p.c[0],ground(...p.c)+3,p.c[1]);scene.add(m);}
+ function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener("resize",resize);resize();
+ const updateLighting=()=>{const d=PRPG.campusLightState(Date.now()).daylight;hemi.intensity=.85+1.15*d;sun.intensity=.32+1.68*d;};updateLighting();
+ return {D,scene,renderer,camera,avatar,solids,bounds,ground,spawn,roadPoints:spawnCandidates,updateLighting};
+};

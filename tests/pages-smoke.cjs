@@ -30,6 +30,7 @@ async function touchMove(page,start){
  for(const asset of [url,url+'vendor/three.min.js',url+'ui.css',url+'campus.json',...scripts]){
  assert(asset.startsWith(url),'outside project path: '+asset);assert.equal(responses.get(asset),200,'missing runtime asset '+asset);
  }
+ assert(await page.evaluate(()=>PRPG.validRealMap(__g.world.D)),"deployment must use real map");
  const initial=await page.evaluate(()=>({x:__g.world.avatar.position.x,z:__g.world.avatar.position.z}));
  if(name==='desktop'){await page.keyboard.down('w');try{await page.waitForFunction(z=>__g.world.avatar.position.z<z-.1,initial.z)}finally{await page.keyboard.up('w')}}
  else await touchMove(page,initial);
