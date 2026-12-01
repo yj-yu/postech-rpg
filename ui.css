@@ -45,3 +45,11 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
 
 /* Keep the solo playfield clear until the player opens chat or joins a channel. */
 #net-box:not(.chat-requested):has(#mp-chat-send:disabled) { display: none; }
+
+/* Keep touch hit targets stable when a bottom sheet is opened repeatedly.
+   Native pinch zoom remains enabled on UI; the movement pad/canvas retain touch-action:none. */
+@media (max-width:760px){
+ #hx-bar button,#hx-more-ov button,#hx-help-ov button,#gm-menu button,dialog button{touch-action:manipulation}
+ #hx-more-ov>.ui-sheet,#hx-help-ov>.ui-sheet{animation:none}
+ #touch{left:max(12px,env(safe-area-inset-left,0px));bottom:calc(var(--hud-bar-h) + 10px + env(safe-area-inset-bottom,0px))}
+}
