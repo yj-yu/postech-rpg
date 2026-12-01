@@ -31,6 +31,8 @@ jobs:
       - run: npm test
       - run: node ../tests/game-clock.test.cjs
       - run: node --test public-endpoint.test.mjs
+      - name: Local Worker and Durable Object persistence
+        run: node --test worker-local.test.mjs
       - name: Deploy isolated worker
         if: github.event_name == 'workflow_dispatch' && inputs.deploy
         env:
