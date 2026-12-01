@@ -32,6 +32,7 @@ async function touchMove(page,start){
  }
  assert(await page.evaluate(()=>PRPG.validRealMap(__g.world.D)),"deployment must use real map");
  assert(await page.evaluate(()=>Boolean(__g.world.student?.userData?.hips?.length===2&&__g.world.avatar.isGroup&&__g.world.student.parent===__g.world.avatar)),'KAIST student rig not installed');
+ await page.locator("#settings-open").click();assert(await page.locator("#game-options").evaluate(d=>d.open));await page.locator("#graphics-quality").selectOption("low");assert.equal(await page.evaluate(()=>__g.world.options.quality),"low");await page.locator("#building-labels").uncheck();assert.equal(await page.evaluate(()=>__g.world.options.labels),false);await page.locator("#building-labels").check();await page.locator("#game-options form button").click();
  const oldMode=await page.evaluate(()=>__g.world.view.mode);
  await page.locator('#view-mode').click();
  assert.equal(await page.evaluate(()=>__g.world.view.mode),(oldMode+1)%3,'camera preset failed');

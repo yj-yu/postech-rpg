@@ -14,7 +14,7 @@ PRPG.initView=function(w){
  addEventListener("keydown",e=>{if(e.code==="KeyV"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.matches?.("input,textarea,select,[contenteditable=true]"))cycle()});
  addEventListener("blur",()=>points.clear());document.addEventListener("visibilitychange",()=>{if(document.hidden)points.clear()});
  return (dt,driving)=>{
- freeLook=Math.max(0,freeLook-dt);if(driving&&w.activeVehicle&&!points.size&&!freeLook){const delta=-w.activeVehicle.heading-cam.yaw;cam.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*3);}const p=w.avatar.position,travel=Math.hypot(p.x-px,p.z-pz);px=p.x;pz=p.z;
+ freeLook=Math.max(0,freeLook-dt);if(driving&&w.activeVehicle&&w.options?.follow!==false&&!points.size&&!freeLook){const delta=-w.activeVehicle.heading-cam.yaw;cam.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*3);}const p=w.avatar.position,travel=Math.hypot(p.x-px,p.z-pz);px=p.x;pz=p.z;
  if(w.student){amount+=((travel>.005&&!driving?1:0)-amount)*(1-Math.exp(-dt*12));phase+=travel*2.1;PRPG.humanGait(w.student,phase,PRPG.keys.has("ShiftLeft")||PRPG.keys.has("ShiftRight"),false,amount);}
  // Preserve manual orbit in both vehicle and foot modes.
  const pitch=cam.mode===2?1.15:cam.pitch,range=cam.mode===1?Math.min(cam.dist,6):cam.mode===2?Math.max(cam.dist,28):cam.dist;

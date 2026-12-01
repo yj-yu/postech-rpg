@@ -60,3 +60,6 @@ Merged PRs 12–14, imported complete 15-type SNU procedural fleet catalogue and
 
 ## Direct UI and vehicle pose reuse
 Copied KAIST ui.css unchanged to kaist-ui.css from ebdc2710d7a6ea18964b6c9654c85f9e313d71bb; POSTECH DOM adapter uses upstream hud/overview/stat/quest/mini/hint classes, local UI stylesheet only for project-specific content and existing controls. Copied Gwanak vehicle-pose.js from a58d442588db098b307e39819497ffcd7a21982c with ground accessor adapter. Vehicle nose orientation and wheel contact use SNU +Z convention; chase camera follows vehicle direction with free-look grace, map marks heading. JS syntax checks passed. Browser rendering and live deployment not confirmed. No open PRs at initial check.
+
+## Building names and options
+Ported KAIST building-card function from ebdc2710d7a6ea18964b6c9654c85f9e313d71bb; real OSM named buildings get bounded nearby 3D sprite labels and footprint-distance interaction. No guessed names, floors marked estimated where default. Options dialog (gear/O) stores graphics resolution, building labels, vehicle chase follow and camera distance; existing season and weather controls moved into it. Minimap marks fleet positions. Syntax and distance/name checks passed; full browser and public deployment pending.

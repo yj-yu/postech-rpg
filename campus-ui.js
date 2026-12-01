@@ -1,0 +1,44 @@
+/* Building card adapted directly from KAIST ui.js @ ebdc2710d7a6ea18964b6c9654c85f9e313d71bb. */
+(function(){
+ const $=id=>document.getElementById(id),L=(ko,en)=>ko,esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const KIND={lecture:["강의동"],lab:["연구 시설"],dorm:["기숙사"],food:["식당·카페"],library:["도서관"],club:["학생 공간"],admin:["행정"],other:["건물"]};
+  let cardB = null;
+  function openCard(B, res) {
+    cardB = B; const b = false && B.b.en ? Object.assign({}, B.b, { n: B.b.en }) : B.b;
+    const name = b.n || b.d || b.address || L("이름 없는 건물", "Unnamed building");
+    const district="";
+    const floors=B.floors?L(`${B.floors}층${b.hs==="default"?" (추정)":""}`,`${B.floors} floors`):"";
+    const sub = [b.d, L(KIND[b.k]?.[0] || "기타", KIND[b.k]?.[1] || "Other"), floors, district || (""), b.address && b.address!==name ? b.address : "", b.footprintSource==="address-estimate" ? L("주소 기반 추정 외곽","Estimated footprint") : ""].filter(Boolean).join("   ");
+    const f = res && res.fact;
+    $("card").innerHTML = `<h2>${esc(name)}</h2><div class="sub">${esc(sub)}</div>` +
+      (f ? `<div class="fact">${f.gold ? "💡 " : ""}${esc(f.t)}</div>` : "") +
+      (res && res.first ? `<div style="color:#1a73e8;font-weight:700">+${10} XP  ${esc(L("처음 와 봤다", "First visit"))}</div>` : "") +
+      `<div class="row"><button class="ghost" id="c-close">${esc(L("닫기", "Close"))}</button></div>`;
+    $("card").hidden = false; $("c-close").onclick = closeCard;
+  }
+  function closeCard() { $("card").hidden = true; cardB = null; }
+  PRPG.openBuildingCard = openCard; PRPG.closeBuildingCard = closeCard;
+
+
+ addEventListener("keydown",e=>{if(e.code==="Escape"&&!$("card").hidden)closeCard()});
+})();
+PRPG.buildingName=b=>String(b.n||b.en||b.d||"").trim();
+PRPG.footprintDistance=function(x,z,p){let min=Infinity,inside=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[j],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));min=Math.min(min,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t));if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside}return inside?0:min};
+PRPG.initBuildingLabels=function(w){
+ const T=THREE,entries=(w.D.b||[]).filter(b=>PRPG.buildingName(b)&&b.p?.length>=3).map(b=>{const c=b.c||[b.p.reduce((s,p)=>s+p[0],0)/b.p.length,b.p.reduce((s,p)=>s+p[1],0)/b.p.length];return {b,c,floors:Number(b.fl)||null,sprite:null}});w.namedBuildings=entries;
+ function nearest(max=18){const p=w.avatar.position;let best=null,d=max;for(const e of entries){const dist=PRPG.footprintDistance(p.x,p.z,e.b.p);if(dist<d){d=dist;best=e}}return best}w.nearestBuilding=nearest;
+ function make(e){const cv=document.createElement("canvas");cv.width=512;cv.height=80;const ctx=cv.getContext("2d");ctx.font="bold 27px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";const name=PRPG.buildingName(e.b),width=Math.min(490,ctx.measureText(name).width+30);ctx.fillStyle="#ffffffed";ctx.beginPath();ctx.roundRect((512-width)/2,13,width,54,12);ctx.fill();ctx.fillStyle="#26334b";ctx.fillText(name,256,40,460);
+ const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;const m=new T.SpriteMaterial({map:tex,transparent:true,depthTest:true,depthWrite:false});const s=new T.Sprite(m);s.scale.set(23,3.6,1);s.position.set(e.c[0],(w.ground?.(...e.c)||0)+(Number(e.b.h)||8)+2,e.c[1]);w.scene.add(s);return s}
+ let last=-Infinity;return t=>{if(t-last<250)return;last=t;const p=w.avatar.position,enabled=w.options?.labels!==false,sorted=entries.map(e=>({e,d:Math.hypot(e.c[0]-p.x,e.c[1]-p.z)})).filter(q=>q.d<220).sort((a,b)=>a.d-b.d),visible=new Set(enabled?sorted.slice(0,14).map(q=>q.e):[]);
+ for(const e of entries){if(visible.has(e)){if(!e.sprite)e.sprite=make(e);e.sprite.visible=true}else if(e.sprite)e.sprite.visible=false}
+ const near=nearest(),label=document.getElementById("building-near");label.textContent=near?"건물 · "+PRPG.buildingName(near.b):"";};
+};
+PRPG.initOptions=function(w){
+ const d=document.getElementById("game-options"),btn=document.getElementById("settings-open"),quality=document.getElementById("graphics-quality"),labels=document.getElementById("building-labels"),follow=document.getElementById("camera-follow"),range=document.getElementById("camera-distance");
+ const state={quality:"auto",labels:true,follow:true,distance:14};try{const x=JSON.parse(localStorage.getItem("postech.options.v1")||"{}");if(["auto","low","mid","high"].includes(x.quality))state.quality=x.quality;if(typeof x.labels==="boolean")state.labels=x.labels;if(typeof x.follow==="boolean")state.follow=x.follow;if(Number.isFinite(x.distance))state.distance=Math.max(4,Math.min(90,x.distance))}catch{}
+ w.options=state;const save=()=>{try{localStorage.setItem("postech.options.v1",JSON.stringify(state))}catch{}};
+ function applyQuality(){const max={auto:1.5,low:.75,mid:1.25,high:2}[state.quality];w.renderer.setPixelRatio(Math.min(devicePixelRatio,max));w.renderer.setSize(innerWidth,innerHeight,false)}
+ quality.value=state.quality;labels.checked=state.labels;follow.checked=state.follow;range.value=state.distance;w.view.dist=state.distance;applyQuality();
+ quality.onchange=()=>{state.quality=quality.value;applyQuality();save()};labels.onchange=()=>{state.labels=labels.checked;save()};follow.onchange=()=>{state.follow=follow.checked;save()};range.oninput=()=>{state.distance=Number(range.value);w.view.dist=state.distance;save()};
+ function open(){PRPG.keys.clear();range.value=w.view.dist;d.showModal()}btn.onclick=open;addEventListener("keydown",e=>{if(e.code==="KeyO"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.matches?.("input,textarea,select,[contenteditable=true]"))open()});d.addEventListener("close",()=>PRPG.keys.clear());
+};
