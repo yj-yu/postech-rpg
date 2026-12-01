@@ -27,15 +27,56 @@ function addJigokGlazedEntrance(T,mesh,ring){
  for(const x of [-width/2,width/2]){const support=new T.Mesh(new T.BoxGeometry(.18,3.5,.18),frame);support.position.set(x,1.75,1.3);group.add(support);}
  mesh.add(group);
 }
-// Official POSTECH guidebook describes POSCO International Center's distinctive curved roof.
-// A shallow barrel-roof shell follows the real OSM footprint's long axis; its rise is a visual approximation.
+// Official POSTECH guidebook describes a curved roof, but not its measured profile.
+// Fit a schematic barrel to an interior rectangular strip of the OSM footprint.
+// Intersect polygon cross-sections at every vertex interval, so a concave outline
+// cannot produce a roof spanning empty space. Axes remain in campus metres.
+function fitRoofStrip(ring){
+ const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
+ const alongZ=Math.max(...zs)-Math.min(...zs)>=Math.max(...xs)-Math.min(...xs);
+ const points=ring.map(([x,z])=>alongZ?[z,x]:[x,z]);
+ const cuts=[...new Set(points.map(p=>p[0]))].sort((a,b)=>a-b);
+ function cross(u){
+  const hits=[];
+  for(let i=0;i<points.length;i++){
+   const a=points[i],b=points[(i+1)%points.length];
+   if((a[0]>u)===(b[0]>u))continue;
+   hits.push(a[1]+(b[1]-a[1])*(u-a[0])/(b[0]-a[0]));
+  }
+  hits.sort((a,b)=>a-b);const out=[];
+  for(let i=1;i<hits.length;i+=2)out.push([hits[i-1],hits[i]]);
+  return out;
+ }
+ function intersect(a,b){const out=[];for(const p of a)for(const q of b){const lo=Math.max(p[0],q[0]),hi=Math.min(p[1],q[1]);if(hi>lo)out.push([lo,hi]);}return out;}
+ const strips=[];
+ for(let i=1;i<cuts.length;i++){
+  const a=cuts[i-1],b=cuts[i],eps=Math.min(.0001,(b-a)/4);
+  strips.push(intersect(cross(a+eps),cross(b-eps)));
+ }
+ let best=null,area=0;
+ for(let i=0;i<strips.length;i++){
+  let common=strips[i];
+  for(let j=i;j<strips.length&&common.length;j++){
+   if(j>i)common=intersect(common,strips[j]);
+   const span=(cuts[j+1]-cuts[i])*.92;
+   for(const [lo,hi] of common){
+    const radius=(hi-lo)*.47;
+    if(radius<3||span<8||2*radius*span<=area)continue;
+    area=2*radius*span;const u=(cuts[i]+cuts[j+1])/2,v=(lo+hi)/2;
+    best={x:alongZ?v:u,z:alongZ?u:v,radius,span,alongZ};
+   }
+  }
+ }
+ return best;
+}
 function addPoscoCurvedRoof(T,mesh,ring,center,height){
- const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),width=Math.min(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs)),length=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs));
- const radius=width*.47,span=length*.92;if(radius<3||span<8)return;
- const geo=new T.CylinderGeometry(radius,radius,span,40,1,true,-Math.PI/2,Math.PI);geo.rotateZ(Math.PI/2);geo.scale(1,.22,1);
+ const fit=fitRoofStrip(ring);if(!fit)return;
+ // Three's cylinder uses x=sin(theta), z=cos(theta). After rotateZ,
+ // theta in [0,PI] gives an upward arch instead of a sideways half-shell.
+ const geo=new T.CylinderGeometry(fit.radius,fit.radius,fit.span,40,1,true,0,Math.PI);geo.rotateZ(Math.PI/2);geo.scale(1,.22,1);
  const material=new T.MeshStandardMaterial({color:0x9ba7ad,metalness:.22,roughness:.5,side:T.DoubleSide});
- const roof=new T.Mesh(geo,material);roof.name="posco-curved-roof";roof.position.set(center[0],height+.12,center[1]);
- roof.rotation.y=(Math.max(...zs)-Math.min(...zs))>=(Math.max(...xs)-Math.min(...xs))?Math.PI/2:0;mesh.add(roof);
+ const roof=new T.Mesh(geo,material);roof.name="posco-curved-roof";roof.position.set(fit.x,height+.02,fit.z);
+ roof.rotation.y=fit.alongZ?Math.PI/2:0;mesh.add(roof);
 }
 function addJigokBrickCourses(T, mesh, ring, height, floors) {
  const courses = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1),
