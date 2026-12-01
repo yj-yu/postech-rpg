@@ -37,6 +37,8 @@ jobs:
           python tests/test_osm_artifact.py
           python tools/build_surrounding_relief.py || echo '::warning::Surrounding DEM unavailable; campus remains playable'
       - name: Assemble static site with local Three.js
+        env:
+          POSTECH_SERVER: ${{ vars.POSTECH_SERVER }}
         run: |
           npm install --prefix /tmp/postech-deps --no-save --ignore-scripts three@0.160.0 playwright@1.51.1
           mkdir -p _site/vendor
@@ -55,6 +57,7 @@ jobs:
           html=html.replace('</h1>','</h1><small id="build-version">Build '+rev+'</small>',1)
           p.write_text(html,encoding='utf-8')
           PY
+          python -c 'import json,os,pathlib; pathlib.Path("_site/net-config.js").write_text("window.POSTECH_SERVER="+json.dumps(os.environ.get("POSTECH_SERVER", ""))+";\n")'
           touch _site/.nojekyll
       - name: Install Chromium
         run: /tmp/postech-deps/node_modules/.bin/playwright install --with-deps chromium
