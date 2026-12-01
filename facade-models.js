@@ -4,6 +4,10 @@ PRPG.facadeProfile=function(b,reviewed){
  const tag=String(b.mat||"").toLowerCase(),kind=b.k;
  const material=/glass/.test(tag)?"glass":/brick/.test(tag)?"brick":/concrete|stone/.test(tag)?"concrete":kind==="dorm"?"brick":"concrete";
  const base={material,wall:material==="brick"?"#a58270":material==="glass"?"#789aa4":"#c4c2ba",roof:"#858b8d",window:"#355565",floors:Math.max(1,Math.min(30,Number(b.fl)||Math.round((Number(b.h)||8)/3.7))),bay:3.4,windowWidth:.67,windowHeight:.58};
+ // POSTECH lists five above-ground floors for POSCO International Center:
+ // https://www.postech.ac.kr/kor/college-life/posco_international_hall.do
+ // Window spacing is schematic; this affects only the wall UV repetition.
+ if(b.osm===135973462)base.floors=5;
  const color=x=>typeof x==="string"&&/^#[0-9a-f]{6}$/i.test(x);
  if(color(b.col))base.wall=b.col;if(color(b.rcol))base.roof=b.rcol;
  if(!b.osm||!reviewed||reviewed.review!=="approved"||!Array.isArray(reviewed.sources)||!reviewed.sources.length||!reviewed.sources.every(s=>/^\d+$/.test(String(s.id))&&s.creator&&s.license&&s.url==="https://www.mapillary.com/app/?pKey="+s.id))return base;
