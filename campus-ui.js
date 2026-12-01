@@ -38,7 +38,14 @@ PRPG.initOptions=function(w){
  const state={quality:"auto",labels:true,follow:true,distance:14};try{const x=JSON.parse(localStorage.getItem("postech.options.v1")||"{}");if(["auto","low","mid","high"].includes(x.quality))state.quality=x.quality;if(typeof x.labels==="boolean")state.labels=x.labels;if(typeof x.follow==="boolean")state.follow=x.follow;if(Number.isFinite(x.distance))state.distance=Math.max(4,Math.min(90,x.distance))}catch{}
  w.options=state;const save=()=>{try{localStorage.setItem("postech.options.v1",JSON.stringify(state))}catch{}};
  function applyQuality(){const max={auto:1.5,low:.75,mid:1.25,high:2}[state.quality];w.renderer.setPixelRatio(Math.min(devicePixelRatio,max));w.renderer.setSize(innerWidth,innerHeight,false)}
- quality.value=state.quality;labels.checked=state.labels;follow.checked=state.follow;range.value=state.distance;w.view.dist=state.distance;applyQuality();
- quality.onchange=()=>{state.quality=quality.value;applyQuality();save()};labels.onchange=()=>{state.labels=labels.checked;save()};follow.onchange=()=>{state.follow=follow.checked;save()};range.oninput=()=>{state.distance=Number(range.value);w.view.dist=state.distance;save()};
- function open(){PRPG.keys.clear();range.value=w.view.dist;d.showModal()}btn.onclick=open;addEventListener("keydown",e=>{if(e.code==="KeyO"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.matches?.("input,textarea,select,[contenteditable=true]"))open()});d.addEventListener("close",()=>PRPG.keys.clear());
+ const distanceValue=document.createElement("span");
+ distanceValue.setAttribute("aria-hidden","true");
+ range.after(distanceValue);
+ function showDistance(){
+   distanceValue.textContent=range.value+" m";
+   range.setAttribute("aria-valuetext",range.value+"미터");
+ }
+ quality.value=state.quality;labels.checked=state.labels;follow.checked=state.follow;range.value=state.distance;w.view.dist=state.distance;showDistance();applyQuality();
+ quality.onchange=()=>{state.quality=quality.value;applyQuality();save()};labels.onchange=()=>{state.labels=labels.checked;save()};follow.onchange=()=>{state.follow=follow.checked;save()};range.oninput=()=>{state.distance=Number(range.value);w.view.dist=state.distance;showDistance();save()};
+ function open(){PRPG.keys.clear();range.value=w.view.dist;showDistance();d.showModal()}btn.onclick=open;addEventListener("keydown",e=>{if(e.code==="KeyO"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.matches?.("input,textarea,select,[contenteditable=true]"))open()});d.addEventListener("close",()=>PRPG.keys.clear());
 };
