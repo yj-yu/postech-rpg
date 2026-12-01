@@ -35,6 +35,7 @@ jobs:
           python tools/build_campus.py
           python tools/match_real_poi.py
           python tests/test_osm_artifact.py
+          python tools/build_surrounding_relief.py || echo '::warning::Surrounding DEM unavailable; campus remains playable'
       - name: Assemble static site with local Three.js
         run: |
           npm install --prefix /tmp/postech-deps --no-save --ignore-scripts three@0.160.0 playwright@1.51.1

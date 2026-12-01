@@ -8,3 +8,5 @@
 
 - KAIST vehicle shell, wheels, cabin and door geometry adapted from vehicles.js @ fc4b531458eb7b6962fd8b5ee5fbe38edb563b3f; Korean/English shuttle labels made generic. Same-owner authorized source reuse; no upstream map routes copied.
 - Gwanak RPG @ 15863d8b5f51132f42930b521da25ed253856e7e: 14 CC0 GLB props, per-asset author/source/license retained in models/cc0/library.json. Byte-identical to upstream. Three.js r160 GLTFLoader bundle (MIT) from same revision; Three.js MIT license distributed by Pages build in vendor/THREE-LICENSE.txt. Decorative placements are fictional.
+
+- Seasonal particles adapted from Gwanak RPG tour.js and surrounding ring sampling from tools/build_surrounding_terrain.py at 15863d8b5f51132f42930b521da25ed253856e7e. Pohang relief uses Mapzen Terrarium z12 via AWS, no Seoul elevation or satellite imagery. Climate normals: [Pohang City / KMA, 1991–2020](https://pohang.go.kr/portal/contents.do?mid=0402040000). Weather probabilities are game tuning, not measured probabilities or live conditions.

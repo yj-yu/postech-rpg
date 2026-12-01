@@ -1,0 +1,6 @@
+/* Gwanak-style concentric terrain perimeter rings, adapted to POSTECH DEM. */
+PRPG.reliefGeometry=function(D){const r=D.relief;if(!r||!Number.isInteger(r.segments)||r.segments<2||r.segments>255||!Array.isArray(r.offsets)||r.offsets.length<2||r.offsets.length>32||r.offsets[0]!==0||r.v?.length!==r.segments*4*r.offsets.length||!r.v.every(Number.isFinite))return null;
+ const [x0,z0,x1,z1]=D.bounds,n=r.segments,N=n*4,base=Math.min(...D.hm.v),pos=[],idx=[];
+ for(let j=0;j<r.offsets.length;j++){const d=r.offsets[j];if(!Number.isFinite(d)||d<0||(j&&d<=r.offsets[j-1]))return null;const c=[[x0-d,z0-d],[x1+d,z0-d],[x1+d,z1+d],[x0-d,z1+d]];for(let k=0;k<4;k++)for(let i=0;i<n;i++){const a=c[k],b=c[(k+1)%4],t=i/n;pos.push(a[0]+(b[0]-a[0])*t,r.v[j*N+k*n+i]-base,a[1]+(b[1]-a[1])*t)}}
+ for(let j=0;j<r.offsets.length-1;j++)for(let i=0;i<N;i++){const a=j*N+i,b=j*N+(i+1)%N,c=a+N,d=b+N;idx.push(a,b,c,b,d,c)}return {pos,idx};};
+PRPG.addSurroundingRelief=function(w){const data=PRPG.reliefGeometry(w.D);if(!data)return false;const T=THREE,g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(data.pos,3));g.setIndex(data.idx);g.computeVertexNormals();w.scene.add(new T.Mesh(g,new T.MeshStandardMaterial({color:0x788f79,side:T.DoubleSide})));w.camera.far=12000;w.camera.updateProjectionMatrix();return true;};
