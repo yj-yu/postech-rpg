@@ -28,3 +28,39 @@ function runTests(P, assert){
 }
 
 console.log("club recruit checks:",runTests(P,assert));
+
+function runDialogTests(code,assert){
+ let checks=0;const eq=(a,b)=>{assert.equal(a,b);checks++;},ok=v=>{assert.ok(v);checks++;};
+ class E{
+  constructor(tag){this.tag=tag;this.children=[];this.events={};this.open=false;this.textContent="";}
+  append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}
+  setAttribute(){}addEventListener(k,fn){this.events[k]=fn;}
+  showModal(){this.open=true;}close(){this.open=false;this.events.close?.();}
+  focus(){this.focused=true;}
+ }
+ const body=new E("body"),aside=new E("aside"),msg=new E("p"),events={},docEvents={},frames=new Map();
+ const storage=new Map([["postech.activities.v1","[\"pond\"]"],["postech.club.recruit.best.v1","20"]]);let counter=0,now=0;
+ const document={body,hidden:false,createElement:t=>new E(t),querySelector:()=>aside,getElementById:()=>msg,addEventListener:(k,fn)=>docEvents[k]=fn};
+ const window={addEventListener:(k,fn)=>events[k]=fn};
+ const localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
+ const requestAnimationFrame=fn=>{frames.set(++counter,fn);return counter;},cancelAnimationFrame=id=>frames.delete(id);
+ const P={keys:new Set(["w"])};
+ new Function("PRPG","document","window","localStorage","requestAnimationFrame","cancelAnimationFrame",code)(P,document,window,localStorage,requestAnimationFrame,cancelAnimationFrame);
+ const w={avatar:{visible:false}};P.initClubRecruit(w);
+ const open=aside.children[0],dialog=body.children[0],root=dialog.children[5];
+ open.onclick();eq(dialog.open,false);ok(msg.textContent.includes("차량"));
+ w.avatar.visible=true;open.onclick();eq(dialog.open,true);eq(P.keys.size,0);eq(root.children.length,2);
+ root.children[1].onclick();eq(frames.size,1);
+ const frame=(dt=250)=>{now+=dt;const f=[...frames];frames.clear();for(const [,fn] of f)fn(now);};
+ frame();const startClock=root.children[1].textContent;
+ document.hidden=true;docEvents.visibilitychange();for(let i=0;i<10;i++)frame();eq(root.children[1].textContent,startClock);
+ document.hidden=false;docEvents.visibilitychange();frame();eq(root.children[1].textContent,startClock);
+ root.children[4].onclick();const after=root.children[1].textContent;root.children[4].onclick();eq(root.children[1].textContent,after);
+ for(let i=0;i<145;i++)frame();
+ eq(frames.size,0);ok(root.children[0].textContent.includes("최고"));ok(Number(storage.get("postech.club.recruit.best.v1"))>=20);eq(storage.get("postech.activities.v1"),"[\"pond\"]");
+ root.children[1].onclick();eq(frames.size,1);dialog.close();eq(frames.size,0);eq(open.focused,true);
+ open.onclick();eq(dialog.open,true);eq(root.children.length,2);dialog.close();eq(frames.size,0);
+ return checks;
+}
+
+console.log("club recruit dialog checks:",runDialogTests(fs.readFileSync(path.join(__dirname,"../activities.js"),"utf8"),assert));
