@@ -11,19 +11,26 @@ const site='http://localhost:8765/postech-rpg/?title=1&server=off';
 const pin=()=> '2'+randomInt(100,1000)+'7';
 async function run(){
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'postech-online-smoke-'));
- let server,browser,stage='start local server';
+ let server,worker,browser,stage='start local server';
  try{
+  const useWorker=process.env.POSTECH_TEST_TRANSPORT==='worker';
+  let port;
+  if(useWorker){
+   const {freePort,startWorker}=await import('../server/worker-local-harness.mjs');
+   port=await freePort();worker=startWorker(port,path.join(temp,'worker-state'));await worker.ready();
+  }else{
   server=spawn(process.execPath,[path.join(__dirname,'../server/node.js')],{env:{...process.env,PORT:'0',DATA:path.join(temp,'test-data.json'),STATIC:'',ADMIN_KEY:'',PRESIDENT_KEY:''},stdio:['ignore','pipe','pipe']});
   server.stderr.resume();
-  const port=await new Promise((resolve,reject)=>{
+  port=await new Promise((resolve,reject)=>{
    const timeout=setTimeout(()=>reject(Error('local server readiness timed out')),20000);
    let output='';
    server.stdout.on('data',chunk=>{output=(output+chunk).slice(-4096);const m=output.match(/postech world on :(\d+) /);if(m){clearTimeout(timeout);resolve(Number(m[1]))}});
    server.once('error',()=>{clearTimeout(timeout);reject(Error('local server failed to start'))});
    server.once('exit',()=>{clearTimeout(timeout);reject(Error('local server exited'))});
   });
+  }
   const endpoint='http://127.0.0.1:'+port;
-  const health=await fetch(endpoint+'/health').then(r=>r.json());assert(health.ok&&health.v===4);
+  const health=await fetch(endpoint+'/health').then(r=>r.json());assert(health.ok&&health.v===4&&/^postech-v4-/.test(health.build));
   browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
   const errors=[];
   async function open(){
@@ -89,12 +96,13 @@ async function run(){
   assert(await a.locator('#mp-id').textContent()==='');assert(await a.locator('#mp-save').isDisabled());
   assert(await replacement.evaluate(id=>PRPG.getVisited().has(id),visit),'saved visit missing after PIN login');
   assert(errors.length===0,'client page errors occurred');
-  console.log('two Chromium clients: v4 auth, clock, keyboard/remote pose, HUD chat, visit save, resume and duplicate login passed');
+  console.log((useWorker?'Worker':'Node')+' two Chromium clients: v4 auth, clock, keyboard/remote pose, HUD chat, visit save, resume and duplicate login passed');
  }catch(e){throw Error('multiplayer browser smoke failed at '+stage+' ('+e.name+')')}
  finally{
-  if(browser)await browser.close();
+  try{if(browser)await browser.close();}finally{
+  try{if(worker)await worker.stop();
   if(server&&server.exitCode===null){const done=once(server,'exit');server.kill('SIGTERM');const timer=setTimeout(()=>server.kill('SIGKILL'),5000);await done;clearTimeout(timer)}
-  await fs.rm(temp,{recursive:true,force:true});
+  }finally{await fs.rm(temp,{recursive:true,force:true});}}
  }
 }
 run().catch(e=>{console.error(e.message);process.exitCode=1});
