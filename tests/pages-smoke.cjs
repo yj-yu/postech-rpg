@@ -66,7 +66,11 @@ async function touchMove(page,start){
    await page.waitForFunction(()=>!PRPG.keys.has('KeyW'));
  }else await touchMove(page,initial);
  await activate('#hx-quest');assert(await page.locator('#gm-menu').isVisible());
- await activate(page.locator('#gm-body').getByRole('button',{name:'탐험 수첩',exact:true}));assert(await page.locator('#quest-book').evaluate(d=>d.open));
+ // The selected tab must be focused before the next touch/click, not by a delayed timer.
+ assert(await page.locator('#gmt-quests').evaluate(el=>document.activeElement===el),'quest tab focus not established');
+ await activate(page.locator('#gm-body').getByRole('button',{name:'탐험 수첩',exact:true}));
+ await page.locator('#quest-book[open]').waitFor({state:'visible'});
+ assert(await page.locator('#gm-menu').count()===0,'quest book should replace menu');
  await activate('#quest-book form button');assert(!(await page.locator('#quest-book').evaluate(d=>d.open)));
  await activate('#hx-life');await activate('#letter-open');assert(await page.locator('#player-letter').evaluate(d=>d.open));
  await activate('#player-letter form button');assert(!(await page.locator('#player-letter').evaluate(d=>d.open)));
