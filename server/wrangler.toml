@@ -1,0 +1,17 @@
+name = "postech-world"
+main = "worker.js"
+compatibility_date = "2025-09-01"
+
+# 이 서버에 붙을 수 있는 게임 페이지 주소(쉼표로 구분, * 는 아무 글자).
+# 게임을 다른 주소(자기 도메인 등)로 옮기면 여기에 꼭 추가한다. 전부 허용하려면 "*".
+[vars]
+ALLOWED_ORIGINS = "https://yj-yu.github.io,http://localhost,http://localhost:*,http://127.0.0.1,http://127.0.0.1:*"
+
+[[durable_objects.bindings]]
+name = "CAMPUS"
+class_name = "Campus"
+
+# SQLite 저장소 방식(무료 요금제에서도 쓸 수 있다)
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Campus"]

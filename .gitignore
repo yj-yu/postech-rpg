@@ -2,3 +2,8 @@ data/raw/
 __pycache__/
 node_modules/
 campus-real.json
+
+server/postech-data.json*
+server/.wrangler/
+server/.dev.vars
+server/.env*

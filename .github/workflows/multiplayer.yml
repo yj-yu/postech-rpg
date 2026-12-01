@@ -1,0 +1,32 @@
+name: POSTECH multiplayer protocol
+on:
+  push:
+    branches: [main]
+    paths: ['server/**','multiplayer.js','fleet-specs.js','fleet-coast.js','.github/workflows/multiplayer.yml']
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy isolated POSTECH Worker (requires configured secrets)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - name: Deploy isolated worker
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run deploy
