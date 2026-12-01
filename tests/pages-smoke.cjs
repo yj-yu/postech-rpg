@@ -3,16 +3,14 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const url='http://localhost:8765/postech-rpg/';
 async function touchMove(page,start){
- const point=async(key,id)=>{const b=await page.locator('[data-key="'+key+'"]').boundingBox();assert(b,'missing touch button');return {x:b.x+b.width/2,y:b.y+b.height/2,id}};
+ const point=async(key,id)=>{const b=await page.locator('[data-key="'+key+'"]').boundingBox();assert(b,'missing touch button');const p={x:b.x+b.width/2,y:b.y+b.height/2,id};const hit=await page.evaluate(({x,y})=>{const el=document.elementFromPoint(x,y);return {key:el?.closest('[data-key]')?.dataset.key||null,hit:el?.id||el?.tagName,dialog:document.querySelector('dialog[open]')?.id||null,scale:visualViewport?.scale}},p);assert.equal(hit.key,key,'movement control obscured: '+JSON.stringify(hit));return p};
  const up=await point('KeyW',1),left=await point('KeyA',2),session=await page.context().newCDPSession(page);
- await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[up]});
  try{
  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[up,left]});
  await page.waitForFunction(()=>PRPG.keys.has('KeyW')&&PRPG.keys.has('KeyA'));
  await page.waitForFunction(s=>__g.world.avatar.position.x<s.x-.1&&__g.world.avatar.position.z<s.z-.1,start);
- }finally{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+ }finally{try{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await session.detach();}}
  await page.waitForFunction(()=>!PRPG.keys.has('KeyW')&&!PRPG.keys.has('KeyA'));
- await session.detach();
 }
 (async()=>{
  fs.mkdirSync('smoke-output',{recursive:true});
@@ -51,9 +49,10 @@ async function touchMove(page,start){
  await page.locator('#building-labels').check();await activate('#game-options form button');
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
  const oldMode=await page.evaluate(()=>__g.world.view.mode);
- async function changeView(){if(name==='desktop')await page.keyboard.press('v');else{await activate('#hx-more');await activate(page.locator('#hx-more-ov').getByRole('button',{name:'🎥 시점 변경 (V)',exact:true}));}}
- await changeView();assert.equal(await page.evaluate(()=>__g.world.view.mode),(oldMode+1)%3,'camera preset failed');
- await changeView();await changeView();
+ async function changeView(expected){if(name==='desktop')await page.keyboard.press('v');else{await activate('#hx-more');const overlay=page.locator('#hx-more-ov');await overlay.waitFor({state:'visible'});await activate(overlay.getByRole('button',{name:'🎥 시점 변경 (V)',exact:true}));await overlay.waitFor({state:'detached'});}
+ assert.equal(await page.evaluate(()=>__g.world.view.mode),expected,'camera preset failed');
+ assert.equal(await page.locator('dialog[open]').count(),0,'camera action opened an unrelated native dialog');}
+ for(let step=1;step<=3;step++)await changeView((oldMode+step)%3);
  const initial=await page.evaluate(()=>({x:__g.world.avatar.position.x,z:__g.world.avatar.position.z}));
  const frame=await page.evaluate(()=>__g.world.renderer.info.render.frame);
  await page.waitForFunction(n=>__g.world.renderer.info.render.frame>n,frame);
@@ -66,7 +65,11 @@ async function touchMove(page,start){
    await page.waitForFunction(()=>!PRPG.keys.has('KeyW'));
  }else await touchMove(page,initial);
  await activate('#hx-quest');assert(await page.locator('#gm-menu').isVisible());
- await activate(page.locator('#gm-body').getByRole('button',{name:'탐험 수첩',exact:true}));assert(await page.locator('#quest-book').evaluate(d=>d.open));
+ // The selected tab must be focused before the next touch/click, not by a delayed timer.
+ assert(await page.locator('#gmt-quests').evaluate(el=>document.activeElement===el),'quest tab focus not established');
+ await activate(page.locator('#gm-body').getByRole('button',{name:'탐험 수첩',exact:true}));
+ await page.locator('#quest-book[open]').waitFor({state:'visible'});
+ assert(await page.locator('#gm-menu').count()===0,'quest book should replace menu');
  await activate('#quest-book form button');assert(!(await page.locator('#quest-book').evaluate(d=>d.open)));
  await activate('#hx-life');await activate('#letter-open');assert(await page.locator('#player-letter').evaluate(d=>d.open));
  await activate('#player-letter form button');assert(!(await page.locator('#player-letter').evaluate(d=>d.open)));
