@@ -31,7 +31,23 @@ PRPG.buildRealWorld=function(D,canvas){
   scene.add(new T.Mesh(geometry,new T.MeshStandardMaterial({...material,side:T.DoubleSide})));
  }
  const facadeCache=new Map(),mats=new Map();function mat(color){if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));return mats.get(color);}
- for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),floor=Math.min(...ys),mesh=PRPG.makeCampusBuilding(T,b,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
+ // POSTECH's library tour identifies a sixth-floor roof terrace:
+ // https://libguides.postech.ac.kr/tour . The deck position, finish and parapet are schematic.
+ function addLibraryTerrace(shell, center, roofHeight){
+   const terrace=new T.Group();
+   terrace.name="library-roof-terrace";
+   terrace.position.set(center[0],roofHeight,center[1]);
+   function slab(width,height,depth,x,y,z,color){
+     const part=new T.Mesh(new T.BoxGeometry(width,height,depth),mat(color));
+     part.position.set(x,y,z);
+     terrace.add(part);
+   }
+   slab(18,.18,10,0,.09,0,0xb9aa95);
+   for(const z of [-4.85,4.85])slab(18,1.1,.3,0,.73,z,0xc8c4ba);
+   for(const x of [-8.85,8.85])slab(.3,1.1,9.4,x,.73,0,0xc8c4ba);
+   shell.add(terrace);
+ }
+ for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),floor=Math.min(...ys),mesh=PRPG.makeCampusBuilding(T,b,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);if(b.osm===136182168 && b.c)addLibraryTerrace(mesh,b.c,height);mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
  const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;scene.add(m);}
  const clear=(x,z,r=1)=>PRPG.canStand(x,z,r,solids,bounds);
  const spawnCandidates=roadPoints.filter(([x,z])=>clear(x,z,3)&&clear(x-2,z-2,1)&&clear(x,z-2,1)).sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));if(!spawnCandidates.length)throw Error("안전한 실제 도로 시작점 없음");
