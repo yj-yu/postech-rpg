@@ -35,3 +35,19 @@ const fitSaddle=PRPG.drapeRoadTriangles(saddle,map,ground,.16);
 check(fitSaddle,.16);near(area(saddle),area(fitSaddle));
 if(PRPG.drapeRoadTriangles([30,0,30,31,0,30,30,0,31],map,ground).length)throw Error('Off-map triangle not clipped');
 console.log('DEM road drape regression passed: '+samples+' height samples');
+
+ // A ribbon fully inside a DEM face must not be split; touching a boundary
+ // or crossing a saddle remains subject to the exact clipping tests above.
+const local=[-9,0,-9,-8,0,-9,-9,0,-8];
+const localFit=PRPG.drapeRoadTriangles(local,map,ground,.2);
+if(localFit.length!==9)throw Error('Single-face triangle should stay intact');
+check(localFit,.2);near(area(local),area(localFit));
+for(const [path,width,offset] of [[roadPath,2,.16],[[[-12,0],[12,0]],2,.2],[[[-10,-10],[10,10]],8,.16]]){
+ let calls=0;
+ const fit=PRPG.drapedRoadRibbon(path,width,map,(x,z)=>{calls++;return ground(x,z)},offset);
+ const reference=PRPG.drapeRoadTriangles(PRPG.roadRibbon(path,width,ground),map,ground,offset);
+ if(calls!==fit.length/3)throw Error('Redundant intermediate DEM sampling');
+ if(fit.length!==reference.length||fit.some((v,i)=>v!==reference[i]))throw Error('Draped ribbon differs from original input');
+ check(fit,offset);
+}
+console.log('Road fast-path and sample count regression passed: '+samples+' height samples');
