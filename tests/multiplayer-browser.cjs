@@ -71,7 +71,7 @@ async function run(){
   stage='visit and persist on server';
   // Arrange a real mapped POI away from parked cars, then use the real E key.
   const visit=await a.evaluate(()=>{const w=__g.world,q=w.D.poi.find(q=>q.c?.every(Number.isFinite)&&w.vehicles.every(c=>Math.hypot(c.g.position.x-q.c[0],c.g.position.z-q.c[1])>Math.max(5,c.radius+1.3)));if(!q)return null;w.avatar.position.set(q.c[0],w.ground(q.c[0],q.c[1])+1.1,q.c[1]);return q.id});
-  assert(visit,'no eligible mapped test POI');await a.locator('canvas').first().click({position:{x:5,y:5},force:true});await a.keyboard.press('e');
+  assert(visit,'no eligible mapped test POI');await a.evaluate(()=>document.activeElement?.blur());await a.keyboard.press('e');
   await a.waitForFunction(id=>PRPG.getVisited().has(id),visit);
   await a.locator('#hx-online').click();
   await a.waitForTimeout(8600);await a.locator('#mp-save').click();
