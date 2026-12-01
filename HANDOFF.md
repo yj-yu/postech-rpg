@@ -42,3 +42,6 @@ Added an original five-question randomized practice quiz, available from HUD whi
 
 ## Shared graphics assets and minimap
 Imported three byte-identical CC0 Poly Haven ground textures from KAIST and two Kenney CC0 nature meshes from Gwanak. Added world-space ground UVs, joined road ribbons, instanced oak trees in mapped woodland and cached north-up minimap. Pine and soil are staged for later use. No campus-specific geometry imported. Browser visual/FPS verification pending. See docs/ASSET_CREDITS.md.
+
+## Shared student rig and orbit camera
+Ported KAIST procedural student mesh and gait, replacing box avatar with a group preserving root center/visibility semantics. Added mouse/touch orbit, pinch/wheel zoom, V/button camera presets and camera-relative walking. Works with both map modes by design; vehicle camera uses same orbit. Syntax and orbit math checked; browser appearance, gestures and full vehicle interaction pending. Existing saves unchanged.
