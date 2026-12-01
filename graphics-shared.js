@@ -38,6 +38,12 @@ PRPG.drapeRoadTriangles=function(vertices,D,ground,offset=.16){
   const u=p.map(v=>v[0]),v=p.map(v=>v[1]);
   const i0=Math.max(0,Math.floor(Math.min(...u))),i1=Math.min(m-1,Math.floor(Math.max(...u)));
   const j0=Math.max(0,Math.floor(Math.min(...v))),j1=Math.min(m-1,Math.floor(Math.max(...v)));
+  // Common case: the ribbon triangle already lies on a single DEM face.
+  // Keep boundary-crossing triangles on the exact clipping path.
+  if(i0===i1&&j0===j1&&p.every(a=>a[0]>=i0&&a[0]<=i0+1&&a[1]>=j0&&a[1]<=j0+1)){
+   const d=a=>i0+j0+1-a[0]-a[1];
+   if(p.every(a=>d(a)>=0)||p.every(a=>d(a)<=0)){emit(p);continue;}
+  }
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
    let q=clip(p,a=>a[0]-i);q=clip(q,a=>i+1-a[0]);q=clip(q,a=>a[1]-j);q=clip(q,a=>j+1-a[1]);
    // Three PlaneGeometry uses NE-SW, the same diagonal as heightSampler.
@@ -46,6 +52,10 @@ PRPG.drapeRoadTriangles=function(vertices,D,ground,offset=.16){
   }
  }
  return out;
+};
+// Intermediate ribbon elevations are discarded by the DEM clipper.
+PRPG.drapedRoadRibbon=function(path,width,D,ground,offset=.16){
+ return PRPG.drapeRoadTriangles(PRPG.roadRibbon(path,width,()=>0,0),D,ground,offset);
 };
 /* Decode the self-contained Kenney glTF JSON subset used by the imported nature kit. */
 PRPG.loadNature=async function(T,url){
