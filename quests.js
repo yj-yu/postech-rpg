@@ -74,9 +74,14 @@ PRPG.QUESTS=[
 PRPG.questProgress=function(visited,quests=PRPG.QUESTS){return quests.map(q=>{const count=q.places.filter(id=>visited.has(id)).length;return {...q,count,complete:count===q.places.length}})};
 PRPG.initQuestBook=function(w,getVisited){
  const root=document.getElementById("quest-list"),summary=document.getElementById("quest-summary"),button=document.getElementById("quest-open"),dialog=document.getElementById("quest-book"),names=new Map(w.D.poi.map(p=>[p.id,p.n]));
+ const firstWalk=document.createElement("p");
+ firstWalk.textContent="첫 산책 · 탐험 수첩에 첫 장소를 남겨 보세요. 시작점 왼쪽 위에는 지곡연못이 있어요. 금빛 표지 가까이에서 ‘E 상호작용’을 누르세요.";
+ summary.after(firstWalk);
  let last="";
  function update(){const visited=getVisited(),rows=PRPG.questProgress(visited),signature=rows.map(q=>q.count).join(",")+":"+[...visited].sort().join(",");
- if(signature===last)return;last=signature;summary.textContent="탐험 퀘스트 "+rows.filter(q=>q.complete).length+"/"+rows.length;
+ if(signature===last)return;last=signature;
+ firstWalk.hidden=visited.size>0;
+ summary.textContent="탐험 퀘스트 "+rows.filter(q=>q.complete).length+"/"+rows.length;
  root.replaceChildren();for(const q of rows){const section=document.createElement("section"),title=document.createElement("h3"),text=document.createElement("p"),list=document.createElement("ul");title.textContent=(q.complete?"✓ ":"")+q.name+" ("+q.count+"/"+q.places.length+")";text.textContent=q.story+" · 완료 보너스 "+q.reward+" XP";for(const id of q.places){const li=document.createElement("li");li.textContent=(visited.has(id)?"✓ ":"○ ")+(names.get(id)||id);list.append(li)}section.append(title,text,list);root.append(section)}}
  button.addEventListener("click",()=>{PRPG.keys.clear();update();dialog.showModal()});
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();e.stopImmediatePropagation()}},true);
