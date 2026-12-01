@@ -1,7 +1,7 @@
 /* Georeferenced OSM terrain renderer. The map's metre coordinates are never rescaled. */
 PRPG.heightSampler=function(D){
  const [x0,z0,x1,z1]=D.bounds,n=D.hm.n,v=D.hm.v,base=Math.min(...v),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
- return (x,z)=>{const u=clamp((x-x0)/(x1-x0)*(n-1),0,n-1),w=clamp((z-z0)/(z1-z0)*(n-1),0,n-1),i=Math.min(n-2,Math.floor(u)),j=Math.min(n-2,Math.floor(w)),a=u-i,b=w-j;return v[j*n+i]*(1-a)*(1-b)+v[j*n+i+1]*a*(1-b)+v[(j+1)*n+i]*(1-a)*b+v[(j+1)*n+i+1]*a*b-base};
+ return (x,z)=>{const u=clamp((x-x0)/(x1-x0)*(n-1),0,n-1),w=clamp((z-z0)/(z1-z0)*(n-1),0,n-1),i=Math.min(n-2,Math.floor(u)),j=Math.min(n-2,Math.floor(w)),a=u-i,b=w-j;const nw=v[j*n+i],ne=v[j*n+i+1],sw=v[(j+1)*n+i],se=v[(j+1)*n+i+1];/* Three PlaneGeometry uses the NE–SW diagonal, not a bilinear patch. */return (a+b<=1?nw+(ne-nw)*a+(sw-nw)*b:se+(sw-se)*(1-a)+(ne-se)*(1-b))-base};
 };
 PRPG.validRealMap=D=>!D.prototype&&Array.isArray(D.origin)&&D.origin.length===2&&D.origin.every(Number.isFinite)&&Array.isArray(D.bounds)&&D.bounds.length===4&&D.bounds.every(Number.isFinite)&&D.bounds[2]>D.bounds[0]&&D.bounds[3]>D.bounds[1]&&Number.isInteger(D.hm?.n)&&D.hm.n>=2&&D.hm.n<=256&&D.hm.v?.length===D.hm.n**2&&D.hm.v.every(Number.isFinite)&&D.b?.length>10&&D.r?.length>10;
 PRPG.buildRealWorld=function(D,canvas){
@@ -10,11 +10,13 @@ PRPG.buildRealWorld=function(D,canvas){
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));scene.background=new T.Color(0xb7cad1);scene.fog=new T.Fog(0xb7cad1,400,8500);
  const hemi=new T.HemisphereLight(0xffebd2,0x536b58,2),sun=new T.DirectionalLight(0xffc28a,2);sun.position.set(-50,80,30);scene.add(hemi,sun);
  const [x0,z0,x1,z1]=bounds,n=D.hm.n,terrain=new T.PlaneGeometry(x1-x0,z1-z0,n-1,n-1);terrain.rotateX(-Math.PI/2);terrain.translate((x0+x1)/2,0,(z0+z1)/2);const pos=terrain.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,ground(pos.getX(i),pos.getZ(i)));terrain.computeVertexNormals();PRPG.worldUV(T,terrain,2.51);scene.add(new T.Mesh(terrain,new T.MeshStandardMaterial({color:0xd6dec0,map:PRPG.groundTexture(T,'grass')})));
- const roadVerts=[];const roadPoints=[];for(const r of D.r){if(r.tu||r.t==="waterway")continue;const p=r.displayPath||r.p;if(!Array.isArray(p))continue;const width=/^(primary|secondary|tertiary)$/.test(r.t)?8:/^(footway|path|steps|cycleway)$/.test(r.t)?2:4;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.01)continue;const ux=-dz/len*width/2,uz=dx/len*width/2,steps=Math.ceil(len/4);for(let j=0;j<steps;j++){const point=(t,side)=>{const x=a[0]+dx*t+ux*side,z=a[1]+dz*t+uz*side;return [x,ground(x,z)+.16,z]};const A=point(j/steps,1),B=point(j/steps,-1),C=point((j+1)/steps,1),E=point((j+1)/steps,-1);roadVerts.push(...A,...B,...C,...B,...E,...C);if(!/^(footway|path|steps|cycleway)$/.test(r.t))roadPoints.push([a[0]+dx*(j+.5)/steps,a[1]+dz*(j+.5)/steps]);}}}
+ // Spawn only on motor-accessible road classes; do not allocate a second, unused road mesh.
+ const roadPoints=[];
+ for(const road of D.r){if(road.tu||!PRPG.isMotorRoad(road.t))continue;const path=road.displayPath||road.p;if(!Array.isArray(path))continue;for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.01)continue;const steps=Math.ceil(len/4);for(let j=0;j<steps;j++)roadPoints.push([a[0]+dx*(j+.5)/steps,a[1]+dz*(j+.5)/steps]);}}
  const asphaltVertices=[],footwayVertices=[];
  for(const road of D.r){
   if(road.tu||road.t==='waterway'||!road.p?.length)continue;
-  const vertices=road.t==='footway'?footwayVertices:asphaltVertices;
+  const vertices=PRPG.isWalkingRoad(road.t)?footwayVertices:asphaltVertices;
   for(const value of PRPG.roadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),ground))vertices.push(value);
  }
  for(const [vertices,material] of [

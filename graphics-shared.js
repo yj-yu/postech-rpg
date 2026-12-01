@@ -1,7 +1,9 @@
 /* Portable materials and original road/vegetation adapter. Textures: Poly Haven CC0 via KAIST RPG. */
 PRPG.groundTexture=function(T,name){const t=new T.TextureLoader().load("content/ground/"+name+".jpg");t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t};
 PRPG.worldUV=function(T,g,scale){const p=g.attributes.position,uv=[];for(let i=0;i<p.count;i++)uv.push(p.getX(i)/scale,p.getZ(i)/scale);g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));return g};
-PRPG.roadWidth=t=>/^(primary|secondary|tertiary)$/.test(t)?8:/^(footway|path|steps|cycleway)$/.test(t)?2:4;
+PRPG.isWalkingRoad=t=>/^(footway|path|steps|cycleway|pedestrian|bridleway|corridor)$/.test(t);
+PRPG.isMotorRoad=t=>/^(primary|secondary|tertiary|unclassified|residential|service|living_street|primary_link|secondary_link|tertiary_link)$/.test(t);
+PRPG.roadWidth=t=>/^(primary|secondary|tertiary)$/.test(t)?8:PRPG.isWalkingRoad(t)?(t==="pedestrian"?4:2):4;
 PRPG.roadRibbon=function(path,width,ground,offset=.16){
  const verts=[];const p=path.filter((v,i)=>!i||Math.hypot(v[0]-path[i-1][0],v[1]-path[i-1][1])>.01);if(p.length<2)return verts;
  const normals=[];for(let i=1;i<p.length;i++){const dx=p[i][0]-p[i-1][0],dz=p[i][1]-p[i-1][1],l=Math.hypot(dx,dz);normals.push([-dz/l,dx/l])}
