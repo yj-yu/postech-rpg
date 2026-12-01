@@ -41,3 +41,6 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
 @media (min-width:761px){#touch{display:none}#action{display:none}#hx-move{bottom:82px}#hx-sug{bottom:250px}}
 @media(max-width:760px){#hud{right:134px!important;width:auto;max-height:145px;overflow:hidden}#hud #building-near,#hud #message{display:none}#hud #status{font-size:11px}#hud #weather-status{font-size:10px}#pn-mini{width:124px}#pn-mini .mb #mini{width:114px!important;height:114px!important}#pn-mini .msp{gap:1px}#pn-mini .msp button{min-width:22px;padding:0 2px}#pn-mini .clk{font-size:17px}
  #qn-tracker{top:calc(var(--hud-right-b) + 5px)!important;right:8px!important;width:min(240px,65vw);max-height:20vh!important}#hx-move{display:none}#hx-sug{display:none}#net-box{width:min(240px,65vw);bottom:calc(var(--hud-bar-h) + 122px)}#touch{bottom:calc(var(--hud-bar-h) + 10px)}#action{bottom:calc(var(--hud-bar-h) + 12px)}#hint{bottom:calc(var(--hud-bar-h) + 128px);max-width:calc(100vw - 20px);font-size:11px}#hx-bar>button{min-width:0}#hx-bar>button .i{font-size:17px}}
+
+/* Keep the solo playfield clear until the player opens chat or joins a channel. */
+#net-box:not(.chat-requested):has(#mp-chat-send:disabled) { display: none; }
