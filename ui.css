@@ -29,7 +29,7 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
 #hud #build-version{font-size:9px;color:var(--muted);display:block}
 #hud #message{font-size:11px;max-height:44px;overflow:auto}
 #pn-mini{width:194px}#pn-mini .mb #mini{width:184px!important;height:184px!important}
-#qn-tracker{right:74px;width:275px}#qn-tracker .qh{gap:5px}#postech-target-list{display:grid;gap:5px}
+#qn-tracker{left:auto!important;right:74px;width:275px}#qn-tracker .qh{gap:5px}#postech-target-list{display:grid;gap:5px}
 #net-box{position:fixed;left:8px;bottom:calc(var(--hud-bar-h) + 12px);width:min(310px,28vw);padding:5px;z-index:5}
 /* POSTECH keeps the actual lobby/fold controls available even before joining. */
 #net-box.panel .ui-chathead{display:flex;gap:5px;align-items:center;font-size:12px;pointer-events:auto}#net-box .ui-chathead b{flex:1}

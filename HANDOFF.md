@@ -119,3 +119,6 @@ CI note: Python Playwright binding pinned to 1.51.0 because the runner's package
 
 ## Central axis landmarks (2026-12-02)
 Imported POSTECH Times clock-tower dimensions and material description into both endpoints of the Student Union–Administration pedestrian corridor. Added four-faced clock dials. Added 78 individual instanced stone treads on the named OSM 78계단 path; local Mapzen DEM shows only ~7.3m rise while POSTECH Times documents 13m, so mesh follows DEM for ground contact and records the official figure for future higher-resolution correction. Browser smoke now asserts both towers and all 78 stair instances.
+
+
+Mobile HUD layout fix: the Gwanak panel manager sets an inline left coordinate; force the goal tracker to the right column so its minimized chip sits below the minimap rather than overlapping the status panel.
