@@ -64,7 +64,7 @@ jobs:
       - name: Install Chromium
         run: |
           /tmp/postech-deps/node_modules/.bin/playwright install --with-deps chromium
-          python -m pip install playwright==1.51.1
+          python -m pip install playwright==1.51.0
       - name: Browser smoke test
         env:
           NODE_PATH: /tmp/postech-deps/node_modules

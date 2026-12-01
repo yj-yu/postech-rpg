@@ -113,3 +113,5 @@ Reused Gwanak researchgames snack catalogue, preference matching and subset feas
 
 ## Official handbook building details (2026-12-02)
 Added the POSTECH handbook's Jigok blue-glass facade/large entrance as a glazed entrance volume with mullions and canopy, alongside the existing curved-perimeter brick bands. Added POSCO International Center's distinctive curved roof as a shallow barrel-roof mesh scaled from its OSM footprint. Both placements and dimensions remain schematic because no licensed close-range building photos were returned by Mapillary. Pages smoke now asserts the Jigok glass entrance and POSCO curved roof alongside the previous four building features.
+
+CI note: Python Playwright binding pinned to 1.51.0 because the runner's package mirror does not publish 1.51.1; both 1.51.0 and Node Playwright 1.51.1 use Chromium revision 1161.
