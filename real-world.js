@@ -130,11 +130,12 @@ PRPG.buildRealWorld=function(D,canvas){
  for(const road of D.r){
   if(road.tu||road.t==='waterway'||(road.t==='steps'&&road.n==='78계단')||!road.p?.length)continue;
   const vertices=PRPG.isWalkingRoad(road.t)?footwayVertices:asphaltVertices;
-  for(const value of PRPG.roadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),ground))vertices.push(value);
+  const ribbon=PRPG.roadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),ground);
+  for(const value of PRPG.drapeRoadTriangles(ribbon,D,ground,PRPG.isWalkingRoad(road.t) ? .20 : .16))vertices.push(value);
  }
  for(const [vertices,material] of [
   [asphaltVertices,{color:0xc5c5c5,map:PRPG.groundTexture(T,'asphalt')}],
-  [footwayVertices,{color:0xb9ab95,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}]
+  [footwayVertices,{color:0xb9ab95,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}]
  ]){
   if(!vertices.length)continue;
   const geometry=new T.BufferGeometry();
