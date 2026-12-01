@@ -1,0 +1,30 @@
+"use strict";
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const P={};vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../activities.js"),"utf8"),{PRPG:P});
+
+function runTests(P, assert){
+ let checks=0;const eq=(a,b)=>{assert.equal(a,b);checks++;}, ok=v=>{assert.ok(v);checks++;};
+ const g=P.createRecruitGame(()=>.6);g.start();const st=g.state;
+ eq(st.want.length,3);eq(new Set(st.want).size,3);
+ const take=g.buttons[0][1],pass=g.buttons[1][1];
+ st.f={sus:false,tag:st.want[0],t:"test"};take();eq(st.score,15);eq(st.got.length,1);
+ st.f={sus:true,t:"test"};pass();eq(st.score,25);
+ st.f={sus:true,t:"test"};take();eq(st.score,5);eq(st.sus,1);
+ st.f={sus:false,tag:"not wanted",t:"test"};take();eq(st.score,0);eq(st.junk,1);
+ st.f={sus:true,t:"test"};take();eq(st.score,0);
+ st.score=20;st.f={sus:true,t:"test"};st.ft=.01;g.step(.02);eq(st.score,10);
+ st.f={sus:false,tag:st.want[0],t:"test"};pass();eq(st.score,10);
+ eq(g.key("ArrowLeft",true,true),false);
+ g.step(35);eq(st.over,true);const score=st.score;take();pass();eq(st.score,score);
+ const win=P.createRecruitGame(()=>.4);win.start();
+ for(const tag of win.state.want){win.state.f={sus:false,tag,t:"test"};win.buttons[0][1]();}
+ win.step(35);eq(win.state.badge,true);ok(win.state.result.includes("세 곳"));
+ const rates=[.0,.19,.2,.54,.55,.99];
+ for(const r of rates){const q=P.createRecruitGame(()=>r);q.start();eq(q.state.f.sus,r<.2);if(r>=.2)eq(q.state.want.includes(q.state.f.tag),r<.55);}
+ for(const bad of [-1,NaN,Infinity,"100",null,2201,1.5,{},[]])eq(P.clubRecord(bad,20),20);
+ eq(P.clubRecord(90,20),90);eq(P.clubRecord(0,0),0);
+ eq(P.scienceWarRecord(3,2),3);eq(P.penaltyRecord(4,3),4);
+ return checks;
+}
+
+console.log("club recruit checks:",runTests(P,assert));
