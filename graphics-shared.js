@@ -1,0 +1,25 @@
+/* Portable materials and original road/vegetation adapter. Textures: Poly Haven CC0 via KAIST RPG. */
+PRPG.groundTexture=function(T,name){const t=new T.TextureLoader().load("content/ground/"+name+".jpg");t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t};
+PRPG.worldUV=function(T,g,scale){const p=g.attributes.position,uv=[];for(let i=0;i<p.count;i++)uv.push(p.getX(i)/scale,p.getZ(i)/scale);g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));return g};
+PRPG.roadWidth=t=>/^(primary|secondary|tertiary)$/.test(t)?8:/^(footway|path|steps|cycleway)$/.test(t)?2:4;
+PRPG.roadRibbon=function(path,width,ground,offset=.16){
+ const verts=[];const p=path.filter((v,i)=>!i||Math.hypot(v[0]-path[i-1][0],v[1]-path[i-1][1])>.01);if(p.length<2)return verts;
+ const normals=[];for(let i=1;i<p.length;i++){const dx=p[i][0]-p[i-1][0],dz=p[i][1]-p[i-1][1],l=Math.hypot(dx,dz);normals.push([-dz/l,dx/l])}
+ const edges=p.map((q,i)=>{const a=normals[Math.max(0,i-1)],b=normals[Math.min(i,normals.length-1)];let x=a[0]+b[0],z=a[1]+b[1],n=Math.hypot(x,z);if(n<.05){x=b[0];z=b[1];n=1}x/=n;z/=n;const m=Math.min(width,width/2/Math.max(.5,x*b[0]+z*b[1]));return [[q[0]+x*m,q[1]+z*m],[q[0]-x*m,q[1]-z*m]]});
+ for(let i=1;i<p.length;i++){const n=Math.max(1,Math.ceil(Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1])/2));const at=(t,s)=>{const a=edges[i-1][s],b=edges[i][s],x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;return [x,ground(x,z)+offset,z]};for(let j=0;j<n;j++){const a=at(j/n,0),b=at(j/n,1),c=at((j+1)/n,0),d=at((j+1)/n,1);verts.push(...a,...b,...c,...b,...d,...c)}}return verts;
+};
+/* Decode the self-contained Kenney glTF JSON subset used by the imported nature kit. */
+PRPG.loadNature=async function(T,url){
+ const res=await fetch(url);if(!res.ok)throw Error("nature asset "+res.status);const d=await res.json(),node=d.nodes[0],mesh=d.meshes[node.mesh],buf=Uint8Array.from(atob(d.buffers[0].uri.split(",")[1]),c=>c.charCodeAt(0)),dv=new DataView(buf.buffer);
+ function attr(i){const a=d.accessors[i],v=d.bufferViews[a.bufferView],n=a.type==="VEC3"?3:1,bytes=a.componentType===5126?4:2,arr=[];for(let j=0;j<a.count;j++)for(let k=0;k<n;k++){const off=(v.byteOffset||0)+(a.byteOffset||0)+j*(v.byteStride||bytes*n)+k*bytes;let x=a.componentType===5126?dv.getFloat32(off,true):a.componentType===5122?dv.getInt16(off,true):dv.getUint16(off,true);if(a.normalized)x=a.componentType===5122?Math.max(-1,x/32767):x/65535;arr.push(x)}return arr}
+ const group=new T.Group();for(const p of mesh.primitives){const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(attr(p.attributes.POSITION),3));geo.setIndex(attr(p.indices));geo.computeVertexNormals();const c=d.materials[p.material].pbrMetallicRoughness.baseColorFactor;const m=new T.Mesh(geo,new T.MeshStandardMaterial({color:new T.Color(c[0],c[1],c[2])}));group.add(m)}if(node.scale)group.scale.fromArray(node.scale);if(node.translation)group.position.fromArray(node.translation);group.updateMatrixWorld(true);return group;
+};
+PRPG.addNature=async function(w){
+ const T=THREE;const model=await PRPG.loadNature(T,"models/kenney/nature/tree_oak.json");const box=new T.Box3().setFromObject(model),height=box.max.y-box.min.y;if(!(height>0))return;
+ const points=[],D=w.D,[x0,z0,x1,z1]=D.bounds,ground=w.ground||(()=>0);
+ const polygons=(D.a||[]).filter(a=>/wood|forest|scrub/.test(a.t)&&a.p?.length>=3);
+ function inside(x,z,p){let v=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])v=!v}return v}
+ function nearRoad(x,z){for(const r of D.r||[]){if(r.tu)continue;const p=r.displayPath||r.p||[];for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));if(Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<PRPG.roadWidth(r.t)/2+3)return true}}return false}
+ for(let i=0;i<1200&&points.length<180;i++){const x=x0+((i*.61803398875)%1)*(x1-x0),z=z0+((i*.41421356237)%1)*(z1-z0);if(!D.prototype&&!polygons.some(a=>inside(x,z,a.p)))continue;if(D.prototype&&(Math.abs(x)<12||Math.abs(z)<12||D.poi.some(p=>Math.hypot(x-p.c[0],z-p.c[1])<18)))continue;if(!PRPG.canStand(x,z,2,w.solids,D.prototype?104:D.bounds)||nearRoad(x,z))continue;points.push([x,z,4+(i%7)*.65,i*2.39996])}
+ if(!points.length)return;const dummy=new T.Object3D();model.traverse(m=>{if(!m.isMesh)return;const geo=m.geometry.clone().applyMatrix4(m.matrixWorld);const inst=new T.InstancedMesh(geo,m.material,points.length);points.forEach(([x,z,h,a],i)=>{const s=h/height;dummy.position.set(x,ground(x,z)-box.min.y*s,z);dummy.scale.setScalar(s);dummy.rotation.y=a;dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix)});inst.instanceMatrix.needsUpdate=true;inst.computeBoundingSphere();w.scene.add(inst)});
+};

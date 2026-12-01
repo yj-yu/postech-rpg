@@ -39,6 +39,7 @@ jobs:
           npm install --prefix /tmp/postech-deps --no-save --ignore-scripts three@0.160.0 playwright@1.51.1
           mkdir -p _site/vendor
           cp *.js *.css campus.json index.html _site/
+          cp -R content models _site/
           cp campus-real.json _site/campus.json
           cp /tmp/postech-deps/node_modules/three/build/three.min.js _site/vendor/
           cp /tmp/postech-deps/node_modules/three/LICENSE _site/vendor/THREE-LICENSE.txt

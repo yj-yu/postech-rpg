@@ -9,3 +9,5 @@
 aside{max-height:calc(100dvh - 100px);overflow-y:auto;overscroll-behavior:contain}aside button,dialog button{touch-action:manipulation}
 
 #science-war{width:min(540px,92vw);max-height:80dvh;overflow:auto;background:#23363c;color:#f6ead9;border:1px solid #ae8c71;border-radius:16px;padding:22px}#science-war::backdrop{background:#0b1518bb}#science-war a{color:#ffd49f}#science-war section button{display:block;width:100%;margin:8px 0;text-align:left}#science-war button:disabled{opacity:.55}#science-war section{margin:16px 0}
+
+#mini{position:fixed;inset:12px 12px auto auto;width:180px;height:180px;border-radius:50%;border:2px solid #f0d8bf;box-shadow:0 3px 14px #0006;pointer-events:none}@media(max-width:650px){#mini{width:104px;height:104px;inset:auto 10px 14px auto}}
