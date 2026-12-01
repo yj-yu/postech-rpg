@@ -12,3 +12,6 @@ Added official-map-based place names and original procedural placeholder geometr
 
 ## Exploration quest book
 Six data-driven exploration quests use existing postech.visits.v1 IDs. XP bonuses are derived, never incrementally granted; old saves remain compatible. Level is 1+floor(XP/100). Browser testing remains pending.
+
+## Campus humor
+memes.js adds ten fictional location-based jokes with separate postech.memes.v1 collection. Historical inspiration for 78공고 and phoenix references POSTECH Times; dialogue is original, not real student quotes. Browser test pending.
