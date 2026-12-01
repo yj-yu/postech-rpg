@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 from urllib.error import HTTPError, URLError
 
 FIELDS = "id,computed_geometry,geometry,computed_compass_angle,compass_angle,camera_type,captured_at,creator,sequence"
+ROAD_SAMPLE_RADIUS = 250
 TYPES = {"primary","secondary","tertiary","unclassified","residential","service","living_street","pedestrian","footway","path","cycleway"}
 
 def xy(lon, lat, origin):
@@ -131,13 +132,13 @@ def main():
     except ValueError as exc: parser.error(str(exc))
     buildings=[b for b in campus["b"] if b.get("c") and (str(b.get("d")) in args.buildings if args.buildings else b.get("n") and b.get("in",True))]
     if not buildings: parser.error("no matching named buildings")
-    samples=sample_roads(campus,[b["c"] for b in buildings],radius=args.search_radius)
+    samples=sample_roads(campus,[b["c"] for b in buildings],radius=ROAD_SAMPLE_RADIUS)
     if not samples: parser.error("no public road samples")
     # Evenly cover the road inventory rather than only the first cluster.
     if len(samples)>args.max_queries:
         samples=[samples[i*len(samples)//args.max_queries] for i in range(args.max_queries)]
     if args.dry_run:
-        print(json.dumps(dict(queries=len(samples),buildings=len(buildings),samples=[gps(*p,campus["origin"]) for p in samples]),ensure_ascii=False));return
+        print(json.dumps(dict(queries=len(samples),buildings=len(buildings),road_sample_radius_m=ROAD_SAMPLE_RADIUS,search_radius_m=args.search_radius,samples=[gps(*p,campus["origin"]) for p in samples]),ensure_ascii=False));return
     try: token=get_token()
     except ValueError as exc: parser.error(str(exc))
     # Street counters count response rows. Building counters count image/building pairs.
@@ -180,7 +181,7 @@ def main():
                 break
         result.append(dict(building=b.get("d") or b.get("osm") or b.get("n"),name=b.get("n"),center=b["c"],candidates=selected,review="unreviewed"))
     totals["final_images"] = len(final_ids)
-    output=dict(collection_counts=totals,schema=2,provider="Mapillary",query_count=len(samples),search_radius_m=args.search_radius,unique_images=len(rows),origin=campus["origin"],streets=streets,buildings=result,
+    output=dict(collection_counts=totals,schema=2,provider="Mapillary",query_count=len(samples),road_sample_radius_m=ROAD_SAMPLE_RADIUS,search_radius_m=args.search_radius,unique_images=len(rows),origin=campus["origin"],streets=streets,buildings=result,
         note="Metadata only; no verified visibility or asset changes. First API page per query.")
     path=Path(args.output);path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(output,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

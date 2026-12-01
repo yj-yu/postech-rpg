@@ -3,9 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tools/mapillary_evidence.py','tools/review_mapillary.py','tests/test_mapillary.py','tools/mapillary_preflight.py','tests/test_mapillary_preflight.py','tools/campus_facts.py','tests/test_campus_facts.py','.github/workflows/mapillary.yml']
-  schedule:
-    - cron: '23 19 * * 1'
+    # One expanded coverage probe; do not repeat on unrelated campus commits.
+    paths: ['.github/workflows/mapillary.yml']
 permissions:
   contents: read
 concurrency:
@@ -40,12 +39,12 @@ jobs:
           python tools/build_campus.py
           python tools/match_real_poi.py
           python tests/test_osm_artifact.py
-          python tools/mapillary_evidence.py --campus campus-real.json --dry-run
+          python tools/mapillary_evidence.py --campus campus-real.json --search-radius 400 --dry-run
       - name: Collect street photo metadata
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
-        run: python tools/mapillary_evidence.py --campus campus-real.json --output evidence/mapillary-evidence.json
+        run: python tools/mapillary_evidence.py --campus campus-real.json --search-radius 400 --output evidence/mapillary-evidence.json
       - name: Download attributed review images
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
