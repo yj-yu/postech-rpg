@@ -5,6 +5,11 @@ import os from 'node:os';
 import http from 'node:http';
 import { publicPath, staticHandler } from './static-files.mjs';
 
+// Catch stale allowlists whenever a new root runtime script or stylesheet is added.
+const html = await fs.readFile(new URL('../index.html', import.meta.url), 'utf8');
+for (const [, file] of html.matchAll(/(?:src|href)="([\w-]+\.(?:js|css))"/g)) {
+  assert.equal(publicPath('/'+file),file,'runtime file denied: '+file);
+}
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'postech-static-'));
 const data = path.join(root, 'content', 'private.json');
 let server;

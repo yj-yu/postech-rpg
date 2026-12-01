@@ -9,6 +9,7 @@ python3 tools/build_campus.py   (먼저 tools/fetch_osm.py)
 import json, math, re, glob, os, collections
 import xml.etree.ElementTree as ET
 from PIL import Image
+from campus_facts import fallback_floors
 import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'data', 'raw')
@@ -116,14 +117,17 @@ def addb(ringids, tags, wid=None):
     if area < 200: dflt = 2
     if bk in ('house', 'detached', 'shed', 'garage', 'kiosk', 'toilets', 'roof', 'container'): dflt = 1
     if bk == 'apartments': dflt = 15
+    provenance = {}
     if h: fl = lv or max(1, round(h / 3.7)); hs = 'height'
     elif lv: fl = lv; h = fl * 3.8 + 1.2; hs = 'levels'
-    else: fl = dflt; h = fl * 3.7 + 1; hs = 'default'
+    else:
+        fl, provenance = fallback_floors(n, tags.get('name:en'), tags, dflt)
+        h = fl * 3.7 + 1; hs = 'default'  # estimated metres even when floor count is documented
     en = tags.get('name:en')
     if en: en = REF.sub('', en).strip() or None
     bs.append({'n': n, 'd': d, 'en': en, 'fl': int(fl), 'h': round(h, 1), 'hs': hs, 'p': pts,
                'c': [round(cx, 1), round(cz, 1)], 'k': k, 'in': ins, 'mat': tags.get('building:material'),
-               'col': tags.get('building:colour'), 'rcol': tags.get('roof:colour'), 'osm': int(wid) if wid else None})
+               'col': tags.get('building:colour'), 'rcol': tags.get('roof:colour'), 'osm': int(wid) if wid else None, **provenance})
 for wid, (ids, tags) in ways.items():
     if 'building' in tags and tags['building'] != 'no' and ids[0] == ids[-1]: addb(ids, tags, wid)
 for rid, rel in rels.items():
@@ -148,17 +152,24 @@ for wid, (ids, tags) in ways.items():
         if len(cs) < 2: continue
         rs.append({'t': tags['highway'], 'n': tags.get('name'), 'p': [P(*c) for c in cs],
                    'tu': 1 if tags.get('tunnel') in ('yes', 'building_passage') else 0})
-    elif tags.get('waterway') in ('stream', 'river', 'canal', 'ditch'):
+    elif tags.get('waterway') in ('stream', 'river', 'canal', 'ditch', 'drain'):
         cs = coords(ids)
-        if len(cs) >= 2: rs.append({'t': 'waterway', 'n': tags.get('name'), 'p': [P(*c) for c in cs], 'tu': 0})
+        if len(cs) >= 2:
+            match = re.fullmatch(r'\s*(\d+(?:\.\d+)?)\s*(?:m)?\s*', tags.get('width',''))
+            width = float(match.group(1)) if match else None
+            defaults = {'stream':1.8,'river':8,'canal':4,'ditch':1,'drain':1}
+            rs.append({'t':'waterway','kind':tags['waterway'],'osm':int(wid),'n':tags.get('name'),'p':[P(*c) for c in cs],
+                       'width':width if width and 0.2<=width<=100 else defaults[tags['waterway']],
+                       'width_source':'osm' if width and 0.2<=width<=100 else 'estimated',
+                       'tu':1 if tags.get('tunnel') not in (None,'no','false','0') or tags.get('covered')=='yes' else 0})
     elif ids[0] == ids[-1] and 'building' not in tags and any(k in tags for k in AREA_KEYS):
-        t = tags.get('leisure') or tags.get('natural') or tags.get('landuse') or tags.get('amenity') or ('water' if 'water' in tags else None)
+        t = ('water' if tags.get('natural')=='water' or tags.get('waterway')=='riverbank' or tags.get('landuse')=='reservoir' or 'water' in tags else None) or tags.get('leisure') or tags.get('natural') or tags.get('landuse') or tags.get('amenity') or ('water' if 'water' in tags else None)
         if t: ar.append({'t': t, 'n': tags.get('name'), 'p': [P(*c) for c in coords(ids)[:-1]]})
 for rid, rel in rels.items():
     t = rel[1]
     if t.get('type') == 'multipolygon' and 'building' not in t and any(k in t for k in AREA_KEYS):
         for r in rings(rel):
-            ar.append({'t': t.get('leisure') or t.get('natural') or t.get('landuse') or t.get('amenity'), 'n': t.get('name'), 'p': [P(*c) for c in coords(r)[:-1]]})
+            ar.append({'t': ('water' if t.get('natural')=='water' or t.get('waterway')=='riverbank' or t.get('landuse')=='reservoir' or 'water' in t else None) or t.get('leisure') or t.get('natural') or t.get('landuse') or t.get('amenity'), 'n': t.get('name'), 'p': [P(*c) for c in coords(r)[:-1]]})
 rs.sort(key=lambda r: (r['t'], r['p'][0])); ar.sort(key=lambda a: (a['t'] or '', a['p'][0] if a['p'] else [0, 0]))
 for nid, (lon, lat, tags) in nodes.items():
     if not tags: continue

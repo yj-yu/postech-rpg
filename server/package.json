@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node node.js",
     "deploy": "wrangler deploy",
-    "test": "node protocol.test.mjs && node static-files.test.mjs",
+    "test": "node protocol.test.mjs && node --test endpoint-connect.test.mjs && node static-files.test.mjs",
     "dev": "wrangler dev --port 8788"
   },
   "dependencies": {
