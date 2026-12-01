@@ -31,6 +31,11 @@ async function touchMove(page,start){
  assert(asset.startsWith(url),'outside project path: '+asset);assert.equal(responses.get(asset),200,'missing runtime asset '+asset);
  }
  assert(await page.evaluate(()=>PRPG.validRealMap(__g.world.D)),"deployment must use real map");
+ assert(await page.evaluate(()=>Boolean(__g.world.student?.userData?.hips?.length===2&&__g.world.avatar.isGroup&&__g.world.student.parent===__g.world.avatar)),'KAIST student rig not installed');
+ const oldMode=await page.evaluate(()=>__g.world.view.mode);
+ await page.locator('#view-mode').click();
+ assert.equal(await page.evaluate(()=>__g.world.view.mode),(oldMode+1)%3,'camera preset failed');
+ await page.locator('#view-mode').click();await page.locator('#view-mode').click();
  const initial=await page.evaluate(()=>({x:__g.world.avatar.position.x,z:__g.world.avatar.position.z}));
  if(name==='desktop'){await page.keyboard.down('w');try{await page.waitForFunction(z=>__g.world.avatar.position.z<z-.1,initial.z)}finally{await page.keyboard.up('w')}}
  else await touchMove(page,initial);

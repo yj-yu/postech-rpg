@@ -34,6 +34,7 @@ jobs:
           python tools/fetch_osm.py
           python tools/build_campus.py
           python tools/match_real_poi.py
+          python tests/test_osm_artifact.py
       - name: Assemble static site with local Three.js
         run: |
           npm install --prefix /tmp/postech-deps --no-save --ignore-scripts three@0.160.0 playwright@1.51.1
@@ -46,7 +47,12 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           p=Path('_site/index.html')
-          p.write_text(p.read_text().replace('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js','vendor/three.min.js'),encoding='utf-8')
+          import os, re
+          rev=os.environ['GITHUB_SHA'][:12]
+          html=p.read_text().replace('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js','vendor/three.min.js')
+          html=re.sub(r'src="([a-zA-Z0-9_-]+\.js)"',lambda m:'src="'+m[1]+'?v='+rev+'"',html)
+          html=html.replace('</h1>','</h1><small id="build-version">Build '+rev+'</small>',1)
+          p.write_text(html,encoding='utf-8')
           PY
           touch _site/.nojekyll
       - name: Install Chromium

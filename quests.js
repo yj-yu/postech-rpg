@@ -75,7 +75,7 @@ PRPG.questProgress=function(visited,quests=PRPG.QUESTS){return quests.map(q=>{co
 PRPG.initQuestBook=function(w,getVisited){
  const root=document.getElementById("quest-list"),summary=document.getElementById("quest-summary"),button=document.getElementById("quest-open"),dialog=document.getElementById("quest-book"),names=new Map(w.D.poi.map(p=>[p.id,p.n]));
  const firstWalk=document.createElement("p");
- firstWalk.textContent="첫 산책 · 탐험 수첩에 첫 장소를 남겨 보세요. 시작점 왼쪽 위에는 지곡연못이 있어요. 금빛 표지 가까이에서 ‘E 상호작용’을 누르세요.";
+ firstWalk.textContent="첫 산책 · 탐험 수첩에 첫 장소를 남겨 보세요. 미니맵의 금빛 장소 표지를 찾아가세요. 금빛 표지 가까이에서 ‘E 상호작용’을 누르세요.";
  summary.after(firstWalk);
  let last="";
  function update(){const visited=getVisited(),rows=PRPG.questProgress(visited),signature=rows.map(q=>q.count).join(",")+":"+[...visited].sort().join(",");

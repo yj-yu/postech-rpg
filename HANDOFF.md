@@ -45,3 +45,6 @@ Imported three byte-identical CC0 Poly Haven ground textures from KAIST and two 
 
 ## Shared student rig and orbit camera
 Ported KAIST procedural student mesh and gait, replacing box avatar with a group preserving root center/visibility semantics. Added mouse/touch orbit, pinch/wheel zoom, V/button camera presets and camera-relative walking. Works with both map modes by design; vehicle camera uses same orbit. Syntax and orbit math checked; browser appearance, gestures and full vehicle interaction pending. Existing saves unchanged.
+
+## Merge and release freshness
+Merged reviewed PRs #7–11 into main. Pages now stamps root script URLs and displays commit prefix, runs source-map artifact validation, and smoke-tests installed articulated student rig and camera preset switching. First-walk guidance no longer assumes a fixed compass direction. Public deployment and full browser tests not verified in this run.
