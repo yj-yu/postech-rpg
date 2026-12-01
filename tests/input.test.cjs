@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const handlers={},docHandlers={},btnHandlers={};let modal=false;
+const button={dataset:{key:"KeyW"},addEventListener:(t,f)=>btnHandlers[t]=f,setPointerCapture(){}};
+const doc={hidden:false,querySelector:()=>modal?{}:null,querySelectorAll:()=>[button],addEventListener:(t,f)=>docHandlers[t]=f};
+const ctx={PRPG:{},document:doc,addEventListener:(t,f)=>handlers[t]=f};vm.createContext(ctx);vm.runInContext(fs.readFileSync("player.js","utf8"),ctx);
+const k=ctx.PRPG.keys;const ev=(code,match=false)=>({code,target:{matches:()=>match},preventDefault(){}});const touch=id=>({pointerId:id,button:0,preventDefault(){}});
+handlers.keydown(ev("KeyW"));handlers.keydown(ev("ArrowUp"));handlers.keyup(ev("KeyW"));assert(k.has("KeyW"));handlers.keyup(ev("ArrowUp"));assert(!k.has("KeyW"));
+handlers.keydown(ev("KeyW"));btnHandlers.pointerdown(touch(1));btnHandlers.pointerup(touch(1));assert(k.has("KeyW"));handlers.keyup(ev("KeyW"));assert(!k.has("KeyW"));
+btnHandlers.pointerdown(touch(1));btnHandlers.pointerdown(touch(2));btnHandlers.pointercancel(touch(1));assert(k.has("KeyW"));btnHandlers.lostpointercapture(touch(2));assert(!k.has("KeyW"));
+handlers.keydown(ev("Space",true));assert(!k.has("Space"));handlers.keydown(ev("KeyW"));doc.hidden=true;docHandlers.visibilitychange();assert.equal(k.size,0);
+handlers.keydown(ev("KeyW"));k.clear();handlers.keydown(ev("KeyW"));assert(k.has("KeyW"));handlers.blur();assert.equal(k.size,0);
+modal=true;handlers.keydown(ev("KeyW"));assert.equal(k.size,0);console.log("Keyboard aliases, touch ownership, modal and lifecycle checks passed");
