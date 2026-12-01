@@ -42,6 +42,7 @@ async function touchMove(page,start){
  assert(layout.hud.x+layout.hud.w/2<layout.width/2&&layout.hud.y<layout.height/4,'HUD not top-left');
  assert(layout.mini.x+layout.mini.w/2>layout.width/2&&layout.mini.y<layout.height/4,'minimap not top-right');
  assert(layout.goal.x+layout.goal.w/2>layout.width/2,'goals not on right');
+ if(name==='mobile')assert(await page.locator('#qn-tracker .pn-chipl').textContent().then(t=>t.includes('목표')),'mobile goal chip must remain visible');
  assert(layout.bar.b>layout.height*.8,'dock not at bottom');
  assert(await page.locator('#hx-clk').textContent()!=='--:--','clock not updated');
  await activate('#hx-settings');assert(await page.locator('#game-options').evaluate(d=>d.open));
