@@ -15,3 +15,6 @@ Six data-driven exploration quests use existing postech.visits.v1 IDs. XP bonuse
 
 ## Campus humor
 memes.js adds ten fictional location-based jokes with separate postech.memes.v1 collection. Historical inspiration for 78공고 and phoenix references POSTECH Times; dialogue is original, not real student quotes. Browser test pending.
+
+## Campus NPC prototype
+Eight fictional student NPCs walk local loops and offer two original dialogue lines each. Separate postech.npc.talk.v1 collection. No real-person likenesses or schedule data. No NPC collision/pathfinding yet; browser tests pending.
