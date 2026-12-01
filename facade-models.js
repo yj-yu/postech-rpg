@@ -27,6 +27,10 @@ PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
  const ordered=[...store].sort((a,b)=>a-b);for(let i=0;i<ordered.length;i+=4){const a=ordered[i],b=ordered[i+1],c=ordered[i+2],d=ordered[i+3];if(d===undefined)break;const len=Math.hypot(pos.getX(b)-pos.getX(a),pos.getZ(b)-pos.getZ(a));const bays=Math.max(1,Math.round(len/profile.bay));uv.setXY(a,0,0);uv.setXY(b,bays,0);uv.setXY(c,bays,profile.floors);uv.setXY(d,0,profile.floors)}
  uv.needsUpdate=true;const rk="roof:"+profile.roof;if(!cache.has(rk))cache.set(rk,new T.MeshStandardMaterial({color:profile.roof,roughness:.96}));const mesh=new T.Mesh(g,[cache.get(rk),PRPG.makeFacadeMaterial(T,profile,cache)]);
  if(b.osm===136961863)mesh.add(gymTruss(T,ring,height));
+ if (b.c && (b.osm === 135973505 || b.osm === 136189133)) {
+   const name = b.osm === 135973505 ? "student-union-clock-tower" : "admin-clock-tower";
+   mesh.add(walkwayClockTower(T, b.c, height, name));
+ }
  return mesh;
 };
 
@@ -57,4 +61,48 @@ function gymTruss(T,ring,height){
  frame.position.set((start[0]+end[0])/2,height+.15,(start[1]+end[1])/2);
  frame.rotation.y=-Math.atan2(end[1]-start[1],end[0]-start[0]);
  return frame;
+}
+
+// POSTECH Times, campus architecture feature (article 4423): granite and glass,
+// 2.8 m by 2.7 m. Roof placement, tower height and dial are schematic.
+function walkwayClockTower(T, center, roofHeight, name) {
+ const tower = new T.Group();
+ tower.name = name;
+ tower.position.set(center[0], roofHeight, center[1]);
+ const stone = new T.MeshStandardMaterial({color: 0x99928c, roughness: .94});
+ const glass = new T.MeshStandardMaterial({color: 0x517889, roughness: .28});
+ function block(width, height, depth, y, material) {
+   const part = new T.Mesh(new T.BoxGeometry(width, height, depth), material);
+   part.position.y = y;
+   tower.add(part);
+ }
+ block(2.8, 5.6, 2.7, 2.8, stone);
+ block(2.65, 2.5, 2.55, 6.85, glass);
+ block(2.8, .24, 2.7, 8.22, stone);
+ const dial = document.createElement("canvas");
+ dial.width = dial.height = 128;
+ const ctx = dial.getContext("2d");
+ ctx.translate(64, 64);
+ ctx.fillStyle = "#eee9d9";
+ ctx.beginPath(); ctx.arc(0, 0, 62, 0, 2 * Math.PI); ctx.fill();
+ ctx.fillStyle = "#343e42";
+ for (let hour = 0; hour < 12; hour++) {
+   ctx.fillRect(-2, -54, 4, 9);
+   ctx.rotate(Math.PI / 6);
+ }
+ ctx.strokeStyle = ctx.fillStyle;
+ ctx.lineWidth = 5;
+ ctx.beginPath(); ctx.moveTo(-22, -15); ctx.lineTo(0, 0); ctx.lineTo(30, -24); ctx.stroke();
+ const texture = new T.CanvasTexture(dial);
+ texture.colorSpace = T.SRGBColorSpace;
+ const face = new T.MeshBasicMaterial({map: texture, transparent: true});
+ const plane = new T.PlaneGeometry(2.1, 2.1);
+ for (let side = 0; side < 4; side++) {
+   const angle = side * Math.PI / 2;
+   const clock = new T.Mesh(plane, face);
+   clock.rotation.y = angle;
+   clock.position.set(Math.sin(angle) * 1.34, 6.85, Math.cos(angle) * 1.29);
+   tower.add(clock);
+ }
+ return tower;
 }
