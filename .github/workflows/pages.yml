@@ -1,0 +1,73 @@
+name: Deploy POSTECH RPG
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Static and unit checks
+        run: |
+          for f in *.js; do node --check "$f"; done
+          for f in tests/*.test.cjs; do node "$f"; done
+      - name: Assemble static site with local Three.js
+        run: |
+          npm install --prefix /tmp/postech-deps --no-save --ignore-scripts three@0.160.0 playwright@1.51.1
+          mkdir -p _site/vendor
+          cp *.js *.css campus.json index.html _site/
+          cp /tmp/postech-deps/node_modules/three/build/three.min.js _site/vendor/
+          cp /tmp/postech-deps/node_modules/three/LICENSE _site/vendor/THREE-LICENSE.txt
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('_site/index.html')
+          p.write_text(p.read_text().replace('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js','vendor/three.min.js'),encoding='utf-8')
+          PY
+          touch _site/.nojekyll
+      - name: Install Chromium
+        run: /tmp/postech-deps/node_modules/.bin/playwright install --with-deps chromium
+      - name: Browser smoke test
+        env:
+          NODE_PATH: /tmp/postech-deps/node_modules
+        run: |
+          python -m http.server 8765 --directory _site > /tmp/postech-http.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://localhost:8765/ >/dev/null && break; sleep 1; done
+          node tests/pages-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-smoke
+          path: smoke-output/
+          if-no-files-found: ignore
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

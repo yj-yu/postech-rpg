@@ -21,3 +21,6 @@ Eight fictional student NPCs walk local loops and offer two original dialogue li
 
 ## Synthetic lighting and street furniture
 Added campus-lighting.js: device-clock-derived KST day/night (fixed stylized dawn/dusk, not astronomical time or weather), 24 original instanced streetlamps, two nearby point lights, window glow, stars, and shared box materials. Split crossing road surfaces to avoid z-fighting. No save/POI changes. These are fictional assets, not evidence-based reconstruction. Run `node tests/lighting.test.cjs`; actual WebGL/FPS/mobile visual review still pending. Mapillary remains blocked pending validated real campus geometry.
+
+## Pages deployment
+Push to main triggers static/unit checks, builds a minimal runtime site with pinned local Three.js and license, then Chromium desktop/mobile viewport smoke checks before Pages deployment. The mobile smoke uses injected movement keys and is not a full touch control test. Actual public deployment success must be verified in Actions and the public URL. If configure-pages cannot enable Pages, repository owner must select GitHub Actions under Settings > Pages.
