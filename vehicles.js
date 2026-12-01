@@ -8,10 +8,10 @@ PRPG.initVehicles=function(w){
  g.position.set(x,.2,z);w.scene.add(g);cars.push({g,name,speed:0,heading:0});}
  let active=null;const old=PRPG.interact;
  function nearby(){return cars.find(c=>c.g.position.distanceTo(w.avatar.position)<5);}
- PRPG.interact=()=>{if(active){active.speed=0;w.avatar.position.copy(active.g.position);w.avatar.position.x=Math.min(103,w.avatar.position.x+3);w.avatar.position.y=1.1;w.avatar.visible=true;active=null;return;}const c=nearby();if(c){active=c;w.avatar.visible=false;return;}old();};
+ PRPG.interact=()=>{if(active){const q=PRPG.exitSpot(active.g.position.x,active.g.position.z,active.heading,w.solids);if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;w.avatar.position.set(q.x,1.1,q.z);w.avatar.visible=true;active=null;return;}const c=nearby();if(c){active=c;w.avatar.visible=false;return;}old();};
  document.getElementById("action").onclick=()=>PRPG.interact();
  return dt=>{if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 4대 · 자유 운전";return false;}
  const c=active,p=c.g.position;const throttle=Number(key.has("KeyW"))-Number(key.has("KeyS"));c.speed=Math.max(-7,Math.min(24,c.speed+throttle*12*dt));c.speed*=Math.exp(-(key.has("Space")?7:throttle?.25:1.3)*dt);
  c.heading+=(Number(key.has("KeyA"))-Number(key.has("KeyD")))*dt*1.8*Math.min(1,Math.abs(c.speed)/3)*Math.sign(c.speed);
- p.x=Math.max(-103,Math.min(103,p.x+Math.sin(c.heading)*c.speed*dt));p.z=Math.max(-103,Math.min(103,p.z-Math.cos(c.heading)*c.speed*dt));c.g.rotation.y=-c.heading;w.avatar.position.copy(p);w.camera.position.set(p.x-Math.sin(c.heading)*13,9,p.z+Math.cos(c.heading)*13);w.camera.lookAt(p.x,1,p.z);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
+ const next=PRPG.slideMove(p.x,p.z,Math.sin(c.heading)*c.speed*dt,-Math.cos(c.heading)*c.speed*dt,2.3,w.solids,103);p.x=next.x;p.z=next.z;if(next.blocked)c.speed=0;c.g.rotation.y=-c.heading;w.avatar.position.copy(p);w.camera.position.set(p.x-Math.sin(c.heading)*13,9,p.z+Math.cos(c.heading)*13);w.camera.lookAt(p.x,1,p.z);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
 };

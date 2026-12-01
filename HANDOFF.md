@@ -27,3 +27,6 @@ Push to main triggers static/unit checks, builds a minimal runtime site with pin
 
 ## Research activities
 Four original three-question games use campus POI proximity and separate postech.research.v1 best scores, with a research stamp for perfect scores. Inspired by Gwanak researchgames.js concepts; no dependency on its engine. Run node tests/research.test.cjs. Browser testing pending.
+
+## Engine collision
+Original collision.js provides substepped circle-vs-box sliding, bounded movement and safe vehicle exits. world.js records solid mesh footprints for tall synthetic boxes and tree trunks (not low decorative meshes or terrain). Walking and vehicles share collision; car speed stops on contact, blocked exits remain inside. Inspired by KAIST player/world separation and Gwanak modular hooks; no copied code, no map or save changes. Run node tests/collision.test.cjs. NPC/vehicle-to-vehicle collisions, stairs elevation, actual WebGL checks still pending.
