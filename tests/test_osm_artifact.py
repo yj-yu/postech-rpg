@@ -52,5 +52,40 @@ class CampusArtifactTest(unittest.TestCase):
             self.assertEqual(accounted[place], 1, place)
 
 
+    def test_documented_floor_targets(self):
+        """Keep generated OSM identity, documented floors and estimates auditable in CI."""
+        root = Path(os.environ.get("POSTECH_BUILD_DIR", Path(__file__).resolve().parents[1]))
+        data = json.loads((root / "campus-real.json").read_text())
+        buildings = {b["osm"]: b for b in data["b"] if b.get("osm")}
+        targets = {
+            397201294: ("C5", 7, "official", "https://www.postech.ac.kr/kor/newscenter/university-news.do?articleNo=4680&mode=view"),
+            136188889: ("무은재기념관", 5, "published_report", "https://tjpark.postech.ac.kr/news/press-items/669.html"),
+            136242911: ("기숙사 21동", 13, "official", "https://freshman.postech.ac.kr/freshman/rc-program/about_rc.do"),
+        }
+        report = []
+        for osm_id, (name, floors, source, url) in targets.items():
+            b = buildings.get(osm_id, {})
+            report.append({"osm": osm_id, "expected_name": name, "documented_floors": floors,
+                           "document_source": source, "document_url": url, "present": bool(b),
+                           "generated": {k: b[k] for k in ("n", "en", "fl", "h", "hs", "floor_source", "floor_source_url") if k in b}})
+        output = root / "smoke-output" / "campus-floor-audit.json"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        for osm_id, (name, floors, source, url) in targets.items():
+            with self.subTest(osm=osm_id, name=name):
+                self.assertIn(osm_id, buildings, "Known OSM way missing; review identity rather than guess a replacement")
+                b = buildings[osm_id]
+                self.assertTrue(b.get("in"), "Documented facility must remain inside the mapped campus")
+                self.assertIn(b["hs"], ("default", "levels", "height"))
+                if b["hs"] == "default":
+                    self.assertEqual(b["fl"], floors)
+                    self.assertAlmostEqual(b["h"], floors * 3.7 + 1, places=1)
+                    self.assertEqual(b.get("floor_source"), source)
+                    self.assertEqual(b.get("floor_source_url"), url)
+                else:
+                    # Explicit OSM dimensions take precedence, even if a document disagrees.
+                    self.assertNotIn("floor_source", b)
+                    self.assertNotIn("floor_source_url", b)
+
 if __name__ == "__main__":
     unittest.main()
