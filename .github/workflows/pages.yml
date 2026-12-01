@@ -88,6 +88,11 @@ jobs:
           name: browser-smoke
           path: smoke-output/
           if-no-files-found: ignore
+      - name: Verify public POSTECH endpoint (no account)
+        if: github.event_name != 'pull_request'
+        env:
+          POSTECH_SERVER: ${{ vars.POSTECH_SERVER }}
+        run: node server/check-public-endpoint.mjs
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
