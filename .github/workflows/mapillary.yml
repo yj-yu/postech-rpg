@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tools/mapillary_evidence.py','tools/review_mapillary.py','tests/test_mapillary.py','.github/workflows/mapillary.yml']
+    paths: ['tools/mapillary_evidence.py','tools/review_mapillary.py','tests/test_mapillary.py','tools/mapillary_preflight.py','tests/test_mapillary_preflight.py','tools/campus_facts.py','tests/test_campus_facts.py','.github/workflows/mapillary.yml']
   schedule:
     - cron: '23 19 * * 1'
 permissions:
@@ -25,13 +25,14 @@ jobs:
       - name: Unit tests (no token)
         run: |
           python -m py_compile tools/mapillary_evidence.py tools/review_mapillary.py
-          python -m unittest discover -s tests -p test_mapillary.py
-      - name: Check secret delivery
+          python -m unittest discover -s tests -p 'test_mapillary*.py'
+          python -m unittest discover -s tests -p test_campus_facts.py
+      - name: Check secret delivery and API authorization
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
           MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
         run: |
-          python -c 'from tools.mapillary_evidence import get_token; get_token(); print("Mapillary secret supplied; authentication not verified")'
+          python tools/mapillary_preflight.py
       - name: Generate actual campus
         run: |
           python -m pip install numpy Pillow

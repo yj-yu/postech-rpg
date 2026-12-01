@@ -99,7 +99,11 @@ def street_candidate(row,p,origin):
         camera_type=row.get("camera_type"),distance_m=round(d,2),license="CC BY-SA; verify applicable terms")
 
 def get_token():
-    for name in ("MAPILLARY_TOKEN", "MAPILLARY_ACCESS_TOKEN"):
+    names = ("MAPILLARY_ACCESS_TOKEN", "MAPILLARY_TOKEN")
+    selected = os.environ.get("MAPILLARY_PREFERRED_SECRET")
+    if selected in names:
+        names = (selected,)
+    for name in names:
         token=os.environ.get(name,"").strip()
         if token and not any(ch.isspace() or ord(ch)<33 or ord(ch)>126 for ch in token):
             return token

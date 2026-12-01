@@ -9,6 +9,7 @@ python3 tools/build_campus.py   (먼저 tools/fetch_osm.py)
 import json, math, re, glob, os, collections
 import xml.etree.ElementTree as ET
 from PIL import Image
+from campus_facts import fallback_floors
 import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'data', 'raw')
@@ -116,14 +117,17 @@ def addb(ringids, tags, wid=None):
     if area < 200: dflt = 2
     if bk in ('house', 'detached', 'shed', 'garage', 'kiosk', 'toilets', 'roof', 'container'): dflt = 1
     if bk == 'apartments': dflt = 15
+    provenance = {}
     if h: fl = lv or max(1, round(h / 3.7)); hs = 'height'
     elif lv: fl = lv; h = fl * 3.8 + 1.2; hs = 'levels'
-    else: fl = dflt; h = fl * 3.7 + 1; hs = 'default'
+    else:
+        fl, provenance = fallback_floors(n, tags.get('name:en'), tags, dflt)
+        h = fl * 3.7 + 1; hs = 'default'  # estimated metres even when floor count is documented
     en = tags.get('name:en')
     if en: en = REF.sub('', en).strip() or None
     bs.append({'n': n, 'd': d, 'en': en, 'fl': int(fl), 'h': round(h, 1), 'hs': hs, 'p': pts,
                'c': [round(cx, 1), round(cz, 1)], 'k': k, 'in': ins, 'mat': tags.get('building:material'),
-               'col': tags.get('building:colour'), 'rcol': tags.get('roof:colour'), 'osm': int(wid) if wid else None})
+               'col': tags.get('building:colour'), 'rcol': tags.get('roof:colour'), 'osm': int(wid) if wid else None, **provenance})
 for wid, (ids, tags) in ways.items():
     if 'building' in tags and tags['building'] != 'no' and ids[0] == ids[-1]: addb(ids, tags, wid)
 for rid, rel in rels.items():
