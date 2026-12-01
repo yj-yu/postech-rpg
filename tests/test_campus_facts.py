@@ -1,5 +1,5 @@
 import unittest
-from tools.campus_facts import fallback_floors, C5_SOURCE
+from tools.campus_facts import fallback_floors, C5_SOURCE, RC_SOURCE, MUEUNJAE_SOURCE
 
 class CampusFactsTests(unittest.TestCase):
     def test_library(self):
@@ -16,6 +16,19 @@ class CampusFactsTests(unittest.TestCase):
     def test_c5_requires_matching_way_and_name(self):
         for name, way in [('C5', None), ('C5', 1), ('C5 별관', 397201294), ('다른 건물', 397201294)]:
             self.assertEqual(fallback_floors(name, '', {}, 4, way), (4, {}))
+    def test_memorial_hall_report(self):
+        expected = (5, {'floor_source': 'published_report', 'floor_source_url': MUEUNJAE_SOURCE})
+        self.assertEqual(fallback_floors('무은재 기념관', '', {}, 4), expected)
+        self.assertEqual(fallback_floors('', 'Mueunjae Memorial Hall', {}, 4), expected)
+        self.assertEqual(fallback_floors('무은재기념관 별관', '', {}, 4), (4, {}))
+    def test_rc_exception_precedes_dorm_range(self):
+        expected = (13, {'floor_source': 'official', 'floor_source_url': RC_SOURCE})
+        for name in ('RC(Residential College)', '기숙대학', '생활관 21동', '21동 기숙사'):
+            self.assertEqual(fallback_floors(name, '', {'building':'dormitory'}, 4), expected)
+        self.assertEqual(fallback_floors('생활관 20동', '', {'building':'dormitory'}, 4)[0], 4)
+    def test_rc_does_not_match_other_buildings(self):
+        for name,tags in [('RC',{}), ('RC 별관',{'building':'dormitory'}), ('생활관 21동',{'building':'apartments'})]:
+            self.assertEqual(fallback_floors(name, '', tags, 4), (4, {}))
     def test_no_generic_or_unrelated_match(self):
         for name,tags in [('도서관',{}),('생활관 14동',{'building':'apartments'}),('박태준학술정보관 별관',{}),('POSCO',{})]:
             self.assertEqual(fallback_floors(name, '', tags, 3), (3,{}))
