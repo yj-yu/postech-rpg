@@ -69,6 +69,13 @@ PRPG.MEMES=[
     "title": "불사조의 귀환",
     "line": "친구: 시험 끝났어. 이제 인간 모드로 복귀한다.",
     "source": "https://times.postech.ac.kr/news/articleView.html?idxno=4304"
+  },
+  {
+    "id": "rc-laundry",
+    "place": "rc",
+    "title": "RC 세탁 실험",
+    "line": "룸메이트: 흰 양말에 빨간 포카전 티를 한 장 넣었더니 분홍 양말이 여섯 켤레 생겼어.",
+    "source": null
   }
 ];
 PRPG.initMemes=function(w){const button=document.createElement("button"),out=document.createElement("p");button.textContent="캠퍼스 소문 듣기";button.type="button";out.setAttribute("role","status");document.querySelector("aside").append(button,out);let seen=new Set();try{const v=JSON.parse(localStorage.getItem("postech.memes.v1")||"[]");if(Array.isArray(v))seen=new Set(v)}catch{}button.onclick=()=>{if(!w.avatar.visible){out.textContent="차에서 내려 소문을 들어보세요.";return}const p=w.avatar.position;const nearby=new Set(w.D.poi.filter(q=>Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17).map(q=>q.id));const pool=PRPG.MEMES.filter(m=>nearby.has(m.place));if(!pool.length){out.textContent="캠퍼스 장소 가까이에서 소문을 들을 수 있어요.";return}const m=pool.find(x=>!seen.has(x.id))||pool[0];seen.add(m.id);try{localStorage.setItem("postech.memes.v1",JSON.stringify([...seen]))}catch{}out.textContent=m.title+" · "+m.line+" (창작 대사) · 수집 "+seen.size+"/"+PRPG.MEMES.length;};};
