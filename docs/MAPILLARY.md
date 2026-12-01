@@ -19,3 +19,7 @@ Python 3.9+. `python -m unittest discover -s tests -p test_mapillary.py` 로 오
 
 ## UW 방식 연동 업데이트
 이제 workflow가 실제 OSM 지도를 자체 생성하며 두 secret 이름(MAPILLARY_TOKEN, MAPILLARY_ACCESS_TOKEN)을 검사한다. UW `tools/review_mapillary.py`의 메타데이터/썸네일 다운로드 방식으로 최대 30장 검토 JPEG와 출처를 evidence artifact에 보관한다. 토큰 및 CDN URL 미출력. 사진은 검토 전용이며 Pages에 자동 게시하지 않는다. SNU BuildingGeometry 원본을 이식하고 OSM 기반 기본 벽·창·층·지붕 모델을 적용했다. 사진 기반 변경은 `facade-observations.js`에 승인된 OSM ID별 profile과 출처를 작성할 때만 적용된다. 현재 승인 사진은 없음. 실제 API 실행 및 공개 배포는 아직 미확인.
+
+
+## Sparse coverage search
+A successful token/API preflight is not evidence of imagery coverage. Metadata showed 60 queries and 0 image candidates at the initial 50m radius. The search now uses a 250m bbox around each sampled OSM road point and retains candidates within 250m; building association remains stricter (80m to footprint plus compass direction). This broader search may return nearby off-campus roads, but only images geometrically matched to a campus building should be reviewed. No image profile is approved automatically.

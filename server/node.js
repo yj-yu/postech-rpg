@@ -7,6 +7,7 @@ import { finished } from "node:stream/promises";
 import { WebSocketServer } from "ws";
 import { World } from "./world.js";
 import { ADMIN_HTML } from "./admin.js";
+import { staticHandler } from "./static-files.mjs";
 
 const PORT = +(process.env.PORT || 8787);
 const DATA = process.env.DATA || "./postech-data.json";
@@ -102,9 +103,9 @@ const store = {
 const world = new World(store, { log: console.log, adminKey: process.env.ADMIN_KEY || "", presidentKey: process.env.PRESIDENT_KEY || "" });
 setInterval(() => { try { world.tick(); } catch (e) { console.warn(e); } }, 5000);
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".md": "text/plain; charset=utf-8" };
+const serveStatic = staticHandler(STATIC, DATA);
 const server = http.createServer((req, res) => {
-  const u = new URL(req.url, "http://x");
+  let u; try { u = new URL(req.url, "http://x"); } catch { res.writeHead(400); return res.end(); }
   if (u.pathname === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, v: 4, pstat: world.pstat, usage: world.usagePub(), online: world.onlineCount(), total: world.chars.size, channels: world.channels().length })); }
   if (u.pathname === "/channels") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, channels: world.channels() })); }
   const J = (status, o) => { res.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*" }); res.end(JSON.stringify(o)); };
@@ -130,10 +131,7 @@ const server = http.createServer((req, res) => {
     req.on("end", async () => { let body = {}; try { body = JSON.parse(b); } catch (e) {} const r = await world.admin(req.headers["x-admin-key"], body); res.writeHead(r.status, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(r.body)); });
     return;
   }
-  if (!STATIC) { res.writeHead(404); return res.end(); }
-  let f = path.join(STATIC, decodeURIComponent(u.pathname)); if (f !== STATIC && !f.startsWith(STATIC + path.sep)) { res.writeHead(403); return res.end(); }
-  if (f.endsWith(path.sep) || f === STATIC) f = path.join(f, "index.html");
-  fs.readFile(f, (e, b) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); res.end(b); });
+  return serveStatic(req, res, u.pathname);
 });
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 128 * 1024 });
 wss.on("connection", ws => {

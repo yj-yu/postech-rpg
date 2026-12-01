@@ -83,14 +83,14 @@ def validate(campus):
     if not campus.get("r") or not campus.get("b"):
         raise ValueError("real road and building data required")
 
-def street_candidate(row,p,origin):
+def street_candidate(row,p,origin,radius=250):
     coords=(row.get("computed_geometry") or row.get("geometry") or {}).get("coordinates")
     ident=str(row.get("id",""))
     if not ident.isdigit() or not isinstance(coords,list) or len(coords)!=2: return None
     if not all(isinstance(v,(int,float)) and math.isfinite(v) for v in coords): return None
     x,z=xy(*coords,origin)
     d=math.dist(p,(x,z))
-    if d>50: return None
+    if d>radius: return None
     heading=row.get("computed_compass_angle")
     if heading is None: heading=row.get("compass_angle")
     return dict(id=ident,url="https://www.mapillary.com/app/?pKey="+ident,
@@ -114,16 +114,18 @@ def main():
     parser.add_argument("--campus",default="campus-real.json")
     parser.add_argument("--buildings",nargs="+")
     parser.add_argument("--max-queries",type=int,default=60)
+    parser.add_argument("--search-radius",type=int,default=250,help="Mapillary search radius in metres (50..500)")
     parser.add_argument("--output",default="evidence/mapillary-evidence.json")
     parser.add_argument("--dry-run",action="store_true")
     args=parser.parse_args()
     if not 1<=args.max_queries<=250: parser.error("max-queries must be 1..250")
+    if not 50<=args.search_radius<=500: parser.error("search-radius must be 50..500")
     campus=json.loads(Path(args.campus).read_text(encoding="utf-8"))
     try: validate(campus)
     except ValueError as exc: parser.error(str(exc))
     buildings=[b for b in campus["b"] if b.get("c") and (str(b.get("d")) in args.buildings if args.buildings else b.get("n") and b.get("in",True))]
     if not buildings: parser.error("no matching named buildings")
-    samples=sample_roads(campus,[b["c"] for b in buildings])
+    samples=sample_roads(campus,[b["c"] for b in buildings],radius=args.search_radius)
     if not samples: parser.error("no public road samples")
     # Evenly cover the road inventory rather than only the first cluster.
     if len(samples)>args.max_queries:
@@ -135,8 +137,8 @@ def main():
     rows={}; streets=[]
     for p in samples:
         found=[]
-        for row in query(token,*gps(*p,campus["origin"])):
-            candidate=street_candidate(row,p,campus["origin"])
+        for row in query(token,*gps(*p,campus["origin"]),args.search_radius):
+            candidate=street_candidate(row,p,campus["origin"],args.search_radius)
             if candidate:
                 rows[candidate["id"]]=row
                 found.append(candidate)
@@ -153,7 +155,7 @@ def main():
             selected.append(v);counts[key]=counts.get(key,0)+1
             if len(selected)>=12: break
         result.append(dict(building=b.get("d") or b.get("osm") or b.get("n"),name=b.get("n"),center=b["c"],candidates=selected,review="unreviewed"))
-    output=dict(schema=2,provider="Mapillary",query_count=len(samples),unique_images=len(rows),origin=campus["origin"],streets=streets,buildings=result,
+    output=dict(schema=2,provider="Mapillary",query_count=len(samples),search_radius_m=args.search_radius,unique_images=len(rows),origin=campus["origin"],streets=streets,buildings=result,
         note="Metadata only; no verified visibility or asset changes. First API page per query.")
     path=Path(args.output);path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(output,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

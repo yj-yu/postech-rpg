@@ -24,14 +24,29 @@
 })();
 PRPG.buildingName=b=>String(b.n||b.en||b.d||"").trim();
 PRPG.footprintDistance=function(x,z,p){let min=Infinity,inside=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[j],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));min=Math.min(min,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t));if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside}return inside?0:min};
+PRPG.firstBuildingInView=function(x,z,yaw,footprints,max=18){
+ const vx=-Math.sin(yaw),vz=-Math.cos(yaw);let closest=max,name="";
+ for(const {building,minX,maxX,minZ,maxZ} of footprints){
+  if(x<minX-closest||x>maxX+closest||z<minZ-closest||z>maxZ+closest)continue;
+  const polygon=building.p||[];
+  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+   const [ax,az]=polygon[j],[bx,bz]=polygon[i],dx=bx-ax,dz=bz-az,den=vx*dz-vz*dx;
+   if(Math.abs(den)<1e-8)continue;
+   const t=((ax-x)*dz-(az-z)*dx)/den,u=((ax-x)*vz-(az-z)*vx)/den;
+   if(t>=0&&t<closest&&u>=0&&u<=1){closest=t;name=PRPG.buildingName(building);}
+  }
+ }
+ return name;
+};
 PRPG.initBuildingLabels=function(w){
  const T=THREE,entries=(w.D.b||[]).filter(b=>PRPG.buildingName(b)&&b.p?.length>=3).map(b=>{const c=b.c||[b.p.reduce((s,p)=>s+p[0],0)/b.p.length,b.p.reduce((s,p)=>s+p[1],0)/b.p.length];return {b,c,floors:Number(b.fl)||null,sprite:null}});w.namedBuildings=entries;
  function nearest(max=18){const p=w.avatar.position;let best=null,d=max;for(const e of entries){const dist=PRPG.footprintDistance(p.x,p.z,e.b.p);if(dist<d){d=dist;best=e}}return best}w.nearestBuilding=nearest;
  function make(e){const cv=document.createElement("canvas");cv.width=512;cv.height=80;const ctx=cv.getContext("2d");ctx.font="bold 27px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";const name=PRPG.buildingName(e.b),width=Math.min(490,ctx.measureText(name).width+30);ctx.fillStyle="#ffffffed";ctx.beginPath();ctx.roundRect((512-width)/2,13,width,54,12);ctx.fill();ctx.fillStyle="#26334b";ctx.fillText(name,256,40,460);
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;const m=new T.SpriteMaterial({map:tex,transparent:true,depthTest:true,depthWrite:false});const s=new T.Sprite(m);s.scale.set(23,3.6,1);s.position.set(e.c[0],(w.ground?.(...e.c)||0)+(Number(e.b.h)||8)+2,e.c[1]);w.scene.add(s);return s}
+ const footprints=entries.map(({b})=>{const xs=b.p.map(p=>p[0]),zs=b.p.map(p=>p[1]);return {building:b,minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)}});
  let last=-Infinity;return t=>{if(t-last<250)return;last=t;const p=w.avatar.position,enabled=w.options?.labels!==false,sorted=entries.map(e=>({e,d:Math.hypot(e.c[0]-p.x,e.c[1]-p.z)})).filter(q=>q.d<220).sort((a,b)=>a.d-b.d),visible=new Set(enabled?sorted.slice(0,14).map(q=>q.e):[]);
  for(const e of entries){if(visible.has(e)){if(!e.sprite)e.sprite=make(e);e.sprite.visible=true}else if(e.sprite)e.sprite.visible=false}
- const near=nearest(),label=document.getElementById("building-near");label.textContent=near?"건물 · "+PRPG.buildingName(near.b):"";};
+ const label=document.getElementById("building-near"),name=enabled?PRPG.firstBuildingInView(p.x,p.z,w.view?.yaw||0,footprints,18):"";if(label.textContent!==name)label.textContent=name;};
 };
 PRPG.initOptions=function(w){
  const d=document.getElementById("game-options"),btn=document.getElementById("settings-open"),quality=document.getElementById("graphics-quality"),labels=document.getElementById("building-labels"),follow=document.getElementById("camera-follow"),range=document.getElementById("camera-distance");

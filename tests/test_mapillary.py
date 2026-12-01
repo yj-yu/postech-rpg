@@ -15,7 +15,8 @@ class EvidenceTests(unittest.TestCase):
     def test_candidate(self):
         row={"id":"123","geometry":{"coordinates":list(m.gps(10,0,self.origin))},"compass_angle":90}
         self.assertAlmostEqual(m.street_candidate(row,(0,0),self.origin)["distance_m"],10)
-        self.assertIsNone(m.street_candidate(row,(100,0),self.origin))
+        self.assertIsNone(m.street_candidate(row,(100,0),self.origin,radius=50))
+        self.assertIsNotNone(m.street_candidate(row,(100,0),self.origin,radius=150))
     def test_rank(self):
         row={"id":"123","geometry":{"coordinates":self.origin},"compass_angle":90}
         b={"c":[20,0],"p":[[15,-5],[25,-5],[25,5],[15,5]]}

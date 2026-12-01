@@ -16,3 +16,5 @@
 - Direct KAIST UI stylesheet: ebdc2710d7a6ea18964b6c9654c85f9e313d71bb (unchanged upstream file); POSTECH layout adapter separate. SNU vehicle-pose.js: a58d442588db098b307e39819497ffcd7a21982c (ground accessor adapter).
 
 - SNU/Gwanak building-geometry.js copied from a58d442588db098b307e39819497ffcd7a21982c; generic procedural facade textures authored for POSTECH using OSM building tags, not actual photographic reproductions. UW review download adapter from b8e5cb39efdbe41cfb5884e65f7fc762ed78c4cf.
+
+- POSTECH-specific building details: POSCO International Hall floor count from official POSTECH facility page; library terrace existence from POSTECH Library tour; gym steel truss reference from AURUM building record 58; Jigok brown brick/curved form from POSTECH Times campus architecture article. Geometry dimensions and placements are explicitly schematic, not photogrammetry. No Mapillary photograph is included in these models.
