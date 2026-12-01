@@ -1,0 +1,61 @@
+name: Mapillary campus evidence
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/mapillary_evidence.py', 'tests/test_mapillary.py', '.github/workflows/mapillary.yml']
+  schedule:
+    - cron: '23 19 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: mapillary-evidence
+  cancel-in-progress: false
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Unit tests (no token)
+        run: |
+          python -m py_compile tools/mapillary_evidence.py
+          python -m unittest discover -s tests -p test_mapillary.py
+      - name: Find real map
+        id: map
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from tools.mapillary_evidence import validate
+          for p in ('campus-real.json','campus.json'):
+              if not Path(p).is_file(): continue
+              try: validate(json.loads(Path(p).read_text()))
+              except ValueError: continue
+              with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('path='+p+'\n')
+              break
+          else:
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write('**Blocked:** real campus map not available. No API request made.\n')
+          PY
+      - name: Validate and sample
+        if: steps.map.outputs.path != ''
+        env:
+          CAMPUS: ${{ steps.map.outputs.path }}
+        run: python tools/mapillary_evidence.py --campus "$CAMPUS" --dry-run
+      - name: Collect metadata
+        if: steps.map.outputs.path != ''
+        env:
+          CAMPUS: ${{ steps.map.outputs.path }}
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+        run: python tools/mapillary_evidence.py --campus "$CAMPUS" --output evidence/mapillary-evidence.json
+      - uses: actions/upload-artifact@v4
+        if: steps.map.outputs.path != ''
+        with:
+          name: mapillary-evidence
+          path: evidence/mapillary-evidence.json
+          retention-days: 30
