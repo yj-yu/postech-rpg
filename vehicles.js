@@ -1,4 +1,11 @@
 /* Standalone vehicle prototype; adapter for future shared KAIST physics. */
+// Gwanak vehicles.js: wall restitution D.v*=-.23; POSTECH uses scalar speed and swept sliding.
+// Keep low-speed contacts and glancing scrapes stationary instead of reversing along the road.
+PRPG.vehicleBlockedSpeed=function(speed,dx,dz,movedX,movedZ){
+ const lx=dx-movedX,lz=dz-movedZ,lost=Math.hypot(lx,lz),requested=Math.hypot(dx,dz);
+ if(Math.abs(speed)<2||lost<1e-6||requested<1e-6||lx*dx+lz*dz<.8*lost*requested)return 0;
+ speed*=-.23;return speed;
+};
 PRPG.initVehicles=function(w){
  const T=THREE, cars=[], key=PRPG.keys, hint=document.createElement("div");hint.id="vehicle-status";document.getElementById("status").after(hint);
  function box(group,s,x,y,z,color){const m=new T.Mesh(new T.BoxGeometry(...s),new T.MeshStandardMaterial({color}));m.position.set(x,y,z);group.add(m);}
@@ -17,5 +24,5 @@ PRPG.initVehicles=function(w){
  return dt=>{if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
  const c=active,p=c.g.position;if(document.querySelector('dialog[open]')){key.clear();c.speed=0;c.steer=0;}const throttle=Number(key.has("KeyW"))-Number(key.has("KeyS"));c.speed=Math.max(-7,Math.min(24,c.speed+throttle*12*dt*VehPose.mul(c.g)));c.speed*=Math.exp(-(key.has("Space")?7:throttle?.25:1.3)*dt);
  const steer=PRPG.steeringInput(key.has("KeyA"),key.has("KeyD"));c.steer=PRPG.smoothSteer(c.steer,steer,dt);c.heading=PRPG.vehicleHeading(c.heading,c.steer,c.speed,dt,c.visual.spec);
- const next=PRPG.slideMove(p.x,p.z,Math.sin(c.heading)*c.speed*dt,-Math.cos(c.heading)*c.speed*dt,c.radius,w.solids.concat(PRPG.vehicleObstacles(cars,c)),w.bounds||103);p.x=next.x;p.z=next.z;if(next.blocked)c.speed=0;VehPose.pose(c.g,p.x,p.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2,rk:c.visual.spec.kind==="moto"?0:1});c.visual.mesh.rotation.y=0;c.visual.update(c.speed,c.steer*.35,dt,true);w.avatar.position.copy(p);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
+ const dx=Math.sin(c.heading)*c.speed*dt,dz=-Math.cos(c.heading)*c.speed*dt;const next=PRPG.slideMove(p.x,p.z,dx,dz,c.radius,w.solids.concat(PRPG.vehicleObstacles(cars,c)),w.bounds||103);if(next.blocked)c.speed=PRPG.vehicleBlockedSpeed(c.speed,dx,dz,next.x-p.x,next.z-p.z);p.x=next.x;p.z=next.z;VehPose.pose(c.g,p.x,p.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2,rk:c.visual.spec.kind==="moto"?0:1});c.visual.mesh.rotation.y=0;c.visual.update(c.speed,c.steer*.35,dt,true);w.avatar.position.copy(p);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
 };
