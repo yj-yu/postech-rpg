@@ -38,7 +38,7 @@ function markings(){
   printMaterial=new T.MeshStandardMaterial({map,roughness:.59,alphaTest:.16,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   return printMaterial;
 }
-function build(root,spec,{shape,tri,quad,beam,box,part,wheel,cushion,seatList}){
+function build(root,spec,{shape,tri,quad,beam,box,part,wheelPart,cushion,seatList}){
   const L=spec.length/2,W=spec.width/2,R=.371,body=shape(),windows=shape(),axles=[-1.50,1.50];
   const slots=seatList(spec.id,spec,spec.height,W,L),doors=[];
   root.userData.wheelContact={front:1.50,rear:-1.50,track:1.66};
@@ -138,15 +138,17 @@ function build(root,spec,{shape,tri,quad,beam,box,part,wheel,cushion,seatList}){
     box(front.s,black,tip[0],tip[1]-.026,tip[2],.158,.025,.164);
     // Tyres and diamond-cut five-spoke aero rims.
     for(const az of axles){
-      wheel(body,dir*.83,R,az,R,.214,dir,"ioniq5police");
+      wheelPart(root,dir*.83,R,az,R,.214,dir,"ioniq5police",rimShape=>{
       const x=dir*.948,point=(rad,theta,depth=0)=>[x+dir*depth,R+rad*Math.sin(theta),az+rad*Math.cos(theta)];
       for(let j=0;j<5;j++){
         const a=j*2*Math.PI/5;
         const spoke=[[.055,-.19],[.129,-.29],[.257,-.14],[.254,.17],[.191,.33],[.132,.045]];
         const facets=spoke.map(([rad,t])=>point(rad,a+t,.010));
-        for(let t=1;t+1<facets.length;t++)tri(body,t===2?0x68747c:chrome,facets[0],facets[t],facets[t+1]);
-        quad(body,0xe0e4e5,point(.075,a-.18,.011),point(.249,a-.16,.011),point(.245,a-.088,.012),point(.102,a-.12,.012));
+        for(let t=1;t+1<facets.length;t++)tri(rimShape,t===2?0x68747c:chrome,facets[0],facets[t],facets[t+1]);
+        quad(rimShape,0xe0e4e5,point(.075,a-.18,.011),point(.249,a-.16,.011),point(.245,a-.088,.012),point(.102,a-.12,.012));
       }
+      });
+      // The wheel-arch trim remains fixed to the body.
       for(let j=0;j<14;j++){
         const a=j*Math.PI/14,b=(j+1)*Math.PI/14,center=.371;
         const p=(ang,rad,d)=>side(az+rad*Math.cos(ang),center+rad*Math.sin(ang),dir,d);
@@ -316,6 +318,7 @@ function upgrade(root,template){
     if(!target){root.add(source.clone(true));continue;}
     target.geometry=source.geometry;target.material=source.material;
     target.position.copy(source.position);target.castShadow=source.castShadow;target.receiveShadow=source.receiveShadow;
+    if(source.userData.wheelRadius){target.userData.wheelRadius=source.userData.wheelRadius;target.userData.frontWheel=source.userData.frontWheel;}
     for(const decoration of source.children)target.add(decoration.clone(true));
   }
   if(hp<100)window.Vehicles?.paintCondition(root,hp);
