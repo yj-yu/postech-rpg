@@ -1,0 +1,100 @@
+// Two real Chromium clients against the isolated local POSTECH v4 server.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const {spawn}=require('node:child_process');
+const {once}=require('node:events');
+const {randomInt}=require('node:crypto');
+const fs=require('node:fs/promises');
+const os=require('node:os');
+const path=require('node:path');
+const site='http://localhost:8765/postech-rpg/?title=1&server=off';
+const pin=()=> '2'+randomInt(100,1000)+'7';
+async function run(){
+ const temp=await fs.mkdtemp(path.join(os.tmpdir(),'postech-online-smoke-'));
+ let server,browser,stage='start local server';
+ try{
+  server=spawn(process.execPath,[path.join(__dirname,'../server/node.js')],{env:{...process.env,PORT:'0',DATA:path.join(temp,'test-data.json'),STATIC:'',ADMIN_KEY:'',PRESIDENT_KEY:''},stdio:['ignore','pipe','pipe']});
+  server.stderr.resume();
+  const port=await new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>reject(Error('local server readiness timed out')),20000);
+   let output='';
+   server.stdout.on('data',chunk=>{output=(output+chunk).slice(-4096);const m=output.match(/postech world on :(\d+) /);if(m){clearTimeout(timeout);resolve(Number(m[1]))}});
+   server.once('error',()=>{clearTimeout(timeout);reject(Error('local server failed to start'))});
+   server.once('exit',()=>{clearTimeout(timeout);reject(Error('local server exited'))});
+  });
+  const endpoint='http://127.0.0.1:'+port;
+  const health=await fetch(endpoint+'/health').then(r=>r.json());assert(health.ok&&health.v===4);
+  browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+  const errors=[];
+  async function open(){
+   const page=await browser.newPage({viewport:{width:1280,height:800}});page.setDefaultTimeout(45000);
+   page.on('pageerror',()=>errors.push('page error'));
+   await page.goto(site,{waitUntil:'load'});
+   await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0);
+   await page.locator('#gm-title [data-a="play"]').click();
+   await page.waitForFunction(()=>!document.getElementById('gm-title')&&!__g.world.uiPaused);
+   await page.locator('#hx-settings').click();await page.locator('#graphics-quality').selectOption('low');await page.locator('#game-options form button').click();
+   return page;
+  }
+  async function lobby(page){
+   await page.locator('#hx-online').click();await page.locator('#mp-server').fill(endpoint);
+   await page.locator('#mp-connect').click();
+   await page.waitForFunction(()=>!document.getElementById('mp-create').disabled||!!__g.world.multiplayer.you);
+  }
+  async function create(page,name,code){
+   await lobby(page);await page.locator('#mp-name').fill(name);await page.locator('#mp-pin').fill(code);
+   await page.locator('#mp-create').click();
+   await page.waitForFunction(()=>!!__g.world.multiplayer.you&&__g.world.clock.synced);
+   assert(await page.locator('#mp-pin').inputValue()==='');
+   await page.locator('#multiplayer form[method=dialog] button').click();
+  }
+  async function chatPanel(page){
+   await page.locator('#hx-more').click();
+   await page.locator('#hx-more-ov').getByRole('button',{name:'💬 채팅',exact:true}).click();
+  }
+  stage='create two independent characters';const a=await open(),code=pin();await create(a,'테스트가',code);
+  const b=await open();await create(b,'테스트나',pin());
+  const identity=await a.evaluate(()=>{const u=__g.world.multiplayer.you;return {id:u.id,sid:u.sid}});
+  const other=await b.evaluate(()=>__g.world.multiplayer.you.id);assert(identity.id!==other,'characters must differ');
+  const ta=await a.evaluate(()=>__g.world.clock.epoch()),tb=await b.evaluate(()=>__g.world.clock.epoch());
+  assert(Math.abs(ta-tb)<120000,'shared game clocks disagree');
+  stage='keyboard movement and remote pose';await a.bringToFront();
+  const initial=await a.evaluate(()=>({x:__g.world.avatar.position.x,z:__g.world.avatar.position.z}));
+  await a.keyboard.down('w');try{await a.waitForFunction(p=>Math.hypot(__g.world.avatar.position.x-p.x,__g.world.avatar.position.z-p.z)>0.7,initial)}finally{await a.keyboard.up('w')}
+  const moved=await a.evaluate(()=>({x:__g.world.avatar.position.x,z:__g.world.avatar.position.z}));
+  // Keep sender visible for at least one 600ms pose interval before switching tabs.
+  await a.waitForTimeout(1500);await b.bringToFront();
+  await b.waitForFunction(({id,p})=>{const remote=__g.world.multiplayer.peers.get(id);return remote&&Math.hypot(remote.x-p.x,remote.z-p.z)<0.25},{id:identity.id,p:moved});
+  stage='chat through visible HUD';await chatPanel(a);await chatPanel(b);await a.bringToFront();
+  await a.locator('#mp-chat').fill('브라우저 연결 검사');await a.locator('#mp-chat-send').click();
+  await b.waitForFunction(()=>document.getElementById('mp-chat-log').textContent.includes('브라우저 연결 검사'));
+  stage='visit and persist on server';
+  // Arrange a real mapped POI away from parked cars, then use the real E key.
+  const visit=await a.evaluate(()=>{const w=__g.world,q=w.D.poi.find(q=>q.c?.every(Number.isFinite)&&w.vehicles.every(c=>Math.hypot(c.g.position.x-q.c[0],c.g.position.z-q.c[1])>Math.max(5,c.radius+1.3)));if(!q)return null;w.avatar.position.set(q.c[0],w.ground(q.c[0],q.c[1])+1.1,q.c[1]);return q.id});
+  assert(visit,'no eligible mapped test POI');await a.locator('canvas').first().click({position:{x:5,y:5},force:true});await a.keyboard.press('e');
+  await a.waitForFunction(id=>PRPG.getVisited().has(id),visit);
+  await a.locator('#hx-online').click();
+  await a.waitForTimeout(8600);await a.locator('#mp-save').click();
+  await a.waitForFunction(()=>document.getElementById('mp-status').textContent==='서버 저장 완료');
+  stage='explicit disconnect and token resume';
+  await a.locator('#mp-disconnect').click();
+  assert(await a.locator('#mp-id').textContent()==='');assert(await a.evaluate(id=>!PRPG.getVisited().has(id),visit),'solo visits must be separate');
+  await a.locator('#mp-connect').click();
+  await a.waitForFunction(({id,visit})=>__g.world.multiplayer.you?.id===id&&PRPG.getVisited().has(visit),{id:identity.id,visit});
+  stage='duplicate login and session notice';
+  await b.close();const replacement=await open();await lobby(replacement);
+  await replacement.locator('#mp-sid').fill(identity.sid);await replacement.locator('#mp-pin').fill(code);await replacement.locator('#mp-login').click();
+  await replacement.waitForFunction(id=>__g.world.multiplayer.you?.id===id,identity.id);
+  await a.waitForFunction(()=>!__g.world.multiplayer.you&&document.getElementById('mp-status').textContent==='다른 기기에서 같은 캐릭터로 접속');
+  assert(await a.locator('#mp-id').textContent()==='');assert(await a.locator('#mp-save').isDisabled());
+  assert(await replacement.evaluate(id=>PRPG.getVisited().has(id),visit),'saved visit missing after PIN login');
+  assert(errors.length===0,'client page errors occurred');
+  console.log('two Chromium clients: v4 auth, clock, keyboard/remote pose, HUD chat, visit save, resume and duplicate login passed');
+ }catch(e){throw Error('multiplayer browser smoke failed at '+stage+' ('+e.name+')')}
+ finally{
+  if(browser)await browser.close();
+  if(server&&server.exitCode===null){const done=once(server,'exit');server.kill('SIGTERM');const timer=setTimeout(()=>server.kill('SIGKILL'),5000);await done;clearTimeout(timer)}
+  await fs.rm(temp,{recursive:true,force:true});
+ }
+}
+run().catch(e=>{console.error(e.message);process.exitCode=1});
