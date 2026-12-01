@@ -4,3 +4,6 @@
 #quest-book{width:min(560px,92vw);max-height:80dvh;overflow:auto;background:#23363c;color:#f6ead9;border:1px solid #ae8c71;border-radius:16px;padding:22px}#quest-book::backdrop{background:#0b1518bb}#quest-book section{border-bottom:1px solid #637375;padding:8px 0}#quest-book h3{margin:5px 0;color:#ffc6ac}#quest-book ul{padding-left:22px}#quest-summary{margin:8px 0}
 
 #research-games{width:min(560px,92vw);max-height:80dvh;overflow:auto;background:#23363c;color:#f6ead9;border:1px solid #ae8c71;border-radius:16px;padding:22px}#research-games::backdrop{background:#0b1518bb}#research-content button{display:block;width:100%;margin:8px 0;text-align:left}
+
+/* Keep expanded HUD clear of the direction pad on short screens. */
+aside{max-height:calc(100dvh - 100px);overflow-y:auto;overscroll-behavior:contain}aside button,dialog button{touch-action:manipulation}

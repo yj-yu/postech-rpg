@@ -1,31 +1,45 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const url='http://localhost:8765/postech-rpg/';
+async function touchMove(page,start){
+ const point=async(key,id)=>{const b=await page.locator('[data-key="'+key+'"]').boundingBox();assert(b,'missing touch button');return {x:b.x+b.width/2,y:b.y+b.height/2,id}};
+ const up=await point('KeyW',1),left=await point('KeyA',2),session=await page.context().newCDPSession(page);
+ await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[up]});
+ try{
+ await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[up,left]});
+ await page.waitForFunction(()=>PRPG.keys.has('KeyW')&&PRPG.keys.has('KeyA'));
+ await page.waitForFunction(s=>__g.world.avatar.position.x<s.x-.1&&__g.world.avatar.position.z<s.z-.1,start);
+ }finally{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+ await page.waitForFunction(()=>!PRPG.keys.has('KeyW')&&!PRPG.keys.has('KeyA'));
+ await session.detach();
+}
 (async()=>{
  fs.mkdirSync('smoke-output',{recursive:true});
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
  try{
  for(const [name,options] of [['desktop',{viewport:{width:1280,height:800}}],['mobile',{viewport:{width:390,height:844},isMobile:true,hasTouch:true}]]){
- const page=await browser.newPage(options);const errors=[];
+ const page=await browser.newPage(options),errors=[],responses=new Map();page.setDefaultTimeout(30000);
  page.on('pageerror',e=>errors.push(e.message));
- page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
+ page.on('requestfailed',r=>errors.push(r.url()+' '+r.failure()?.errorText));
+ page.on('response',r=>{responses.set(r.url(),r.status());if(r.status()>=400)errors.push(r.status()+' '+r.url())});
  try{
- await page.goto('http://localhost:8765/',{waitUntil:'load'});
- await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,{},{timeout:20000});
+ await page.goto(url,{waitUntil:'load'});
+ await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,{},{timeout:30000});
+ const scripts=await page.locator('script[src]').evaluateAll(nodes=>nodes.map(n=>n.src));
+ for(const asset of [url,url+'vendor/three.min.js',url+'ui.css',url+'campus.json',...scripts]){
+ assert(asset.startsWith(url),'outside project path: '+asset);assert.equal(responses.get(asset),200,'missing runtime asset '+asset);
+ }
  const initial=await page.evaluate(()=>({x:__g.world.avatar.position.x,z:__g.world.avatar.position.z}));
- if(name==='desktop'){await page.keyboard.down('KeyW');await page.waitForTimeout(600);await page.keyboard.up('KeyW');}
- else {const b=page.locator('[data-key="KeyW"]');await b.dispatchEvent('pointerdown',{pointerId:1,pointerType:'touch'}).catch(()=>{});await page.evaluate(()=>PRPG.keys.add('KeyW'));await page.waitForTimeout(600);await page.evaluate(()=>PRPG.keys.delete('KeyW'));}
- const moved=await page.evaluate(()=>({x:__g.world.avatar.position.x,z:__g.world.avatar.position.z}));
- assert(Math.hypot(moved.x-initial.x,moved.z-initial.z)>.1,'avatar did not move');
- await page.locator('#quest-open').click();
- assert(await page.locator('#quest-book').evaluate(d=>d.open));
- await page.locator('#quest-book form button').click();
- await page.locator('#letter-open').click();
- assert(await page.locator('#player-letter').evaluate(d=>d.open));
- await page.locator('#player-letter form button').click();
- await page.screenshot({path:'smoke-output/'+name+'.png'});
- assert.deepEqual(errors,[]);
- console.log(name+' boot, movement and dialogs passed');
+ if(name==='desktop'){await page.keyboard.down('w');try{await page.waitForFunction(z=>__g.world.avatar.position.z<z-.1,initial.z)}finally{await page.keyboard.up('w')}}
+ else await touchMove(page,initial);
+ const activate=async selector=>{const b=page.locator(selector);if(name==='mobile')await b.tap();else await b.click()};
+ await activate('#quest-open');assert(await page.locator('#quest-book').evaluate(d=>d.open));
+ await activate('#quest-book form button');assert(!(await page.locator('#quest-book').evaluate(d=>d.open)));
+ await activate('#letter-open');assert(await page.locator('#player-letter').evaluate(d=>d.open));
+ await activate('#player-letter form button');assert(!(await page.locator('#player-letter').evaluate(d=>d.open)));
+ await page.screenshot({path:'smoke-output/'+name+'.png'});assert.deepEqual(errors,[]);
+ console.log(name+' project-subpath assets, real input and dialogs passed');
  }finally{await page.close();}
  }
  }finally{await browser.close();}

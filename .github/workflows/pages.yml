@@ -44,10 +44,12 @@ jobs:
         env:
           NODE_PATH: /tmp/postech-deps/node_modules
         run: |
-          python -m http.server 8765 --directory _site > /tmp/postech-http.log 2>&1 &
+          mkdir -p _serve
+          ln -s "$PWD/_site" _serve/postech-rpg
+          python -m http.server 8765 --directory _serve > /tmp/postech-http.log 2>&1 &
           PID=$!
           trap 'kill "$PID" || true' EXIT
-          for i in $(seq 1 30); do curl -fsS http://localhost:8765/ >/dev/null && break; sleep 1; done
+          for i in $(seq 1 30); do curl -fsS http://localhost:8765/postech-rpg/ >/dev/null && break; sleep 1; done
           node tests/pages-smoke.cjs
       - uses: actions/upload-artifact@v4
         if: always()
