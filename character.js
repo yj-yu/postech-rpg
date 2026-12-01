@@ -44,7 +44,7 @@ PRPG.installStudent=function(w){
     function part(shape, color) {
       return new T.Mesh(shapes[shape], fabric(color));
     }
-    function makeStudent(jacket = "#1a5fb4") {
+    function makeStudent(jacket = "#1a5fb4", sleeveColor = jacket) {
       const g = new T.Group();
       const body = part("body", jacket); body.position.y = 1.0; body.scale.set(1, 1.18, 1);
       const head = part("head", "#f1c9a5"); head.position.y = 1.65; head.scale.set(1,1,1);
@@ -60,9 +60,9 @@ PRPG.installStudent=function(w){
       const bag = part("bag", "#e8e3d5"); bag.position.set(0, 1.08, -.23);
       const armL = new T.Group();
       armL.position.set(-.245, 1.39, 0); armL.rotation.order = "YXZ";
-      const sleeve = part("sleeve", jacket); sleeve.position.y = -.19;
+      const sleeve = part("sleeve", sleeveColor); sleeve.position.y = -.19;
       const elbow = new T.Group(); elbow.name = "elbow"; elbow.position.y = -.38;
-      const cuff = part("cuff", jacket); cuff.position.y = -.14;
+      const cuff = part("cuff", sleeveColor); cuff.position.y = -.14;
       const hand = part("hand", "#f1c9a5"); hand.name = "fist"; hand.position.y = -.36;
       elbow.add(cuff, hand); armL.add(sleeve, elbow);
       const armR = armL.clone(); armR.position.x = -armL.position.x;
@@ -125,6 +125,6 @@ PRPG.installStudent=function(w){
 
 
  const old=w.avatar,root=new T.Group();root.position.copy(old.position);w.scene.remove(old);w.scene.add(root);
- const student=PRPG.makeStudent("#96344d");student.position.y=-1.1;root.add(student);w.avatar=root;w.student=student;
+ const student=PRPG.makeStudent("#96344d", "#e8e3d5");student.position.y=-1.1;root.add(student);w.avatar=root;w.student=student;
  return student;
 };
