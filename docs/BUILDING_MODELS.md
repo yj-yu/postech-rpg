@@ -10,3 +10,7 @@ The building meshes reuse the SNU/Gwanak BuildingGeometry.shell facade base and 
 - **Jigok Community Center** — POSTECH Times describes the curved form and dark-brown brick character. Instanced brick-course bands follow the OSM perimeter; course width and protrusion are approximations. https://times.postech.ac.kr/news/articleView.html?idxno=4423
 
 No Mapillary photos were available in the last evidence artifact. The Mapillary token passed authorization but the 60 initial 50m searches returned zero images. A 250m road-sample search has been enabled. Photo-based profiles remain disabled until actual photos are downloaded, visually matched to a building, attributed and reviewed.
+
+
+- **Jigok Community Center glass entrance** — POSTECH's international-member handbook describes a blue-glass facade and a large glazed entrance. A blue curtainwall, door, mullions and canopy are placed on the longest OSM frontage; exact entrance side and dimensions are schematic. https://www.postech.ac.kr/_res/postech/eng/etc/guide%20book.pdf
+- **POSCO International Center curved roof** — the same official handbook describes a distinctive curved roof. A shallow barrel-roof shell is sized from the OSM footprint's principal axis; the arch rise and finish are visual approximations. https://www.postech.ac.kr/_res/postech/eng/etc/guide%20book.pdf

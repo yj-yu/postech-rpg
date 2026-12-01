@@ -5,6 +5,38 @@ PRPG.heightSampler=function(D){
 };
 PRPG.validRealMap=D=>!D.prototype&&Array.isArray(D.origin)&&D.origin.length===2&&D.origin.every(Number.isFinite)&&Array.isArray(D.bounds)&&D.bounds.length===4&&D.bounds.every(Number.isFinite)&&D.bounds[2]>D.bounds[0]&&D.bounds[3]>D.bounds[1]&&Number.isInteger(D.hm?.n)&&D.hm.n>=2&&D.hm.n<=256&&D.hm.v?.length===D.hm.n**2&&D.hm.v.every(Number.isFinite)&&D.b?.length>10&&D.r?.length>10;
 // Model Jigok's brown brick cladding along its curved OSM perimeter.
+function longestBuildingEdge(ring){
+ let best=0,edge=null;
+ for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d>best){best=d;edge={a,b,length:d};}}
+ return edge;
+}
+// Official campus guidebook describes Jigok Community Center's blue glass facade and large glazed entrance.
+// The longest OSM frontage is used as a schematic entrance location, not a surveyed door position.
+function addJigokGlazedEntrance(T,mesh,ring){
+ const e=longestBuildingEdge(ring);if(!e||e.length<10)return;
+ const width=Math.min(16,Math.max(8,e.length*.55)),cx=(e.a[0]+e.b[0])/2,cz=(e.a[1]+e.b[1])/2;
+ const group=new T.Group();group.name="jigok-glazed-entrance";group.position.set(cx,0,cz);group.rotation.y=-Math.atan2(e.b[1]-e.a[1],e.b[0]-e.a[0]);
+ const glass=new T.MeshStandardMaterial({color:0x4b91ad,transparent:true,opacity:.62,metalness:.2,roughness:.22,side:T.DoubleSide});
+ const frame=new T.MeshStandardMaterial({color:0x9aaab0,metalness:.55,roughness:.48});
+ const dark=new T.MeshStandardMaterial({color:0x173e56,metalness:.25,roughness:.2});
+ const pane=new T.Mesh(new T.BoxGeometry(width,3.5,.16),glass);pane.position.set(0,1.75,0);group.add(pane);
+ for(const x of [-width/2,width/2,-width/4,0,width/4]){const mullion=new T.Mesh(new T.BoxGeometry(.12,3.7,.24),frame);mullion.position.set(x,1.85,.02);group.add(mullion);}
+ const door=new T.Mesh(new T.BoxGeometry(2.3,2.65,.2),dark);door.position.set(0,1.325,.13);group.add(door);
+ for(const x of [-1.15,1.15]){const stile=new T.Mesh(new T.BoxGeometry(.07,2.7,.24),frame);stile.position.set(x,1.35,.16);group.add(stile);}
+ const canopy=new T.Mesh(new T.BoxGeometry(width+1.4,.24,1.8),frame);canopy.position.set(0,3.72,.65);group.add(canopy);
+ for(const x of [-width/2,width/2]){const support=new T.Mesh(new T.BoxGeometry(.18,3.5,.18),frame);support.position.set(x,1.75,1.3);group.add(support);}
+ mesh.add(group);
+}
+// Official POSTECH guidebook describes POSCO International Center's distinctive curved roof.
+// A shallow barrel-roof shell follows the real OSM footprint's long axis; its rise is a visual approximation.
+function addPoscoCurvedRoof(T,mesh,ring,center,height){
+ const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),width=Math.min(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs)),length=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs));
+ const radius=width*.47,span=length*.92;if(radius<3||span<8)return;
+ const geo=new T.CylinderGeometry(radius,radius,span,40,1,true,-Math.PI/2,Math.PI);geo.rotateZ(Math.PI/2);geo.scale(1,.22,1);
+ const material=new T.MeshStandardMaterial({color:0x9ba7ad,metalness:.22,roughness:.5,side:T.DoubleSide});
+ const roof=new T.Mesh(geo,material);roof.name="posco-curved-roof";roof.position.set(center[0],height+.12,center[1]);
+ roof.rotation.y=(Math.max(...zs)-Math.min(...zs))>=(Math.max(...xs)-Math.min(...xs))?Math.PI/2:0;mesh.add(roof);
+}
 function addJigokBrickCourses(T, mesh, ring, height, floors) {
  const courses = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1),
   new T.MeshStandardMaterial({color: 0x835648, roughness: .95}), ring.length * floors);
@@ -67,7 +99,8 @@ PRPG.buildRealWorld=function(D,canvas){
   const facade = isJigok ? {...b, mat: b.mat || "brick", col: b.col || "#845b4e"} : b;
   const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
   if (Number(b.osm)===136182168 && b.c) addLibraryTerrace(mesh,b.c,height);
-  if (isJigok) addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors);
+  if (Number(b.osm)===135973462 && b.c) addPoscoCurvedRoof(T,mesh,ring,b.c,height);
+  if (isJigok) { addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); }
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
  const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;scene.add(m);}
  const clear=(x,z,r=1)=>PRPG.canStand(x,z,r,solids,bounds);

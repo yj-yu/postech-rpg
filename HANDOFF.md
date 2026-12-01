@@ -109,3 +109,7 @@ Mapillary query radius signature fixed: the collector now passes the configured 
 
 ## Spring festival snack booth (2026-12-02)
 Reused Gwanak researchgames snack catalogue, preference matching and subset feasibility/scoring in a fictional POSTECH spring-festival booth. Added to the existing campus-life activity panel, 3 untimed shopping rounds, generated fictional friends, local-only best score key, explicit no-real-prices/no-allergy-advice disclaimer. The original PR #34's source and unit test are included; check browser smoke before release.
+
+
+## Official handbook building details (2026-12-02)
+Added the POSTECH handbook's Jigok blue-glass facade/large entrance as a glazed entrance volume with mullions and canopy, alongside the existing curved-perimeter brick bands. Added POSCO International Center's distinctive curved roof as a shallow barrel-roof mesh scaled from its OSM footprint. Both placements and dimensions remain schematic because no licensed close-range building photos were returned by Mapillary. Pages smoke now asserts the Jigok glass entrance and POSCO curved roof alongside the previous four building features.
