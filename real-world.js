@@ -4,6 +4,28 @@ PRPG.heightSampler=function(D){
  return (x,z)=>{const u=clamp((x-x0)/(x1-x0)*(n-1),0,n-1),w=clamp((z-z0)/(z1-z0)*(n-1),0,n-1),i=Math.min(n-2,Math.floor(u)),j=Math.min(n-2,Math.floor(w)),a=u-i,b=w-j;const nw=v[j*n+i],ne=v[j*n+i+1],sw=v[(j+1)*n+i],se=v[(j+1)*n+i+1];/* Three PlaneGeometry uses the NE–SW diagonal, not a bilinear patch. */return (a+b<=1?nw+(ne-nw)*a+(sw-nw)*b:se+(sw-se)*(1-a)+(ne-se)*(1-b))-base};
 };
 PRPG.validRealMap=D=>!D.prototype&&Array.isArray(D.origin)&&D.origin.length===2&&D.origin.every(Number.isFinite)&&Array.isArray(D.bounds)&&D.bounds.length===4&&D.bounds.every(Number.isFinite)&&D.bounds[2]>D.bounds[0]&&D.bounds[3]>D.bounds[1]&&Number.isInteger(D.hm?.n)&&D.hm.n>=2&&D.hm.n<=256&&D.hm.v?.length===D.hm.n**2&&D.hm.v.every(Number.isFinite)&&D.b?.length>10&&D.r?.length>10;
+// Model Jigok's brown brick cladding along its curved OSM perimeter.
+function addJigokBrickCourses(T, mesh, ring, height, floors) {
+ const courses = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1),
+  new T.MeshStandardMaterial({color: 0x835648, roughness: .95}), ring.length * floors);
+ const segment = new T.Object3D();
+ let count = 0;
+ for (let i = 0; i < ring.length; i++) {
+  const [x, z] = ring[i], [u, v] = ring[(i + 1) % ring.length];
+  const length = Math.hypot(u - x, v - z);
+  if (!length) continue;
+  segment.rotation.y = -Math.atan2(v - z, u - x);
+  segment.scale.set(length, .45, .22);
+  for (let floor = 1; floor <= floors; floor++) {
+   segment.position.set((x + u) / 2, height * floor / floors - .25, (z + v) / 2);
+   segment.updateMatrix();
+   courses.setMatrixAt(count++, segment.matrix);
+  }
+ }
+ courses.count = count;
+ courses.name = "jigok-brick-courses";
+ mesh.add(courses);
+}
 PRPG.buildRealWorld=function(D,canvas){
  if(!PRPG.validRealMap(D))throw Error("실제 지도 데이터 검증 실패");
  const T=THREE,scene=new T.Scene(),renderer=new T.WebGLRenderer({canvas,antialias:true}),camera=new T.PerspectiveCamera(55,1,.1,1800),ground=PRPG.heightSampler(D),solids=[],bounds=D.bounds;
@@ -31,7 +53,12 @@ PRPG.buildRealWorld=function(D,canvas){
   scene.add(new T.Mesh(geometry,new T.MeshStandardMaterial({...material,side:T.DoubleSide})));
  }
  const facadeCache=new Map(),mats=new Map();function mat(color){if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));return mats.get(color);}
- for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),floor=Math.min(...ys),mesh=PRPG.makeCampusBuilding(T,b,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
+ for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),floor=Math.min(...ys);
+  const isJigok = b.osm === 136173360;
+  const facade = isJigok ? {...b, mat: b.mat || "brick", col: b.col || "#845b4e"} : b;
+  const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
+  if (isJigok) addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors);
+  mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
  const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;scene.add(m);}
  const clear=(x,z,r=1)=>PRPG.canStand(x,z,r,solids,bounds);
  const spawnCandidates=roadPoints.filter(([x,z])=>clear(x,z,3)&&clear(x-2,z-2,1)&&clear(x,z-2,1)).sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));if(!spawnCandidates.length)throw Error("안전한 실제 도로 시작점 없음");
