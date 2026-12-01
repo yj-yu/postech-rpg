@@ -5,3 +5,13 @@
 #hud #overview #stat .xp i{background:var(--kaist2)}
 #hud #overview #build-version{display:block}
 #view{touch-action:none}
+
+#overview-content { display: grid; gap: inherit; min-width: 0; }
+#overview-content[hidden] { display: none; }
+#overview #overview-toggle {
+  justify-self: start;
+  min-height: 44px;
+  background: var(--kaist);
+  color: white;
+}
+#overview-toggle:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }

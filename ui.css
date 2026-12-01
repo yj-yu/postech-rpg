@@ -7,8 +7,8 @@
 #map-status,#overview small{font-size:10px;color:var(--muted)}
 #overview small a,.community-links a{color:var(--kaist)}
 #status{font-weight:800;font-size:14px;margin-top:5px}
-#overview>details,#overview>div:not(#stat):not(#quest),#overview>p,#overview>button{background:var(--paper);border-radius:10px;padding:7px 10px;box-shadow:0 2px 8px #0002;font-size:12px}
-#overview>div:empty,#overview>p[hidden]{display:none}
+#overview-content>details,#overview-content>div:not(#stat):not(#quest),#overview-content>p,#overview-content>button{background:var(--paper);border-radius:10px;padding:7px 10px;box-shadow:0 2px 8px #0002;font-size:12px}
+#overview-content>div:empty,#overview-content>p[hidden]{display:none}
 #overview button,dialog button{border:0;border-radius:8px;padding:8px 12px;background:var(--kaist);color:white;font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}
 #overview select{font:inherit;max-width:100%;margin:3px 0}
 #message{color:var(--kaist);overflow-wrap:anywhere}
