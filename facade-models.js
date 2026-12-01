@@ -4,6 +4,8 @@ PRPG.facadeProfile=function(b,reviewed){
  const tag=String(b.mat||"").toLowerCase(),kind=b.k;
  const material=/glass/.test(tag)?"glass":/brick/.test(tag)?"brick":/concrete|stone/.test(tag)?"concrete":kind==="dorm"?"brick":"concrete";
  const base={material,wall:material==="brick"?"#a58270":material==="glass"?"#789aa4":"#c4c2ba",roof:"#858b8d",window:"#355565",floors:Math.max(1,Math.min(30,Number(b.fl)||Math.round((Number(b.h)||8)/3.7))),bay:3.4,windowWidth:.67,windowHeight:.58};
+ // Official POSTECH facility page lists five above-ground floors; window spacing remains schematic.
+ if(Number(b.osm)===135973462)base.floors=5;
  const color=x=>typeof x==="string"&&/^#[0-9a-f]{6}$/i.test(x);
  if(color(b.col))base.wall=b.col;if(color(b.rcol))base.roof=b.rcol;
  if(!b.osm||!reviewed||reviewed.review!=="approved"||!Array.isArray(reviewed.sources)||!reviewed.sources.length||!reviewed.sources.every(s=>/^\d+$/.test(String(s.id))&&s.creator&&s.license&&s.url==="https://www.mapillary.com/app/?pKey="+s.id))return base;
@@ -23,5 +25,36 @@ PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
  for(let i=wallStart;i<indices.length;i++)store.add(indices[i]);
  // Normalize each original four-vertex wall panel to repeated bays and actual floor count.
  const ordered=[...store].sort((a,b)=>a-b);for(let i=0;i<ordered.length;i+=4){const a=ordered[i],b=ordered[i+1],c=ordered[i+2],d=ordered[i+3];if(d===undefined)break;const len=Math.hypot(pos.getX(b)-pos.getX(a),pos.getZ(b)-pos.getZ(a));const bays=Math.max(1,Math.round(len/profile.bay));uv.setXY(a,0,0);uv.setXY(b,bays,0);uv.setXY(c,bays,profile.floors);uv.setXY(d,0,profile.floors)}
- uv.needsUpdate=true;const rk="roof:"+profile.roof;if(!cache.has(rk))cache.set(rk,new T.MeshStandardMaterial({color:profile.roof,roughness:.96}));return new T.Mesh(g,[cache.get(rk),PRPG.makeFacadeMaterial(T,profile,cache)]);
+ uv.needsUpdate=true;const rk="roof:"+profile.roof;if(!cache.has(rk))cache.set(rk,new T.MeshStandardMaterial({color:profile.roof,roughness:.96}));const mesh=new T.Mesh(g,[cache.get(rk),PRPG.makeFacadeMaterial(T,profile,cache)]);
+ if(b.osm===136961863)mesh.add(gymTruss(T,ring,height));
+ return mesh;
 };
+
+// AURUM building record 58 documents exterior steel pipe trusses.
+// The placement and bay dimensions below are schematic, not survey data.
+function gymTruss(T,ring,height){
+ let length=0, start, end;
+ for(let i=0;i<ring.length;i++){
+   const a=ring[i],b=ring[(i+1)%ring.length],d=Math.hypot(b[0]-a[0],b[1]-a[1]);
+   if(d>length){length=d;start=a;end=b;}
+ }
+ const bays=Math.max(2,Math.round(length/5));
+ const span=length*.94, depth=1.8;
+ const frame=new T.InstancedMesh(new T.CylinderGeometry(.16,.16,1,8),
+   new T.MeshStandardMaterial({color:0xb6bdc0,roughness:.65}),bays+2);
+ frame.name="gym-steel-truss";
+ const up=new T.Vector3(0,1,0), transform=new T.Object3D();
+ function pipe(index,x1,y1,x2,y2){
+   const direction=new T.Vector3(x2-x1,y2-y1,0);
+   transform.position.set((x1+x2)/2,(y1+y2)/2,0);
+   transform.scale.set(1,direction.length(),1);
+   transform.quaternion.setFromUnitVectors(up,direction.normalize());
+   transform.updateMatrix();frame.setMatrixAt(index,transform.matrix);
+ }
+ pipe(0,-span/2,0,span/2,0);pipe(1,-span/2,depth,span/2,depth);
+ for(let i=0;i<bays;i++)pipe(i+2,span*(i/bays-.5),(i%2)*depth,
+   span*((i+1)/bays-.5),((i+1)%2)*depth);
+ frame.position.set((start[0]+end[0])/2,height+.15,(start[1]+end[1])/2);
+ frame.rotation.y=-Math.atan2(end[1]-start[1],end[0]-start[0]);
+ return frame;
+}

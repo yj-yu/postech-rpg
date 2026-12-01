@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const PRPG={},ctx={PRPG,addEventListener:()=>{}};vm.createContext(ctx);
+vm.runInContext(fs.readFileSync("campus-ui.js","utf8"),ctx);
+const ring=(z)=>[[-5,z-2],[5,z-2],[5,z+2],[-5,z+2]];
+const entries=[{building:{n:"가까운 건물",p:ring(-10)},minX:-5,maxX:5,minZ:-12,maxZ:-8},{building:{n:"먼 건물",p:ring(-20)},minX:-5,maxX:5,minZ:-22,maxZ:-18}];
+assert.equal(PRPG.firstBuildingInView(0,0,0,entries,30),"가까운 건물");
+const blocker={building:{p:ring(-8)},minX:-5,maxX:5,minZ:-10,maxZ:-6};
+assert.equal(PRPG.firstBuildingInView(0,0,0,[blocker,...entries],30),"");
+assert.equal(PRPG.firstBuildingInView(30,0,0,entries,30),"");
+vm.runInContext(fs.readFileSync("facade-models.js","utf8"),ctx);
+assert.equal(PRPG.facadeProfile({osm:135973462,fl:4,h:15.8}).floors,5);
+assert.equal(PRPG.facadeProfile({osm:136182168,fl:6,h:24}).floors,6);
+assert.equal(PRPG.facadeProfile({osm:136173360,mat:"brick"}).material,"brick");
+console.log("Facing building ray and POSTECH facade profiles passed");

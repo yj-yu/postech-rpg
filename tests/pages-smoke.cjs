@@ -31,6 +31,9 @@ async function touchMove(page,start){
  assert(asset.startsWith(url),'outside project path: '+asset);assert.equal(responses.get(asset),200,'missing runtime asset '+asset);
  }
  assert(await page.evaluate(()=>PRPG.validRealMap(__g.world.D)),"deployment must use real map");
+ assert(await page.evaluate(()=>{const s=__g.world.scene;return Boolean(s.getObjectByName("gym-steel-truss")&&s.getObjectByName("library-roof-terrace")&&s.getObjectByName("jigok-brick-courses"))}),"POSTECH building detail models must render");
+ assert(await page.evaluate(()=>[135973462,136182168,136961863,136173360].every(id=>__g.world.D.b.some(b=>b.osm===id))),"target OSM building footprints must exist");
+
  assert(await page.evaluate(()=>Boolean(__g.world.student?.userData?.hips?.length===2&&__g.world.avatar.isGroup&&__g.world.student.parent===__g.world.avatar)),'KAIST student rig not installed');
  assert(await page.locator("#hx-bar").isVisible());assert(await page.locator("#pn-mini").isVisible());await page.locator("#hx-settings").click();assert(await page.locator("#game-options").evaluate(d=>d.open));await page.locator("#graphics-quality").selectOption("low");assert.equal(await page.evaluate(()=>__g.world.options.quality),"low");await page.locator("#building-labels").uncheck();assert.equal(await page.evaluate(()=>__g.world.options.labels),false);await page.locator("#building-labels").check();await page.locator("#game-options form button").click();
  const oldMode=await page.evaluate(()=>__g.world.view.mode);
