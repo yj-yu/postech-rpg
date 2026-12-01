@@ -11,4 +11,91 @@ PRPG.initResearchGames=function(w){
  open.onclick=()=>{const p=w.avatar.position,near=w.D.poi.some(q=>["research","library","eng2","eng3","eng4","eng5"].includes(q.id)&&Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17);if(!near||!w.avatar.visible){document.getElementById("message").textContent="연구동, 공학관 또는 학술정보관 근처에서 도보로 참여하세요.";return}PRPG.keys.clear();menu();dialog.showModal()};
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();e.stopImmediatePropagation()}},true);
  dialog.addEventListener("close",()=>{PRPG.keys.clear();open.focus()});
+ PRPG.initPage8Game(w);
+};
+
+/* Direct port: yj-yu/gwanak-rpg researchgames.js @ 37063cd67ece23a19c0705f2f87fcad272d9181a.
+ * Same-owner requested reuse of CUTS, CHEAT and page8Game rules; not a third-party license grant.
+ * Native dialog replaces the upstream canvas draw and timed input; explicit untimed next round.
+ * Fictional 8-page conference, not a POSTECH thesis requirement or actual editorial decision.
+ */
+PRPG.PAGE8_SOURCE="https://postech.ac.kr/kor/usage-guide/research_ethics.do";
+PRPG.page8Best=function(old,score){
+ const valid=n=>Number.isInteger(n)&&n>=0&&n<=300;
+ return Math.max(valid(old)?old:0,valid(score)?score:0);
+};
+PRPG.makePage8Game=function(rng=Math.random,onFinish=()=>{},best=0){
+ const rr=rng,shuf=a=>a.slice().sort(()=>rr()-.5);
+ const GOAL={page8:200},rec=()=>({best});
+ // Native controls provide feedback instead of the Gwanak canvas/audio/XP APIs.
+ const MG={tip(){},sub(){},snd(){}};
+ const done=(st,id,score,result)=>{st.over=true;st.result=result;onFinish(score);};
+const CUTS=[["그림 하나를 한 단 크기로",.35,8],["관련 연구 문단 압축",.4,10],["겹치는 문장 지우기",.2,2],["표 하나를 부록으로",.5,12],["감사의 글 한 줄로",.1,1],["긴 수식 유도를 부록으로",.45,9],["예시 문단 줄이기",.25,5],["결론의 되풀이 지우기",.15,2],["그림 설명 다듬기",.15,3],["외톨이 줄 없애기",.05,0]];
+const CHEAT=[["글자를 9pt로",1.1],["여백을 1cm로",.9],["줄 간격을 0.9로",.7],["참고문헌 글자를 7pt로",.6]];
+function page8Game(){const W=360,H=430,ROUNDS=3,RT=25,RY=96,RH=40;let st;
+  const newRound=()=>{const L=shuf(CUTS).slice(0,5),C=shuf(CHEAT).slice(0,2);const sol=shuf(L).slice(0,2+Math.floor(rr()*2));const need=sol.reduce((a,x)=>a+x[1],0)-.03;
+    st.opts=shuf([...L.map(x=>({t:x[0],p:x[1],cost:x[2],cheat:false})),...C.map(x=>({t:x[0],p:x[1],cost:0,cheat:true}))]);st.start=8+need;st.sel=new Set();st.rt=0;st.msg="";st.msgT=0;};
+  const pages=()=>{let p=st.start;for(const i of st.sel)p-=st.opts[i].p;return p;};
+  const submit=()=>{if(!st||st.over||st.msgT>0)return;const p=pages(),ch=[...st.sel].some(i=>st.opts[i].cheat);let s=0;
+    if(ch){st.msg="데스크 리젝: 형식 검사에서 걸렸다 (0점)";MG.snd("click");}else if(p>8.0001){st.msg=`${p.toFixed(2)}쪽, 8쪽 초과로 반려 (0점)`;MG.snd("click");}
+    else{const cost=[...st.sel].reduce((a,i)=>a+st.opts[i].cost,0);s=Math.max(0,Math.round(100-cost*1.5-(8-p)*40));st.msg=s>=85?`딱 ${p.toFixed(2)}쪽! 내용도 거의 그대로 (${s}점)`:`${p.toFixed(2)}쪽, 제출 완료 (${s}점)`;MG.snd(s>=85?"good":"click");}
+    st.score+=s;st.round++;st.msgT=1.8;};
+  const g={id:"page8",title:"📄 8쪽 맞추기",w:W,h:H,buttons:[["제출!",submit,true,true],["다시",()=>g.start()]],
+   start(){st={round:0,score:0,over:false,clock:0};newRound();MG.tip("줄일 방법을 눌러 고르고 제출. 내용은 덜 잃을수록, 8쪽에 딱 맞을수록 좋다. 형식을 건드리면 반려!");MG.sub(`최고 ${rec("page8").best}점, 성과 기준 ${GOAL.page8}점`);},
+   key(k,d){if(!d)return false;if(/^[1-7]$/.test(k)){g.tap(W/2,RY+(+k-1)*RH+RH/2);return true;}if(k==="Enter"){submit();return true;}return false;},
+   tap(x,y){if(!st||st.over||st.msgT>0)return;const i=Math.floor((y-RY)/RH);if(i<0||i>=st.opts.length)return;st.sel.has(i)?st.sel.delete(i):st.sel.add(i);MG.snd("click");},
+   step(dt){st.clock+=dt;if(st.over)return;if(st.msgT>0){st.msgT-=dt;if(st.msgT<=0){if(st.round>=ROUNDS){const s=st.score;done(st,"page8",s,s>=260?"편집장이 형식 모범 사례로 돌려 봤다":s>=180?"형식 검사를 한 번에 통과":"다음 학회를 노리자",{name:"8쪽 맞추기",xp:40,div:7,good:s>=GOAL.page8,titles:[[s>=270,"8쪽의 장인"]]});}else newRound();}return;}
+     st.rt+=dt;if(st.rt>=RT)submit();},
+   get state(){return st;}};return g;}
+
+ return page8Game();
+};
+PRPG.initPage8Game=function(w){
+ const key="postech.research.page8.best.v1";
+ let best=0,game=null,epoch=0;
+ try{best=PRPG.page8Best(JSON.parse(localStorage.getItem(key)||"0"),0)}catch{}
+ const el=(tag,label)=>{const e=document.createElement(tag);if(label!==undefined)e.textContent=label;return e;};
+ const button=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=fn;return b;};
+ const dialog=el("dialog");dialog.id="page8-practice";dialog.setAttribute("aria-labelledby","page8-title");
+ const title=el("h2","연구실 · 8쪽 맞추기");title.id="page8-title";
+ const intro=el("p","가상의 학회 논문을 8쪽 안에 맞추는 놀이입니다. 포스텍의 실제 논문 규정이나 심사 결과가 아닙니다. 내용과 형식을 지키며 세 편을 제출하세요. 시간 제한은 없습니다.");
+ const source=el("a","포스텍 공식 연구윤리 안내");source.href=PRPG.PAGE8_SOURCE;source.target="_blank";source.rel="noopener noreferrer";
+ const root=el("section");
+ dialog.append(title,intro,source,root,button("캠퍼스로 돌아가기",()=>dialog.close()));document.body.append(dialog);
+ const open=button("연구실 8쪽 맞추기",()=>{
+  if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 연구실 놀이에 참여하세요.";return;}
+  if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
+ });open.id="page8-open";document.querySelector("aside").append(open);
+ const record=score=>{best=PRPG.page8Best(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}};
+ function menu(){game=null;++epoch;root.replaceChildren(el("p","최고 "+best+"/300점"+(best>=200?" · 편집 도장":"")),button("투고 준비 시작",start));}
+ function start(){if(!dialog.open||game&&!game.state.over)return;game=PRPG.makePage8Game(Math.random,record,best);game.start();render();}
+ function render(){
+  const token=++epoch,st=game.state,live=()=>dialog.open&&epoch===token;
+  if(st.over){
+   root.replaceChildren(el("h3","투고 연습 결과 "+st.score+"/300점"),el("p",st.result),el("p","최고 "+best+"점"+(st.score>=200?" · 편집 도장 획득!":"")),button("다시 도전",start),button("연습 메뉴",menu));return;
+  }
+  const status=el("p");status.setAttribute("role","status");
+  const group=el("div");group.setAttribute("role","group");group.setAttribute("aria-label","편집할 항목");
+  group.style.cssText="display:grid;gap:6px";
+  root.replaceChildren(el("h3","논문 "+(st.round+1)+"/3 · 누적 "+st.score+"점"),status,group);
+  const choices=st.opts.map((o,i)=>{
+   const b=button(o.t+" · −"+o.p.toFixed(2)+"쪽"+(o.cost?", 내용 손실 "+o.cost:""),()=>{
+    if(!live()||st.msgT>0)return;game.key(String(i+1),true);refresh();
+   });b.style.cssText="min-height:44px;white-space:normal;text-align:left";group.append(b);return b;
+  });
+  function refresh(){
+   const pages=[...st.sel].reduce((p,i)=>p-st.opts[i].p,st.start);
+   status.textContent=pages.toFixed(2)+" / 8쪽 · "+(pages<=8.0001?"분량 충족":"분량 초과");
+   choices.forEach((b,i)=>b.setAttribute("aria-pressed",String(st.sel.has(i))));
+  }
+  refresh();
+  root.append(button("제출!",()=>{
+   if(!live()||st.msgT>0)return;game.buttons[0][1]();const resultToken=++epoch;
+   const next=button(st.round===3?"최종 결과":"다음 논문",()=>{
+    if(!dialog.open||epoch!==resultToken)return;game.step(1.81);render();
+   });
+   root.replaceChildren(el("h3",st.round+"번째 논문 · 누적 "+st.score+"점"),el("p",st.msg),next);next.focus();
+  }));
+ }
+ dialog.addEventListener("close",()=>{if(dialog.open)return;++epoch;game=null;PRPG.keys.clear();open.focus();});
 };
