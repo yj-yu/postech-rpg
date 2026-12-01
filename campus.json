@@ -27,7 +27,9 @@
         -30,
         -20
       ],
-      "kind": "lake"
+      "kind": "lake",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "공식 지도에 등재된 연못. 게임에서는 산책과 추억 기록의 거점."
     },
     {
       "id": "festival",
@@ -36,7 +38,9 @@
         25,
         -25
       ],
-      "kind": "festival"
+      "kind": "festival",
+      "source": "https://www.postech.ac.kr/kor/college-life/festival.do",
+      "description": "봄에 열리는 학교 축제. 게임에서는 응원과 공연 활동의 거점."
     },
     {
       "id": "sports",
@@ -45,7 +49,8 @@
         -30,
         35
       ],
-      "kind": "sports"
+      "kind": "sports",
+      "description": "가상의 학과 단합대회 활동. 실제 학교 체육시설을 모티브로 한다."
     },
     {
       "id": "steel",
@@ -64,6 +69,235 @@
         65
       ],
       "kind": "training"
+    },
+    {
+      "id": "eng2",
+      "n": "제2공학관",
+      "c": [
+        -82,
+        -78
+      ],
+      "kind": "lecture",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "공학 교육 공간. 게임에서는 전공 탐험과 수업 퀘스트의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "eng3",
+      "n": "제3공학관",
+      "c": [
+        -55,
+        -78
+      ],
+      "kind": "lecture",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "공학 교육 공간. 게임에서는 전공 탐험과 수업 퀘스트의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "eng4",
+      "n": "제4공학관",
+      "c": [
+        -28,
+        -78
+      ],
+      "kind": "lecture",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "공학 교육 공간. 게임에서는 전공 탐험과 수업 퀘스트의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "eng5",
+      "n": "제5공학관",
+      "c": [
+        28,
+        -78
+      ],
+      "kind": "lecture",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "공학 교육 공간. 게임에서는 전공 탐험과 수업 퀘스트의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "research",
+      "n": "지곡연구동",
+      "c": [
+        58,
+        -78
+      ],
+      "kind": "lab",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "연구 공간. 게임에서는 실험 퍼즐의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "admin",
+      "n": "대학본관",
+      "c": [
+        84,
+        -78
+      ],
+      "kind": "admin",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "캠퍼스 시설. 게임에서는 안내와 방문 기록의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "library",
+      "n": "박태준학술정보관",
+      "c": [
+        58,
+        -48
+      ],
+      "kind": "library",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "학술정보관. 게임에서는 책 찾기와 공부의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "student",
+      "n": "학생회관",
+      "c": [
+        85,
+        -25
+      ],
+      "kind": "student",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "학생생활 공간. 게임에서는 동아리와 친구 퀘스트의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "jigok",
+      "n": "지곡회관",
+      "c": [
+        -57,
+        -20
+      ],
+      "kind": "food",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "식당과 편의시설이 있는 공간. 게임에서는 식사 퀘스트의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "rc",
+      "n": "RC",
+      "c": [
+        28,
+        35
+      ],
+      "kind": "dorm",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "학생 주거 공간. 게임에서는 휴식과 생활 퀘스트의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "dorm",
+      "n": "생활관",
+      "c": [
+        57,
+        35
+      ],
+      "kind": "dorm",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "학생 주거 공간. 게임에서는 휴식과 생활 퀘스트의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "cabin",
+      "n": "통나무집",
+      "c": [
+        85,
+        35
+      ],
+      "kind": "cabin",
+      "source": "https://www.postech.ac.kr/kor/college-life/amenities.do",
+      "description": "학교 편의시설 안내에 등재된 통나무집. 게임에서는 친구 모임의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "stairs",
+      "n": "78계단",
+      "c": [
+        -82,
+        -48
+      ],
+      "kind": "stairs",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "공식 지도에 등재된 캠퍼스 명소. 게임에서는 계단 도전의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "nobel",
+      "n": "노벨동산",
+      "c": [
+        -55,
+        65
+      ],
+      "kind": "garden",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "공식 지도에 등재된 명소. 게임에서는 산책과 추억 수집의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "clock",
+      "n": "시계탑",
+      "c": [
+        28,
+        65
+      ],
+      "kind": "clock",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "공식 지도에 등재된 명소. 게임에서는 만남의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "fountain",
+      "n": "중앙분수대",
+      "c": [
+        56,
+        82
+      ],
+      "kind": "fountain",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "공식 지도에 등재된 명소. 게임에서는 광장 탐험의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "gym",
+      "n": "체육관",
+      "c": [
+        -57,
+        35
+      ],
+      "kind": "sports",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "체육시설. 게임에서는 운동과 단합 활동의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "tennis",
+      "n": "테니스장",
+      "c": [
+        -30,
+        82
+      ],
+      "kind": "sports",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "체육시설. 게임에서는 운동과 단합 활동의 거점.",
+      "model": "placeholder"
+    },
+    {
+      "id": "international",
+      "n": "POSCO 국제관",
+      "c": [
+        85,
+        -48
+      ],
+      "kind": "admin",
+      "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
+      "description": "캠퍼스 시설. 게임에서는 안내와 방문 기록의 거점.",
+      "model": "placeholder"
     }
-  ]
+  ],
+  "layoutNote": "All positions and models are fictional placeholders; not GPS, not survey data."
 }

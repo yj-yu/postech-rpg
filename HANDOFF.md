@@ -6,3 +6,6 @@ Initial standalone prototype follows KAIST module boundaries, not a direct port.
 
 ## Second prototype iteration
 Added standalone vehicle driving/exit, speed HUD and five timed activity interactions. These are prototypes, not direct upstream ports. No collision, traffic AI, wanted system or multiplayer yet. Synthetic campus remains default. Map tooling outputs a separate file pending renderer migration.
+
+## Named campus placeholders
+Added official-map-based place names and original procedural placeholder geometry. All coordinates and appearances remain fictional; do not feed this map into Mapillary. Existing POI ids, save keys, controls and map bounds preserved. Naver street view and Mapillary not yet inspected. Replace individual assets after evidence review.
