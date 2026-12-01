@@ -15,7 +15,7 @@ for a in d.get('a',[]):
     if a.get('n') and a.get('p'):
         c=[sum(p[i] for p in a['p'])/len(a['p']) for i in (0,1)]
         features.append((a['n'],None,c,a['p'],None))
-aliases={'library':['박태준학술정보관','태준박학술정보관','Tae-Joon Park Digital Library'],'admin':['대학본관','본관'],'cabin':['통나무집','통집'],'pond':['지곡연못'],'rc':['Residential College','RC'],'research':['지곡연구동'],'international':['POSCO 국제관','포스코국제관']}
+aliases={'library':['박태준학술정보관','태준박학술정보관','Tae-Joon Park Digital Library'],'admin':['대학본관','본관','Administration Building'],'cabin':['통나무집','통집'],'pond':['지곡연못'],'rc':['Residential College','RC'],'research':['지곡연구동'],'international':['POSCO 국제관','포스코국제관']}
 matched=[];missing=[]
 for q in old['poi']:
     keys={norm(s) for s in [q['n'],*aliases.get(q['id'],[])]}
