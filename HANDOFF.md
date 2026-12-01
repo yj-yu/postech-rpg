@@ -9,3 +9,6 @@ Added standalone vehicle driving/exit, speed HUD and five timed activity interac
 
 ## Named campus placeholders
 Added official-map-based place names and original procedural placeholder geometry. All coordinates and appearances remain fictional; do not feed this map into Mapillary. Existing POI ids, save keys, controls and map bounds preserved. Naver street view and Mapillary not yet inspected. Replace individual assets after evidence review.
+
+## Exploration quest book
+Six data-driven exploration quests use existing postech.visits.v1 IDs. XP bonuses are derived, never incrementally granted; old saves remain compatible. Level is 1+floor(XP/100). Browser testing remains pending.
