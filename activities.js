@@ -1,5 +1,6 @@
 /* Data-driven campus activities, inspired by Gwanak MiniGames.spot. */
 PRPG.initActivities=function(w){
+ PRPG.initClubRecruit(w);
  PRPG.initScienceWar(w);
  PRPG.initPenaltyPractice(w);
  PRPG.initFestivalSnack(w);
@@ -7,6 +8,101 @@ PRPG.initActivities=function(w){
  const b=document.createElement("button"),out=document.createElement("div");b.textContent="활동 시작";document.querySelector("aside").append(b,out);let count=0,deadline=0,current=null,done=new Set();try{done=new Set(JSON.parse(localStorage.getItem("postech.activities.v1")||"[]"))}catch{}
  function nearest(){const p=w.avatar.position;return w.D.poi.find(q=>games[q.id]&&Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17);}
  b.onclick=()=>{const q=nearest();if(!q||!w.avatar.visible){out.textContent="활동 장소에서 도보로 참여하세요.";return;}if(current!==q.id||performance.now()>deadline){current=q.id;count=0;deadline=performance.now()+7000;}count++;out.textContent=games[q.id][1]+" · "+count+"/5";if(count>=5){done.add(q.id);try{localStorage.setItem("postech.activities.v1",JSON.stringify([...done]))}catch{}out.textContent=games[q.id][0]+" 완료! 활동 도장 "+done.size+"/5";current=null;}};};
+
+/* Direct core port: Gwanak campushappen.js recruitGame @ 7b7544ff41358e95502694bce69e1754aaf8ef1c.
+ * Original flyer probability, take/pass/expiry scoring, duration, interest collection
+ * and outcome logic retained. Same-owner requested reuse; no external assets.
+ * POSTECH interests from official club directory; all flyer names and pitches fictional.
+ * Native dialog adapter; no upstream XP, network, contact or account data.
+ * Next: check merged relay integration, then browser/mobile smoke and friend module. */
+(function(){
+"use strict";
+PRPG.CLUB_SOURCE="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";
+PRPG.CLUB_WIKI="https://librewiki.net/wiki/%ED%8F%AC%ED%95%AD%EA%B3%BC%ED%95%99%EA%B5%90";
+PRPG.createRecruitGame=function(rng=Math.random){
+ const rr=()=>rng(),pk=a=>a[Math.floor(rr()*a.length)],shuf=a=>a.slice().sort(()=>rr()-.5);
+ const say=(st,t,s)=>{st.say=t;st.sayT=s||1.5;};
+ const MG={snd(){},tip(){},sub(){}},rec=()=>({best:0});
+ function done(st,id,score,result,o){st.over=true;st.result=result;st.badge=o.titles.some(([condition])=>condition);}
+const TAGS=["클라이밍","노래","코딩","수학","보드게임","사진","춤","봉사","천체 관측","밴드","배드민턴","글쓰기"];
+const SUS=["가입 전에 연락처를 모두 적어 주세요","비밀번호를 알려 주면 가입 완료","지금 송금해야 가입할 수 있어요","신분증 사진을 먼저 보내 주세요","설명을 듣기 전에 계약부터 하세요","다른 친구 연락처도 적어 주세요"];
+function recruitGame(){const W=360,H=430,DUR=35;let st;
+  const nextFly=()=>{const r=rr();if(r<.2)st.f={sus:true,t:pk(SUS)};else{const tag=r<.55?pk(st.want):pk(TAGS.filter(t=>!st.want.includes(t)));st.f={sus:false,tag,t:`${tag} 동아리 '${pk(["지곡","해맞이","별빛","연못","느티","새벽","산마루","도담"])}${pk(["회","반","단","클럽","모임"])}'`};}st.ft=2.4-Math.min(1,st.clock*.03);};
+  const take=()=>{if(!st||st.over||!st.f)return;const f=st.f;if(f.sus){st.score=Math.max(0,st.score-20);st.sus++;say(st,"개인정보 요구를 수락했다 (−20)",1.3);MG.snd("click");}else if(st.want.includes(f.tag)){st.score+=15;st.got.push(f.tag);say(st,"딱 내 취향! 단톡방 초대받음",.9);MG.snd("good");}else{st.score=Math.max(0,st.score-5);st.junk++;say(st,"가방이 전단으로 꽉 찼다 (−5)",.9);MG.snd("click");}nextFly();};
+  const pass=()=>{if(!st||st.over||!st.f)return;const f=st.f;if(f.sus){st.score+=10;say(st,"정중하게 거절! 갈 길 간다 (+10)",.9);MG.snd("good");}else if(st.want.includes(f.tag)){say(st,"앗, 내 취향이었는데…",.8);}nextFly();};
+  const g={id:"recruit",title:"📣 동아리 리크루팅",w:W,h:H,buttons:[["받기",take,true,true],["괜찮아요",pass,false,true],["다시",()=>g.start()]],
+   start(){st={clock:0,want:shuf(TAGS).slice(0,3),f:null,ft:0,score:0,sus:0,junk:0,got:[],over:false,say:"",sayT:0};nextFly();MG.tip("내 관심사에 맞는 동아리 전단만 '받기'(←), 나머지와 수상한 권유는 '괜찮아요'(→).");MG.sub(`최고 ${rec("recruit").best}점`);},
+   key(k,d,rep){if(!d||rep)return false;if(k==="ArrowLeft"){take();return true;}if(k==="ArrowRight"){pass();return true;}return false;},tap(x){x<W/2?take():pass();},
+   step(dt){st.clock+=dt;st.sayT-=dt;if(st.over)return;st.ft-=dt;if(st.ft<=0){if(st.f&&st.f.sus){st.score=Math.max(0,st.score-10);say(st,"거절 기회를 놓쳤다 (−10)",1);}nextFly();}
+     if(st.clock>=DUR){const s=st.score,u=[...new Set(st.got)].length;done(st,"recruit",s,st.sus>0?"가입 권유의 내용을 더 살펴보자":u>=3?"관심사 동아리 세 곳 모두 찾았다! 새 학기가 기대된다":"전단은 많은데 갈 곳은 한두 곳",{name:"리크루팅",xp:35,div:3,good:s>=90,titles:[[st.sus===0&&u>=3,"동아리 고수"]]});}},
+
+   get state(){return st;}};return g;}
+ return recruitGame();
+};
+PRPG.clubRecord=function(previous,score){
+ const valid=n=>Number.isInteger(n)&&n>=0&&n<=2200;
+ return Math.max(valid(previous)?previous:0,valid(score)?score:0);
+};
+PRPG.initClubRecruit=function(w){
+ const key="postech.club.recruit.best.v1";let best=0;
+ try{best=PRPG.clubRecord(JSON.parse(localStorage.getItem(key)||"0"),0)}catch{}
+ const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
+ const btn=(label,fn)=>{const e=el("button",label);e.type="button";e.onclick=fn;return e;};
+ const dialog=el("dialog");dialog.id="club-recruit";dialog.setAttribute("aria-labelledby","club-recruit-title");
+ const title=el("h2","동아리 리크루팅 · 새 학기");title.id="club-recruit-title";
+ const intro=el("p","가상의 동아리 전단을 골라 보는 35초 연습입니다. 실제 동아리의 모집 일정·명칭·권유 방식이 아니며, 개인정보를 입력하거나 전송하지 않습니다.");
+ const source=el("a","포스텍 공식 동아리 안내");source.href=PRPG.CLUB_SOURCE;source.target="_blank";source.rel="noopener noreferrer";
+ const wiki=el("a","공개 위키(비공식 참고)");wiki.href=PRPG.CLUB_WIKI;wiki.target="_blank";wiki.rel="noopener noreferrer";
+ const root=el("section"),close=btn("캠퍼스로 돌아가기",()=>dialog.close());
+ dialog.append(title,intro,source,el("span"," · "),wiki,root,close);document.body.append(dialog);
+ let game=null,raf=0,last=null,lastInput=-1,phase="closed",generation=0,shown=null,shownSay="",clockEl,flyer,feedback,take,pass;
+ function stop(){if(raf)cancelAnimationFrame(raf);raf=0;last=null;generation++;}
+ const open=btn("동아리 리크루팅",()=>{
+  if(!w.avatar.visible){document.getElementById("message").textContent="차량에서 내려 참여하세요.";return;}
+  if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
+ });open.id="club-recruit-open";document.querySelector("aside").append(open);
+ function menu(){stop();phase="menu";game=null;root.replaceChildren(el("p","최고 "+best+"점 · 관심사에 맞는 전단만 받기, 개인정보·금전 요구는 거절하기. 화면을 벗어나면 시간이 멈춥니다."),btn("연습 시작",start));}
+ function start(){
+  if(!dialog.open||!["menu","finished"].includes(phase))return;
+  stop();phase="playing";game=PRPG.createRecruitGame();game.start();lastInput=-1;shown=null;shownSay="";
+  clockEl=el("p");flyer=el("p");flyer.setAttribute("aria-live","polite");feedback=el("p");feedback.setAttribute("role","status");
+  take=btn("받기 (←)",()=>choose(0));pass=btn("괜찮아요 (→)",()=>choose(1));
+  root.replaceChildren(el("p","내 관심사: "+game.state.want.join(" · ")),clockEl,flyer,feedback,take,pass);
+  render();const token=generation;raf=requestAnimationFrame(t=>frame(t,token));
+ }
+ function choose(i){
+  if(!dialog.open||phase!=="playing"||document.hidden||!game||game.state.over)return;
+  const now=game.state.clock;if(lastInput>=0&&now-lastInput<.25)return;lastInput=now;
+  game.buttons[i][1]();render();
+ }
+ function render(){
+  const st=game.state;clockEl.textContent=Math.max(0,Math.ceil(35-st.clock))+"초 · "+st.score+"점";
+  if(st.f!==shown){shown=st.f;flyer.textContent=st.f.t;}
+  const message=(st.sayT>0?st.say+" · ":"")+"찾은 관심사: "+([...new Set(st.got)].join(", ")||"없음");
+  if(shownSay!==message){shownSay=message;feedback.textContent=message;}
+ }
+ function frame(t,token){
+  if(token!==generation||phase!=="playing"||!dialog.open)return;
+  raf=0;if(document.hidden){last=null;}else{
+   if(last!==null)game.step(Math.min(.25,Math.max(0,(t-last)/1000)));last=t;
+   if(game.state.over){finish();return;}render();
+  }
+  raf=requestAnimationFrame(next=>frame(next,token));
+ }
+ function finish(){
+  const st=game.state;stop();phase="finished";best=PRPG.clubRecord(best,st.score);
+  try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  root.replaceChildren(el("p",st.result+" · "+st.score+"점 / 최고 "+best+"점"+(st.badge?" · 동아리 고수 도장":"")),btn("다시 도전",start),btn("처음으로",menu));
+ }
+ document.addEventListener("visibilitychange",()=>{last=null;});
+ for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{
+  if(!dialog.open)return;PRPG.keys.clear();e.stopImmediatePropagation();
+  if(type==="keydown"&&phase==="playing"&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();if(!e.repeat)choose(e.key==="ArrowLeft"?0:1);}
+ },true);
+ dialog.addEventListener("close",()=>{stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
+};
+})();
+
 /* Fictional Science War practice: original questions, no real match scores or official questions. */
 PRPG.SCIENCE_WAR_SOURCE="https://www.postech.ac.kr/kor/college-life/festival.do";
 PRPG.SCIENCE_WAR_QUESTIONS=[
