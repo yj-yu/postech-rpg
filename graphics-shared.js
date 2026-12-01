@@ -10,6 +10,43 @@ PRPG.roadRibbon=function(path,width,ground,offset=.16){
  const edges=p.map((q,i)=>{const a=normals[Math.max(0,i-1)],b=normals[Math.min(i,normals.length-1)];let x=a[0]+b[0],z=a[1]+b[1],n=Math.hypot(x,z);if(n<.05){x=b[0];z=b[1];n=1}x/=n;z/=n;const m=Math.min(width,width/2/Math.max(.5,x*b[0]+z*b[1]));return [[q[0]+x*m,q[1]+z*m],[q[0]-x*m,q[1]-z*m]]});
  for(let i=1;i<p.length;i++){const n=Math.max(1,Math.ceil(Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1])/2));const at=(t,s)=>{const a=edges[i-1][s],b=edges[i][s],x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;return [x,ground(x,z)+offset,z]};for(let j=0;j<n;j++){const a=at(j/n,0),b=at(j/n,1),c=at((j+1)/n,0),d=at((j+1)/n,1);verts.push(...a,...b,...c,...b,...d,...c)}}return verts;
 };
+/* Project the existing road ribbon onto the exact triangles of the campus DEM.
+ * Clip in grid coordinates before lifting vertices: a triangle crossing a DEM
+ * diagonal can otherwise cut below the rendered ground even when all its
+ * vertices have the correct height. This is a local georeferencing adapter. */
+PRPG.drapeRoadTriangles=function(vertices,D,ground,offset=.16){
+ const [x0,z0,x1,z1]=D.bounds,m=D.hm.n-1,dx=(x1-x0)/m,dz=(z1-z0)/m,out=[];
+ function clip(p,dist){
+  const q=[];if(!p.length)return q;
+  let a=p[p.length-1],da=dist(a);
+  for(const b of p){
+   const db=dist(b);
+   if((da>=0)!==(db>=0)){const t=da/(da-db);q.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}
+   if(db>=0)q.push(b);a=b;da=db;
+  }
+  return q;
+ }
+ function emit(p){
+  for(let k=1;k+1<p.length;k++){
+   const a=p[0],b=p[k],c=p[k+1];
+   if(Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))<1e-12)continue;
+   for(const v of [a,b,c]){const x=x0+v[0]*dx,z=z0+v[1]*dz;out.push(x,ground(x,z)+offset,z);}
+  }
+ }
+ for(let k=0;k+8<vertices.length;k+=9){
+  const p=[0,3,6].map(i=>[(vertices[k+i]-x0)/dx,(vertices[k+i+2]-z0)/dz]);
+  const u=p.map(v=>v[0]),v=p.map(v=>v[1]);
+  const i0=Math.max(0,Math.floor(Math.min(...u))),i1=Math.min(m-1,Math.floor(Math.max(...u)));
+  const j0=Math.max(0,Math.floor(Math.min(...v))),j1=Math.min(m-1,Math.floor(Math.max(...v)));
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+   let q=clip(p,a=>a[0]-i);q=clip(q,a=>i+1-a[0]);q=clip(q,a=>a[1]-j);q=clip(q,a=>j+1-a[1]);
+   // Three PlaneGeometry uses NE-SW, the same diagonal as heightSampler.
+   const d=a=>i+j+1-a[0]-a[1];
+   emit(clip(q,d));emit(clip(q,a=>-d(a)));
+  }
+ }
+ return out;
+};
 /* Decode the self-contained Kenney glTF JSON subset used by the imported nature kit. */
 PRPG.loadNature=async function(T,url){
  const res=await fetch(url);if(!res.ok)throw Error("nature asset "+res.status);const d=await res.json(),node=d.nodes[0],mesh=d.meshes[node.mesh],buf=Uint8Array.from(atob(d.buffers[0].uri.split(",")[1]),c=>c.charCodeAt(0)),dv=new DataView(buf.buffer);
