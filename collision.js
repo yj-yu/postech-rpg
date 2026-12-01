@@ -12,11 +12,11 @@ PRPG.slideMove=function(x,z,dx,dz,r,solids,limit=104){
  }
  return {x,z,blocked};
 };
-PRPG.exitSpot=function(x,z,heading,solids,limit=104,radius=2.5){
+PRPG.exitSpot=function(x,z,heading,solids,limit=104,radius=2.5,pathClear=()=>true){
  const distance=Math.max(3.4,radius+.8);
  for(const a of [Math.PI/2,-Math.PI/2,Math.PI,0,Math.PI/4,-Math.PI/4,3*Math.PI/4,-3*Math.PI/4]){
  const q={x:x+Math.sin(heading+a)*distance,z:z-Math.cos(heading+a)*distance};
- if(PRPG.canStand(q.x,q.z,.65,solids,limit))return q;
+ if(PRPG.canStand(q.x,q.z,.65,solids,limit)&&pathClear(q))return q;
  }return null;
 };
 /* Conservative circular envelopes match the existing vehicleRadius. */
