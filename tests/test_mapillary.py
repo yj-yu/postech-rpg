@@ -1,4 +1,7 @@
 import unittest
+from io import BytesIO
+from urllib.parse import urlparse, parse_qs
+from unittest.mock import patch
 from tools import mapillary_evidence as m
 class EvidenceTests(unittest.TestCase):
     def setUp(self):
@@ -9,6 +12,13 @@ class EvidenceTests(unittest.TestCase):
         self.assertAlmostEqual(lon,129.324);self.assertAlmostEqual(lat,36.016)
     def test_prototype_rejected(self):
         with self.assertRaises(ValueError): m.validate({"prototype":True,"origin":None})
+    def test_query_uses_configured_radius(self):
+        with patch.object(m, 'urlopen', return_value=BytesIO(b'{\"data\":[]}')) as opened:
+            self.assertEqual(m.query('fake', *self.origin, 250), [])
+            req=opened.call_args.args[0]
+            bbox=list(map(float, parse_qs(urlparse(req.full_url).query)['bbox'][0].split(',')))
+            width=(bbox[2]-bbox[0])*111320*__import__('math').cos(__import__('math').radians(self.origin[1]))
+            self.assertAlmostEqual(width,500,delta=1)
     def test_roads(self):
         d={"r":[{"t":"footway","p":[[0,0],[70,0]]},{"t":"service","tu":True,"p":[[0,100],[70,100]]}]}
         self.assertEqual(m.sample_roads(d,[[0,0]]),[(0,0),(35,0),(70,0)])

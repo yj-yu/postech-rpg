@@ -37,8 +37,8 @@ def sample_roads(campus, centers, spacing=35, radius=100):
                 points.setdefault(key,(round(x,2),round(z,2)))
     return sorted(points.values(), key=lambda p:min(math.dist(p,c) for c in centers))
 
-def query(token, lon, lat):
-    dx=50/(111320*math.cos(math.radians(lat))); dy=50/110574
+def query(token, lon, lat, radius=250):
+    dx=radius/(111320*math.cos(math.radians(lat))); dy=radius/110574
     params=urlencode(dict(bbox=f"{lon-dx},{lat-dy},{lon+dx},{lat+dy}",limit=100,fields=FIELDS))
     req=Request("https://graph.mapillary.com/images?"+params,headers={"Authorization":"OAuth "+token})
     try:
