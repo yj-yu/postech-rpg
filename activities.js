@@ -4,6 +4,7 @@ PRPG.initActivities=function(w){
  PRPG.initScienceWar(w);
  PRPG.initPenaltyPractice(w);
  PRPG.initFestivalSnack(w);
+ PRPG.initRelayPractice(w);
  const games={festival:["축제 응원","리듬에 맞춰 응원하기"],sports:["단합대회","계주 응원 박수"],marine:["가상 훈련장","체력 훈련 박수"],steel:["가상 물류 지구","안전 점검 확인"],pond:["연못 산책","추억 사진 기록"]};
  const b=document.createElement("button"),out=document.createElement("div");b.textContent="활동 시작";document.querySelector("aside").append(b,out);let count=0,deadline=0,current=null,done=new Set();try{done=new Set(JSON.parse(localStorage.getItem("postech.activities.v1")||"[]"))}catch{}
  function nearest(){const p=w.avatar.position;return w.D.poi.find(q=>games[q.id]&&Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17);}
@@ -58,7 +59,7 @@ PRPG.initClubRecruit=function(w){
  let game=null,raf=0,last=null,lastInput=-1,phase="closed",generation=0,shown=null,shownSay="",clockEl,flyer,feedback,take,pass;
  function stop(){if(raf)cancelAnimationFrame(raf);raf=0;last=null;generation++;}
  const open=btn("동아리 리크루팅",()=>{
-  if(!w.avatar.visible){document.getElementById("message").textContent="차량에서 내려 참여하세요.";return;}
+  if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 참여하세요.";return;}
   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
  });open.id="club-recruit-open";document.querySelector("aside").append(open);
  function menu(){stop();phase="menu";game=null;root.replaceChildren(el("p","최고 "+best+"점 · 관심사에 맞는 전단만 받기, 개인정보·금전 요구는 거절하기. 화면을 벗어나면 시간이 멈춥니다."),btn("연습 시작",start));}
@@ -295,5 +296,88 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
   function finish(){phase="finished";generation++;best=PRPG.festivalSnackRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
    root.replaceChildren(el("h3","부스 준비 완료 · "+score+"점"),el("p",satisfied+"/12명 만족"+(score>=250?" · 축제 부스 도장 획득!":" · 다음에는 친구 메모를 더 꼼꼼히.")),el("p","최고 기록 "+best+"점"),btn("다시 도전",start),btn("부스 메뉴",menu));}
   dialog.addEventListener("close",()=>{phase="closed";generation++;PRPG.keys.clear();open.focus();});
+ };
+})();
+
+
+/* Direct port of Gwanak sportsday.js relay(), 3bc39714238b8ca868ef352a2087073461239d87.
+ * Same-owner requested reuse: original base times, 72–84 target, timing
+ * penalty calculation, missed-pass penalty and runner speed progression.
+ * POSTECH adapter: native dialog, local-only record, no external RPG/PlayKit.
+ * The relay is fictional team practice, not an official Science War event.
+ * No third-party assets or real people; no change to existing save keys. */
+(function(){
+ const s={fit:0};const base=[12.4,12.1,12.2,11.9].map(v=>v-s.fit*0.02);
+ const L=(ko,en)=>ko;
+ PRPG.RELAY_SOURCE="https://www.postech.ac.kr/kor/college-life/stadium.do";
+ PRPG.relayPass=function(leg,pos){
+  if(!Number.isInteger(leg)||leg<0||leg>=base.length||!Number.isFinite(pos)||pos<0||pos>100)return null;
+  if(pos>=100)return {time:base[leg]+1.6,add:1.6,message:"바통을 놓쳤다! (+1.6초)"};
+  const M={textContent:""};
+  const c=78,d=Math.abs(pos-c);let add;if(d<=2.5){add=-0.35;M.textContent=L("완벽한 바통!","Perfect handoff!");}else if(d<=6){add=0;M.textContent=L("무난한 바통","Clean handoff");}else{add=pos<c?0.9:0.6+(pos-c)*0.02;M.textContent=pos<c?L("너무 일찍!","Too early!"):L("늦었다!","Late!");}
+  return {time:base[leg]+add,add,message:M.textContent};
+ };
+ PRPG.relaySpeed=function(leg){return 38+leg*7;};
+ PRPG.relayRecord=function(previous,time){
+  const valid=n=>typeof n==="number"&&Number.isFinite(n)&&n>=47.2&&n<=55;
+  return valid(previous)?(valid(time)?Math.min(previous,time):previous):(valid(time)?time:null);
+ };
+ PRPG.initRelayPractice=function(w){
+  const key="postech.relay.best.v1";let best=null;
+  try{best=PRPG.relayRecord(JSON.parse(localStorage.getItem(key)||"null"),null)}catch{}
+  const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
+  const btn=(label,fn)=>{const e=el("button",label);e.type="button";e.onclick=fn;return e;};
+  const dialog=el("dialog");dialog.id="relay-practice";dialog.setAttribute("aria-labelledby","relay-practice-title");
+  const title=el("h2","친구들과 단합대회 · 계주 연습");title.id="relay-practice-title";
+  const intro=el("p","포스텍 대운동장을 배경으로 상상한 네 친구의 창작 계주입니다. 실제 포카전 종목이나 대회 기록이 아닙니다. 실제 운동 기록이 아닌 게임 내 점수입니다.");
+  const link=el("a","포스텍 공식 대운동장 안내");link.href=PRPG.RELAY_SOURCE;link.target="_blank";link.rel="noopener noreferrer";
+  const root=el("section");let leg=0,total=0,pos=0,last=0,raf=0,generation=0,phase="closed",history=[];
+  function stop(){generation++;if(raf)cancelAnimationFrame(raf);raf=0;}
+  const close=btn("캠퍼스로 돌아가기",()=>{stop();phase="closed";dialog.close();});
+  dialog.append(title,intro,link,root,close);document.body.append(dialog);
+  const open=btn("단합대회 계주",()=>{
+   if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 연습하세요.";return;}
+   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
+  });open.id="relay-practice-open";document.querySelector("aside").append(open);
+  const bestText=()=>best===null?"최고 기록 없음":"최고 기록 "+best.toFixed(2)+"초"+(best<=48?" · 단합대회 도장":"");
+  function menu(){stop();phase="menu";root.replaceChildren(el("p",bestText()),el("p","흰 구간(72~84%)에서 바통을 넘겨요. 네 번의 전달을 연습합니다. 각 주자는 준비 버튼을 누르면 달리기 시작해요."),btn("계주 시작",start));}
+  function start(){if(!dialog.open||!["menu","finished"].includes(phase))return;leg=0;total=0;history=[];prepare();}
+  function prepare(){
+   stop();phase="ready";pos=0;const g=generation;
+   root.replaceChildren(el("h3",(leg+1)+"번 주자 / 4"),el("p",history.join(" · ")||"친구가 출발을 기다립니다."),btn("주자 출발",()=>{if(!dialog.open||phase!=="ready"||generation!==g)return;run();}));
+  }
+  function run(){
+   phase="running";pos=0;const g=++generation;
+   const track=el("div");track.style.cssText="position:relative;height:36px;border:1px solid #777;border-radius:12px;overflow:hidden;background:#b4533d;margin:12px 0";
+   track.setAttribute("aria-hidden","true");
+   const zone=el("div");zone.style.cssText="position:absolute;top:0;bottom:0;left:72%;width:12%;background:#fff9";
+   const runner=el("span","🏃");runner.style.cssText="position:absolute;top:5px;left:0%;transform:translateX(-50%);font-size:22px";track.append(zone,runner);
+   const status=el("p","출발! 흰 구간에서 바통을 넘기세요.");
+   const pass=btn("바통 넘기기",()=>{if(live())settle(pos);});pass.style.cssText="min-height:48px;width:100%";
+   root.replaceChildren(el("h3",(leg+1)+"번 주자 / 4"),track,status,pass);
+   pass.focus();
+   function live(){return dialog.open&&phase==="running"&&generation===g;}
+   function settle(at){
+    if(!live())return;stop();phase="result";
+    const result=PRPG.relayPass(leg,at);total+=result.time;history.push((leg+1)+"번: "+result.message);leg++;
+    const done=leg===base.length,token=generation;
+    root.replaceChildren(el("h3",result.message),el("p","구간 기록 "+result.time.toFixed(2)+"초"),btn(done?"최종 결과":"다음 주자",()=>{if(!dialog.open||phase!=="result"||token!==generation)return;if(done)finish();else prepare();}));
+   }
+   last=performance.now();
+   function loop(now){
+    if(!live())return;
+    const dt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;
+    if(!document.hidden){pos+=dt*PRPG.relaySpeed(leg);runner.style.left=Math.min(100,pos)+"%";if(pos>=100){settle(100);return;}}
+    raf=requestAnimationFrame(loop);
+   }
+   raf=requestAnimationFrame(loop);
+  }
+  function finish(){
+   stop();phase="finished";const time=+total.toFixed(2);best=PRPG.relayRecord(best,time);
+   try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+   root.replaceChildren(el("h3","계주 완주 · "+time.toFixed(2)+"초"),el("p",history.join(" · ")),el("p",bestText()),btn("다시 도전",start),btn("연습 메뉴",menu));
+  }
+  dialog.addEventListener("close",()=>{stop();phase="closed";PRPG.keys.clear();open.focus();});
+  dialog.addEventListener("cancel",()=>{stop();phase="closed";});
  };
 })();
