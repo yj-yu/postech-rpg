@@ -19,5 +19,17 @@ PRPG.exitSpot=function(x,z,heading,solids,limit=104,radius=2.5){
  if(PRPG.canStand(q.x,q.z,.65,solids,limit))return q;
  }return null;
 };
-/* Conservative circular envelopes match the existing vehicleRadius. */
-PRPG.vehicleObstacles=function(cars,exclude=null){return cars.filter(c=>c!==exclude).map(c=>({circle:true,x:c.g.position.x,z:c.g.position.z,radius:c.radius}));};
+PRPG.vehicleObstacles=(()=>{
+// Three tyre-to-bumper circles from Gwanak vehicles.js @ 92ef8ce80d0e21971b29d8933cdd27760f0ba39c.
+function circles(x,z,yaw,h,r){const fx=Math.sin(yaw),fz=Math.cos(yaw);return h>0.05?[[x+fx*h,z+fz*h,r],[x,z,r],[x-fx*h,z-fz*h,r]]:[[x,z,r]];}
+// POSTECH uses -Z forward; keep legacy circular fallback for unknown/long bodies.
+return function(cars,exclude=null){return cars.filter(c=>c!==exclude).flatMap(c=>{
+ const {x,z}=c.g.position,s=c.visual?.spec,legacy={circle:true,x,z,radius:c.radius};
+ if(!s||![s.length,s.width,c.heading,c.radius].every(Number.isFinite)||s.width<=0||s.length<s.width||c.radius<=0)return [legacy];
+ const h=(s.length-s.width)*.5;
+ // Cover rectangular body corners and the space between adjacent circles, not only tyre centres.
+ const r=Math.max(s.width*.5+.08,Math.hypot(s.width*.5,Math.max(h*.5,s.length*.5-h))+.08);
+ if(h<=.05||h+r>c.radius+.4)return [legacy];
+ return circles(x,z,Math.PI-c.heading,h,r).map(([x,z,radius])=>({circle:true,x,z,radius}));
+});};
+})();
