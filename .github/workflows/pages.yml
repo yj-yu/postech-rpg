@@ -65,7 +65,7 @@ jobs:
         run: |
           /tmp/postech-deps/node_modules/.bin/playwright install --with-deps chromium
           python -m pip install playwright==1.51.0
-          npm ci --prefix server --ignore-scripts
+          npm ci --prefix server
       - name: Browser smoke test
         env:
           NODE_PATH: /tmp/postech-deps/node_modules
@@ -81,6 +81,7 @@ jobs:
           node tests/pages-smoke.cjs || result=1
           python tests/engine-steering-browser.py || result=1
           node tests/multiplayer-browser.cjs || result=1
+          POSTECH_TEST_TRANSPORT=worker node tests/multiplayer-browser.cjs || result=1
           exit "$result"
       - uses: actions/upload-artifact@v4
         if: always()
