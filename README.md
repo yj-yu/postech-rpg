@@ -1,5 +1,7 @@
 # POSTECH RPG
 
+[게임 바로 플레이하기](https://yj-yu.github.io/postech-rpg/)
+
 > **모두가 만드는 세계, AI가 가꾸는 캠퍼스.**
 >
 > An open world built by everyone, nurtured by AI.
