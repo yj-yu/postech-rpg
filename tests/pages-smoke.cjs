@@ -71,6 +71,7 @@ async function touchMove(page,start){
  await activate('#hx-more');await activate(page.locator('#hx-more-ov').getByRole('button',{name:'💬 채팅',exact:true}));
  assert(await page.locator('#net-box').isVisible(),'explicit chat open failed');
  assert(await page.locator('#mp-chat-send').isDisabled(),'solo chat must not send');
+ await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');await activate('#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
  await activate('#hx-chat-join');assert(await page.locator('#multiplayer').evaluate(d=>d.open));await activate('#multiplayer form[method=dialog] button');
  await page.screenshot({path:'smoke-output/'+name+'.png'});assert.deepEqual(errors,[]);
  console.log(name+' project-subpath assets, real title, layout, real input and dialogs passed');
