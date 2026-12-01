@@ -31,6 +31,8 @@ PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
    const name = b.osm === 135973505 ? "student-union-clock-tower" : "admin-clock-tower";
    mesh.add(walkwayClockTower(T, b.c, height, name));
  }
+ // Stable public OSM identity for renderer diagnostics; no save or gameplay state.
+ if(Number.isSafeInteger(b.osm)&&b.osm>0)mesh.userData.osmWayId=b.osm;
  return mesh;
 };
 
