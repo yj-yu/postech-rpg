@@ -2,13 +2,14 @@ name: Deploy POSTECH RPG
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+    paths: ['index.html','*.js','*.css','tests/**','tools/**','models/**','content/**','.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
   cancel-in-progress: true
 jobs:
   build:
@@ -61,7 +62,9 @@ jobs:
           python -c 'import json,os,pathlib; pathlib.Path("_site/net-config.js").write_text("window.POSTECH_SERVER="+json.dumps(os.environ.get("POSTECH_SERVER", ""))+";\n")'
           touch _site/.nojekyll
       - name: Install Chromium
-        run: /tmp/postech-deps/node_modules/.bin/playwright install --with-deps chromium
+        run: |
+          /tmp/postech-deps/node_modules/.bin/playwright install --with-deps chromium
+          python -m pip install playwright==1.51.1
       - name: Browser smoke test
         env:
           NODE_PATH: /tmp/postech-deps/node_modules
@@ -73,25 +76,32 @@ jobs:
           trap 'kill "$PID" || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://localhost:8765/postech-rpg/ >/dev/null && break; sleep 1; done
           node tests/pages-smoke.cjs
+          python tests/engine-steering-browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: browser-smoke
           path: smoke-output/
           if-no-files-found: ignore
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: _site
   deploy:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

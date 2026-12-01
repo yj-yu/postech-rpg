@@ -24,33 +24,64 @@ async function touchMove(page,start){
  page.on('requestfailed',r=>errors.push(r.url()+' '+r.failure()?.errorText));
  page.on('response',r=>{responses.set(r.url(),r.status());if(r.status()>=400)errors.push(r.status()+' '+r.url())});
  try{
- await page.goto(url,{waitUntil:'load'});
+ await page.goto(url+'?title=1&server=off',{waitUntil:'load'});
  await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,{},{timeout:30000});
  const scripts=await page.locator('script[src]').evaluateAll(nodes=>nodes.map(n=>n.src));const styles=await page.locator('link[rel=stylesheet]').evaluateAll(nodes=>nodes.map(n=>n.href));
- for(const asset of [url,url+'vendor/three.min.js',url+'campus.json',...scripts,...styles]){
+ for(const asset of [url+'?title=1&server=off',url+'vendor/three.min.js',url+'campus.json',...scripts,...styles]){
  assert(asset.startsWith(url),'outside project path: '+asset);assert.equal(responses.get(asset),200,'missing runtime asset '+asset);
  }
  assert(await page.evaluate(()=>PRPG.validRealMap(__g.world.D)),"deployment must use real map");
  assert(await page.evaluate(()=>{const s=__g.world.scene;return Boolean(s.getObjectByName("gym-steel-truss")&&s.getObjectByName("library-roof-terrace")&&s.getObjectByName("jigok-brick-courses"))}),"POSTECH building detail models must render");
  assert(await page.evaluate(()=>[135973462,136182168,136961863,136173360].every(id=>__g.world.D.b.some(b=>b.osm===id))),"target OSM building footprints must exist");
-
  assert(await page.evaluate(()=>Boolean(__g.world.student?.userData?.hips?.length===2&&__g.world.avatar.isGroup&&__g.world.student.parent===__g.world.avatar)),'KAIST student rig not installed');
- assert(await page.locator("#hx-bar").isVisible());assert(await page.locator("#pn-mini").isVisible());await page.locator("#hx-settings").click();assert(await page.locator("#game-options").evaluate(d=>d.open));await page.locator("#graphics-quality").selectOption("low");assert.equal(await page.evaluate(()=>__g.world.options.quality),"low");await page.locator("#building-labels").uncheck();assert.equal(await page.evaluate(()=>__g.world.options.labels),false);await page.locator("#building-labels").check();await page.locator("#game-options form button").click();
+ const activate=async selector=>{const b=typeof selector==='string'?page.locator(selector):selector;if(name==='mobile')await b.tap();else await b.click()};
+ assert(await page.locator('#gm-title').isVisible(),'real title screen absent');
+ await activate('#gm-title [data-a="play"]');await page.waitForFunction(()=>!document.getElementById('gm-title')&&!__g.world.uiPaused);
+ for(const id of ['hud','pn-mini','qn-tracker','hx-bar']) assert(await page.locator('#'+id).isVisible(),id+' hidden');
+ const layout=await page.evaluate(()=>{const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,b:r.bottom}};return {hud:rect('hud'),mini:rect('pn-mini'),goal:rect('qn-tracker'),bar:rect('hx-bar'),width:innerWidth,height:innerHeight}});
+ assert(layout.hud.x+layout.hud.w/2<layout.width/2&&layout.hud.y<layout.height/4,'HUD not top-left');
+ assert(layout.mini.x+layout.mini.w/2>layout.width/2&&layout.mini.y<layout.height/4,'minimap not top-right');
+ assert(layout.goal.x+layout.goal.w/2>layout.width/2,'goals not on right');
+ assert(layout.bar.b>layout.height*.8,'dock not at bottom');
+ assert(await page.locator('#hx-clk').textContent()!=='--:--','clock not updated');
+ await activate('#hx-settings');assert(await page.locator('#game-options').evaluate(d=>d.open));
+ await page.locator('#graphics-quality').selectOption('low');assert.equal(await page.evaluate(()=>__g.world.options.quality),'low');
+ await page.locator('#building-labels').uncheck();assert.equal(await page.evaluate(()=>__g.world.options.labels),false);
+ await page.locator('#building-labels').check();await activate('#game-options form button');
+ await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
  const oldMode=await page.evaluate(()=>__g.world.view.mode);
- await page.locator('#view-mode').evaluate(b=>b.click());
- assert.equal(await page.evaluate(()=>__g.world.view.mode),(oldMode+1)%3,'camera preset failed');
- await page.locator('#view-mode').evaluate(b=>b.click());await page.locator('#view-mode').evaluate(b=>b.click());
+ async function changeView(){if(name==='desktop')await page.keyboard.press('v');else{await activate('#hx-more');await activate(page.locator('#hx-more-ov').getByRole('button',{name:'🎥 시점 변경 (V)',exact:true}));}}
+ await changeView();assert.equal(await page.evaluate(()=>__g.world.view.mode),(oldMode+1)%3,'camera preset failed');
+ await changeView();await changeView();
  const initial=await page.evaluate(()=>({x:__g.world.avatar.position.x,z:__g.world.avatar.position.z}));
- if(name==='desktop'){await page.keyboard.down('w');try{await page.waitForFunction(z=>__g.world.avatar.position.z<z-.1,initial.z)}finally{await page.keyboard.up('w')}}
- else await touchMove(page,initial);
- const activate=async selector=>{const b=page.locator(selector);if(name==='mobile')await b.tap();else await b.click()};
- await page.locator('#quest-open').evaluate(b=>b.click());assert(await page.locator('#quest-book').evaluate(d=>d.open));
+ const frame=await page.evaluate(()=>__g.world.renderer.info.render.frame);
+ await page.waitForFunction(n=>__g.world.renderer.info.render.frame>n,frame);
+ if(name==='desktop'){
+   await page.keyboard.down('w');
+   try{
+     await page.waitForFunction(()=>PRPG.keys.has('KeyW'));
+     await page.waitForFunction(z=>__g.world.avatar.position.z<z-.1,initial.z);
+   }finally{await page.keyboard.up('w')}
+   await page.waitForFunction(()=>!PRPG.keys.has('KeyW'));
+ }else await touchMove(page,initial);
+ await activate('#hx-quest');assert(await page.locator('#gm-menu').isVisible());
+ await activate(page.locator('#gm-body').getByRole('button',{name:'탐험 수첩',exact:true}));assert(await page.locator('#quest-book').evaluate(d=>d.open));
  await activate('#quest-book form button');assert(!(await page.locator('#quest-book').evaluate(d=>d.open)));
  await activate('#hx-life');await activate('#letter-open');assert(await page.locator('#player-letter').evaluate(d=>d.open));
  await activate('#player-letter form button');assert(!(await page.locator('#player-letter').evaluate(d=>d.open)));
  await activate('#hx-menu');assert(await page.locator('#gm-menu').isVisible());await activate('#gm-x');await activate('#hx-map');assert(await page.locator('#ui-map').isVisible());await activate('#ui-mapX');
+ await activate('#hx-more');await activate(page.locator('#hx-more-ov').getByRole('button',{name:'💬 채팅',exact:true}));
+ assert(await page.locator('#net-box').isVisible(),'explicit chat open failed');
+ assert(await page.locator('#mp-chat-send').isDisabled(),'solo chat must not send');
+ await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');await activate('#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
+ await activate('#hx-chat-join');assert(await page.locator('#multiplayer').evaluate(d=>d.open));await activate('#multiplayer form[method=dialog] button');
  await page.screenshot({path:'smoke-output/'+name+'.png'});assert.deepEqual(errors,[]);
- console.log(name+' project-subpath assets, real input and dialogs passed');
+ console.log(name+' project-subpath assets, real title, layout, real input and dialogs passed');
+ }catch(e){
+   const diagnostic=await page.evaluate(()=>{const w=window.__g?.world,p=w?.avatar?.position;return {frame:w?.renderer?.info?.render?.frame,position:p?{x:p.x,z:p.z}:null,yaw:w?.view?.yaw,paused:w?.uiPaused,keys:[...(window.PRPG?.keys||[])],activeElement:document.activeElement?.id||document.activeElement?.tagName,openDialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),bodyClass:document.body.className,visibleTitle:!!document.getElementById('gm-title')}}).catch(()=>null);
+   console.error(name+' smoke diagnostics',JSON.stringify({diagnostic,errors}));
+   await page.screenshot({path:'smoke-output/'+name+'-failure.png',timeout:10000}).catch(()=>{});
+   throw e;
  }finally{await page.close();}
  }
  }finally{await browser.close();}

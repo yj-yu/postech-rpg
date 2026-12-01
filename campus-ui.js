@@ -62,5 +62,5 @@ PRPG.initOptions=function(w){
  }
  quality.value=state.quality;labels.checked=state.labels;follow.checked=state.follow;range.value=state.distance;w.view.dist=state.distance;showDistance();applyQuality();
  quality.onchange=()=>{state.quality=quality.value;applyQuality();save()};labels.onchange=()=>{state.labels=labels.checked;save()};follow.onchange=()=>{state.follow=follow.checked;save()};range.oninput=()=>{state.distance=Number(range.value);w.view.dist=state.distance;showDistance();save()};
- function open(){PRPG.keys.clear();range.value=w.view.dist;showDistance();d.showModal()}btn.onclick=open;addEventListener("keydown",e=>{if(e.code==="KeyO"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.matches?.("input,textarea,select,[contenteditable=true]"))open()});d.addEventListener("close",()=>PRPG.keys.clear());
+ function open(){PRPG.keys.clear();range.value=w.view.dist;showDistance();d.showModal()}btn.onclick=open;addEventListener("keydown",e=>{if(e.code==="KeyO"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.matches?.("input,textarea,select,[contenteditable=true]"))open()}); // Opening/focus already clears input; a queued close event must not clear a new movement press.
 };

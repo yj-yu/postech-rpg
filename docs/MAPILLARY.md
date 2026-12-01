@@ -23,3 +23,7 @@ Python 3.9+. `python -m unittest discover -s tests -p test_mapillary.py` 로 오
 
 ## Sparse coverage search
 A successful token/API preflight is not evidence of imagery coverage. Metadata showed 60 queries and 0 image candidates at the initial 50m radius. The search now uses a 250m bbox around each sampled OSM road point and retains candidates within 250m; building association remains stricter (80m to footprint plus compass direction). This broader search may return nearby off-campus roads, but only images geometrically matched to a campus building should be reviewed. No image profile is approved automatically.
+
+
+## Collection diagnostics
+Each evidence run now records integer counters for API response rows, empty searches, malformed IDs/coordinates, distance and heading exclusions, duplicates, per-street display limits, per-building sequence/result limits, and final matched image IDs. Search radius is 250m around each OSM road sample; final building matching remains 80m plus camera heading. This separates successful authentication from actual image coverage.
