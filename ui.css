@@ -2,3 +2,5 @@
 .community-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.community-links a,#player-letter a{color:#ffd49f}#player-letter{width:min(620px,92vw);max-height:80dvh;overflow:auto;background:#23363c;color:#f6ead9;border:1px solid #ae8c71;border-radius:16px;padding:clamp(18px,5vw,36px);line-height:1.8}#player-letter::backdrop{background:#0b1518bb}#player-letter h2{color:#ffc6ac}#player-letter form{text-align:right}
 
 #quest-book{width:min(560px,92vw);max-height:80dvh;overflow:auto;background:#23363c;color:#f6ead9;border:1px solid #ae8c71;border-radius:16px;padding:22px}#quest-book::backdrop{background:#0b1518bb}#quest-book section{border-bottom:1px solid #637375;padding:8px 0}#quest-book h3{margin:5px 0;color:#ffc6ac}#quest-book ul{padding-left:22px}#quest-summary{margin:8px 0}
+
+#research-games{width:min(560px,92vw);max-height:80dvh;overflow:auto;background:#23363c;color:#f6ead9;border:1px solid #ae8c71;border-radius:16px;padding:22px}#research-games::backdrop{background:#0b1518bb}#research-content button{display:block;width:100%;margin:8px 0;text-align:left}

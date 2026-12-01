@@ -24,3 +24,6 @@ Added campus-lighting.js: device-clock-derived KST day/night (fixed stylized daw
 
 ## Pages deployment
 Push to main triggers static/unit checks, builds a minimal runtime site with pinned local Three.js and license, then Chromium desktop/mobile viewport smoke checks before Pages deployment. The mobile smoke uses injected movement keys and is not a full touch control test. Actual public deployment success must be verified in Actions and the public URL. If configure-pages cannot enable Pages, repository owner must select GitHub Actions under Settings > Pages.
+
+## Research activities
+Four original three-question games use campus POI proximity and separate postech.research.v1 best scores, with a research stamp for perfect scores. Inspired by Gwanak researchgames.js concepts; no dependency on its engine. Run node tests/research.test.cjs. Browser testing pending.
