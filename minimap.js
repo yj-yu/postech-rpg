@@ -6,7 +6,29 @@ PRPG.initMinimap=function(w){
  ctx.fillStyle="#e8efe0";ctx.fillRect(0,0,1024,1024);
  for(const a of D.a||[]){if(!a.p?.length)continue;ctx.fillStyle=/water|pond|lake/.test(a.t)?"#84b5c0":/forest|wood|grass/.test(a.t)?"#b8d2a7":"#d5d8cb";path(ctx,a.p,true);ctx.fill()}
  if(D.prototype){ctx.strokeStyle="#fff";ctx.lineWidth=8*m.k;for(const p of [[[-105,0],[105,0]],[[0,-105],[0,105]]]){path(ctx,p);ctx.stroke()}}
- for(const r of D.r||[]){if(r.tu||r.t==="waterway"||!r.p?.length)continue;ctx.strokeStyle="#fff";ctx.lineWidth=Math.max(1,PRPG.roadWidth(r.t)*m.k);path(ctx,r.displayPath||r.p);ctx.stroke()}
+ for(const road of D.r||[]){
+  if(road.tu||road.t==="waterway"||!road.p?.length)continue;
+  const walking=road.t==="footway"||road.t==="pedestrian";
+  ctx.strokeStyle=walking?"#875626":"#465565";
+  ctx.lineWidth=Math.max(walking?2:3,PRPG.roadWidth(road.t)*m.k);
+  ctx.setLineDash(walking?[4,3]:[]);
+  path(ctx,road.displayPath||road.p);
+  ctx.stroke();
+ }
+ ctx.setLineDash([]);
  for(const b of D.b||[]){if(!b.p?.length)continue;ctx.fillStyle=b.in?"#9aa7b8":"#c8c6c0";path(ctx,b.p,true);ctx.fill()}
- let last=0;return t=>{if(t-last<80)return;last=t;const W=cv.width,R=D.prototype?65:240,k=W/2/R,p=w.avatar.position,px=m.x(p.x),pz=m.z(p.z),scale=k/m.k;g.clearRect(0,0,W,W);g.save();g.beginPath();g.arc(W/2,W/2,W/2,0,Math.PI*2);g.clip();g.fillStyle="#e8efe0";g.fillRect(0,0,W,W);g.drawImage(base,W/2-px*scale,W/2-pz*scale,1024*scale,1024*scale);const visited=PRPG.getVisited?.()||new Set();for(const q of D.poi){const x=W/2+(q.c[0]-p.x)*k,y=W/2+(q.c[1]-p.z)*k;g.fillStyle=visited.has(q.id)?"#37875d":"#d29424";g.beginPath();g.arc(x,y,3,0,Math.PI*2);g.fill()}g.fillStyle="#a82f4a";g.strokeStyle="#fff";g.lineWidth=2;g.beginPath();g.arc(W/2,W/2,5,0,Math.PI*2);g.fill();g.stroke();g.fillStyle="#283a43";g.font="bold 12px system-ui";g.textAlign="center";g.fillText("N",W/2,15);g.restore()};
+ let last=0;return t=>{if(t-last<80)return;last=t;const W=cv.width,R=D.prototype?65:240,k=W/2/R,p=w.avatar.position,px=m.x(p.x),pz=m.z(p.z),scale=k/m.k;g.clearRect(0,0,W,W);g.save();g.beginPath();g.arc(W/2,W/2,W/2,0,Math.PI*2);g.clip();g.fillStyle="#e8efe0";g.fillRect(0,0,W,W);g.drawImage(base,W/2-px*scale,W/2-pz*scale,1024*scale,1024*scale);const visited=PRPG.getVisited?.()||new Set();for(const q of D.poi){const x=W/2+(q.c[0]-p.x)*k,y=W/2+(q.c[1]-p.z)*k;g.fillStyle=visited.has(q.id)?"#37875d":"#d29424";g.beginPath();g.arc(x,y,3,0,Math.PI*2);g.fill()}
+ g.save();
+ g.translate(W/2,W/2);
+ g.beginPath();
+ if(w.avatar.visible && w.student){
+  // The character's forward axis is world +Z, which points down on this north-up map.
+  g.rotate(Math.PI-w.student.rotation.y);
+  g.moveTo(0,-10);g.lineTo(6,7);g.lineTo(0,4);g.lineTo(-6,7);g.closePath();
+ }else{
+  g.arc(0,0,5,0,Math.PI*2);
+ }
+ g.fillStyle="#a82f4a";g.strokeStyle="#fff";g.lineWidth=2;g.lineJoin="round";
+ g.fill();g.stroke();g.restore();
+ g.fillStyle="#283a43";g.font="bold 12px system-ui";g.textAlign="center";g.fillText("N",W/2,15);g.restore()};
 };
