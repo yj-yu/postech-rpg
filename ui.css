@@ -1,28 +1,24 @@
-/* POSTECH-specific additions. Shared HUD styling lives in kaist-ui.css. */
-:root{--kaist:#96344d;--kaist2:#b84b66}
-#overview{position:absolute;display:grid;gap:6px;justify-items:stretch;max-width:none;width:min(285px,calc(100vw - 208px));max-height:calc(100dvh - 130px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;background:transparent;padding:0;border:0}
-#overview h1{margin:0;font-size:18px;color:var(--kaist);letter-spacing:.02em}
-#overview #stat{min-width:0}
-#overview p{margin:4px 0}
-#map-status,#overview small{font-size:10px;color:var(--muted)}
-#overview small a,.community-links a{color:var(--kaist)}
-#status{font-weight:800;font-size:14px;margin-top:5px}
-#overview>details,#overview>div:not(#stat):not(#quest),#overview>p,#overview>button{background:var(--paper);border-radius:10px;padding:7px 10px;box-shadow:0 2px 8px #0002;font-size:12px}
-#overview>div:empty,#overview>p[hidden]{display:none}
-#overview button,dialog button{border:0;border-radius:8px;padding:8px 12px;background:var(--kaist);color:white;font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}
-#overview select{font:inherit;max-width:100%;margin:3px 0}
-#message{color:var(--kaist);overflow-wrap:anywhere}
-.community-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-#touch{position:fixed;left:16px;bottom:calc(24px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:4px;z-index:6}
-#touch button{width:46px;height:46px;padding:0;border:1px solid #fff9;border-radius:12px;background:#ffffffd0;color:var(--ink);font-size:21px;font-weight:750;box-shadow:0 2px 6px #0003;touch-action:none}
-#touch [data-key="KeyW"]{grid-column:2;grid-row:1}#touch [data-key="KeyA"]{grid-column:1;grid-row:2}#touch [data-key="KeyS"]{grid-column:2;grid-row:2}#touch [data-key="KeyD"]{grid-column:3;grid-row:2}
-#action{position:absolute;right:22px;bottom:calc(28px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--kaist);color:#fff;font-size:18px;font-weight:750;box-shadow:0 2px 10px #0004;pointer-events:auto;touch-action:none}
-#hint:empty{display:none}#hint{max-width:calc(100vw - 24px);white-space:normal;text-align:center}
-dialog{width:min(560px,92vw);max-height:80dvh;overflow:auto;background:#fff;color:var(--ink);border:0;border-radius:16px;padding:22px;box-shadow:0 6px 30px #0004;touch-action:pan-y;user-select:text}
-dialog::backdrop{background:#14213d66}dialog h2,dialog h3,dialog a{color:var(--kaist)}dialog form{text-align:right}#player-letter{width:min(620px,92vw);line-height:1.8}
-#quest-book section{border-bottom:1px solid #dfe6f0;padding:8px 0}#quest-book ul{padding-left:22px}#research-content button,#science-war section button{display:block;width:100%;margin:8px 0;text-align:left}#science-war button:disabled{opacity:.55}
-@media(max-width:760px){#overview{width:min(260px,calc(100vw - 150px));max-height:calc(100dvh - 146px)}#overview h1{font-size:15px}#mini{width:120px;height:120px}#hint{bottom:calc(140px + env(safe-area-inset-bottom));font-size:12px}}
-
-#game-options section{border-bottom:1px solid #dfe6f0;padding:8px 0}#game-options label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0}#game-options input,#game-options select{touch-action:manipulation;accent-color:var(--kaist)}#game-options h3{font-size:14px;margin:3px 0}#game-options form{margin-top:12px}#building-near{font-weight:700}#menu button{pointer-events:auto;color:var(--kaist);font-size:19px}#card[hidden]{display:none}
-
+/* Only POSTECH engine adapters; actual visual theme comes from Gwanak RPG. */
+*{box-sizing:border-box}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{z-index:4;max-height:46dvh;overflow:auto;touch-action:pan-y}
+#hud #stat{font-size:12px}#status{font-weight:650}#hud #quest{font-size:12px;color:var(--amber)}#hud #quest p{margin:4px 0}#hud #message{overflow-wrap:anywhere}#hud #message:empty,#building-near:empty{display:none}
+#hud .btns button{min-height:29px}#hud #sideToggle{display:inline-block}#hud h1{font-weight:700}
+#side{z-index:5;touch-action:pan-y;max-height:65dvh}#side button{margin:3px 0}#side p{margin:3px 0}#side a{color:var(--amber)}
+#mini{width:170px;height:170px;cursor:zoom-in;z-index:3;touch-action:manipulation}#ui-minicap{bottom:185px;z-index:3}
+#hint{z-index:3;pointer-events:none;text-align:center;max-width:min(540px,60vw);bottom:20px}#hint:empty{display:none}
+#action{position:fixed;right:18px;bottom:24px;width:56px;height:56px;border-radius:50%;font-weight:700;font-size:20px;background:var(--amber);color:#1b2733;z-index:4}
+#touch{position:fixed;left:200px;bottom:20px;display:grid;grid-template-columns:repeat(3,43px);grid-template-rows:repeat(2,43px);gap:4px;z-index:4}
+#touch button{width:43px;height:43px;padding:0;font-size:20px;touch-action:none}#touch [data-key="KeyW"]{grid-column:2;grid-row:1}#touch [data-key="KeyA"]{grid-column:1;grid-row:2}#touch [data-key="KeyS"]{grid-column:2;grid-row:2}#touch [data-key="KeyD"]{grid-column:3;grid-row:2}
+#card{z-index:6;touch-action:pan-y;bottom:90px}#card h2{color:var(--amber);font-size:19px;margin:0 0 4px}#card .fact{margin:8px 0}#card .row{justify-content:flex-end}
+dialog{width:min(560px,92vw);max-height:80dvh;overflow:auto;background:#17222c;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 20px 60px #000a;touch-action:pan-y}
+dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--amber)}dialog form{text-align:right}dialog input,dialog select{font:inherit;color:var(--ink);background:#22313d;border:1px solid var(--line);border-radius:6px;padding:6px;touch-action:manipulation}
+#player-letter{width:min(620px,92vw);line-height:1.8}#quest-book section,#game-options section{border-bottom:1px solid var(--line);padding:8px 0}#quest-book ul{padding-left:22px}#research-content button,#science-war section button{display:block;width:100%;margin:8px 0;text-align:left}#game-options label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}#game-options input{accent-color:var(--amber)}
+#postech-credits{position:fixed;right:5px;bottom:3px;background:var(--panel);padding:2px 5px;border-radius:4px;z-index:4;font-size:9px}#postech-credits a{color:var(--muted)}
+#gm-menu,#ui-map,#gm-title{touch-action:pan-y}#ui-mapc{touch-action:none}#ui-results,#gm-body,#side{overscroll-behavior:contain}#ui-pick{color:var(--ink)}#ui-search{color:var(--ink)}
+#gm-title .brand{font-size:clamp(58px,14vw,145px)}
+@media(min-width:761px){#hint{bottom:112px}}
+@media(max-width:760px){#hud{width:auto;right:10px;max-height:38dvh}#hud #quest{display:none}#mini{display:block;left:auto;right:12px;bottom:96px;width:112px;height:112px}#ui-minicap{display:none}#side{max-height:45dvh;bottom:160px}#touch{left:14px;bottom:24px}#hint{bottom:138px;left:10px;transform:none;max-width:calc(100vw - 145px);font-size:12px}#postech-credits{font-size:8px}}
 #multiplayer{width:min(440px,94vw)}#multiplayer label{display:grid;gap:4px;margin:7px 0}#multiplayer input,#multiplayer select{max-width:100%;padding:7px;border:1px solid #aab3bf;border-radius:5px;font:inherit;user-select:text;touch-action:manipulation}#mp-chat-log{height:115px;overflow-y:auto;background:#eef1f5;padding:8px;border-radius:6px;font-size:12px;overflow-wrap:anywhere;touch-action:pan-y}#mp-chat-form{display:flex;gap:4px;margin:8px 0}#mp-chat{min-width:0;flex:1}#multiplayer button:disabled{opacity:.5}#menu #b-multi{min-width:44px;font-size:12px}
+
+#mp-chat-log{background:#243341;color:var(--ink);border:1px solid var(--line)}

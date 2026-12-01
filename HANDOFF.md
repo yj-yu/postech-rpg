@@ -72,3 +72,6 @@ Keyboard aliases and individual touch pointers now own their pressed actions ind
 
 ## SNU multiplayer v4 migration
 Direct server core/Worker/Node import from a58d442588db098b307e39819497ffcd7a21982c; separate Worker name, DO namespace and local data. Browser adapter supports token login, creation, p/ps, chat, channels, moderation and character visit saves. Other gameplay messages disabled. Cloudflare deployment manual, endpoint via Pages variable. Syntax checked; server and browser tests not yet executed. See docs/MULTIPLAYER.md.
+
+## Direct Gwanak UI migration
+Copied Gwanak RPG inline base CSS, ui.css and menus.css from a58d442588db098b307e39819497ffcd7a21982c as gwanak-base.css, gwanak-ui.css and gwanak-menus.css. Ported original student-book menu shell from menus.js; local tabs bind POSTECH character, quest, campus, lobby and settings APIs. Replaced KAIST layout with SNU dark panel HUD, left minimap, start title, searchable campus map using real local data, mobile controls and separated lifestyle panel. No fake GPA/health/money or unimplemented SNU tabs. JS syntax verified; browser screenshots and public deployment not yet checked.

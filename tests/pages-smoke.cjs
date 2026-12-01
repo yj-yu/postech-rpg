@@ -43,8 +43,9 @@ async function touchMove(page,start){
  const activate=async selector=>{const b=page.locator(selector);if(name==='mobile')await b.tap();else await b.click()};
  await activate('#quest-open');assert(await page.locator('#quest-book').evaluate(d=>d.open));
  await activate('#quest-book form button');assert(!(await page.locator('#quest-book').evaluate(d=>d.open)));
- await activate('#letter-open');assert(await page.locator('#player-letter').evaluate(d=>d.open));
+ await activate('#sideToggle');await activate('#letter-open');assert(await page.locator('#player-letter').evaluate(d=>d.open));
  await activate('#player-letter form button');assert(!(await page.locator('#player-letter').evaluate(d=>d.open)));
+ await activate('#game-menu-open');assert(await page.locator('#gm-menu').isVisible());await activate('#gm-x');await activate('#map-open');assert(await page.locator('#ui-map').isVisible());await activate('#ui-mapX');
  await page.screenshot({path:'smoke-output/'+name+'.png'});assert.deepEqual(errors,[]);
  console.log(name+' project-subpath assets, real input and dialogs passed');
  }finally{await page.close();}
