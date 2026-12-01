@@ -11,7 +11,23 @@ PRPG.buildRealWorld=function(D,canvas){
  const hemi=new T.HemisphereLight(0xffebd2,0x536b58,2),sun=new T.DirectionalLight(0xffc28a,2);sun.position.set(-50,80,30);scene.add(hemi,sun);
  const [x0,z0,x1,z1]=bounds,n=D.hm.n,terrain=new T.PlaneGeometry(x1-x0,z1-z0,n-1,n-1);terrain.rotateX(-Math.PI/2);terrain.translate((x0+x1)/2,0,(z0+z1)/2);const pos=terrain.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,ground(pos.getX(i),pos.getZ(i)));terrain.computeVertexNormals();PRPG.worldUV(T,terrain,2.51);scene.add(new T.Mesh(terrain,new T.MeshStandardMaterial({color:0xd6dec0,map:PRPG.groundTexture(T,'grass')})));
  const roadVerts=[];const roadPoints=[];for(const r of D.r){if(r.tu||r.t==="waterway")continue;const p=r.displayPath||r.p;if(!Array.isArray(p))continue;const width=/^(primary|secondary|tertiary)$/.test(r.t)?8:/^(footway|path|steps|cycleway)$/.test(r.t)?2:4;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.01)continue;const ux=-dz/len*width/2,uz=dx/len*width/2,steps=Math.ceil(len/4);for(let j=0;j<steps;j++){const point=(t,side)=>{const x=a[0]+dx*t+ux*side,z=a[1]+dz*t+uz*side;return [x,ground(x,z)+.16,z]};const A=point(j/steps,1),B=point(j/steps,-1),C=point((j+1)/steps,1),E=point((j+1)/steps,-1);roadVerts.push(...A,...B,...C,...B,...E,...C);if(!/^(footway|path|steps|cycleway)$/.test(r.t))roadPoints.push([a[0]+dx*(j+.5)/steps,a[1]+dz*(j+.5)/steps]);}}}
- const rg=new T.BufferGeometry(),smooth=[];for(const r of D.r){if(r.tu||r.t==='waterway'||!r.p?.length)continue;for(const v of PRPG.roadRibbon(r.displayPath||r.p,PRPG.roadWidth(r.t),ground))smooth.push(v)}rg.setAttribute('position',new T.Float32BufferAttribute(smooth,3));rg.computeVertexNormals();PRPG.worldUV(T,rg,2.5);scene.add(new T.Mesh(rg,new T.MeshStandardMaterial({color:0xc5c5c5,map:PRPG.groundTexture(T,'asphalt'),side:T.DoubleSide})));
+ const asphaltVertices=[],footwayVertices=[];
+ for(const road of D.r){
+  if(road.tu||road.t==='waterway'||!road.p?.length)continue;
+  const vertices=road.t==='footway'?footwayVertices:asphaltVertices;
+  for(const value of PRPG.roadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),ground))vertices.push(value);
+ }
+ for(const [vertices,material] of [
+  [asphaltVertices,{color:0xc5c5c5,map:PRPG.groundTexture(T,'asphalt')}],
+  [footwayVertices,{color:0xb9ab95,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}]
+ ]){
+  if(!vertices.length)continue;
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.computeVertexNormals();
+  if(material.map)PRPG.worldUV(T,geometry,2.5);
+  scene.add(new T.Mesh(geometry,new T.MeshStandardMaterial({...material,side:T.DoubleSide})));
+ }
  const mats=new Map();function mat(color){if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));return mats.get(color);}
  for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const shape=new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z))),height=Math.max(2,Math.min(80,Number(b.h)||8)),geo=new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false});geo.rotateX(-Math.PI/2);const ys=ring.map(([x,z])=>ground(x,z)),floor=Math.min(...ys),mesh=new T.Mesh(geo,mat(b.k==="library"?0xb6afa2:b.k==="lab"?0xb3a79b:0xa66b58));mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
  const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;scene.add(m);}
