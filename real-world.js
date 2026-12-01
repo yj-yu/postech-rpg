@@ -130,8 +130,7 @@ PRPG.buildRealWorld=function(D,canvas){
  for(const road of D.r){
   if(road.tu||road.t==='waterway'||(road.t==='steps'&&road.n==='78계단')||!road.p?.length)continue;
   const vertices=PRPG.isWalkingRoad(road.t)?footwayVertices:asphaltVertices;
-  const ribbon=PRPG.roadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),ground);
-  for(const value of PRPG.drapeRoadTriangles(ribbon,D,ground,PRPG.isWalkingRoad(road.t) ? .20 : .16))vertices.push(value);
+  for(const value of PRPG.drapedRoadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),D,ground,PRPG.isWalkingRoad(road.t) ? .20 : .16))vertices.push(value);
  }
  for(const [vertices,material] of [
   [asphaltVertices,{color:0xc5c5c5,map:PRPG.groundTexture(T,'asphalt')}],
@@ -142,7 +141,10 @@ PRPG.buildRealWorld=function(D,canvas){
   geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   geometry.computeVertexNormals();
   if(material.map)PRPG.worldUV(T,geometry,2.5);
-  scene.add(new T.Mesh(geometry,new T.MeshStandardMaterial({...material,side:T.DoubleSide})));
+  const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({...material,side:T.DoubleSide}));
+  mesh.name=material.map?'campus-asphalt':'campus-footways';
+  mesh.userData.triangles=geometry.attributes.position.count/3;
+  scene.add(mesh);
  }
  const facadeCache=new Map(),mats=new Map();function mat(color){if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));return mats.get(color);}
  // The library tour confirms a sixth-floor roof terrace; exact dimensions and location on roof are schematic.
