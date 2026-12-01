@@ -70,6 +70,7 @@ async function touchMove(page,start){
  await activate('#quest-book form button');assert(!(await page.locator('#quest-book').evaluate(d=>d.open)));
  await activate('#hx-life');await activate('#letter-open');assert(await page.locator('#player-letter').evaluate(d=>d.open));
  await activate('#player-letter form button');assert(!(await page.locator('#player-letter').evaluate(d=>d.open)));
+ await activate('#hx-life');assert(await page.locator('#side').isHidden(),'life panel should close after the letter check');
  await activate('#hx-menu');assert(await page.locator('#gm-menu').isVisible());await activate('#gm-x');await activate('#hx-map');assert(await page.locator('#ui-map').isVisible());await activate('#ui-mapX');
  await activate('#hx-more');await activate(page.locator('#hx-more-ov').getByRole('button',{name:'💬 채팅',exact:true}));
  assert(await page.locator('#net-box').isVisible(),'explicit chat open failed');
