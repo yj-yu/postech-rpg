@@ -18,7 +18,8 @@ function open(tab){if(titleEl)hideTitle();if(pauseEl)resume(true);tab=TABS.some(
       const i=TABS.findIndex(t=>t.id===cur),d=(e.key==="ArrowDown"||e.key==="ArrowRight")?1:-1;const n=TABS[(i+d+TABS.length)%TABS.length].id;show(n);$("gmt-"+n).focus();});
     if(menuSpeed==null){menuSpeed=G.speed||1;}try{G.setSpeed(0);}catch(_){}snd("open");}
   else menuEl.hidden=false;
-  show(tab);setTimeout(()=>{const b=$("gmt-"+tab);b&&b.focus();},30);}
+  // Focus the selected tab before the next pointer gesture, without scrolling the mobile book.
+  show(tab);$("gmt-"+tab)?.focus({preventScroll:true});}
 function close(){if(!menuEl)return;menuEl.remove();menuEl=null;snd("close");try{G.setSpeed(menuSpeed||1);}catch(_){}menuSpeed=null;}
 function show(tab){cur=tab;const T=TABS.find(t=>t.id===tab);menuEl.querySelectorAll(".gm-tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===tab?"true":"false"));
   menuEl.querySelector(".gm-page").style.setProperty("--tc",T.c);$("gm-h").textContent=T.n;$("gm-sub").textContent="";
