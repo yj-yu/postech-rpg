@@ -1,0 +1,7 @@
+/* Upstream HUD uses pointer-events:none on its full-screen shell. Only interactive elements receive input. */
+#hud #mini{pointer-events:none}
+#hud #overview{pointer-events:auto}
+#hud #overview #quest{max-width:none}
+#hud #overview #stat .xp i{background:var(--kaist2)}
+#hud #overview #build-version{display:block}
+#view{touch-action:none}

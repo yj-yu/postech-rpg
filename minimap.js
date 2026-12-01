@@ -21,7 +21,7 @@ PRPG.initMinimap=function(w){
  g.save();
  g.translate(W/2,W/2);
  g.beginPath();
- if(w.avatar.visible && w.student){
+ if(w.activeVehicle){g.rotate(w.activeVehicle.heading);g.moveTo(0,-10);g.lineTo(6,7);g.lineTo(0,4);g.lineTo(-6,7);g.closePath();}else if(w.avatar.visible && w.student){
   // The character's forward axis is world +Z, which points down on this north-up map.
   g.rotate(Math.PI-w.student.rotation.y);
   g.moveTo(0,-10);g.lineTo(6,7);g.lineTo(0,4);g.lineTo(-6,7);g.closePath();

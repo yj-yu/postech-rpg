@@ -1,39 +1,24 @@
-*{box-sizing:border-box}body{margin:0;background:#172b33;color:#fff;font:15px system-ui}canvas{position:fixed;inset:0;width:100%;height:100%;display:block}aside{position:fixed;top:12px;left:12px;max-width:min(340px,90vw);padding:16px;background:#17252ddd;border:1px solid #a77665;border-radius:12px}h1{margin:0;color:#ffc6ac}button{background:#7d3040;color:white;border:0;border-radius:8px;padding:12px;touch-action:none}nav{position:fixed;bottom:20px;left:20px;display:flex;gap:8px}#message{margin-top:8px;color:#f9d486}
-.community-links{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.community-links a,#player-letter a{color:#ffd49f}#player-letter{width:min(620px,92vw);max-height:80dvh;overflow:auto;background:#23363c;color:#f6ead9;border:1px solid #ae8c71;border-radius:16px;padding:clamp(18px,5vw,36px);line-height:1.8}#player-letter::backdrop{background:#0b1518bb}#player-letter h2{color:#ffc6ac}#player-letter form{text-align:right}
-
-#quest-book{width:min(560px,92vw);max-height:80dvh;overflow:auto;background:#23363c;color:#f6ead9;border:1px solid #ae8c71;border-radius:16px;padding:22px}#quest-book::backdrop{background:#0b1518bb}#quest-book section{border-bottom:1px solid #637375;padding:8px 0}#quest-book h3{margin:5px 0;color:#ffc6ac}#quest-book ul{padding-left:22px}#quest-summary{margin:8px 0}
-
-#research-games{width:min(560px,92vw);max-height:80dvh;overflow:auto;background:#23363c;color:#f6ead9;border:1px solid #ae8c71;border-radius:16px;padding:22px}#research-games::backdrop{background:#0b1518bb}#research-content button{display:block;width:100%;margin:8px 0;text-align:left}
-
-/* Keep expanded HUD clear of the direction pad on short screens. */
-aside{max-height:calc(100dvh - 100px);overflow-y:auto;overscroll-behavior:contain}aside button,dialog button{touch-action:manipulation}
-
-#science-war{width:min(540px,92vw);max-height:80dvh;overflow:auto;background:#23363c;color:#f6ead9;border:1px solid #ae8c71;border-radius:16px;padding:22px}#science-war::backdrop{background:#0b1518bb}#science-war a{color:#ffd49f}#science-war section button{display:block;width:100%;margin:8px 0;text-align:left}#science-war button:disabled{opacity:.55}#science-war section{margin:16px 0}
-
-#mini{position:fixed;inset:12px 12px auto auto;width:180px;height:180px;border-radius:50%;border:2px solid #f0d8bf;box-shadow:0 3px 14px #0006;pointer-events:none}@media(max-width:650px){
- body{--mini-size:104px;--mini-bottom:14px}
- #mini{width:var(--mini-size);height:var(--mini-size);inset:auto 10px var(--mini-bottom) auto}
- /* Reserve the minimap and an 8px gap below the HUD's 12px top inset. */
- aside{max-height:calc(100dvh - 12px - var(--mini-size) - var(--mini-bottom) - 8px)}
-}
-
-#view{touch-action:none}#view-mode{margin:5px 0}
-
-/* Compact KAIST-style HUD, with POSTECH burgundy accent. */
-:root{--postech:#96344d;--ink:#14213d;--paper:#ffffffef;--muted:#5b6475}
-html,body{margin:0;height:100%;overflow:hidden;background:#cfe3f5;font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;color:var(--ink)}
-#overview{width:min(300px,calc(100vw - 150px));max-width:none;background:var(--paper);color:var(--ink);border:0;border-radius:12px;padding:10px 12px;box-shadow:0 2px 10px #0003;font-size:12px;line-height:1.45;touch-action:pan-y}
-#overview h1{font-size:19px;letter-spacing:.02em;color:var(--postech)}
-#overview p{margin:5px 0}#overview small,#map-status{font-size:10px;color:var(--muted)}#overview small a,.community-links a{color:var(--postech)}
-#overview button,dialog button{background:var(--postech);color:white;border:0;border-radius:8px;padding:8px 10px;font:inherit;font-weight:650;cursor:pointer;touch-action:manipulation}
-#overview button:focus-visible,dialog button:focus-visible{outline:3px solid #d79eaf;outline-offset:2px}
-#status{font-weight:800;font-size:14px;margin-top:6px}.xp-track{height:6px;background:#dfe6f0;border-radius:3px;overflow:hidden;margin:6px 0}.xp-track i{display:block;height:100%;width:0;background:var(--postech)}
-#hint,#weather-status,#quest-summary{padding:5px 0;font-weight:650}#overview details{margin:6px 0}#overview select{font:inherit;max-width:100%;margin:3px 0;border:1px solid #b6bec9;border-radius:4px;background:white;color:var(--ink)}
-#message{color:var(--postech);overflow-wrap:anywhere}.community-links{margin-top:8px}
-#mini{border:3px solid #fff;box-shadow:0 2px 10px #0003}
-#touch{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:4px}
-#touch button{width:46px;height:46px;padding:0;border:1px solid #fff9;border-radius:12px;background:#ffffffcf;color:var(--ink);font-size:21px;font-weight:750;box-shadow:0 2px 6px #0003;touch-action:none}
+/* POSTECH-specific additions. Shared HUD styling lives in kaist-ui.css. */
+:root{--kaist:#96344d;--kaist2:#b84b66}
+#overview{position:absolute;display:grid;gap:6px;justify-items:stretch;max-width:none;width:min(285px,calc(100vw - 208px));max-height:calc(100dvh - 130px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;background:transparent;padding:0;border:0}
+#overview h1{margin:0;font-size:18px;color:var(--kaist);letter-spacing:.02em}
+#overview #stat{min-width:0}
+#overview p{margin:4px 0}
+#map-status,#overview small{font-size:10px;color:var(--muted)}
+#overview small a,.community-links a{color:var(--kaist)}
+#status{font-weight:800;font-size:14px;margin-top:5px}
+#overview>details,#overview>div:not(#stat):not(#quest),#overview>p,#overview>button{background:var(--paper);border-radius:10px;padding:7px 10px;box-shadow:0 2px 8px #0002;font-size:12px}
+#overview>div:empty,#overview>p[hidden]{display:none}
+#overview button,dialog button{border:0;border-radius:8px;padding:8px 12px;background:var(--kaist);color:white;font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation}
+#overview select{font:inherit;max-width:100%;margin:3px 0}
+#message{color:var(--kaist);overflow-wrap:anywhere}
+.community-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#touch{position:fixed;left:16px;bottom:calc(24px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:4px;z-index:6}
+#touch button{width:46px;height:46px;padding:0;border:1px solid #fff9;border-radius:12px;background:#ffffffd0;color:var(--ink);font-size:21px;font-weight:750;box-shadow:0 2px 6px #0003;touch-action:none}
 #touch [data-key="KeyW"]{grid-column:2;grid-row:1}#touch [data-key="KeyA"]{grid-column:1;grid-row:2}#touch [data-key="KeyS"]{grid-column:2;grid-row:2}#touch [data-key="KeyD"]{grid-column:3;grid-row:2}
-#player-letter,#quest-book,#research-games,#science-war{background:white;color:var(--ink);border:0;border-radius:16px;box-shadow:0 6px 30px #0004;touch-action:pan-y}
-#player-letter h2,#quest-book h3{color:var(--postech)}#player-letter a,#science-war a{color:var(--postech)}#quest-book section{border-color:#dfe6f0}
-@media(max-width:650px){#overview{width:min(270px,calc(100vw - 24px));max-height:calc(100dvh - 150px);padding:8px 10px}#overview h1{font-size:16px}#mini{width:104px;height:104px;inset:auto 10px 14px auto}#touch{bottom:16px;left:16px}}
+#action{position:absolute;right:22px;bottom:calc(28px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--kaist);color:#fff;font-size:18px;font-weight:750;box-shadow:0 2px 10px #0004;pointer-events:auto;touch-action:none}
+#hint:empty{display:none}#hint{max-width:calc(100vw - 24px);white-space:normal;text-align:center}
+dialog{width:min(560px,92vw);max-height:80dvh;overflow:auto;background:#fff;color:var(--ink);border:0;border-radius:16px;padding:22px;box-shadow:0 6px 30px #0004;touch-action:pan-y;user-select:text}
+dialog::backdrop{background:#14213d66}dialog h2,dialog h3,dialog a{color:var(--kaist)}dialog form{text-align:right}#player-letter{width:min(620px,92vw);line-height:1.8}
+#quest-book section{border-bottom:1px solid #dfe6f0;padding:8px 0}#quest-book ul{padding-left:22px}#research-content button,#science-war section button{display:block;width:100%;margin:8px 0;text-align:left}#science-war button:disabled{opacity:.55}
+@media(max-width:760px){#overview{width:min(260px,calc(100vw - 150px));max-height:calc(100dvh - 146px)}#overview h1{font-size:15px}#mini{width:120px;height:120px}#hint{bottom:calc(140px + env(safe-area-inset-bottom));font-size:12px}}
