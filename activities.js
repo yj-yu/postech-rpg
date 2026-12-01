@@ -1,0 +1,6 @@
+/* Data-driven campus activities, inspired by Gwanak MiniGames.spot. */
+PRPG.initActivities=function(w){
+ const games={festival:["축제 응원","리듬에 맞춰 응원하기"],sports:["단합대회","계주 응원 박수"],marine:["가상 훈련장","체력 훈련 박수"],steel:["가상 물류 지구","안전 점검 확인"],pond:["연못 산책","추억 사진 기록"]};
+ const b=document.createElement("button"),out=document.createElement("div");b.textContent="활동 시작";document.querySelector("aside").append(b,out);let count=0,deadline=0,current=null,done=new Set();try{done=new Set(JSON.parse(localStorage.getItem("postech.activities.v1")||"[]"))}catch{}
+ function nearest(){const p=w.avatar.position;return w.D.poi.find(q=>games[q.id]&&Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17);}
+ b.onclick=()=>{const q=nearest();if(!q||!w.avatar.visible){out.textContent="활동 장소에서 도보로 참여하세요.";return;}if(current!==q.id||performance.now()>deadline){current=q.id;count=0;deadline=performance.now()+7000;}count++;out.textContent=games[q.id][1]+" · "+count+"/5";if(count>=5){done.add(q.id);try{localStorage.setItem("postech.activities.v1",JSON.stringify([...done]))}catch{}out.textContent=games[q.id][0]+" 완료! 활동 도장 "+done.size+"/5";current=null;}};};

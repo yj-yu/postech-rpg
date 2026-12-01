@@ -1,0 +1,17 @@
+/* Standalone vehicle prototype; adapter for future shared KAIST physics. */
+PRPG.initVehicles=function(w){
+ const T=THREE, cars=[], key=PRPG.keys, hint=document.createElement("div");document.getElementById("status").after(hint);
+ function box(group,s,x,y,z,color){const m=new T.Mesh(new T.BoxGeometry(...s),new T.MeshStandardMaterial({color}));m.position.set(x,y,z);group.add(m);}
+ for(const [x,z,color,name] of [[3,12,0xb64b4a,"세단"],[-3,-45,0x59778c,"경차"],[48,3,0xc99b4b,"물류 트럭"],[-48,3,0x53634b,"훈련장 지프"]]){
+ const g=new T.Group();box(g,[2.2,.8,4],0,.8,0,color);box(g,[1.8,.8,2],0,1.5,.2,0x364e58);
+ for(const a of [-1.1,1.1])for(const b of [-1.3,1.3])box(g,[.35,.65,.8],a,.4,b,0x222222);
+ g.position.set(x,.2,z);w.scene.add(g);cars.push({g,name,speed:0,heading:0});}
+ let active=null;const old=PRPG.interact;
+ function nearby(){return cars.find(c=>c.g.position.distanceTo(w.avatar.position)<5);}
+ PRPG.interact=()=>{if(active){active.speed=0;w.avatar.position.copy(active.g.position);w.avatar.position.x=Math.min(103,w.avatar.position.x+3);w.avatar.position.y=1.1;w.avatar.visible=true;active=null;return;}const c=nearby();if(c){active=c;w.avatar.visible=false;return;}old();};
+ document.getElementById("action").onclick=()=>PRPG.interact();
+ return dt=>{if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 4대 · 자유 운전";return false;}
+ const c=active,p=c.g.position;const throttle=Number(key.has("KeyW"))-Number(key.has("KeyS"));c.speed=Math.max(-7,Math.min(24,c.speed+throttle*12*dt));c.speed*=Math.exp(-(key.has("Space")?7:throttle?.25:1.3)*dt);
+ c.heading+=(Number(key.has("KeyA"))-Number(key.has("KeyD")))*dt*1.8*Math.min(1,Math.abs(c.speed)/3)*Math.sign(c.speed);
+ p.x=Math.max(-103,Math.min(103,p.x+Math.sin(c.heading)*c.speed*dt));p.z=Math.max(-103,Math.min(103,p.z-Math.cos(c.heading)*c.speed*dt));c.g.rotation.y=-c.heading;w.avatar.position.copy(p);w.camera.position.set(p.x-Math.sin(c.heading)*13,9,p.z+Math.cos(c.heading)*13);w.camera.lookAt(p.x,1,p.z);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
+};

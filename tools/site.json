@@ -1,0 +1,20 @@
+{
+  "name": "POSTECH (provisional public campus bounds)",
+  "name_en": "POSTECH",
+  "origin": [
+    129.323,
+    36.015
+  ],
+  "bbox": [
+    129.312,
+    36.005,
+    129.334,
+    36.025
+  ],
+  "tiles": [
+    3,
+    3
+  ],
+  "campus_relation": null,
+  "campus_way": null
+}
