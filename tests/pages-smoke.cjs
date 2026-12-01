@@ -12,6 +12,45 @@ async function touchMove(page,start){
  }finally{try{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await session.detach();}}
  await page.waitForFunction(()=>!PRPG.keys.has('KeyW')&&!PRPG.keys.has('KeyA'));
 }
+async function captureBuildingAudits(page){
+ // Inspect the deployed scene using a cloned camera, never move the avatar or change its save.
+ const shots=await page.evaluate(()=>{
+  const w=__g.world,T=THREE;
+  const targets=[[135973462,'posco',5],[397201294,'c5',7],[136188889,'mueunjae',5],[136242911,'rc',13]];
+  const output=[];
+  for(const [id,label,floors] of targets){
+   const matches=[];w.scene.traverse(o=>{if(o.isMesh&&o.userData.osmWayId===id)matches.push(o)});
+   if(matches.length!==1)throw Error('Expected exactly one building mesh for OSM '+id+', got '+matches.length);
+   const mesh=matches[0],g=mesh.geometry,uv=g.getAttribute('uv'),wall=g.groups[1];
+   if(!wall||!uv||!g.index)throw Error('No indexed facade for OSM '+id);
+   let maxV=-Infinity;
+   for(let i=wall.start;i<wall.start+wall.count;i++)maxV=Math.max(maxV,uv.getY(g.index.getX(i)));
+   if(Math.abs(maxV-floors)>1e-5)throw Error(label+' facade floor bands: '+maxV+' expected '+floors);
+   const box=new T.Box3().setFromObject(mesh),sphere=box.getBoundingSphere(new T.Sphere());
+   if(!Number.isFinite(sphere.radius)||sphere.radius<=0)throw Error('Invalid facade bounds '+label);
+   const camera=w.camera.clone();
+   const half=T.MathUtils.degToRad(camera.fov/2),horizontal=Math.atan(Math.tan(half)*camera.aspect);
+   const distance=sphere.radius/Math.sin(Math.min(half,horizontal))*1.15;
+   for(const [angle,suffix] of [[Math.PI/4,'se'],[5*Math.PI/4,'nw']]){
+    const offset=new T.Vector3(Math.cos(angle),.55,Math.sin(angle)).normalize().multiplyScalar(distance);
+    camera.position.copy(sphere.center).add(offset);camera.lookAt(sphere.center);camera.updateMatrixWorld(true);
+    w.renderer.render(w.scene,camera);
+    // Encode synchronously after WebGL draws; the live camera and avatar are unchanged.
+    const png=w.renderer.domElement.toDataURL('image/png');
+    if(!png.startsWith('data:image/png;base64,'))throw Error('Cannot encode building '+label);
+    output.push({name:label+'-'+suffix,png:png.slice('data:image/png;base64,'.length),osm:id,floors:maxV});
+   }
+  }
+  w.renderer.render(w.scene,w.camera);
+  return output;
+ });
+ for(const {name,png,osm,floors} of shots){
+  const bytes=Buffer.from(png,'base64');
+  assert(bytes.length>1000,'Empty WebGL building screenshot: '+name);
+  fs.writeFileSync('smoke-output/building-'+name+'.png',bytes);
+  console.log('Building audit '+name+' OSM '+osm+' facade bands '+floors);
+ }
+}
 (async()=>{
  fs.mkdirSync('smoke-output',{recursive:true});
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
@@ -81,6 +120,7 @@ async function touchMove(page,start){
  await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');await activate('#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
  await activate('#hx-chat-join');assert(await page.locator('#multiplayer').evaluate(d=>d.open));await activate('#multiplayer form[method=dialog] button');
  await page.screenshot({path:'smoke-output/'+name+'.png'});assert.deepEqual(errors,[]);
+ if(name==='desktop')await captureBuildingAudits(page);
  console.log(name+' project-subpath assets, real title, layout, real input and dialogs passed');
  }catch(e){
    const diagnostic=await page.evaluate(()=>{const w=window.__g?.world,p=w?.avatar?.position;return {frame:w?.renderer?.info?.render?.frame,position:p?{x:p.x,z:p.z}:null,yaw:w?.view?.yaw,paused:w?.uiPaused,keys:[...(window.PRPG?.keys||[])],activeElement:document.activeElement?.id||document.activeElement?.tagName,openDialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),bodyClass:document.body.className,visibleTitle:!!document.getElementById('gm-title')}}).catch(()=>null);
