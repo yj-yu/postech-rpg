@@ -72,3 +72,6 @@ Keyboard aliases and individual touch pointers now own their pressed actions ind
 
 ## SNU multiplayer v4 migration
 Direct server core/Worker/Node import from a58d442588db098b307e39819497ffcd7a21982c; separate Worker name, DO namespace and local data. Browser adapter supports token login, creation, p/ps, chat, channels, moderation and character visit saves. Other gameplay messages disabled. Cloudflare deployment manual, endpoint via Pages variable. Syntax checked; server and browser tests not yet executed. See docs/MULTIPLAYER.md.
+
+## Node static hosting hardening (2026-12-01)
+Prevented public requests from reading server files, repository metadata, configured save data and symlinked assets. Malformed URL/path input returns an error instead of crashing Node; explicit runtime allowlist, GET/HEAD, MIME and nosniff. Node 22 isolated HTTP regression test passed locally; full protocol/combined PR CI and live multiplayer remain pending. At initial inspection PRs #15–19 did not overlap server paths; main moved to the v4 browser client during review, so this change is based on the new head. Next: check this PR CI, verify two-browser online presence, chat and save/resume on a dedicated POSTECH endpoint; no SNU or KAIST writes. Do not mark production multiplayer complete until deployed and tested.
