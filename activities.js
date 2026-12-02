@@ -1,4 +1,10 @@
 /* Data-driven campus activities, inspired by Gwanak MiniGames.spot. */
+// Same read-before-write protection as research-games.js; preserve each game's
+// original comparator (relay is lower-is-better) and existing local save key.
+// This guards stale tabs, not simultaneous atomic writes.
+PRPG.activityBestFromStorage=function(key,best,record){
+ try{return record(best,JSON.parse(localStorage.getItem(key)||"null"))}catch{return best}
+};
 PRPG.initActivities=function(w){
  PRPG.initClubRecruit(w);
  PRPG.initGroupPhoto(w);
@@ -48,7 +54,8 @@ PRPG.clubRecord=function(previous,score){
 };
 PRPG.initClubRecruit=function(w){
  const key="postech.club.recruit.best.v1";let best=0;
- try{best=PRPG.clubRecord(JSON.parse(localStorage.getItem(key)||"0"),0)}catch{}
+ const syncBest=()=>{best=PRPG.activityBestFromStorage(key,best,PRPG.clubRecord);};
+  syncBest();
  const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
  const btn=(label,fn)=>{const e=el("button",label);e.type="button";e.onclick=fn;return e;};
  const dialog=el("dialog");dialog.id="club-recruit";dialog.setAttribute("aria-labelledby","club-recruit-title");
@@ -64,7 +71,7 @@ PRPG.initClubRecruit=function(w){
   if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 참여하세요.";return;}
   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
  });open.id="club-recruit-open";document.querySelector("aside").append(open);
- function menu(){stop();phase="menu";game=null;root.replaceChildren(el("p","최고 "+best+"점 · 관심사에 맞는 전단만 받기, 개인정보·금전 요구는 거절하기. 화면을 벗어나면 시간이 멈춥니다."),btn("연습 시작",start));}
+ function menu(){syncBest();stop();phase="menu";game=null;root.replaceChildren(el("p","최고 "+best+"점 · 관심사에 맞는 전단만 받기, 개인정보·금전 요구는 거절하기. 화면을 벗어나면 시간이 멈춥니다."),btn("연습 시작",start));}
  function start(){
   if(!dialog.open||!["menu","finished"].includes(phase))return;
   stop();phase="playing";game=PRPG.createRecruitGame();game.start();lastInput=-1;shown=null;shownSay="";
@@ -93,7 +100,7 @@ PRPG.initClubRecruit=function(w){
   raf=requestAnimationFrame(next=>frame(next,token));
  }
  function finish(){
-  const st=game.state;stop();phase="finished";best=PRPG.clubRecord(best,st.score);
+  const st=game.state;stop();phase="finished";syncBest();best=PRPG.clubRecord(best,st.score);
   try{localStorage.setItem(key,JSON.stringify(best))}catch{}
   root.replaceChildren(el("p",st.result+" · "+st.score+"점 / 최고 "+best+"점"+(st.badge?" · 동아리 고수 도장":"")),btn("다시 도전",start),btn("처음으로",menu));
  }
@@ -135,7 +142,8 @@ PRPG.scienceWarRecord=function(previous,score){
 };
 PRPG.initScienceWar=function(w){
  const key="postech.sciencewar.best.v1";let best=0;
- try{best=PRPG.scienceWarRecord(JSON.parse(localStorage.getItem(key)||"0"),0)}catch{}
+ const syncBest=()=>{best=PRPG.activityBestFromStorage(key,best,PRPG.scienceWarRecord);};
+  syncBest();
  const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
  const button=(label,fn)=>{const e=el("button",label);e.type="button";e.onclick=fn;return e;};
  const dialog=el("dialog");dialog.id="science-war";dialog.setAttribute("aria-labelledby","science-war-title");
@@ -148,7 +156,7 @@ PRPG.initScienceWar=function(w){
  let round=[],index=0,score=0,answered=false;
  const open=button("포카전 과학퀴즈",()=>{if(!w.avatar.visible){document.getElementById("message").textContent="차량에서 내려 연습전에 참여하세요.";return;}PRPG.keys.clear();menu();dialog.showModal();});
  document.querySelector("aside").append(open);
- function menu(){root.replaceChildren(el("p","최고 기록 "+best+"/5"+(best===5?" · 과학퀴즈 대표 도장":"")),el("p","가상의 양교 대표가 준비한 다섯 문제를 풀고 서로의 풀이를 배워 봅시다."),button("연습 시작",start));}
+ function menu(){syncBest();root.replaceChildren(el("p","최고 기록 "+best+"/5"+(best===5?" · 과학퀴즈 대표 도장":"")),el("p","가상의 양교 대표가 준비한 다섯 문제를 풀고 서로의 풀이를 배워 봅시다."),button("연습 시작",start));}
  function start(){round=PRPG.scienceWarRound();index=0;score=0;render();}
  function render(){
   answered=false;const q=round[index];
@@ -160,7 +168,7 @@ PRPG.initScienceWar=function(w){
   }));root.append(...choices);
  }
  function finish(){
-  best=PRPG.scienceWarRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  syncBest();best=PRPG.scienceWarRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
   root.replaceChildren(el("h3","연습전 결과 "+score+"/5"),el("p",score===5?"완벽한 풀이! 과학퀴즈 대표 도장 획득.":"다른 학교 친구와 풀이를 비교하며 다시 도전해 봐요."),el("p","최고 기록 "+best+"/5"),button("다시 도전",start),button("연습 메뉴",menu));
  }
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();e.stopImmediatePropagation();}},true);
@@ -193,7 +201,8 @@ PRPG.penaltyRecord=function(previous,score){
 PRPG.initPenaltyPractice=function(w){
  const key="postech.penalty.best.v1",lanes=PRPG.PENALTY_LANES;
  let best=0,round=[],index=0,score=0,history=[],phase="menu";
- try{best=PRPG.penaltyRecord(JSON.parse(localStorage.getItem(key)||"0"),0)}catch{}
+ const syncBest=()=>{best=PRPG.activityBestFromStorage(key,best,PRPG.penaltyRecord);};
+  syncBest();
  const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
  const button=(label,fn)=>{const e=el("button",label);e.type="button";e.onclick=fn;return e;};
  const dialog=el("dialog");dialog.id="penalty-practice";dialog.setAttribute("aria-labelledby","penalty-title");
@@ -208,7 +217,7 @@ PRPG.initPenaltyPractice=function(w){
   if(dialog.open)return;
   PRPG.keys.clear();menu();dialog.showModal();
  });open.id="penalty-open";document.querySelector("aside").append(open);
- function menu(){phase="menu";root.replaceChildren(el("p","최고 기록 "+best+"/5"+(best===5?" · 축구 대표 도장":"")),el("p","친구들과 대운동장에 모여 다섯 번의 슛을 연습합니다. 골키퍼의 위치를 보고 빈 방향을 노려 보세요. 시간 제한은 없습니다."),button("연습 시작",start));}
+ function menu(){syncBest();phase="menu";root.replaceChildren(el("p","최고 기록 "+best+"/5"+(best===5?" · 축구 대표 도장":"")),el("p","친구들과 대운동장에 모여 다섯 번의 슛을 연습합니다. 골키퍼의 위치를 보고 빈 방향을 노려 보세요. 시간 제한은 없습니다."),button("연습 시작",start));}
  function start(){round=PRPG.penaltyRound();index=0;score=0;history=[];render();}
  function render(){
   phase="aim";const keeper=round[index];
@@ -226,7 +235,7 @@ PRPG.initPenaltyPractice=function(w){
   }));for(const b of choices)b.style.cssText="min-height:56px;white-space:normal;touch-action:manipulation";goal.append(...choices);
  }
  function finish(){
-  phase="finished";best=PRPG.penaltyRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  phase="finished";syncBest();best=PRPG.penaltyRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
   root.replaceChildren(el("h3","연습 결과 "+score+"/5"),el("p",history.join(" · ")),el("p",score===5?"축구 대표 도장 획득! 양교 친구들과 하이파이브.":"친구들과 작전을 다시 의논해 봅시다."),el("p","최고 기록 "+best+"/5"),button("다시 도전",start),button("연습 메뉴",menu));
  }
  dialog.addEventListener("close",()=>{phase="closed";PRPG.keys.clear();open.focus();});
@@ -269,7 +278,8 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
  PRPG.initFestivalSnack=function(w){
   const key="postech.festival.snack.best.v1";
   let best=0,round=0,score=0,satisfied=0,ms=[],sel=new Set(),phase="menu",generation=0;
-  try{best=PRPG.festivalSnackRecord(JSON.parse(localStorage.getItem(key)||"0"),0)}catch{}
+  const syncBest=()=>{best=PRPG.activityBestFromStorage(key,best,PRPG.festivalSnackRecord);};
+  syncBest();
   const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
   const btn=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=fn;return b;};
   const dialog=el("dialog");dialog.id="festival-snack";dialog.setAttribute("aria-labelledby","festival-snack-title");
@@ -282,7 +292,7 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
    if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 축제에 참여하세요.";return;}
    if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
   });open.id="festival-snack-open";document.querySelector("aside").append(open);
-  function menu(){generation++;phase="menu";root.replaceChildren(el("p","최고 기록 "+best+"점"+(best>=250?" · 축제 부스 도장":"")),el("p","지곡회관 앞 축제를 상상하며 네 친구의 메모를 읽고 1만 원 안에서 간식을 골라요. 세 번의 장보기, 시간 제한 없음. 기록은 이 기기에만 저장됩니다."),btn("부스 준비 시작",start));}
+  function menu(){syncBest();generation++;phase="menu";root.replaceChildren(el("p","최고 기록 "+best+"점"+(best>=250?" · 축제 부스 도장":"")),el("p","지곡회관 앞 축제를 상상하며 네 친구의 메모를 읽고 1만 원 안에서 간식을 골라요. 세 번의 장보기, 시간 제한 없음. 기록은 이 기기에만 저장됩니다."),btn("부스 준비 시작",start));}
   function start(){if(phase!=="menu"&&phase!=="finished")return;round=0;score=0;satisfied=0;next();}
   function next(){round++;ms=PRPG.festivalSnackRound();sel=new Set();phase="select";render();}
   function render(){
@@ -295,7 +305,7 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
    root.append(grid,btn("계산하기",()=>{if(!live())return;phase="result";const result=PRPG.festivalSnackScore(ms,[...sel]);score+=result.score;satisfied+=result.happy;
     root.replaceChildren(el("h3",round+"번째 장보기 · "+result.score+"점"),el("p",result.over?"예산 초과로 0점.":result.happy+"/4명 만족 · 남은 예산 "+(BUD-result.cost).toLocaleString()+"원"),btn(round===3?"최종 결과":"다음 장보기",()=>{if(phase!=="result"||generation!==g||!dialog.open)return;if(round===3)finish();else next();}));}));
   }
-  function finish(){phase="finished";generation++;best=PRPG.festivalSnackRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  function finish(){phase="finished";generation++;syncBest();best=PRPG.festivalSnackRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
    root.replaceChildren(el("h3","부스 준비 완료 · "+score+"점"),el("p",satisfied+"/12명 만족"+(score>=250?" · 축제 부스 도장 획득!":" · 다음에는 친구 메모를 더 꼼꼼히.")),el("p","최고 기록 "+best+"점"),btn("다시 도전",start),btn("부스 메뉴",menu));}
   dialog.addEventListener("close",()=>{phase="closed";generation++;PRPG.keys.clear();open.focus();});
  };
@@ -326,7 +336,8 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
  };
  PRPG.initRelayPractice=function(w){
   const key="postech.relay.best.v1";let best=null;
-  try{best=PRPG.relayRecord(JSON.parse(localStorage.getItem(key)||"null"),null)}catch{}
+  const syncBest=()=>{best=PRPG.activityBestFromStorage(key,best,PRPG.relayRecord);};
+  syncBest();
   const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
   const btn=(label,fn)=>{const e=el("button",label);e.type="button";e.onclick=fn;return e;};
   const dialog=el("dialog");dialog.id="relay-practice";dialog.setAttribute("aria-labelledby","relay-practice-title");
@@ -342,7 +353,7 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
    if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
   });open.id="relay-practice-open";document.querySelector("aside").append(open);
   const bestText=()=>best===null?"최고 기록 없음":"최고 기록 "+best.toFixed(2)+"초"+(best<=48?" · 단합대회 도장":"");
-  function menu(){stop();phase="menu";root.replaceChildren(el("p",bestText()),el("p","흰 구간(72~84%)에서 바통을 넘겨요. 네 번의 전달을 연습합니다. 각 주자는 준비 버튼을 누르면 달리기 시작해요."),btn("계주 시작",start));}
+  function menu(){syncBest();stop();phase="menu";root.replaceChildren(el("p",bestText()),el("p","흰 구간(72~84%)에서 바통을 넘겨요. 네 번의 전달을 연습합니다. 각 주자는 준비 버튼을 누르면 달리기 시작해요."),btn("계주 시작",start));}
   function start(){if(!dialog.open||!["menu","finished"].includes(phase))return;leg=0;total=0;history=[];prepare();}
   function prepare(){
    stop();phase="ready";pos=0;const g=generation;
@@ -375,7 +386,7 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
    raf=requestAnimationFrame(loop);
   }
   function finish(){
-   stop();phase="finished";const time=+total.toFixed(2);best=PRPG.relayRecord(best,time);
+   stop();phase="finished";const time=+total.toFixed(2);syncBest();best=PRPG.relayRecord(best,time);
    try{localStorage.setItem(key,JSON.stringify(best))}catch{}
    root.replaceChildren(el("h3","계주 완주 · "+time.toFixed(2)+"초"),el("p",history.join(" · ")),el("p",bestText()),btn("다시 도전",start),btn("연습 메뉴",menu));
   }
@@ -411,7 +422,8 @@ function photoGame(){const W=360,H=400,N=12,SHOTS=3,DUR=30;let st;
 };
 PRPG.initGroupPhoto=function(w){
  const key="postech.group.photo.best.v1";let best=0;
- try{best=PRPG.photoRecord(JSON.parse(localStorage.getItem(key)||"0"),0)}catch{}
+ const syncBest=()=>{best=PRPG.activityBestFromStorage(key,best,PRPG.photoRecord);};
+  syncBest();
  const el=(tag,label)=>{const e=document.createElement(tag);if(label!==undefined)e.textContent=label;return e;};
  const btn=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=fn;return b;};
  const dialog=el("dialog");dialog.id="group-photo";dialog.setAttribute("aria-labelledby","group-photo-title");
@@ -427,7 +439,7 @@ PRPG.initGroupPhoto=function(w){
   if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 참여하세요.";return;}
   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
  });open.id="group-photo-open";document.querySelector("aside").append(open);
- function menu(){stop();phase="menu";game=null;root.replaceChildren(el("p","최고 "+best+"/300점"+(best===300?" · 추억 사진 도장":"")+" · 눈 감은 친구를 눌러 깨우고 세 장을 찍으세요. 시간이 끝나면 남은 사진은 자동 촬영됩니다."),btn("사진 준비",start));}
+ function menu(){syncBest();stop();phase="menu";game=null;root.replaceChildren(el("p","최고 "+best+"/300점"+(best===300?" · 추억 사진 도장":"")+" · 눈 감은 친구를 눌러 깨우고 세 장을 찍으세요. 시간이 끝나면 남은 사진은 자동 촬영됩니다."),btn("사진 준비",start));}
  function start(){
   if(!dialog.open||!["menu","finished"].includes(phase))return;
   stop();phase="playing";game=PRPG.createPhotoGame();game.start();
@@ -460,7 +472,7 @@ PRPG.initGroupPhoto=function(w){
   raf=requestAnimationFrame(next=>frame(next,token));
  }
  function finish(){
-  const st=game.state;stop();phase="finished";best=PRPG.photoRecord(best,st.score);
+  const st=game.state;stop();phase="finished";syncBest();best=PRPG.photoRecord(best,st.score);
   try{localStorage.setItem(key,JSON.stringify(best))}catch{}
   root.replaceChildren(el("p",st.result+" · "+st.score+"/300점 · 최고 "+best+"점"+(st.badge?" · 추억 사진 도장":"")),btn("다시 도전",start),btn("처음으로",menu));
  }

@@ -7,8 +7,8 @@ for(const f of ["collision.js","fleet-adapter.js","vehicles.js","shared-ride-sea
   const point=(x=0,y=1.1,z=0)=>({x,y,z,set(x,y,z){Object.assign(this,{x,y,z})},copy(p){this.set(p.x,p.y,p.z)}});
   const w={avatar:{position:point(10,1.1,0),visible:true},ground:()=>0,bounds:50,solids:[],activeVehicle:null};
   const bodies={sharedPlace(m,c){m.position.set(c.x,.2,c.z);return true}};
-  let driven=0,cleared=0;
-  const A=factory(w,bodies,{drive:()=>driven++,clearInput:()=>cleared++});
+  let driven=0,cleared=0,remote=[];
+  const A=factory(w,bodies,{drive:()=>driven++,clearInput:()=>cleared++,otherSolids:exclude=>remote.filter(c=>c.id!==exclude)});
   const car={id:"parked:1",model:"avante",x:0,z:0,yaw:0,v:0};
   const mesh={position:point(),userData:{vid:"avante"}};
   eq(A.sharedSeat("passenger",car,mesh,"enter",null,0),false);
@@ -26,7 +26,15 @@ for(const f of ["collision.js","fleet-adapter.js","vehicles.js","shared-ride-sea
   eq(A.landing(),null);eq(A.sharedSeat(null,car,mesh,"leave"),false);eq(w.avatar.visible,false);
   eq(A.reset(),true);eq(w.avatar.visible,true);eq(w.avatar.position.x,10);eq(w.activeVehicle,null);
   w.solids=[];
+  w.avatar.position.set(1.8,1.1,0);
+  remote=[{id:car.id,circle:true,x:0,z:0,radius:PRPG.vehicleRadius(window.FleetSpecs.avante)},{id:"other",circle:true,x:3,z:0,radius:2}];
+  eq(A.sharedSeat("driver",car,mesh,"enter"),false);
+  remote.pop();
+  w.solids=[{x0:1,x1:2,z0:-1,z1:1}];
+  eq(A.sharedSeat("driver",car,mesh,"enter"),false);
+  w.solids=[];
   eq(A.sharedSeat("driver",car,mesh,"enter"),true);
+  remote=[];
   A.frame(.02,car);eq(driven,1);w.uiPaused=true;A.frame(.02,car);eq(driven,1);
   eq(A.sharedSeat(null,car,mesh,"leave"),true);eq(A.state(),null);
   eq(w.avatar.visible,true);eq(A.reset(),true);eq(cleared,4);
