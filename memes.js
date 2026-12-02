@@ -106,11 +106,17 @@ PRPG.initCampusLexicon=function(w){
   ["gwajam","과잠","학과 이름이 등에 크게 적힌 야구 점퍼.","입고 지하철을 타려면 용기가 조금 필요하다.",()=>places.has("student"),["student"],null]
  ];
  const S={w:[]};
- try{const old=JSON.parse(localStorage.getItem(KEY)||"{}");if(Array.isArray(old?.w))S.w=[...new Set(old.w.filter(id=>W.some(row=>row[0]===id)))];}catch(_){}
- const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(_){}};
+ // Merge discoveries from another tab before rendering or saving; keep the upstream
+ // learn/save loop and the original {w: [...]} format. This is not an atomic cross-tab lock.
+ function syncWords(){
+  try{const old=JSON.parse(localStorage.getItem(KEY)||"{}");if(Array.isArray(old?.w))S.w=[...new Set([...S.w,...old.w.filter(id=>W.some(row=>row[0]===id))])];}catch(_){}
+ }
+ syncWords();
+ const save=()=>{syncWords();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(_){}};
  const has=id=>S.w.includes(id);
  function learn(w){S.w.push(w[0]);save();}
  function discover(){
+  syncWords();
   places=new Set(PRPG.getVisited?.()||[]);
   const p=w.avatar.position;
   for(const q of w.D.poi)if(Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17)places.add(q.id);
@@ -129,6 +135,7 @@ PRPG.initCampusLexicon=function(w){
   root.append(button("사전으로",book));
  }
  function book(){
+  syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다.`));
   const names=new Map(w.D.poi.map(q=>[q.id,q.n]));
   W.forEach((word,i)=>{const b=button(has(word[0])?word[1]:"아직 못 들은 말",()=>wordCard(i));b.disabled=!has(word[0]);

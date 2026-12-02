@@ -23,4 +23,18 @@ const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textCont
 a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/2\/10/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice']);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
 const b=setup({[key]:'{"w":["stairs","stairs","invalid",3]}'},['pond','student','gym']);b.open.click();assert.match(b.root.children[0].textContent,/6\/10/);assert.deepEqual(JSON.parse(b.data.get(key)).w,['stairs','pond','spring','pokawar','bobyak','gwajam']);b.find('포카전').click();const link=b.find('학교 공식 자료');assert.match(link.href,/festival\.do$/);assert.equal(link.rel,'noopener noreferrer');b.dialog.close();
 const c=setup({[key]:'malformed'},['library','cabin','nobel','stairs','pond','student','sports']);c.open.click();assert.match(c.root.children[0].textContent,/10\/10/);assert.equal(new Set(JSON.parse(c.data.get(key)).w).size,10);c.dialog.close();c.w.activeVehicle={};c.open.click();assert.equal(c.dialog.open,false);
+// A second tab discovers words after this adapter was initialized. Opening away
+// from landmarks must still show them, and the next local discovery must not erase them.
+const d=setup({[key]:'{"w":["stairs"]}',[oldKey]:'["m1"]'});
+d.data.set(key,'{"w":["stairs","pond","spring","pond","invalid",3]}');
+d.open.click();assert.match(d.root.children[0].textContent,/3\/10/);assert.ok(d.find('지곡연못'));d.dialog.close();
+d.w.avatar.position.x=200;d.w.avatar.position.z=0;d.open.click();
+assert.match(d.root.children[0].textContent,/5\/10/);
+assert.deepEqual(JSON.parse(d.data.get(key)).w,['stairs','pond','spring','bobyak','gwajam']);
+d.find('밥약').click();d.data.set(key,'{"w":["stairs","pond","spring","bobyak","gwajam","pokawar"]}');
+d.find('사전으로').click();assert.match(d.root.children[0].textContent,/6\/10/);assert.ok(d.find('포카전'));d.dialog.close();
+d.data.set(key,'malformed');d.w.avatar.position.x=0;d.open.click();
+assert.match(d.root.children[0].textContent,/7\/10/);
+assert.deepEqual(JSON.parse(d.data.get(key)).w,['stairs','pond','spring','bobyak','gwajam','pokawar','notice']);
+assert.equal(d.data.get(oldKey),'["m1"]');d.dialog.close();
 console.log('Campus lexicon: discovery, record validation, sources, dialog, old storage and driving guard passed');
