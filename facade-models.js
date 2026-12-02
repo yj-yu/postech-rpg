@@ -84,7 +84,29 @@ function walkwayClockTower(T, center, roofHeight, name) {
  const tower = new T.Group();
  tower.name = name;
  tower.position.set(center[0], roofHeight, center[1]);
- const stone = new T.MeshStandardMaterial({color: 0x99928c, roughness: .94});
+ // Procedural granite finish based on the campus architecture feature cited above.
+ const tile = document.createElement("canvas");
+ tile.width = tile.height = 128;
+ const surface = tile.getContext("2d");
+ surface.fillStyle = "#aaa49e";
+ surface.fillRect(0, 0, 128, 128);
+ let seed = 42;
+ function sample() {
+   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+   return seed / 4294967296;
+ }
+ for (let i = 0; i < 1600; i++) {
+   surface.fillStyle = i % 3 ? "#716f6b55" : "#eeeae3aa";
+   surface.fillRect(sample()*128, sample()*128, 1 + sample()*2, 1);
+ }
+ surface.fillStyle = "#77736f";
+ surface.fillRect(0, 0, 128, 1);
+ surface.fillRect(0, 64, 128, 1);
+ surface.fillRect(0, 0, 1, 64);
+ surface.fillRect(64, 64, 1, 64);
+ const granite = new T.CanvasTexture(tile);
+ granite.colorSpace = T.SRGBColorSpace;
+ const stone = new T.MeshStandardMaterial({map: granite, roughness: .94});
  const glass = new T.MeshStandardMaterial({color: 0x517889, roughness: .28});
  function block(width, height, depth, y, material) {
    const part = new T.Mesh(new T.BoxGeometry(width, height, depth), material);
