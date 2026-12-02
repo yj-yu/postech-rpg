@@ -240,6 +240,51 @@ function fitRoofStrip(ring){
  }
  return best;
 }
+// POSTECH Dining Services exterior photograph: blue panel surround, glazed
+// lobby and framed canopy. Dimensions and alignment to the OSM arrival loop
+// are approximate. All pieces are generated here with one instanced box mesh.
+function addPoscoEntrance(T, shell, ring, height, ground, floor) {
+ const court = [-151.1,122.2];
+ let wall, nearest = Infinity;
+ for (let i=0; i<ring.length; i++) {
+   const a=ring[i], b=ring[(i+1)%ring.length];
+   const dx=b[0]-a[0], dz=b[1]-a[1], length=Math.hypot(dx,dz);
+   if (length<1) continue;
+   const t=Math.max(0,Math.min(1,((court[0]-a[0])*dx+(court[1]-a[1])*dz)/(length*length)));
+   const x=a[0]+t*dx, z=a[1]+t*dz, distance=Math.hypot(court[0]-x,court[1]-z);
+   if (distance<nearest) { nearest=distance; wall={x,z,angle:Math.atan2(dz,dx)}; }
+ }
+ if (!wall || nearest>22) return;
+ const facing=Math.cos(wall.angle)*(court[1]-wall.z)-Math.sin(wall.angle)*(court[0]-wall.x);
+ const turn=-wall.angle+(facing<0?Math.PI:0);
+ const bottom=Math.max(0,ground(wall.x,wall.z)-floor);
+ const rise=height-bottom;
+ if (rise<4) return;
+ const width=Math.min(18,rise*1.15), jamb=width*.16, clear=width-2*jamb;
+ const header=rise*.16, glassHeight=rise-header, canopyY=glassHeight*.34;
+ const parts=[];
+ function box(x,y,z,w,h,d,color) { parts.push([x,y,z,w,h,d,color]); }
+ box(0,glassHeight/2,.14,clear,glassHeight,.18,0x72949e);
+ for (const side of [-1,1]) box(side*(width-jamb)/2,rise/2,.3,jamb,rise,.55,0x28657b);
+ box(0,rise-header/2,.3,clear,header,.55,0x28657b);
+ for (let column=1;column<6;column++) box(clear*(column/6-.5),glassHeight/2,.26,.09,glassHeight,.10,0x46616a);
+ for (let row=1;row<5;row++) box(0,glassHeight*row/5,.26,clear,.10,.10,0x526c74);
+ const canopyWidth=clear*.86, reach=Math.min(3.2,width*.2);
+ box(0,canopyY,reach/2,canopyWidth,.14,reach,0x91aab0);
+ for (const side of [-1,1]) {
+   box(side*canopyWidth*.46,canopyY/2,reach-.14,.13,canopyY,.13,0xa9b3b5);
+   box(side*canopyWidth/2,canopyY-.1,reach/2,.12,.18,reach,0x73898f);
+ }
+ const portal=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({roughness:.49}),parts.length);
+ const transform=new T.Object3D();
+ parts.forEach(([x,y,z,w,h,d,color],index)=>{
+   transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.updateMatrix();
+   portal.setMatrixAt(index,transform.matrix);portal.setColorAt(index,new T.Color(color));
+ });
+ portal.name="posco-blue-lobby-portal";
+ portal.position.set(wall.x,bottom,wall.z);portal.rotation.y=turn;shell.add(portal);
+}
+
 function addPoscoCurvedRoof(T,mesh,ring,center,height){
  const fit=fitRoofStrip(ring);if(!fit)return;
  // Three's cylinder uses x=sin(theta), z=cos(theta). After rotateZ,
@@ -357,7 +402,10 @@ PRPG.buildRealWorld=function(D,canvas){
     : Number(b.osm)===136182168 ? {...b, fl:6} : b;
   const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
   if (Number(b.osm)===136182168 && b.c) addLibraryTerrace(mesh,b.c,height,ring);
-  if (Number(b.osm)===135973462 && b.c) addPoscoCurvedRoof(T,mesh,ring,b.c,height);
+  if (Number(b.osm)===135973462 && b.c) {
+   addPoscoCurvedRoof(T,mesh,ring,b.c,height);
+   addPoscoEntrance(T,mesh,ring,height,ground,floor);
+  }
   if (isJigok) { addJigokRoof(T,mesh,ring,height); addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); addJigokRoadEntrance(T,mesh,ring,ground,floor); }
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
  addDocumented78Stairs(T,scene,D,ground);
