@@ -136,3 +136,6 @@ Add an optional Pages build of Blender-authored RC21/Sangnam20 GLBs directly fro
 
 ## Wiki campus culture expansion
 Read Gwanak lexicon.js at bd59541e9db26ebccb1994aab5cc1575c980522c and extended the existing direct-port discover/learn/save loop with 14 POSTECH entries and four fictional local jokes. Campus and club wiki topics paraphrased and explicitly marked unofficial; official club/committee references linked. Existing local save key and place IDs preserved. No real-person details, copied wiki prose or invented current club rules. Syntax and ID invariants checked in JS isolate; full browser and Pages CI pending.
+
+## Main integration
+Reconcile lexicon catalogue expansion with discovery regression from integration/fix-lexicon-release-bd7e0e3. Merge page8 best-score refresh (#82) without overwriting other research activities. Update static allowlist with all current runtime scripts/styles. Full CI pending.

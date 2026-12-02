@@ -44,4 +44,18 @@ for(let r=0;r<3;r++){
 }
 ok(root.children[0].textContent.includes("결과"));eq(storage.get("postech.research.page8.best.v1"),"0");eq(storage.get("postech.research.v1"),'{"ethics":3}');
 root.children[3].onclick();const stale=root.children[3];dialog.close();stale.onclick();ok(!dialog.open);open.onclick();ok(root.children[0].textContent.includes("최고"));
+// Regression: separate tabs may update the shared localStorage after initialization.
+const pageKey="postech.research.page8.best.v1";
+dialog.close();storage.set(pageKey,"250");open.onclick();
+ok(root.children[0].textContent.includes("250/300"));
+root.children[1].onclick();storage.set(pageKey,"299");
+for(let r=0;r<3;r++){root.children[3].onclick();root.children[2].onclick();}
+eq(storage.get(pageKey),"299");ok(root.children[2].textContent.includes("최고 299점"));
+root.children[4].onclick();ok(root.children[0].textContent.includes("299/300"));
+storage.set(pageKey,'{"bad":true}');dialog.close();open.onclick();
+ok(root.children[0].textContent.includes("299/300"));
+storage.set(pageKey,"{broken");root.children[1].onclick();
+for(let r=0;r<3;r++){root.children[3].onclick();root.children[2].onclick();}
+eq(storage.get(pageKey),"299");eq(storage.get("postech.research.v1"),'{"ethics":3}');
+dialog.close();
 console.log("page8 direct port: "+checks+" assertions passed");

@@ -55,7 +55,8 @@ function page8Game(){const W=360,H=430,ROUNDS=3,RT=25,RY=96,RH=40;let st;
 PRPG.initPage8Game=function(w){
  const key="postech.research.page8.best.v1";
  let best=0,game=null,epoch=0;
- try{best=PRPG.page8Best(JSON.parse(localStorage.getItem(key)||"0"),0)}catch{}
+ const syncBest=()=>{try{best=PRPG.page8Best(best,JSON.parse(localStorage.getItem(key)||"0"))}catch{}};
+ syncBest();
  const el=(tag,label)=>{const e=document.createElement(tag);if(label!==undefined)e.textContent=label;return e;};
  const button=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=fn;return b;};
  const dialog=el("dialog");dialog.id="page8-practice";dialog.setAttribute("aria-labelledby","page8-title");
@@ -68,8 +69,8 @@ PRPG.initPage8Game=function(w){
   if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 연구실 놀이에 참여하세요.";return;}
   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
  });open.id="page8-open";document.querySelector("aside").append(open);
- const record=score=>{best=PRPG.page8Best(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}};
- function menu(){game=null;++epoch;root.replaceChildren(el("p","최고 "+best+"/300점"+(best>=200?" · 편집 도장":"")),button("투고 준비 시작",start));}
+ const record=score=>{syncBest();best=PRPG.page8Best(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}};
+ function menu(){game=null;++epoch;syncBest();root.replaceChildren(el("p","최고 "+best+"/300점"+(best>=200?" · 편집 도장":"")),button("투고 준비 시작",start));}
  function start(){if(!dialog.open||game&&!game.state.over)return;game=PRPG.makePage8Game(Math.random,record,best);game.start();render();}
  function render(){
   const token=++epoch,st=game.state,live=()=>dialog.open&&epoch===token;
