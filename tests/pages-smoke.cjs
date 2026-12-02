@@ -48,8 +48,38 @@ async function auditRoadGraphics(page,name){
 
 async function captureBuildingAudits(page){
  // Inspect the deployed scene using a cloned camera, never move the avatar or change its save.
- const {shots,audits}=await page.evaluate(()=>{
+ const {shots,audits,sillDrawAudit}=await page.evaluate(()=>{
   const w=__g.world,T=THREE;
+  function compareSillDraws(w,camera){
+   const meshes=[];
+   w.scene.traverse(o=>{if(o.isMesh&&o.name==="dorm-schematic-window-sills")meshes.push(o);});
+   if(meshes.length!==19)throw Error("Unexpected sill mesh inventory in draw audit");
+   const saved=meshes.map(o=>o.visible),gl=w.renderer.getContext(),samples=[];
+   // Advisory timing: same camera and scene, interleaved order, synchronously flush GPU work.
+   // Actual GPU hardware FPS cannot be inferred from SwiftShader.
+   const sample=visible=>{
+    meshes.forEach((o,i)=>{o.visible=visible&&saved[i];});
+    gl.finish();
+    const start=performance.now();
+    w.renderer.render(w.scene,camera);
+    gl.finish();
+    const {calls,triangles}=w.renderer.info.render;
+    const elapsedMs=performance.now()-start;
+    if(![calls,triangles,elapsedMs].every(Number.isFinite))throw Error("Invalid sill draw metrics");
+    samples.push({visible,calls,triangles,elapsedMs});
+   };
+   try{
+    for(const visible of [true,false,false,true])sample(visible);
+   }finally{
+    meshes.forEach((o,i)=>{o.visible=saved[i];});
+   }
+   const on=samples.filter(x=>x.visible),off=samples.filter(x=>!x.visible);
+   const mean=(a,k)=>a.reduce((s,x)=>s+x[k],0)/a.length;
+   const addedCalls=mean(on,"calls")-mean(off,"calls"),addedTriangles=mean(on,"triangles")-mean(off,"triangles");
+   if(addedCalls<=0||addedTriangles<=0)throw Error("Sill detail not visible in fixed-camera audit");
+   return {meshCount:meshes.length,addedCalls,addedTriangles,samples};
+  }
+  let sillDrawAudit=null;
   const targets=[[135973462,'posco',5],[397201294,'c5',7],[136188889,'mueunjae',5],[136242911,'rc',13]];
   // These 19 identities are audited independently by test_osm_artifact.py.
   // Read the generated floor count so future explicit OSM height/levels win.
@@ -119,7 +149,33 @@ async function captureBuildingAudits(page){
        Math.abs(plinth.baseY-terrain.baseY)>1e-5||plinth.bottom>terrain.minGroundY||
        Math.abs(foundations[0].position.y-plinth.bottom)>1e-5)throw Error("Invalid estimated plinth "+id);
    }
-   audits.push({osm:id,label,expectedFloors:floors,facadeBands:maxV,heightSource:record?.hs??null,
+   const sillMesh=mesh.children.find(o=>o.name==="dorm-schematic-window-sills");
+   const profile=PRPG.facadeProfile(record,PRPG.facadeObservations?.[String(id)]);
+   const expectedSills=dormIds.includes(id)&&profile.frontage==="residential"&&profile.material!=="glass"?PRPG.dormSillPlan(g,profile).length:0;
+   // This fixed mapped inventory must actually generate detail; a shared planner regression must not pass with zero meshes.
+   if(dormIds.includes(id)&&(!Number.isInteger(expectedSills)||expectedSills<1||expectedSills>600))throw Error("Missing or excessive mapped dorm window sills "+id);
+   let sillTriangles=0,sillBufferBytes=0;
+   if(expectedSills){
+    if(!sillMesh?.isMesh||sillMesh.userData.schematic!==true||sillMesh.userData.sillCount!==expectedSills||
+       sillMesh.geometry.index.count!==expectedSills*30)throw Error("Invalid schematic window sill geometry "+id);
+    const p=sillMesh.geometry.attributes.position,n=sillMesh.geometry.attributes.normal,ix=sillMesh.geometry.index;
+    if(!p||!n||p.count!==expectedSills*20||n.count!==p.count)throw Error("Invalid sill vertex budget "+id);
+    for(let i=0;i<p.count;i++){
+     if(![p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i)].every(Number.isFinite)||Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)>1e-4)throw Error("Invalid sill vertex or normal "+id);
+    }
+    for(let i=0;i<ix.count;i++){const v=ix.getX(i);if(!Number.isInteger(v)||v<0||v>=p.count)throw Error("Invalid sill index "+id);}
+    // Check actual Float32 triangle winding after the local-to-world facade transform.
+    const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),normal=new T.Vector3();
+    for(let i=0;i<ix.count;i+=3){
+     const va=ix.getX(i),vb=ix.getX(i+1),vc=ix.getX(i+2);
+     a.fromBufferAttribute(p,va);b.fromBufferAttribute(p,vb).sub(a);c.fromBufferAttribute(p,vc).sub(a);
+     normal.fromBufferAttribute(n,va);
+     if(b.cross(c).dot(normal)<=1e-8)throw Error("Degenerate or inverted sill face "+id);
+    }
+    sillTriangles=ix.count/3;
+    sillBufferBytes=p.array.byteLength+n.array.byteLength+ix.array.byteLength;
+   }else if(sillMesh)throw Error("Unexpected schematic sills "+id);
+   audits.push({osm:id,label,expectedFloors:floors,facadeBands:maxV,schematicSills:expectedSills,sillTriangles,sillBufferBytes,heightSource:record?.hs??null,
     floorSource:record?.floor_source??null,closeup,terrain,plinth});
    if(!closeup)continue;
    const box=new T.Box3().setFromObject(mesh),sphere=box.getBoundingSphere(new T.Sphere());
@@ -135,12 +191,16 @@ async function captureBuildingAudits(page){
     const png=w.renderer.domElement.toDataURL('image/png');
     if(!png.startsWith('data:image/png;base64,'))throw Error('Cannot encode building '+label);
     output.push({name:label+'-'+suffix,png:png.slice('data:image/png;base64,'.length),osm:id,floors:maxV});
+    if(id===136187759&&suffix==='se')sillDrawAudit=compareSillDraws(w,camera);
    }
   }
   w.renderer.render(w.scene,w.camera);
-  return {shots:output,audits};
+  if(!sillDrawAudit)throw Error('Missing fixed-camera sill draw audit');
+  return {shots:output,audits,sillDrawAudit};
  });
  fs.writeFileSync('smoke-output/building-mesh-audit.json',JSON.stringify(audits,null,2)+'\n');
+ fs.writeFileSync('smoke-output/dorm-sill-draw-audit.json',JSON.stringify(sillDrawAudit,null,2)+'\n');
+ console.log('Dorm sill draw audit '+JSON.stringify(sillDrawAudit));
  for(const {name,png,osm,floors} of shots){
   const bytes=Buffer.from(png,'base64');
   assert(bytes.length>1000,'Empty WebGL building screenshot: '+name);
