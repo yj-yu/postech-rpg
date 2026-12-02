@@ -33,6 +33,17 @@ function styleJigokPond(T, mesh, ring, ground) {
  mesh.name='jigok-pond-water';
  // Keep the level surface visible over the coarse DEM inside the mapped shoreline.
  mesh.position.y=Math.max(...ring.map(([x,z])=>ground(x,z)))+.06;
+ // Close the visible gap where the DEM slopes below the level water.
+ const bank=[];
+ for(let i=0;i<ring.length;i++){
+  const [x,z]=ring[i], [u,v]=ring[(i+1)%ring.length];
+  const a=ground(x,z)-mesh.position.y-.03, b=ground(u,v)-mesh.position.y-.03;
+  bank.push(x,0,z,u,0,v,u,b,v,x,0,z,u,b,v,x,a,z);
+ }
+ const bankGeometry=new T.BufferGeometry();
+ bankGeometry.setAttribute('position',new T.Float32BufferAttribute(bank,3));
+ bankGeometry.computeVertexNormals();
+ mesh.add(new T.Mesh(bankGeometry,new T.MeshStandardMaterial({color:0x726c55,side:T.DoubleSide})));
 }
 // Model Jigok's brown brick cladding along its curved OSM perimeter.
 function longestBuildingEdge(ring){
