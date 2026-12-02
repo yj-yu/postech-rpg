@@ -134,6 +134,89 @@ function addJigokGlazedEntrance(T,mesh,ring){
  mesh.add(group);
 }
 // Roadside entrance seen looking southwest from northeast of Jigok Hall.
+// NW approach, Naver panorama c8ikR8L4im8pTS4ZWruuXw, heading 151 degrees.
+// The curve follows mapped service-road vertices. Widths, spacing and colors are interpretive.
+function addJigokCurb(T,scene,roads,ring,ground){
+ const start=[-71.1,-99.3],end=[-86.4,-87.3];
+ let path;
+ for(const road of roads){
+  if(road.t!=="service")continue;
+  const pts=road.displayPath||road.p;
+  const near=p=>q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.8;
+  const i=pts.findIndex(near(start)),j=pts.findIndex(near(end));
+  if(i>=0&&j>=0&&i!==j){path=pts.slice(Math.min(i,j),Math.max(i,j)+1);if(i>j)path.reverse();break;}
+ }
+ if(!path||path.length<2)return;
+ const roadHalf=PRPG.roadWidth("service")/2;
+ const rows=[];
+ for(let i=0;i<path.length;i++){
+  const a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)];
+  const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.hypot(dx,dz);
+  if(n<.1)return;
+  rows.push({x:path[i][0],z:path[i][1],nx:dz/n,nz:-dx/n});
+ }
+ // Guard against a changed map closing the space between road and building.
+ function clearance(x,z){
+  return Math.min(...ring.map((a,i)=>{
+   const b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1];
+   const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));
+   return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);
+  }));
+ }
+ const vertices=[],colors=[];
+ function point(a,b,t,offset,lift){
+  const x=a.x+(b.x-a.x)*t+(a.nx+(b.nx-a.nx)*t)*offset;
+  const z=a.z+(b.z-a.z)*t+(a.nz+(b.nz-a.nz)*t)*offset;
+  return [x,ground(x,z)+lift,z];
+ }
+ function quad(a,b,c,d,color){
+  for(const p of [a,b,d,b,c,d]){vertices.push(...p);colors.push(color.r,color.g,color.b);}
+ }
+ const shade=n=>new T.Color(n);
+ const stone=shade(0xcdc6b6),yellow=shade(0xe8b535),mortar=shade(0x74685e);
+ const bricks=[0xa47862,0xb38870,0x9c7364,0xab806c].map(shade);
+ const metal=shade(0x4e5050),slot=shade(0x282d2c);
+ const group=new T.Group();group.name="jigok-northwest-curb";
+ const postMaterial=new T.MeshStandardMaterial({color:0xe97532});
+ const bandMaterial=new T.MeshStandardMaterial({color:0xe4e0d4});
+ const postGeo=new T.CylinderGeometry(.078,.11,.64,8),bandGeo=new T.CylinderGeometry(.088,.090,.09,8);
+ for(let i=1;i<rows.length;i++){
+  const a=rows[i-1],b=rows[i],len=Math.hypot(b.x-a.x,b.z-a.z),steps=Math.ceil(len/.55);
+  if(!steps)continue;
+  const road=roadHalf;
+  let fits=true;
+  for(let j=0;j<=steps;j++){
+   const p=point(a,b,j/steps,road,0);
+   if(clearance(p[0],p[2])<2.2){fits=false;break;}
+  }
+  if(!fits)continue;
+  function strip(t0,t1,w0,w1,y0,y1,color){
+   quad(point(a,b,t0,w0,y0),point(a,b,t1,w0,y0),point(a,b,t1,w1,y1),point(a,b,t0,w1,y1),color);
+  }
+  for(let j=0;j<steps;j++){
+   const t=j/steps,u=(j+1)/steps;
+   strip(t,u,road-.28,road-.16,.191,.191,yellow);
+   strip(t,u,road,road,.18,.34,stone);
+   strip(t,u,road,road+.22,.34,.34,stone);
+   strip(t,u,road+.22,road+1.82,.292,.292,mortar);
+   for(let k=0;k<4;k++)strip(t+.009/len,u-.009/len,road+.23+.4*k,road+.60+.4*k,.30,.30,bricks[(k+j+i)%4]);
+  }
+  const p=point(a,b,.5,road+.34,.30);
+  for(const [g,m,dy] of [[postGeo,postMaterial,.32],[bandGeo,bandMaterial,.49]]){
+   const part=new T.Mesh(g,m);part.position.set(p[0],p[1]+dy,p[2]);group.add(part);
+  }
+  if(i===2){
+   strip(.35,.65,road-.75,road-.32,.194,.194,metal);
+   for(let k=0;k<6;k++)strip(.36+.048*k,.38+.048*k,road-.69,road-.38,.205,.205,slot);
+  }
+ }
+ if(!vertices.length)return;
+ const geometry=new T.BufferGeometry();
+ geometry.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
+ geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();
+ group.add(new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.9})));
+ scene.add(group);
+}
 function addJigokRoadEntrance(T, mesh, ring, ground, floor) {
  const target = [-24, -88];
  const side = ring.map((a, i) => {
@@ -441,7 +524,7 @@ PRPG.buildRealWorld=function(D,canvas){
    addPoscoCurvedRoof(T,mesh,ring,b.c,height);
    addPoscoEntrance(T,mesh,ring,height,ground,floor);
   }
-  if (isJigok) { addJigokRoof(T,mesh,ring,height); addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); addJigokRoadEntrance(T,mesh,ring,ground,floor); }
+  if (isJigok) { addJigokCurb(T,scene,D.r,ring,ground); addJigokRoof(T,mesh,ring,height); addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); addJigokRoadEntrance(T,mesh,ring,ground,floor); }
   recordRoofEdges(b,ring,floor+height);
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
  addRoofEdges();
