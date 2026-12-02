@@ -126,4 +126,54 @@ with sync_playwright() as p:
   assert page.evaluate('Math.abs(w.activeVehicle.sideV)<1e-7 && Math.abs(w.activeVehicle.spin)<1e-7')
   print('touch' if mobile else 'keyboard','off-centre parked spin',first,end)
   page.close()
+
+ # Actual generated OSM/DEM and Three.js runtime, staged module injected into
+ # this disposable browser response only. No production loader/save changes.
+ if (ROOT/'_site/campus.json').is_file():
+  import re, json
+  page=browser.new_page(viewport={'width':1280,'height':720})
+  page_errors=[]
+  page.on('pageerror',lambda error:page_errors.append(str(error)))
+  def enable_staged_traffic(route):
+   response=route.fetch()
+   body,count=re.subn(r'(<script src="vehicles[.]js(?:[?]v=[^"]+)?"></script>)',
+    r'<script src="fleet-traffic.js"></script>\1',response.text(),count=1)
+   assert count==1,'traffic audit could not locate vehicles loader'
+   route.fulfill(response=response,body=body)
+  page.route(re.compile(r'/postech-rpg/[?]title=1&server=off),enable_staged_traffic)
+  page.goto('http://localhost:8765/postech-rpg/?title=1&server=off',wait_until='load')
+  page.wait_for_function('window.__g?.world?.renderer?.info?.render?.frame>0',timeout=60000)
+  before=page.evaluate("""()=>{
+   const P=PRPG,w=P.world;
+   if(w.D.prototype!==false||!Array.isArray(w.trafficRoads)||!Array.isArray(w.trafficVehicles))throw Error('real traffic adapter absent');
+   const entries=P.trafficRoadEntries(w.D),cars=w.trafficVehicles;
+   if(entries.length!==w.trafficRoads.length||cars.length>6)throw Error('traffic route or fleet mismatch');
+   const clear=c=>P.canStand(c.g.position.x,c.g.position.z,c.radius,w.solids.concat(P.vehicleObstacles(w.vehicles.concat(cars),c)),w.bounds);
+   if(!cars.every(c=>clear(c)&&c.g.parent===w.scene&&c.traffic.curve&&Number.isFinite(c.g.position.y)))throw Error('invalid traffic spawn');
+   if(!entries.length&&cars.length)throw Error('unexpected unreviewed traffic');
+   return {roads:w.D.r.length,acceptedRoads:new Set(entries.map(e=>e.road)).size,directions:entries.length,
+    tagged:w.D.r.filter(r=>r.traffic_tags&&r.traffic_tags.ambiguous===false).length,parked:w.vehicles.length,
+    cars:cars.map(c=>({id:c.id,x:c.g.position.x,z:c.g.position.z,s:c.traffic.t.s,dir:c.traffic.t.dir}))};
+  }""")
+  page.locator('#gm-title [data-a="play"]').click()
+  page.wait_for_function("!document.getElementById('gm-title')&&!__g.world.uiPaused")
+  frame=page.evaluate('PRPG.world.renderer.info.render.frame')
+  page.wait_for_function('(n)=>PRPG.world.renderer.info.render.frame>=n+8',arg=frame,timeout=60000)
+  if before['cars']:
+   page.wait_for_function("""start=>PRPG.world.trafficVehicles.some((c,i)=>Math.hypot(c.g.position.x-start[i].x,c.g.position.z-start[i].z)>.02)""",arg=before['cars'],timeout=30000)
+  after=page.evaluate("""()=>{
+   const P=PRPG,w=P.world,cars=w.trafficVehicles;
+   return {frame:w.renderer.info.render.frame,drawCalls:w.renderer.info.render.calls,
+    cars:cars.map(c=>({id:c.id,x:c.g.position.x,z:c.g.position.z,y:c.g.position.y,s:c.traffic.t.s,dir:c.traffic.t.dir,
+      clear:P.canStand(c.g.position.x,c.g.position.z,c.radius,w.solids.concat(P.vehicleObstacles(w.vehicles.concat(cars),c)),w.bounds),
+      finite:[c.g.position.x,c.g.position.y,c.g.position.z,c.heading,c.traffic.vx,c.traffic.vz].every(Number.isFinite)}))};
+  }""")
+  assert len(before['cars'])==len(after['cars'])
+  assert all(c['finite'] and c['clear'] for c in after['cars']),after
+  assert not page_errors,page_errors
+  audit={'before':before,'after':after,'status':'motion-observed' if before['cars'] else 'no-safe-spawn'}
+  (ROOT/'smoke-output').mkdir(exist_ok=True)
+  (ROOT/'smoke-output/traffic-real-world.json').write_text(json.dumps(audit,indent=2)+'\n')
+  print('Real OSM traffic audit',json.dumps(audit))
+  page.close()
  browser.close()
