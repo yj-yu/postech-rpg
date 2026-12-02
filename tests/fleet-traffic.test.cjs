@@ -153,10 +153,38 @@ const fleet=P.initTrafficFleet(w,parked,models,pose);
 assert.equal(fleet.cars.length,6);assert.equal(created.length,6);assert.equal(occupants.length,6);assert.equal(parked.length,0);assert.equal(w.vehicles,undefined);
 const target=fleet.cars[0],x0=target.g.position.x;
 fleet.step(.05);assert.notEqual(target.g.position.x,x0);near(target.heading,Math.PI-target.g.rotation.y);assert(wheels.some(d=>d>0));
+near(target.traffic.vx,(target.g.position.x-x0)/.05);near(target.traffic.vz,0);
 const q=target.traffic;
 assert.equal(fleet.detach(target,{vx:0,vz:-3,spin:.2}),true);assert.equal(q.t.skidding,true);
 for(let i=0;i<500&&q.t.skidding;i++)fleet.step(.05);
 assert.equal(q.t.skidding,false);near(q.z,q.t.dir*q.t.lane);
 assert.equal(fleet.detach({}, {vx:0,vz:0,spin:0}),false);assert.equal(fleet.detach(target,{vx:NaN,vz:0,spin:0}),false);
 console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and skid/rejoin passed");
+}
+
+/* Donor collide() adds impulse to the target's incoming velocity. */
+{
+ const spec={length:4,width:2,mass:1.5};
+ const car=(x,speed,traffic)=>({g:{position:{x,z:0}},radius:2.4,heading:Math.PI/2,speed,visual:{spec},traffic});
+ const driver=car(0,12),bounds=[-50,-50,50,50];
+ const other=car(7,4,{vx:4,vz:0,t:{}});
+ const sweep=(target,solids=[])=>{
+  const next=P.slideMove(0,0,5,0,driver.radius,solids.concat(P.vehicleObstacles([target])),bounds);
+  return P.vehicleSweepImpact(driver,[driver,target],solids,bounds,5,0,next,new Map());
+ };
+ const hit=sweep(other);
+ assert(hit);near(hit.vx,4+1.37*8/2);near(hit.otherDvx,1.37*8/2);
+ near(hit.dvx,-1.37*8/2);near(hit.vz,0);near(hit.otherDvz,0);
+ near((12+hit.dvx)+hit.vx,16);
+ const parked=car(7,0),p=sweep(parked);
+ assert(p);near(p.vx,1.37*12/2);near(p.otherDvx,p.vx);
+ other.traffic.vx=-4;const opposing=sweep(other);assert(opposing);near(opposing.vx,-4+1.37*16/2);
+ other.traffic.vx=12;assert.equal(sweep(other),null,"equal velocities");
+ other.traffic.vx=13;assert.equal(sweep(other),null,"separating");
+ other.traffic.vx=4;other.traffic.t.skidding=true;assert.equal(sweep(other),null,"already skidding");
+ other.traffic.t.skidding=false;other.traffic.t.taken=true;assert.equal(sweep(other),null,"taken");
+ other.traffic.t.taken=false;other.traffic.vx=NaN;assert.equal(sweep(other),null,"invalid velocity");
+ other.traffic.vx=4;assert.equal(sweep(other,[{x0:3,x1:4,z0:-5,z1:5}]),null,"wall");
+ assert.equal(sweep(car(7,4)),null,"unowned moving target");
+ console.log("Relative NPC impulse, parked compatibility, nonclosing and ambiguous contacts passed");
 }

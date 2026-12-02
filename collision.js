@@ -62,7 +62,7 @@ PRPG.vehicleImpulse=function(a,b,nx,nz){
 };
 
 // Adapter for the existing conservative circular swept driver. Only a single,
-// near-axial local parked-car hit is eligible; walls and ambiguous contacts
+// near-axial local parked or reviewed NPC-car hit is eligible; walls and ambiguous contacts
 // retain the previous restitution. Do not use for server-owned vehicles.
 PRPG.vehicleSweepImpact=function(c,cars,solids,bounds,dx,dz,next,skids){
  if(!next.blocked||Math.abs(c.speed)<2||Math.hypot(dx,dz)<1e-6)return null;
@@ -78,8 +78,15 @@ PRPG.vehicleSweepImpact=function(c,cars,solids,bounds,dx,dz,next,skids){
  }
  if(candidates.length!==1)return null;
  const {other,obs,hit}=candidates[0];
- if(skids.has(other)||Math.abs(other.speed||0)>1e-6||
+ // Gwanak vehicles.js @ 474cec6bf2ba263a7f415f3ec35d6e37c0e66c10, collide:
+ // retain target incoming world velocity in pushCar(o, o.vx+nx*kick, ...).
+ // Only explicitly local traffic records may supply moving target velocity.
+ const t=other.traffic;
+ if(skids.has(other)||t?.t?.skidding||t?.t?.taken||
+    (!t&&Math.abs(other.speed||0)>1e-6)||
     Math.hypot(hit.x-next.x,hit.z-next.z)>1e-6)return null;
+ const ovx=t?.vx??0,ovz=t?.vz??0;
+ if(![ovx,ovz].every(Number.isFinite))return null;
  let gap=Infinity,nx=0,nz=0;
  for(const o of obs){
   const x=o.x-next.x,z=o.z-next.z,d=Math.hypot(x,z),g=d-o.radius-c.radius;
@@ -87,15 +94,17 @@ PRPG.vehicleSweepImpact=function(c,cars,solids,bounds,dx,dz,next,skids){
  }
  const fx=Math.sin(c.heading),fz=-Math.cos(c.heading),vx=fx*c.speed+fz*(c.sideV||0),vz=fz*c.speed-fx*(c.sideV||0);
  if(gap<-.001||gap>.36||vx*nx+vz*nz<Math.abs(c.speed)*.95)return null;
+ // Donor patrolContact ignores relative closing speed below 1.5 m/s.
+ if(t&&(vx-ovx)*nx+(vz-ovz)*nz<1.5)return null;
  const impulse=PRPG.vehicleImpulse({mass:c.visual.spec.mass,vx,vz},
-  {mass:other.visual.spec.mass,vx:0,vz:0},nx,nz);
+  {mass:other.visual.spec.mass,vx:ovx,vz:ovz},nx,nz);
  if(!impulse)return null;
  // Gwanak collide(): off-centre impact gives the parked body angular recoil.
  // Use the selected sweep normal and the actual local collision envelope.
  const h=obs.length>1?(other.visual.spec.length-other.visual.spec.width)*.5:0,r=obs[0].radius;
  const side=Math.max(-1,Math.min(1,((next.x-other.g.position.x)*nz-(next.z-other.g.position.z)*nx)/(h+r)));
  const kick=impulse.j/other.visual.spec.mass;
- return {other,speed:impulse.a.vx*fx+impulse.a.vz*fz,vx:impulse.b.vx,vz:impulse.b.vz,dvx:impulse.a.vx-vx,dvz:impulse.a.vz-vz,spin:side*kick*.18,driverSpin:-side*(impulse.j/c.visual.spec.mass)*.12};
+ return {other,speed:impulse.a.vx*fx+impulse.a.vz*fz,vx:impulse.b.vx,vz:impulse.b.vz,otherDvx:impulse.b.vx-ovx,otherDvz:impulse.b.vz-ovz,dvx:impulse.a.vx-vx,dvz:impulse.a.vz-vz,spin:side*kick*.18,driverSpin:-side*(impulse.j/c.visual.spec.mass)*.12};
 };
 // Gwanak vehicles.js @ dacb8ccc46cdbd1d9c5dd931375967344ba8b05e, moveSkids:
 // retain the donor's airborne/ground friction and trapezoidal travel. POSTECH

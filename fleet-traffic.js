@@ -213,6 +213,8 @@ P.initTrafficFleet=function(w,parked,models,pose){
    else P.trafficCruiseStep(q,q.curve,dt,c.radius,solids,w.bounds,{
     nearPlayer:!w.activeVehicle&&Math.hypot(q.x-p.x,q.z-p.z)<7,slope:pose.mul?.(c.g)??1
    });
+   // Actual world velocity, not desired route speed: blocked cars are stationary.
+   q.vx=(q.x-x)/dt;q.vz=(q.z-z)/dt;
    place(c,dt,Math.hypot(q.x-x,q.z-z));
   }
  }
@@ -220,7 +222,8 @@ P.initTrafficFleet=function(w,parked,models,pose){
   if(!cars.includes(c)||!kick||![kick.vx,kick.vz,kick.spin].every(Number.isFinite))return false;
   const q=c.traffic;
   if(!q.t.skidding){q.startX=q.x;q.startZ=q.z;}
-  q.t.skidding=true;delete q.rejoin;delete q.cruiseTarget;q.kick={...kick};return true;
+  q.t.skidding=true;delete q.rejoin;delete q.cruiseTarget;q.kick={...kick};
+  q.vx=kick.vx;q.vz=kick.vz;return true;
  }
  return {cars,step,detach};
 };

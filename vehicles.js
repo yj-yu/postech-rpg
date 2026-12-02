@@ -161,14 +161,16 @@ PRPG.initVehicles=function(w){
  if(dialogOpen){key.clear();c.speed=0;c.steer=0;c.sideV=0;c.spin=0;}
  const stick=dialogOpen?null:PRPG.touchStick;
  PRPG.stepVehicleDriver(w,c,dt,{key,stick,obstacles:w.solids.concat(PRPG.vehicleObstacles(allCars(),c)),onBlocked(dx,dz,next){
- const impact=PRPG.vehicleSweepImpact(c,cars,w.solids,w.bounds||103,dx,dz,next,skids);
+ const impact=PRPG.vehicleSweepImpact(c,allCars(),w.solids,w.bounds||103,dx,dz,next,skids);
  const before=c.speed;
  if(impact){
-  PRPG.vehicleDriverRecoil(c,impact.dvx,impact.dvz,impact.driverSpin);skids.set(impact.other,{vx:impact.vx,vz:impact.vz,spin:impact.spin});
+  PRPG.vehicleDriverRecoil(c,impact.dvx,impact.dvz,impact.driverSpin);
+  const kick={vx:impact.vx,vz:impact.vz,spin:impact.spin};
+  if(impact.other.traffic)traffic?.detach(impact.other,kick);else skids.set(impact.other,kick);
   // Donor collide(): render the impulse on both bodies, using the actual
   // change in world velocity before the driver projects it onto its heading.
   bounce.bumpBody(c.g,Math.PI-c.heading,impact.dvx,impact.dvz);
-  bounce.bumpBody(impact.other.g,Math.PI-impact.other.heading,impact.vx,impact.vz);
+  bounce.bumpBody(impact.other.g,Math.PI-impact.other.heading,impact.otherDvx,impact.otherDvz);
  }else{
   c.speed=PRPG.vehicleBlockedSpeed(before,dx,dz,next.x-p.x,next.z-p.z);c.sideV*=-.23;c.spin*=.3;
   if(before*c.speed<0){const dv=c.speed-before;bounce.bumpBody(c.g,Math.PI-c.heading,Math.sin(c.heading)*dv,-Math.cos(c.heading)*dv);}
