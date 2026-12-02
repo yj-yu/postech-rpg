@@ -2,6 +2,7 @@
 PRPG.initActivities=function(w){
  PRPG.initClubRecruit(w);
  PRPG.initGroupPhoto(w);
+ PRPG.initUmbrellaPractice(w);
  PRPG.initScienceWar(w);
  PRPG.initPenaltyPractice(w);
  PRPG.initFestivalSnack(w);
@@ -466,5 +467,109 @@ PRPG.initGroupPhoto=function(w){
  document.addEventListener("visibilitychange",()=>{last=null;});
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();if(type==="keydown"&&e.repeat&&(e.key===" "||e.key==="Enter"))e.preventDefault();e.stopImmediatePropagation();}},true);
  dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
+};
+})();
+
+/* Direct core reuse: Gwanak campushappen.js @ 508148e95e010fa36327b0ed1cd8001e073ad68b, umbrellaGame.
+ * Same-owner requested port. Original catalogue, distinct candidate generation,
+ * layout hit testing, timing, scoring and round outcomes; native accessible
+ * buttons replace canvas drawing, original upstream XP/title/network hooks omitted.
+ * POSTECH setting: fictional rainy evening near Tae-Joon Park Digital Library.
+ * Official: https://www.postech.ac.kr/kor/college-life/digital_library.do
+ * No claim about actual umbrella racks, weather, people or library policies.
+ */
+(function(){
+"use strict";
+const UCOL=["#e03131","#1c7ed6","#2f9e44","#f59f00","#212529","#ae3ec9","#868e96","#f783ac"],UPAT=["민무늬","물방울","줄무늬","체크"],UHAN=["J자 손잡이","곧은 손잡이"];
+
+const COLOR=["빨강","파랑","초록","주황","검정","보라","회색","분홍"];
+PRPG.createUmbrellaGame=function(rng=Math.random){
+ const rr=()=>rng(),pk=a=>a[Math.floor(rr()*a.length)],shuf=a=>a.slice().sort(()=>rr()-.5);
+ const say=(st,t,s)=>{st.say=t;st.sayT=s||1.5;};
+ const MG={tip(){},sub(){},snd(){}},rec=()=>({best:0});
+ function done(st,id,score,result,o){st.over=true;st.result=result;st.badge=o.titles.some(([c])=>c);}
+ function umbrellaGame(){const W=360,H=420,ROUNDS=4;let st;
+  const mk=()=>({c:Math.floor(rr()*UCOL.length),p:Math.floor(rr()*UPAT.length),h:Math.floor(rr()*2)});const same=(a,b)=>a.c===b.c&&a.p===b.p&&a.h===b.h;
+  const newRound=()=>{const me=mk();const n=8+st.round*3;const list=[me];while(list.length<n){const u=mk();if(st.round>=2&&rr()<.5){u.c=me.c;}if(st.round>=3&&rr()<.5){u.p=me.p;}if(!list.some(x=>same(x,u)))list.push(u);}
+    st.me=me;st.list=shuf(list);st.ph="show";st.pt=st.round>=2?1.6:2.2;st.rt=10;};
+  const pos=i=>{const n=st.list.length,cols=Math.min(6,n);const row=Math.floor(i/cols),col=i%cols;return [30+col*(W-60)/(cols-1||1),130+row*95];};
+  const g={id:"umbrella",title:"☂️ 내 우산 찾기",w:W,h:H,buttons:[["다시",()=>g.start(),true]],
+   start(){st={round:0,score:0,over:false,clock:0,say:"",sayT:0,wrong:0};newRound();MG.tip("처음 보여 주는 내 우산의 색, 무늬, 손잡이를 기억했다가 우산꽂이에서 눌러 찾는다.");MG.sub(`최고 ${rec("umbrella").best}점`);},
+   tap(x,y){if(!st||st.over||st.ph!=="find"||st.rt<=0)return;let b=-1,bd=34;st.list.forEach((u,i)=>{const [px,py]=pos(i);const d=Math.hypot(x-px,y-(py+8));if(d<bd){bd=d;b=i;}});if(b<0)return;
+     if(same(st.list[b],st.me)){const s=Math.round(40+st.rt*6);st.score+=s;say(st,`내 우산이다! (+${s})`,1);MG.snd("good");st.ph="res";st.pt=1;}else{st.rt=Math.max(0,st.rt-2);st.wrong++;say(st,pk(["남의 우산이다. 우산 도둑 될 뻔","비슷한데 아니다","주인 있는 우산이에요!"]),1);MG.snd("click");}},
+   step(dt){st.clock+=dt;st.sayT-=dt;if(st.over)return;if(st.ph==="show"){st.pt-=dt;if(st.pt<=0)st.ph="find";}else if(st.ph==="find"){st.rt-=dt;if(st.rt<=0){say(st,"못 찾았다… 편의점 우산을 샀다",1.2);st.ph="res";st.pt=1.2;}}
+     else if(st.ph==="res"){st.pt-=dt;if(st.pt<=0){st.round++;if(st.round>=ROUNDS){const s=st.score;done(st,"umbrella",s,s>=360?"우산꽂이의 셜록":s>=220?"비 맞지 않고 집에 갔다":"오늘도 편의점 우산이 늘었다",{name:"우산 찾기",xp:35,div:9,good:s>=220,titles:[[s>=380,"우산을 잃어버리지 않는 사람"]]});}else newRound();}}},
+   get state(){return st;}};return g;}
+
+ const g=umbrellaGame();
+ g.choose=i=>{
+  if(!Number.isInteger(i)||!g.state||i<0||i>=g.state.list.length)return;
+  const cols=Math.min(6,g.state.list.length);
+  g.tap(30+(i%cols)*(g.w-60)/(cols-1||1),138+Math.floor(i/cols)*95);
+ };
+ return g;
+};
+PRPG.umbrellaRecord=function(a,b){
+ const valid=n=>Number.isInteger(n)&&n>=0&&n<=400;
+ return Math.max(valid(a)?a:0,valid(b)?b:0);
+};
+PRPG.initUmbrellaPractice=function(w){
+ const key="postech.umbrella.best.v1";
+ const read=()=>{try{return JSON.parse(localStorage.getItem(key)||"0")}catch{return 0}};
+ let best=PRPG.umbrellaRecord(read(),0);
+ const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
+ const btn=(label,fn)=>{const e=el("button",label);e.type="button";e.onclick=fn;e.style.minHeight="44px";return e;};
+ const dialog=el("dialog");dialog.id="umbrella-practice";dialog.setAttribute("aria-labelledby","umbrella-title");
+ const title=el("h2","비 오는 도서관 · 내 우산 찾기");title.id="umbrella-title";
+ const intro=el("p","박태준학술정보관에서 공부하고 나온 가상의 저녁입니다. 실제 우산꽂이 배치나 날씨가 아닌 창작 기억력 게임입니다.");
+ const source=el("a","포스텍 공식 도서관 안내");source.href="https://www.postech.ac.kr/kor/college-life/digital_library.do";source.target="_blank";source.rel="noopener noreferrer";
+ const root=el("section"),close=btn("캠퍼스로 돌아가기",()=>dialog.close());
+ dialog.append(title,intro,source,root,close);document.body.append(dialog);
+ let game=null,raf=0,last=null,phase="closed",generation=0,signature="",status,feedback;
+ function stop(){if(raf)cancelAnimationFrame(raf);raf=0;last=null;generation++;}
+ const open=btn("도서관 우산 찾기",()=>{
+  if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 참여하세요.";return;}
+  if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
+ });open.id="umbrella-open";document.querySelector("aside").append(open);
+ function menu(){stop();game=null;phase="menu";best=PRPG.umbrellaRecord(best,read());root.replaceChildren(el("p","최고 "+best+"점 · 4라운드. 색, 무늬, 손잡이를 기억하세요. 오답은 2초 감소. 화면을 벗어나면 시간이 멈춥니다."),btn("연습 시작",start));}
+ function start(){
+  if(!dialog.open||!["menu","finished"].includes(phase))return;
+  stop();game=PRPG.createUmbrellaGame();game.start();phase="playing";signature="";
+  render();const token=generation;raf=requestAnimationFrame(t=>frame(t,token));
+ }
+ const describe=u=>COLOR[u.c]+" · "+UPAT[u.p]+" · "+UHAN[u.h];
+ function choose(i){if(!dialog.open||phase!=="playing"||document.hidden||!game||game.state.ph!=="find")return;game.choose(i);render();}
+ function render(){
+  const st=game.state,sig=st.round+":"+st.ph;
+  if(sig!==signature){
+   signature=sig;status=el("p");feedback=el("p");feedback.setAttribute("role","status");
+   const heading=el("h3","라운드 "+(st.round+1)+"/4");
+   if(st.ph==="show"){
+    const sample=el("p","기억할 우산: "+describe(st.me));sample.style.borderLeft="8px solid "+UCOL[st.me.c];
+    root.replaceChildren(heading,status,sample,feedback);
+   }else if(st.ph==="find"){
+    const grid=el("div");grid.setAttribute("role","group");grid.setAttribute("aria-label","우산 선택");
+    grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px";
+    for(let i=0;i<st.list.length;i++){const u=st.list[i],b=btn(describe(u),()=>choose(i));b.style.borderLeft="8px solid "+UCOL[u.c];grid.append(b);}
+    root.replaceChildren(heading,status,grid,feedback);
+   }else root.replaceChildren(heading,status,feedback);
+  }
+  status.textContent=st.score+"점 · "+(st.ph==="show"?"기억 "+Math.max(0,Math.ceil(st.pt))+"초":st.ph==="find"?"찾기 "+Math.max(0,Math.ceil(st.rt))+"초":"결과");
+  const msg=st.sayT>0?st.say:"";if(feedback.textContent!==msg)feedback.textContent=msg;
+ }
+ function frame(t,token){
+  if(token!==generation||phase!=="playing"||!dialog.open)return;
+  raf=0;
+  if(document.hidden)last=null;
+  else {if(last!==null)game.step(Math.min(.25,Math.max(0,(t-last)/1000)));last=t;if(game.state.over){finish();return;}render();}
+  raf=requestAnimationFrame(n=>frame(n,token));
+ }
+ function finish(){
+  const st=game.state;stop();phase="finished";best=PRPG.umbrellaRecord(PRPG.umbrellaRecord(best,read()),st.score);
+  try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  root.replaceChildren(el("h3",st.result),el("p",st.score+"점 / 최고 "+best+"점"+(st.badge?" · 우산 명탐정 도장":"")),btn("다시 도전",start),btn("처음으로",menu));
+ }
+ document.addEventListener("visibilitychange",()=>{last=null;});
+ dialog.addEventListener("close",()=>{stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
 };
 })();
