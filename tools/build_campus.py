@@ -150,7 +150,7 @@ for wid, (ids, tags) in ways.items():
     if 'highway' in tags:
         cs = coords(ids)
         if len(cs) < 2: continue
-        rs.append({'t': tags['highway'], 'n': tags.get('name'), 'p': [P(*c) for c in cs],
+        rs.append({'osm': int(wid), 't': tags['highway'], 'n': tags.get('name'), 'p': [P(*c) for c in cs],
                    'tu': 1 if tags.get('tunnel') in ('yes', 'building_passage') else 0})
     elif tags.get('waterway') in ('stream', 'river', 'canal', 'ditch', 'drain'):
         cs = coords(ids)

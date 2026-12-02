@@ -134,6 +134,95 @@ function addJigokGlazedEntrance(T,mesh,ring){
  mesh.add(group);
 }
 // Roadside entrance seen looking southwest from northeast of Jigok Hall.
+// NW approach, Naver panorama c8ikR8L4im8pTS4ZWruuXw, heading 151 degrees.
+// The curve follows mapped service-road vertices. Widths, spacing and colors are interpretive.
+function addJigokCurb(T,scene,roads,ring,ground){
+ const start=[-71.1,-99.3],end=[-86.4,-87.3];
+ let path;
+ for(const road of roads){
+  if(road.t!=="service")continue;
+  const pts=road.displayPath||road.p;
+  const near=p=>q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.8;
+  const i=pts.findIndex(near(start)),j=pts.findIndex(near(end));
+  if(i>=0&&j>=0&&i!==j){path=pts.slice(Math.min(i,j),Math.max(i,j)+1);if(i>j)path.reverse();break;}
+ }
+ if(!path||path.length<2)return;
+ const roadHalf=PRPG.roadWidth("service")/2;
+ const rows=[];
+ for(let i=0;i<path.length;i++){
+  const a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)];
+  const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.hypot(dx,dz);
+  if(n<.1)return;
+  rows.push({x:path[i][0],z:path[i][1],nx:dz/n,nz:-dx/n});
+ }
+ // Guard against a changed map closing the space between road and building.
+ function clearance(x,z){
+  return Math.min(...ring.map((a,i)=>{
+   const b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1];
+   const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));
+   return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);
+  }));
+ }
+ const vertices=[],colors=[];
+ function point(a,b,t,offset,lift){
+  const x=a.x+(b.x-a.x)*t+(a.nx+(b.nx-a.nx)*t)*offset;
+  const z=a.z+(b.z-a.z)*t+(a.nz+(b.nz-a.nz)*t)*offset;
+  return [x,ground(x,z)+lift,z];
+ }
+ function quad(a,b,c,d,color){
+  for(const p of [a,b,d,b,c,d]){vertices.push(...p);colors.push(color.r,color.g,color.b);}
+ }
+ const shade=n=>new T.Color(n);
+ const stone=shade(0xcdc6b6),yellow=shade(0xe8b535),mortar=shade(0x74685e);
+ const bricks=[0xa47862,0xb38870,0x9c7364,0xab806c].map(shade);
+ const metal=shade(0x4e5050),slot=shade(0x282d2c);
+ const group=new T.Group();group.name="jigok-northwest-curb";
+ const postMaterial=new T.MeshStandardMaterial({color:0xe97532});
+ const bandMaterial=new T.MeshStandardMaterial({color:0xe4e0d4});
+ const postGeo=new T.CylinderGeometry(.078,.11,.64,8),bandGeo=new T.CylinderGeometry(.088,.090,.09,8);
+ for(let i=1;i<rows.length;i++){
+  const a=rows[i-1],b=rows[i],len=Math.hypot(b.x-a.x,b.z-a.z),steps=Math.ceil(len/.55);
+  if(!steps)continue;
+  const road=roadHalf;
+  let fits=true;
+  for(let j=0;j<=steps;j++){
+   const p=point(a,b,j/steps,road,0);
+   if(clearance(p[0],p[2])<2.2){fits=false;break;}
+  }
+  if(!fits)continue;
+  function strip(t0,t1,w0,w1,y0,y1,color){
+   quad(point(a,b,t0,w0,y0),point(a,b,t1,w0,y0),point(a,b,t1,w1,y1),point(a,b,t0,w1,y1),color);
+  }
+  for(let j=0;j<steps;j++){
+   const t=j/steps,u=(j+1)/steps;
+   strip(t,u,road-.28,road-.16,.191,.191,yellow);
+   strip(t,u,road,road,.18,.34,stone);
+   strip(t,u,road,road+.22,.34,.34,stone);
+   strip(t,u,road+.22,road+1.82,.292,.292,mortar);
+   for(let k=0;k<4;k++)strip(t+.009/len,u-.009/len,road+.23+.4*k,road+.60+.4*k,.30,.30,bricks[(k+j+i)%4]);
+  }
+  const p=point(a,b,.5,road-.40,.18);
+  for(const [g,m,dy] of [[postGeo,postMaterial,.32],[bandGeo,bandMaterial,.49]]){
+   const part=new T.Mesh(g,m);part.position.set(p[0],p[1]+dy,p[2]);group.add(part);
+  }
+  if(i===2){
+   // Square grate set into the brick apron behind the curb.
+   const grateSize=Math.min(.66,len*.5),t0=.5-grateSize/(2*len);
+   strip(t0,t0+grateSize/len,road+.82,road+.82+grateSize,.314,.314,metal);
+   const pitch=grateSize/6;
+   for(let col=0;col<5;col++)for(let row=0;row<5;row++){
+    const t=t0+(col+.8)*pitch/len,w=road+.82+(row+.8)*pitch;
+    strip(t,t+.55*pitch/len,w,w+.55*pitch,.32,.32,slot);
+   }
+  }
+ }
+ if(!vertices.length)return;
+ const geometry=new T.BufferGeometry();
+ geometry.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
+ geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();
+ group.add(new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.9})));
+ scene.add(group);
+}
 function addJigokRoadEntrance(T, mesh, ring, ground, floor) {
  const target = [-24, -88];
  const side = ring.map((a, i) => {
@@ -240,6 +329,52 @@ function fitRoofStrip(ring){
  }
  return best;
 }
+// POSTECH Dining Services exterior photograph: blue panel surround, glazed
+// lobby and framed canopy. Dimensions and alignment to the OSM arrival loop
+// are approximate. All pieces are generated here with one instanced box mesh.
+function addPoscoEntrance(T, shell, ring, height, ground, floor, roads) {
+ const court = [-151.1,122.2];
+ let wall, nearest = Infinity;
+ for (let i=0; i<ring.length; i++) {
+   const a=ring[i], b=ring[(i+1)%ring.length];
+   const dx=b[0]-a[0], dz=b[1]-a[1], length=Math.hypot(dx,dz);
+   if (length<1) continue;
+   const t=Math.max(0,Math.min(1,((court[0]-a[0])*dx+(court[1]-a[1])*dz)/(length*length)));
+   const x=a[0]+t*dx, z=a[1]+t*dz, distance=Math.hypot(court[0]-x,court[1]-z);
+   if (distance<nearest) { nearest=distance; wall={x,z,angle:Math.atan2(dz,dx)}; }
+ }
+ if (!wall || nearest>22) return;
+ const facing=Math.cos(wall.angle)*(court[1]-wall.z)-Math.sin(wall.angle)*(court[0]-wall.x);
+ const turn=-wall.angle+(facing<0?Math.PI:0);
+ const bottom=Math.max(0,ground(wall.x,wall.z)-floor);
+ const rise=height-bottom;
+ if (rise<4) return;
+ const width=Math.min(18,rise*1.15), jamb=width*.16, clear=width-2*jamb;
+ const header=rise*.16, glassHeight=rise-header, canopyY=glassHeight*.34;
+ const parts=[];
+ function box(x,y,z,w,h,d,color) { parts.push([x,y,z,w,h,d,color]); }
+ box(0,glassHeight/2,.14,clear,glassHeight,.18,0x72949e);
+ for (const side of [-1,1]) box(side*(width-jamb)/2,rise/2,.3,jamb,rise,.55,0x28657b);
+ box(0,rise-header/2,.3,clear,header,.55,0x28657b);
+ for (let column=1;column<6;column++) box(clear*(column/6-.5),glassHeight/2,.26,.09,glassHeight,.10,0x46616a);
+ for (let row=1;row<5;row++) box(0,glassHeight*row/5,.26,clear,.10,.10,0x526c74);
+ const canopyWidth=clear*.86, reach=Math.min(3.2,width*.2);
+ box(0,canopyY,reach/2,canopyWidth,.14,reach,0x91aab0);
+ for (const side of [-1,1]) {
+   box(side*canopyWidth*.46,canopyY/2,reach-.14,.13,canopyY,.13,0xa9b3b5);
+   box(side*canopyWidth/2,canopyY-.1,reach/2,.12,.18,reach,0x73898f);
+ }
+ const portal=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({roughness:.49}),parts.length);
+ const transform=new T.Object3D();
+ parts.forEach(([x,y,z,w,h,d,color],index)=>{
+   transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.updateMatrix();
+   portal.setMatrixAt(index,transform.matrix);portal.setColorAt(index,new T.Color(color));
+ });
+ portal.name="posco-blue-lobby-portal";
+ portal.position.set(wall.x,bottom,wall.z);portal.rotation.y=turn;shell.add(portal);
+ PRPG.addPoscoForecourt?.(T,shell,wall,turn,width,ground,floor,roads);
+}
+
 function addPoscoCurvedRoof(T,mesh,ring,center,height){
  const fit=fitRoofStrip(ring);if(!fit)return;
  // Three's cylinder uses x=sin(theta), z=cos(theta). After rotateZ,
@@ -324,22 +459,82 @@ PRPG.buildRealWorld=function(D,canvas){
  }
  const facadeCache=new Map(),mats=new Map();function mat(color){if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));return mats.get(color);}
  // The library tour confirms a sixth-floor roof terrace; exact dimensions and location on roof are schematic.
- function addLibraryTerrace(shell,center,roofHeight){
+ function addLibraryTerrace(shell,center,roofHeight,ring){
   const terrace=new T.Group();terrace.name="library-roof-terrace";terrace.position.set(center[0],roofHeight,center[1]);
   function slab(width,height,depth,x,y,z,color){const part=new T.Mesh(new T.BoxGeometry(width,height,depth),mat(color));part.position.set(x,y,z);terrace.add(part);}
   slab(18,.18,10,0,.09,0,0xb9aa95);
   for(const z of [-4.85,4.85])slab(18,1.1,.3,0,.73,z,0xc8c4ba);
   for(const x of [-8.85,8.85])slab(.3,1.1,9.4,x,.73,0,0xc8c4ba);
   shell.add(terrace);
+  // POSTECH library tour documents six storeys and a rotunda. Follow the
+  // surveyed outline for each floor division; trim dimensions are schematic.
+  const edges=ring.map((start,i)=>[start,ring[(i+1)%ring.length]])
+    .filter(([a,b])=>Math.hypot(b[0]-a[0],b[1]-a[1])>.01);
+  if(!edges.length)return;
+  const bands=new T.InstancedMesh(new T.BoxGeometry(1,1,1),mat(0xbbb8b1),edges.length*5);
+  bands.name="library-floor-divisions";
+  const panel=new T.Object3D();
+  let index=0;
+  for(const [a,b] of edges){
+   const dx=b[0]-a[0],dz=b[1]-a[1];
+   panel.rotation.y=-Math.atan2(dz,dx);
+   panel.scale.set(Math.hypot(dx,dz),.15,.24);
+   for(let floor=1;floor<6;floor++){
+    panel.position.set((a[0]+b[0])/2,roofHeight*floor/6,(a[1]+b[1])/2);
+    panel.updateMatrix();bands.setMatrixAt(index++,panel.matrix);
+   }
+  }
+  shell.add(bands);
+ }
+ // Schematic two-part coping for ordinary flat roof shells. All roof edges
+ // share one instanced mesh, independent of building collision geometry.
+ const roofEdges=[];
+ const landmarkRoofs=new Set([136173360,136182168,135973462,136961863,135973505,136189133,942763731]);
+ function recordRoofEdges(b,ring,roofY){
+  if(landmarkRoofs.has(Number(b.osm))||b.fl<2)return;
+  const roofColor=PRPG.facadeProfile(b).roof;
+  for(let i=0;i<ring.length;i++){
+   const a=ring[i],end=ring[(i+1)%ring.length],dx=end[0]-a[0],dz=end[1]-a[1];
+   const length=Math.hypot(dx,dz);
+   if(length<.15)continue;
+   roofEdges.push({x:(a[0]+end[0])/2,z:(a[1]+end[1])/2,y:roofY,length,angle:-Math.atan2(dz,dx),roofColor});
+  }
+ }
+ function addRoofEdges(){
+  if(!roofEdges.length)return;
+  const rims=new T.InstancedMesh(new T.BoxGeometry(1,1,1),mat(0xffffff),roofEdges.length*2);
+  rims.name="campus-roof-coping";
+  const pose=new T.Object3D(),color=new T.Color();
+  let index=0;
+  function course(edge,offset,height,width,lightness){
+   pose.position.set(edge.x,edge.y+offset,edge.z);
+   pose.rotation.y=edge.angle;pose.scale.set(edge.length,height,width);pose.updateMatrix();
+   rims.setMatrixAt(index,pose.matrix);
+   color.set(edge.roofColor).lerp(newWhite,lightness);
+   rims.setColorAt(index++,color);
+  }
+  const newWhite=new T.Color(0xffffff);
+  for(const edge of roofEdges){
+   course(edge,.13,.30,.22,.05);
+   course(edge,.32,.08,.34,.24);
+  }
+  scene.add(rims);
+  roofEdges.length=0;
  }
  for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),floor=Math.min(...ys);
   const isJigok = b.osm === 136173360;
-  const facade = isJigok ? {...b, mat: b.mat || "brick", col: b.col || "#845b4e"} : b;
+  const facade = isJigok ? {...b, mat: b.mat || "brick", col: b.col || "#845b4e"}
+    : Number(b.osm)===136182168 ? {...b, fl:6} : b;
   const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
-  if (Number(b.osm)===136182168 && b.c) addLibraryTerrace(mesh,b.c,height);
-  if (Number(b.osm)===135973462 && b.c) addPoscoCurvedRoof(T,mesh,ring,b.c,height);
-  if (isJigok) { addJigokRoof(T,mesh,ring,height); addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); addJigokRoadEntrance(T,mesh,ring,ground,floor); }
+  if (Number(b.osm)===136182168 && b.c) addLibraryTerrace(mesh,b.c,height,ring);
+  if (Number(b.osm)===135973462 && b.c) {
+   addPoscoCurvedRoof(T,mesh,ring,b.c,height);
+   addPoscoEntrance(T,mesh,ring,height,ground,floor,D.r);
+  }
+  if (isJigok) { addJigokCurb(T,scene,D.r,ring,ground); addJigokRoof(T,mesh,ring,height); addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); addJigokRoadEntrance(T,mesh,ring,ground,floor); }
+  recordRoofEdges(b,ring,floor+height);
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
+ addRoofEdges();
  addDocumented78Stairs(T,scene,D,ground);
  const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;if((a.n||"").replace(/\s/g,"")==="지곡연못")styleJigokPond(T,m,a.p,ground);scene.add(m);}
  const clear=(x,z,r=1)=>PRPG.canStand(x,z,r,solids,bounds);

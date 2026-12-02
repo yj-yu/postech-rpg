@@ -1,0 +1,61 @@
+{
+  "map_origin": [
+    129.323,
+    36.015
+  ],
+  "coverage_unit": "observed frontage only; dimensions and alignment are approximate",
+  "observations": [
+    {
+      "place": "지곡회관 북서쪽 진입로",
+      "building_osm": 136173360,
+      "provider": "네이버 거리뷰",
+      "panorama": "c8ikR8L4im8pTS4ZWruuXw",
+      "heading_degrees": 151,
+      "road_type": "service",
+      "road_reference_points": [
+        [
+          -71.1,
+          -99.3
+        ],
+        [
+          -86.4,
+          -87.3
+        ]
+      ],
+      "features": [
+        "굽은 밝은 연석",
+        "벽돌 보도 안쪽 사각 배수구",
+        "차도 가장자리 황색선",
+        "주황색 반사 표지봉"
+      ]
+    },
+    {
+      "place": "포스코국제관 현관 앞 회차로",
+      "building_osm": 135973462,
+      "provider": "네이버 거리뷰",
+      "panorama": "atPlVhBeP-rNhf0wENoCIQ",
+      "imagery_month": "2025-11",
+      "heading_degrees": 282,
+      "road_type": "service",
+      "road_reference_points": [
+        [
+          -157,
+          116.2
+        ],
+        [
+          -158.6,
+          118.3
+        ],
+        [
+          -159.4,
+          120.8
+        ]
+      ],
+      "features": [
+        "차양 아래 밝은 회색 포장",
+        "진회색 교차 띠",
+        "회차로 아스팔트와 맞닿는 포장"
+      ]
+    }
+  ]
+}

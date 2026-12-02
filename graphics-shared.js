@@ -1,5 +1,40 @@
 /* Portable materials and original road/vegetation adapter. Textures: Poly Haven CC0 via KAIST RPG. */
-PRPG.groundTexture=function(T,name){const t=new T.TextureLoader().load("content/ground/"+name+".jpg");t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t};
+// Retain the CC0 grass photograph's blade pattern in the softer Gwanak lawn palette.
+function toneCampusGrass(texture) {
+ const photo = texture.image;
+ const canvas = document.createElement("canvas");
+ const scale = Math.min(1, 512 / Math.max(photo.width, photo.height));
+ canvas.width = Math.max(1, Math.round(photo.width * scale));
+ canvas.height = Math.max(1, Math.round(photo.height * scale));
+ const context = canvas.getContext("2d");
+ if (!context) return;
+ context.drawImage(photo, 0, 0, canvas.width, canvas.height);
+ const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+ const rgb = pixels.data;
+ const luminance = i => .2126 * rgb[i] + .7152 * rgb[i+1] + .0722 * rgb[i+2];
+ let total = 0;
+ for (let i = 0; i < rgb.length; i += 4) total += luminance(i);
+ const mean = total / (rgb.length / 4);
+ // Offset the existing seasonal material tint. Vary blade brightness about
+ // the target rather than multiplying an already dark photograph.
+ for (let i = 0; i < rgb.length; i += 4) {
+   const variation = (luminance(i) - mean) * .68;
+   rgb[i] = 160 + variation;
+   rgb[i+1] = 190 + variation;
+   rgb[i+2] = 135 + variation;
+ }
+ context.putImageData(pixels, 0, 0);
+ texture.image = canvas;
+ texture.needsUpdate = true;
+}
+PRPG.groundTexture=function(T,name){
+ const onLoad = name === "grass" ? toneCampusGrass : undefined;
+ const texture = new T.TextureLoader().load("content/ground/"+name+".jpg", onLoad);
+ texture.wrapS=texture.wrapT=T.RepeatWrapping;
+ texture.colorSpace=T.SRGBColorSpace;
+ texture.anisotropy=4;
+ return texture;
+};
 PRPG.worldUV=function(T,g,scale){const p=g.attributes.position,uv=[];for(let i=0;i<p.count;i++)uv.push(p.getX(i)/scale,p.getZ(i)/scale);g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));return g};
 PRPG.isWalkingRoad=t=>/^(footway|path|steps|cycleway|pedestrian|bridleway|corridor)$/.test(t);
 PRPG.isMotorRoad=t=>/^(primary|secondary|tertiary|unclassified|residential|service|living_street|primary_link|secondary_link|tertiary_link)$/.test(t);

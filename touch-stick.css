@@ -1,0 +1,14 @@
+/* Gwanak-style circular pad; POSTECH cardinal taps can be held together. */
+#touch { width:124px; height:124px; box-sizing:border-box; border:1px solid #ffffff40; border-radius:50%; background:#1b273399; touch-action:none; user-select:none; }
+#touch #knob { position:absolute; left:50%; top:50%; margin:-27px; width:54px; height:54px; border-radius:50%; background:#f3ecd9cc; pointer-events:none; }
+#touch button[data-key] { position:absolute; width:36px; height:36px; border:0; border-radius:50%; background:transparent; box-shadow:none; color:#fff; font-size:14px; line-height:1; }
+#touch [data-key="KeyW"] { left:calc(50% - 18px); top:0; }
+#touch [data-key="KeyS"] { left:calc(50% - 18px); bottom:0; }
+#touch [data-key="KeyA"] { top:calc(50% - 18px); left:0; }
+#touch [data-key="KeyD"] { top:calc(50% - 18px); right:0; }
+/* A narrow desktop window still has a mouse. Follow the primary pointer. */
+#touch { display:none; }
+@media (pointer:coarse) { #touch { display:block; } }
+@media (pointer:fine) {
+  #hx-bar kbd, #hx-move kbd { display:none; }
+}

@@ -29,7 +29,7 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
 #hud #build-version{font-size:9px;color:var(--muted);display:block}
 #hud #message{font-size:11px;max-height:44px;overflow:auto}
 #pn-mini{width:194px}#pn-mini .mb #mini{width:184px!important;height:184px!important}
-#qn-tracker{left:auto!important;right:74px;width:275px}#qn-tracker .qh{gap:5px}#postech-target-list{display:grid;gap:5px}
+#qn-tracker{right:74px;width:275px}#qn-tracker .qh{gap:5px}#postech-target-list{display:grid;gap:5px}
 #net-box{position:fixed;left:8px;bottom:calc(var(--hud-bar-h) + 12px);width:min(310px,28vw);padding:5px;z-index:5}
 /* POSTECH keeps the actual lobby/fold controls available even before joining. */
 #net-box.panel .ui-chathead{display:flex;gap:5px;align-items:center;font-size:12px;pointer-events:auto}#net-box .ui-chathead b{flex:1}
@@ -41,7 +41,7 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
 #side{max-height:calc(100dvh - 120px)}#postech-credits{pointer-events:auto}
 @media (min-width:761px){#touch{display:none}#action{display:none}#hx-move{bottom:82px}#hx-sug{bottom:250px}}
 @media(max-width:760px){#hud{right:134px!important;width:auto;max-height:145px;overflow:hidden}#hud #building-near,#hud #message{display:none}#hud #status{font-size:11px}#hud #weather-status{font-size:10px}#pn-mini{width:124px}#pn-mini .mb #mini{width:114px!important;height:114px!important}#pn-mini .msp{gap:1px}#pn-mini .msp button{min-width:22px;padding:0 2px}#pn-mini .clk{font-size:17px}
- #qn-tracker{top:calc(var(--hud-right-b) + 5px)!important;right:8px!important;width:min(240px,65vw);max-height:20vh!important}#hx-move{display:none}#hx-sug{display:none}#net-box{width:min(240px,65vw);bottom:calc(var(--hud-bar-h) + 122px)}#touch{bottom:calc(var(--hud-bar-h) + 10px)}#action{bottom:calc(var(--hud-bar-h) + 12px)}#hint{bottom:calc(var(--hud-bar-h) + 128px);max-width:calc(100vw - 20px);font-size:11px}#hx-bar>button{min-width:0}#hx-bar>button .i{font-size:17px}}
+ #hx-move{display:none}#hx-sug{display:none}#net-box{width:min(240px,65vw);bottom:calc(var(--hud-bar-h) + 122px)}#touch{bottom:calc(var(--hud-bar-h) + 10px)}#action{bottom:calc(var(--hud-bar-h) + 12px)}#hint{bottom:calc(var(--hud-bar-h) + 128px);max-width:calc(100vw - 20px);font-size:11px}#hx-bar>button{min-width:0}#hx-bar>button .i{font-size:17px}}
 
 /* Keep the solo playfield clear until the player opens chat or joins a channel. */
 #net-box:not(.chat-requested):has(#mp-chat-send:disabled) { display: none; }
@@ -52,4 +52,20 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
  #hx-bar button,#hx-more-ov button,#hx-help-ov button,#gm-menu button,dialog button{touch-action:manipulation}
  #hx-more-ov>.ui-sheet,#hx-help-ov>.ui-sheet{animation:none}
  #touch{left:max(12px,env(safe-area-inset-left,0px));bottom:calc(var(--hud-bar-h) + 10px + env(safe-area-inset-bottom,0px))}
+}
+
+/* On phones keep objectives in the status column, with the map column clear.
+   Older engines use the fallback positioning from gwanak-polish.css. */
+@media (max-width:760px) {
+  html body #qn-tracker {
+    box-sizing: border-box;
+    width: min(275px, calc(100vw - 152px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
+  }
+  @supports (top: anchor(bottom)) {
+    #hud { anchor-name: --postech-status; }
+    html body #qn-tracker {
+      position-anchor: --postech-status;
+      top: calc(anchor(bottom) + 6px) !important;
+    }
+  }
 }
