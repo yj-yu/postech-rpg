@@ -526,6 +526,92 @@ function addDocumented78Stairs(T,scene,D,ground){
  }
  return treads;
 }
+
+// POSTECH's February 2026 housing guide (page 11) identifies the public
+// building footprints and shows roof colour families. Colours are visual
+// approximations, not surveyed material specifications; no image is copied.
+const HOUSING_GUIDE="https://www.postech.ac.kr/_res/postech/kor/etc/dormitory%20guide_20260224.pdf";
+const RC_GUIDE="https://postech.ac.kr/_res/postech/eng/etc/postech_rc.pdf";
+const HOUSING_ROOFS=Object.freeze({
+ 136242985:"#855449",136242966:"#a36c60",136242986:"#ad7064",136242984:"#98685e",
+ 136243002:"#9f5e50",136243004:"#ae5746",136243003:"#a36252",136243005:"#a46050",
+ 136187758:"#8c7770",136187757:"#8c7167",136187756:"#aaa295",136188129:"#96938a",
+ 136187868:"#c99179",136187755:"#cf9a88",136187761:"#d39b83",136187867:"#bf856b",
+ 136188127:"#d78e65",136242421:"#da8c68",136187759:"#d67f54",136240952:"#df9067",
+ 136242801:"#e39b75",136242803:"#cd8663",136242805:"#e09569",
+ 136242911:"#c4c5ba",136243064:"#c1c9bf",136243065:"#9eada2",
+ 136243081:"#aab9aa",136243098:"#a9b6b0"
+});
+PRPG.housingRoofProfile=function(b){
+ const colour=HOUSING_ROOFS[Number(b.osm)];
+ if(!colour)return null;
+ return {colour,source:HOUSING_GUIDE,page:11,observed:"roof colour family",estimated:true};
+};
+// Exterior-only interpretation of the two photographs on page 2 of the
+// university RC introduction. Window placement, exact colours, and unseen
+// sides are approximate. Use the existing SNU shell and indexed quad builder.
+PRPG.residenceFacadePlan=function(b,ring,height){
+ const id=Number(b.osm),rc=id===136242911;
+ if(!rc&&id!==136240952)return [];
+ if(!Number.isFinite(height)||height<3||!Array.isArray(ring)||ring.length<3)return [];
+ const floors=Math.max(1,Math.min(16,Math.round(Number(b.fl)|| (rc?13:4))));
+ const story=height/floors,area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
+ if(Math.abs(area)<.01)return [];
+ const sign=Math.sign(area),out=[];
+ for(let i=0;i<ring.length;i++){
+  const a=ring[i],z=ring[(i+1)%ring.length],dx=z[0]-a[0],dz=z[1]-a[1],len=Math.hypot(dx,dz);
+  if(!Number.isFinite(len)||len<.15)continue;
+  const ux=dx/len,uz=dz/len,nx=sign*uz,nz=-sign*ux;
+  function panel(x1,x2,y1,y2,depth,colour){
+   if(x2-x1<.025||y2-y1<.025)return;
+   out.push({a:[a[0],a[1]],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour});
+  }
+  const bays=Math.max(1,Math.min(30,Math.round(len/(rc?3.15:3.4)))),bay=len/bays;
+  // One continuous narrow vertical glazed column on sufficiently long wings.
+  const tower=rc&&len>=12?bays-1:(!rc&&len>=12?Math.floor(bays/2):-1);
+  for(let j=0;j<floors;j++){
+   const y=j*story,Y=(j+1)*story;
+   const base=rc?(j<2?"#925346":j===floors-1?"#d3a24f":"#e2dfd2"):"#a2513d";
+   panel(0,len,y,Y,.032,base);
+   if(rc&&j===floors-1)panel(0,len,Y-story*.23,Y,.055,"#544f4c");
+   if(len<1.7)continue;
+   for(let k=0;k<bays;k++){
+    const left=k*bay,right=(k+1)*bay;
+    const wide=k===tower;
+    const w=bay*(wide?.88:rc?.56:.72),cx=(left+right)/2;
+    const bottom=y+story*(wide?.04:.31),top=Y-story*(wide?.04:.24);
+    if(rc&&k===0&&bays>=4)panel(left+.025,right-.025,y,Y,.044,"#d0a04f");
+    panel(cx-w/2-.07,cx+w/2+.07,bottom-.065,top+.065,.075,"#b5bdb7");
+    panel(cx-w/2,cx+w/2,bottom,top,.093,wide?"#4c777a":"#41616b");
+    // Mullions, reflected panes, and sill are actual separate geometry.
+    panel(cx-.028,cx+.028,bottom,top,.12,"#c4c9c0");
+    if(wide)panel(cx-w/2,cx+w/2,bottom+(top-bottom)*.50,bottom+(top-bottom)*.50+.05,.12,"#c4c9c0");
+    panel(cx-w/2-.1,cx+w/2+.1,bottom-.08,bottom-.018,.145,rc?"#bfc4bc":"#dcd6c8");
+    if(!rc&&wide)panel(left,right,Y-.17,Y,.065,"#e2dfd4");
+   }
+  }
+ }
+ return out.length<=10000?out:[];
+};
+function addResidenceFacade(T,mesh,b,ring,height,cache){
+ const plan=PRPG.residenceFacadePlan(b,ring,height);if(!plan.length)return;
+ const out=BuildingGeometry.acc(true),colors=new Map();
+ for(const p of plan){
+  if(!colors.has(p.colour))colors.set(p.colour,new T.Color(p.colour));
+  const c=colors.get(p.colour);
+  const v=(x,y)=>[p.a[0]+p.ux*x+p.nx*p.depth,y,p.a[1]+p.uz*x+p.nz*p.depth,p.nx,0,p.nz,0,0,c.r,c.g,c.b];
+  BuildingGeometry.quad(out,v(p.x1,p.y1),v(p.x2,p.y1),v(p.x2,p.y2),v(p.x1,p.y2));
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute("position",new T.Float32BufferAttribute(out.p,3));geo.setAttribute("normal",new T.Float32BufferAttribute(out.n,3));
+ geo.setAttribute("color",new T.Float32BufferAttribute(out.c,3));geo.setIndex(out.indices);geo.computeBoundingSphere();
+ const key="residence-photo-reference-material";
+ if(!cache.has(key))cache.set(key,new T.MeshStandardMaterial({vertexColors:true,roughness:.75}));
+ const detail=new T.Mesh(geo,cache.get(key));detail.name=Number(b.osm)===136242911?"rc21-reference-facade":"sangnam20-reference-facade";
+ detail.userData={source:RC_GUIDE,page:2,schematicDimensions:true,panelCount:plan.length};
+ mesh.add(detail);
+}
+
 PRPG.buildRealWorld=function(D,canvas){
  if(!PRPG.validRealMap(D))throw Error("실제 지도 데이터 검증 실패");
  const T=THREE,scene=new T.Scene(),renderer=new T.WebGLRenderer({canvas,antialias:true}),camera=new T.PerspectiveCamera(55,1,.1,1800),ground=PRPG.heightSampler(D),solids=[],bounds=D.bounds;
@@ -635,9 +721,13 @@ PRPG.buildRealWorld=function(D,canvas){
  for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),originalFloor=Math.min(...ys);
   const plinth=PRPG.dormPlinthPlan(b,ring,ground,height,originalFloor),floor=plinth?.baseY??originalFloor;
   const isJigok = b.osm === 136173360;
-  const facade = isJigok ? {...b, mat: b.mat || "brick", col: b.col || "#845b4e"}
+  let facade = isJigok ? {...b, mat: b.mat || "brick", col: b.col || "#845b4e"}
     : Number(b.osm)===136182168 ? {...b, fl:6} : b;
+  const roof=PRPG.housingRoofProfile(b);
+  if(roof&&!/^#[0-9a-f]{6}$/i.test(String(b.rcol||"")))facade={...facade,rcol:roof.colour};
   const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
+  if(roof)mesh.userData.housingRoofReference=roof;
+  addResidenceFacade(T,mesh,b,ring,height,facadeCache);
   if (Number(b.osm)===136182168 && b.c) {
    addLibraryTerrace(mesh,b.c,height);
    PRPG.addLibraryExterior(T,mesh,ring,height);
@@ -657,7 +747,7 @@ PRPG.buildRealWorld=function(D,canvas){
    scene.add(foundation);
    mesh.userData.plinth=plinth;
   }
-  recordRoofEdges(b,ring,floor+height);
+  recordRoofEdges(facade,ring,floor+height);
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
  addRoofEdges();
  const treads=addDocumented78Stairs(T,scene,D,ground);

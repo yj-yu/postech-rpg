@@ -164,6 +164,22 @@ async function captureBuildingAudits(page){
  for(const asset of [url+'?title=1&server=off',url+'vendor/three.min.js',url+'campus.json',...scripts,...styles]){
  assert(asset.startsWith(url),'outside project path: '+asset);assert.equal(responses.get(asset),200,'missing runtime asset '+asset);
  }
+ // Audit every OSM building, not just landmarks. Target grade is a goal, not certification.
+ const allBuildings=await page.evaluate(()=>{
+  const w=__g.world,meshes=new Map();
+  w.scene.traverse(o=>{if(o.isMesh&&Number.isSafeInteger(o.userData?.osmWayId)){const id=o.userData.osmWayId;if(!meshes.has(id))meshes.set(id,[]);meshes.get(id).push(o)}});
+  return w.D.b.map(b=>{const m=meshes.get(b.osm)||[],o=m[0],details=[];
+   o?.traverse(x=>{if(x!==o&&x.name)details.push(x.name)});
+   const roof=o?.userData?.housingRoofReference;
+   return {osm:b.osm,name:b.n||b.en||b.d||null,target:"A",meshCount:m.length,footprintVertices:b.p?.length||0,
+    height:b.h,heightSource:b.hs,floors:b.fl,roofReference:roof||null,details,
+    referenceStatus:roof||details.some(n=>n.includes("reference-facade"))?"reference-informed-partial":"requires-individual-review"};
+  });
+ });
+ fs.writeFileSync("smoke-output/building-inventory-"+name+".json",JSON.stringify(allBuildings,null,2)+"\n");
+ assert(allBuildings.every(b=>!b.osm||b.meshCount===1),"missing or duplicate OSM building mesh");
+ assert.equal(allBuildings.filter(b=>b.roofReference).length,28,"housing roof identity audit");
+ assert(await page.evaluate(()=>{const s=__g.world.scene;return !!(s.getObjectByName("rc21-reference-facade")&&s.getObjectByName("sangnam20-reference-facade"))}),"RC and Sangnam reference facade missing");
  assert(await page.evaluate(()=>PRPG.validRealMap(__g.world.D)),"deployment must use real map");
  assert(await page.evaluate(()=>{const s=__g.world.scene;return Boolean(s.getObjectByName("gym-steel-truss")&&s.getObjectByName("library-roof-terrace")&&s.getObjectByName("jigok-brick-courses")&&s.getObjectByName("jigok-glazed-entrance")&&s.getObjectByName("posco-curved-roof")&&s.getObjectByName("student-union-clock-tower")&&s.getObjectByName("admin-clock-tower")&&s.getObjectByName("postech-78-stairs")?.count===78)}),"POSTECH building detail models must render");
  const landmarks=await page.evaluate(()=>{
