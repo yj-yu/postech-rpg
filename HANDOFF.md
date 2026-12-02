@@ -132,3 +132,7 @@ User explicitly requests A-quality for every civilian building, no B/C downgrade
 
 ## Blender residence assets
 Add an optional Pages build of Blender-authored RC21/Sangnam20 GLBs directly from the existing residenceFacadePlan. Real 3D bevelled frame/ledge boxes and material groups, source .blend archived, GLB metadata/budget validated, model/footprint match required at runtime. Near/far LOD uses original reference facade fallback. Browser smoke checks manifest load and LOD. Local Blender unavailable; CI result pending. Do not report Blender assets generated until the artifact and actual rendering are verified. Continue individual models, not blanket schematic A-grade certification.
+
+
+## Wiki campus culture expansion
+Read Gwanak lexicon.js at bd59541e9db26ebccb1994aab5cc1575c980522c and extended the existing direct-port discover/learn/save loop with 14 POSTECH entries and four fictional local jokes. Campus and club wiki topics paraphrased and explicitly marked unofficial; official club/committee references linked. Existing local save key and place IDs preserved. No real-person details, copied wiki prose or invented current club rules. Syntax and ID invariants checked in JS isolate; full browser and Pages CI pending.
