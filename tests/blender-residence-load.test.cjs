@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../real-world.js'),'utf8');
+const ids=[136242911,136240952];
+const buildings=ids.map((osm,i)=>({osm,c:[i*200,0],p:[[i*200,0],[i*200+10,0],[i*200,10]],h:15}));
+const rows=buildings.map(b=>({osm:b.osm,file:b.osm+'.glb',center:b.c,ring:b.p,height:b.h,triangles:120,bytes:1024,status:'reference-informed-schematic'}));
+function fixture(models,fail=[],invalid=[]){
+ const loads=[],warn=[],shells=buildings.map(b=>{const fallback={visible:true};return {userData:{osmWayId:b.osm},fallback,children:[],getObjectByName(){return fallback},add(o){this.children.push(o)}}});
+ let constructors=0,updates=0;
+ const w={D:{b:buildings},scene:{traverse(fn){shells.forEach(fn)}},avatar:{position:{x:0,z:0}},options:{quality:'low'},updateLandmarks(){updates++}};
+ const PRPG={},THREE={GLTFLoader:class{constructor(){constructors++}async loadAsync(url){const id=Number(url.split('/').pop().split('.')[0]);loads.push(id);if(fail.includes(id))throw Error('mock missing GLB');return {scene:invalid.includes(id)?null:{isObject3D:true,position:{set(...v){this.value=v}}}}}}};
+ vm.runInNewContext(source,{PRPG,THREE,fetch:async()=>({ok:true,json:async()=>({schema:1,models})}),console:{warn(...a){warn.push(a)}}});
+ return {w,shells,loads,warn,run:()=>PRPG.initBlenderResidences(w),get constructors(){return constructors},get updates(){return updates}};
+}
+async function run(){
+ for(const bad of ids){
+  const f=fixture(rows,[bad]),good=ids.find(id=>id!==bad),idx=ids.indexOf(good),badIdx=ids.indexOf(bad),a=await f.run();
+  assert.equal(a.length,1);assert.equal(a[0].id,good);assert.equal(f.w.blenderResidences,a);assert.deepEqual(f.loads,ids);assert.equal(f.warn.length,1);
+  assert.equal(f.shells[badIdx].fallback.visible,true);assert.equal(f.shells[badIdx].children.length,0);
+  f.w.avatar.position.x=buildings[idx].c[0];f.w.updateLandmarks(0);
+  assert.equal(a[0].detail.visible,true);assert.equal(a[0].fallback.visible,false);
+  f.w.avatar.position.x+=65;f.w.updateLandmarks(0);assert.equal(a[0].detail.visible,true);
+  f.w.avatar.position.x+=10;f.w.updateLandmarks(0);assert.equal(a[0].detail.visible,false);assert.equal(a[0].fallback.visible,true);assert.equal(f.updates,3);
+ }
+ const duplicate=fixture([rows[0],rows[0],rows[1]]),a=await duplicate.run();assert.equal(a.length,2);assert.deepEqual(duplicate.loads,ids);
+ const wrong=fixture([{...rows[0],bytes:12000000},{...rows[1],center:[999,999]},null]);assert.equal((await wrong.run()).length,0);assert.equal(wrong.constructors,0);
+ const empty=fixture([]),old=empty.w.updateLandmarks;assert.equal((await empty.run()).length,0);assert.equal(empty.constructors,0);assert.equal(empty.w.updateLandmarks,old);
+ const malformed=fixture(rows,[],ids);assert.equal((await malformed.run()).length,0);assert.equal(malformed.warn.length,2);assert.equal(malformed.shells.every(s=>s.fallback.visible&&s.children.length===0),true);
+ console.log('Blender residence: partial load failures, duplicate rows, budget/footprint guard, empty manifest and LOD recovery passed');
+}
+run().catch(e=>{console.error(e);process.exitCode=1});
