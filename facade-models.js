@@ -4,6 +4,14 @@ PRPG.facadeProfile=function(b,reviewed){
  const tag=String(b.mat||"").toLowerCase(),kind=b.k;
  const material=/glass/.test(tag)?"glass":/brick/.test(tag)?"brick":/concrete|stone/.test(tag)?"concrete":kind==="dorm"?"brick":"concrete";
  const base={material,wall:material==="brick"?"#a58270":material==="glass"?"#789aa4":"#c4c2ba",roof:"#858b8d",window:"#355565",floors:Math.max(1,Math.min(30,Number(b.fl)||Math.round((Number(b.h)||8)/3.7))),bay:3.4,windowWidth:.67,windowHeight:.58};
+ // Schematic street-level treatments keyed to the campus inventory.
+ base.frontage = material === "glass" ? "curtain" :
+   kind === "dorm" ? "residential" : kind === "lab" ? "ribbon" :
+   kind === "food" ? "shopfront" : "classroom";
+ if (base.frontage === "residential") Object.assign(base,{bay:3.1,windowWidth:.60,windowHeight:.57});
+ if (base.frontage === "ribbon") Object.assign(base,{bay:3.8,windowWidth:.94,windowHeight:.48});
+ if (base.frontage === "shopfront") Object.assign(base,{bay:4.4,windowWidth:.82,windowHeight:.70});
+ if (base.frontage === "curtain") Object.assign(base,{bay:2.7,windowWidth:.96,windowHeight:.87});
  // Official POSTECH facility page lists five above-ground floors; window spacing remains schematic.
  if(Number(b.osm)===135973462)base.floors=5;
  const color=x=>typeof x==="string"&&/^#[0-9a-f]{6}$/i.test(x);
@@ -12,7 +20,7 @@ PRPG.facadeProfile=function(b,reviewed){
  const q=reviewed.profile||{};for(const k of ["wall","roof","window"])if(color(q[k]))base[k]=q[k];for(const [k,a,z] of [["bay",1.4,8],["windowWidth",.15,.95],["windowHeight",.15,.9]])if(Number.isFinite(q[k]))base[k]=Math.max(a,Math.min(z,q[k]));return base;
 };
 PRPG.makeFacadeMaterial=function(T,profile,cache){
- const key=JSON.stringify([profile.material,profile.wall,profile.window,profile.bay,profile.windowWidth,profile.windowHeight]);
+ const key=JSON.stringify([profile.frontage,profile.material,profile.wall,profile.window,profile.bay,profile.windowWidth,profile.windowHeight]);
  if(cache.has(key))return cache.get(key);const cv=document.createElement("canvas");cv.width=cv.height=256;const c=cv.getContext("2d");c.fillStyle=profile.wall;c.fillRect(0,0,256,256);
  if(profile.material==="brick"){c.strokeStyle="#d5c5b377";c.lineWidth=1.5;for(let y=0;y<256;y+=16){c.beginPath();c.moveTo(0,y);c.lineTo(256,y);c.stroke();for(let x=(y/16%2)*16;x<256;x+=32){c.beginPath();c.moveTo(x,y);c.lineTo(x,y+16);c.stroke()}}}
  const W=profile.windowWidth*256,H=profile.windowHeight*256,x=(256-W)/2,y=(256-H)/2;c.fillStyle="#494b4a";c.fillRect(x-4,y-4,W+8,H+8);c.fillStyle=profile.window;c.fillRect(x,y,W,H);const gl=c.createLinearGradient(x,y,x+W,y+H);gl.addColorStop(0,"#e1eef455");gl.addColorStop(.5,"#b0d0e520");gl.addColorStop(1,"#10222e55");c.fillStyle=gl;c.fillRect(x,y,W,H);c.fillStyle="#b9c2c4";c.fillRect(x+W/2-1.5,y,3,H);c.fillRect(x,y+H*.68,W,2);c.fillStyle="#eeeeee55";c.fillRect(0,250,256,6);
@@ -24,7 +32,40 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
  c.fillStyle=profile.material==="brick"?"#b09a87":"#adb4b1";
  c.fillRect(x-6,y+H,W+12,sill);
  c.fillStyle="rgba(249,244,227,.52)";c.fillRect(x-6,y+H,W+12,2);
- const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
+ // Four neighboring bays share one material. A full atlas repeat covers four
+ // world-space bays, preserving the floor UVs and the original opening scale.
+ const atlas=document.createElement("canvas");
+ atlas.width=1024; atlas.height=256;
+ const paint=atlas.getContext("2d");
+ for(let bay=0;bay<4;bay++){
+   paint.save();
+   paint.translate(256*bay,0);
+   paint.drawImage(cv,0,0);
+   const glassX=x+4,glassY=y+5,glassWidth=W-8,glassHeight=H-10;
+   // Warm blinds at different drops make rooms readable from the walkway.
+   if(profile.frontage==="residential" || (profile.frontage==="classroom" && bay===2)){
+     const drop=glassHeight*[.27,.09,.46,.17][bay];
+     paint.fillStyle="#cfc4ae";
+     paint.fillRect(glassX,glassY,glassWidth*.48,drop);
+     paint.fillStyle="#8d8173";
+     for(let slat=4;slat<drop;slat+=6)paint.fillRect(glassX,glassY+slat,glassWidth*.48,1);
+   }
+   if(profile.frontage==="ribbon" || profile.frontage==="curtain"){
+     paint.fillStyle="#546976";
+     paint.fillRect(0,y+H+6,256,Math.max(4,(256-y-H)*.45));
+     paint.fillStyle="#ccdadb";
+     paint.fillRect(x+W*.25,y,2,H);
+     paint.fillRect(x+W*.75,y,2,H);
+   }
+   if(profile.frontage==="classroom" || profile.frontage==="shopfront"){
+     paint.fillStyle="#676760";
+     paint.fillRect(0,0,bay===0?5:1,256);
+     paint.fillStyle="#e9e5d8";
+     paint.fillRect(0,y+H+10,256,3);
+   }
+   paint.restore();
+ }
+ const map=new T.CanvasTexture(atlas);map.repeat.x=.25;map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
  const m=new T.MeshStandardMaterial({map,roughness:.83});cache.set(key,m);return m;
 };
 PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
