@@ -18,3 +18,5 @@
 - SNU/Gwanak building-geometry.js copied from a58d442588db098b307e39819497ffcd7a21982c; generic procedural facade textures authored for POSTECH using OSM building tags, not actual photographic reproductions. UW review download adapter from b8e5cb39efdbe41cfb5884e65f7fc762ed78c4cf.
 
 - POSTECH-specific building details: POSCO International Hall floor count from official POSTECH facility page; library terrace existence from POSTECH Library tour; gym steel truss reference from AURUM building record 58; Jigok brown brick/curved form from POSTECH Times campus architecture article. Geometry dimensions and placements are explicitly schematic, not photogrammetry. No Mapillary photograph is included in these models.
+
+- Motor-road colour and normal textures use Gwanak RPG's processed Asphalt 05 pair from [tex/SOURCES.md at 11a7ce6](https://github.com/yj-yu/gwanak-rpg/blob/11a7ce6832ac07ea2e17ab02dd32c567feed470b/tex/SOURCES.md). Original scan by Amal Kumar, [Poly Haven, CC0](https://polyhaven.com/a/asphalt_05). The Jigok Pond shore colours and ripples are procedural artwork fitted to the mapped water boundary; the water level is a visual approximation.

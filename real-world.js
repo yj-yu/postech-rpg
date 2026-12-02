@@ -4,6 +4,36 @@ PRPG.heightSampler=function(D){
  return (x,z)=>{const u=clamp((x-x0)/(x1-x0)*(n-1),0,n-1),w=clamp((z-z0)/(z1-z0)*(n-1),0,n-1),i=Math.min(n-2,Math.floor(u)),j=Math.min(n-2,Math.floor(w)),a=u-i,b=w-j;const nw=v[j*n+i],ne=v[j*n+i+1],sw=v[(j+1)*n+i],se=v[(j+1)*n+i+1];/* Three PlaneGeometry uses the NE–SW diagonal, not a bilinear patch. */return (a+b<=1?nw+(ne-nw)*a+(sw-nw)*b:se+(sw-se)*(1-a)+(ne-se)*(1-b))-base};
 };
 PRPG.validRealMap=D=>!D.prototype&&Array.isArray(D.origin)&&D.origin.length===2&&D.origin.every(Number.isFinite)&&Array.isArray(D.bounds)&&D.bounds.length===4&&D.bounds.every(Number.isFinite)&&D.bounds[2]>D.bounds[0]&&D.bounds[3]>D.bounds[1]&&Number.isInteger(D.hm?.n)&&D.hm.n>=2&&D.hm.n<=256&&D.hm.v?.length===D.hm.n**2&&D.hm.v.every(Number.isFinite)&&D.b?.length>10&&D.r?.length>10;
+// One static texture per pond, in metres. Shore colour follows the OSM ring.
+function styleJigokPond(T, mesh, ring, ground) {
+ const xs=ring.map(p=>p[0]), zs=ring.map(p=>p[1]);
+ const x0=Math.min(...xs), z0=Math.min(...zs);
+ const width=Math.max(...xs)-x0, depth=Math.max(...zs)-z0;
+ if (!width || !depth) return;
+ const canvas=document.createElement('canvas');
+ canvas.width=512; canvas.height=256;
+ const ctx=canvas.getContext('2d');
+ const project=([x,z])=>[(x-x0)/width*canvas.width,(z-z0)/depth*canvas.height];
+ const path=new Path2D();
+ ring.map(project).forEach(([x,y],i)=>i?path.lineTo(x,y):path.moveTo(x,y));
+ path.closePath();ctx.fillStyle='#426b6b';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.lineJoin='round';
+ for (const [lineWidth,color] of [[28,'#517977'],[16,'#648882'],[6,'#83988b']]) {
+  ctx.lineWidth=lineWidth;ctx.strokeStyle=color;ctx.stroke(path);
+ }
+ ctx.lineWidth=1;ctx.strokeStyle='rgba(201,222,211,.20)';
+ for(let i=1;i<275;i++){
+  const x=(i*173)%512, y=(i*83)%256;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+3,y-1,x+6+i%6,y);ctx.stroke();
+ }
+ const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+ const geom=mesh.geometry,pos=geom.getAttribute('position'),uv=geom.getAttribute('uv');
+ for(let i=0;i<pos.count;i++)uv.setXY(i,(pos.getX(i)-x0)/width,1-(pos.getZ(i)-z0)/depth);
+ mesh.material=new T.MeshStandardMaterial({map:texture,roughness:.48,side:T.DoubleSide});
+ mesh.name='jigok-pond-water';
+ // Keep the level surface visible over the coarse DEM inside the mapped shoreline.
+ mesh.position.y=Math.max(...ring.map(([x,z])=>ground(x,z)))+.06;
+}
 // Model Jigok's brown brick cladding along its curved OSM perimeter.
 function longestBuildingEdge(ring){
  let best=0,edge=null;
@@ -26,6 +56,29 @@ function addJigokGlazedEntrance(T,mesh,ring){
  const canopy=new T.Mesh(new T.BoxGeometry(width+1.4,.24,1.8),frame);canopy.position.set(0,3.72,.65);group.add(canopy);
  for(const x of [-width/2,width/2]){const support=new T.Mesh(new T.BoxGeometry(.18,3.5,.18),frame);support.position.set(x,1.75,1.3);group.add(support);}
  mesh.add(group);
+}
+// Roadside entrance seen looking southwest from northeast of Jigok Hall.
+function addJigokRoadEntrance(T, mesh, ring, ground, floor) {
+ const target = [-24, -88];
+ const side = ring.map((a, i) => {
+  const b = ring[(i + 1) % ring.length];
+  return {a, b, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2};
+ }).find(e => Math.hypot(e.x-target[0], e.z-target[1]) < 2);
+ if (!side) return;
+ const group = new T.Group();
+ group.name = 'jigok-road-front';
+ group.position.set(side.x, ground(side.x, side.z)-floor, side.z);
+ group.rotation.y = Math.atan2(-(side.b[1]-side.a[1]), side.b[0]-side.a[0]);
+ mesh.add(group);
+ const loader = new T.GLTFLoader();
+ loader.load('models/jigok-road-entrance.glb', asset => group.add(asset.scene));
+ loader.load('models/jigok-globe-lamp.glb', asset => {
+  const lamp = asset.scene;
+  lamp.position.set(5.5, 0, 3.1);
+  const point = lamp.position.clone().applyEuler(group.rotation);
+  lamp.position.y = ground(side.x+point.x, side.z+point.z)-floor-group.position.y;
+  group.add(lamp);
+ });
 }
 // Official POSTECH guidebook describes a curved roof, but not its measured profile.
 // Fit a schematic barrel to an interior rectangular strip of the OSM footprint.
@@ -133,8 +186,10 @@ PRPG.buildRealWorld=function(D,canvas){
   const ribbon=PRPG.roadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),ground);
   for(const value of PRPG.drapeRoadTriangles(ribbon,D,ground,PRPG.isWalkingRoad(road.t) ? .20 : .16))vertices.push(value);
  }
+ const aggregate = new T.TextureLoader().load("content/ground/gwanak-asphalt-normal.jpg");
+ aggregate.wrapS = aggregate.wrapT = T.RepeatWrapping;
  for(const [vertices,material] of [
-  [asphaltVertices,{color:0xc5c5c5,map:PRPG.groundTexture(T,'asphalt')}],
+  [asphaltVertices,{color:0xc5c5c5,map:PRPG.groundTexture(T,'gwanak-asphalt'),normalMap:aggregate,normalScale:new T.Vector2(.30,.30)}],
   [footwayVertices,{color:0xb9ab95,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}]
  ]){
   if(!vertices.length)continue;
@@ -160,10 +215,10 @@ PRPG.buildRealWorld=function(D,canvas){
   const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
   if (Number(b.osm)===136182168 && b.c) addLibraryTerrace(mesh,b.c,height);
   if (Number(b.osm)===135973462 && b.c) addPoscoCurvedRoof(T,mesh,ring,b.c,height);
-  if (isJigok) { addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); }
+  if (isJigok) { addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); addJigokRoadEntrance(T,mesh,ring,ground,floor); }
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
  addDocumented78Stairs(T,scene,D,ground);
- const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;scene.add(m);}
+ const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;if((a.n||"").replace(/\s/g,"")==="지곡연못")styleJigokPond(T,m,a.p,ground);scene.add(m);}
  const clear=(x,z,r=1)=>PRPG.canStand(x,z,r,solids,bounds);
  const spawnCandidates=roadPoints.filter(([x,z])=>clear(x,z,3)&&clear(x-2,z-2,1)&&clear(x,z-2,1)).sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));if(!spawnCandidates.length)throw Error("안전한 실제 도로 시작점 없음");
  const spawn=spawnCandidates[0],avatar=new T.Mesh(new T.BoxGeometry(1.2,2.2,1.2),mat(0x96344d));avatar.position.set(spawn[0],ground(...spawn)+1.1,spawn[1]);scene.add(avatar);
