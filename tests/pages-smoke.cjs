@@ -150,7 +150,11 @@ async function captureBuildingAudits(page){
  await activate('#hx-life');assert(await page.locator('#side').isHidden(),'life panel should close after the letter check');
  for(let n=0;n<(name==='mobile'?3:1);n++){
     await activate('#hx-menu');await page.locator('#gm-menu').waitFor({state:'visible'});
-    await activate('#gm-x');
+    const hit=await page.locator('#gm-x').evaluate(el=>{const r=el.getBoundingClientRect();return {hit:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),touchAction:getComputedStyle(el).touchAction};});
+    assert(hit.hit,'menu close button obscured');
+    assert.equal(hit.touchAction,'none','close button must own its touch gesture');
+    if(name==='desktop'){await page.locator('#gm-x').focus();await page.keyboard.press('Enter');}
+    else await activate('#gm-x');
     await page.locator('#gm-menu').waitFor({state:'detached'});
     assert.equal(await page.evaluate(()=>__g.world.uiPaused),false,'menu close did not resume gameplay');
   }

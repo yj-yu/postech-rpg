@@ -14,20 +14,31 @@ function open(tab){if(titleEl)hideTitle();if(pauseEl)resume(true);tab=TABS.some(
     document.body.appendChild(menuEl);
     menuEl.addEventListener("click",e=>{if(e.target===menuEl)close();});
     const closeButton=$("gm-x");closeButton.onclick=close;
-    // A touch release must close the book exactly once, before a following dock tap.
-    // Prevent the compatibility click from being retargeted after the overlay is removed.
-    let closeTouch=null;
-    closeButton.addEventListener("touchstart",e=>{
-      const t=e.changedTouches[0];closeTouch=e.touches.length===1&&t?{id:t.identifier,x:t.clientX,y:t.clientY}:null;
-    },{passive:true});
-    closeButton.addEventListener("touchcancel",()=>{closeTouch=null},{passive:true});
-    closeButton.addEventListener("touchend",e=>{
-      const start=closeTouch;closeTouch=null;if(!start||e.touches.length)return;
-      const t=Array.from(e.changedTouches).find(t=>t.identifier===start.id);
-      if(!t||Math.hypot(t.clientX-start.x,t.clientY-start.y)>12)return;
-      if(!closeButton.contains(document.elementFromPoint(t.clientX,t.clientY)))return;
-      if(e.cancelable){e.preventDefault();e.stopPropagation();close();}
-    },{passive:false});
+    // Touch uses a captured primary pointer instead of relying on a delayed
+    // compatibility click/touchend after the browser has handled a gesture.
+    // Keep ordinary click for mouse, keyboard and assistive technology.
+    closeButton.style.touchAction="none";
+    let closePointer=null;
+    closeButton.addEventListener("pointerdown",e=>{
+      if(e.pointerType!=="touch")return;
+      if(!e.isPrimary||e.button!==0){closePointer=null;return;}
+      closePointer={id:e.pointerId,x:e.clientX,y:e.clientY};
+      e.preventDefault();
+      closeButton.setPointerCapture(e.pointerId);
+    });
+    closeButton.addEventListener("pointermove",e=>{
+      if(closePointer?.id===e.pointerId&&Math.hypot(e.clientX-closePointer.x,e.clientY-closePointer.y)>12)closePointer=null;
+    });
+    const cancelClose=e=>{if(closePointer?.id===e.pointerId)closePointer=null;};
+    closeButton.addEventListener("pointercancel",cancelClose);
+    closeButton.addEventListener("lostpointercapture",cancelClose);
+    closeButton.addEventListener("pointerup",e=>{
+      if(e.pointerType!=="touch")return;
+      const start=closePointer;closePointer=null;
+      if(!start||start.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12)return;
+      if(!closeButton.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
+      e.preventDefault();e.stopPropagation();close();
+    });
     menuEl.querySelectorAll(".gm-tabs button").forEach(b=>b.onclick=()=>{snd("click");show(b.dataset.t);});
     menuEl.querySelector(".gm-tabs").addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp"&&e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;e.preventDefault();e.stopPropagation();
       const i=TABS.findIndex(t=>t.id===cur),d=(e.key==="ArrowDown"||e.key==="ArrowRight")?1:-1;const n=TABS[(i+d+TABS.length)%TABS.length].id;show(n);$("gmt-"+n).focus();});

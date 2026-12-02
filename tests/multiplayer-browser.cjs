@@ -35,7 +35,7 @@ async function run(){
   const errors=[];
   async function open(label){
    stage=label+' / create browser page';
-   const page=await browser.newPage({viewport:{width:1280,height:800}});activePage=page;page.setDefaultTimeout(45000);
+   const page=await browser.newPage({viewport:{width:960,height:600}});activePage=page;page.setDefaultTimeout(45000);
    page.on('pageerror',()=>errors.push('page error'));
    // Software Chromium shares a GPU process across contexts. Use the real saved
    // low quality option before the first rendered frame, not after startup.
@@ -43,7 +43,9 @@ async function run(){
    await page.bringToFront();
    stage=label+' / load site';await page.goto(site,{waitUntil:'load'});
    stage=label+' / first rendered frame';
-   await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,null,{polling:250});
+   // The second SwiftShader context can need longer to complete its first
+   // real draw. Keep the rendered-frame assertion; do not bypass the canvas.
+   await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,null,{polling:250,timeout:90000});
    stage=label+' / title play';await page.locator('#gm-title [data-a="play"]').click();
    await page.waitForFunction(()=>!document.getElementById('gm-title')&&!__g.world.uiPaused,null,{polling:250});
    stage=label+' / settings';await page.locator('#hx-settings').click();
