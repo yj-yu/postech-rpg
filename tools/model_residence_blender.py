@@ -66,7 +66,11 @@ for plan in plans:
         bm=bmesh.new();bm.from_mesh(mesh);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(mesh);bm.free()
         if r in ("metal","ledge"):
             bevel=obj.modifiers.new("Architectural edge chamfer","BEVEL")
-            bevel.width=.012 if r=="metal" else .018;bevel.segments=2;bevel.limit_method="ANGLE"
+            # CI 46912579260: two-segment RC21 export exceeded the 12 MB cap
+            # (255648 triangles, 15273276 bytes). One planar chamfer retains
+            # the same width, positions and material roles with fewer faces.
+            # Keep the actual GLB budget gate below; never publish an oversized model.
+            bevel.width=.012 if r=="metal" else .018;bevel.segments=1;bevel.limit_method="ANGLE"
             bevel.angle_limit=math.radians(25)
         obj.select_set(True)
     name=str(plan["id"])
