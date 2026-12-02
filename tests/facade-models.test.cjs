@@ -1,1 +1,16 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");const c={PRPG:{}};vm.createContext(c);vm.runInContext(fs.readFileSync("facade-models.js","utf8"),c);const P=c.PRPG;assert.equal(P.facadeProfile({mat:"brick",fl:4}).material,"brick");assert.equal(P.facadeProfile({fl:4}).floors,4);assert.equal(P.facadeProfile({osm:123},{review:"unreviewed",profile:{wall:"#123456"}}).wall,"#c4c2ba");assert.equal(P.facadeProfile({osm:123},{review:"approved",sources:[{id:"1",creator:"test",license:"CC BY-SA",url:"https://www.mapillary.com/app/?pKey=1"}],profile:{wall:"#123456",bay:999}}).wall,"#123456");
+const assertPlan=(plan,count)=>assert.equal(plan.length,count);
+function attrib(rows){return {getX:i=>rows[i][0],getY:i=>rows[i][1],getZ:i=>rows[i][2]};}
+const shell={groups:[{}, {start:0,count:6}],index:{array:[0,1,3,1,2,3]},getAttribute(name){
+ return ({position:attrib([[0,0,0],[6,0,0],[6,8,0],[0,8,0]]),
+ normal:attrib([[0,0,1],[0,0,1],[0,0,1],[0,0,1]]),uv:attrib([[0,0],[2,0],[2,2],[0,2]])})[name];
+}};
+const prof={floors:2,windowWidth:.6,windowHeight:.5};
+let plan=P.dormSillPlan(shell,prof);
+assertPlan(plan,4);assert.equal(plan[0].x,1.5);assert.equal(plan[0].y,1);
+assert(Math.abs(plan[0].width-1.8)<1e-9);assert.equal(plan[1].y,5);
+assert.equal(plan[2].x,4.5);assert.equal(plan[0].nz,1);
+assertPlan(P.dormSillPlan(shell,{...prof,floors:6}),0);
+assertPlan(P.dormSillPlan(shell,{...prof,floors:4}),0);
+assertPlan(P.dormSillPlan(shell,{...prof,windowHeight:NaN}),0);
+console.log("Dorm schematic sill plan tests passed");

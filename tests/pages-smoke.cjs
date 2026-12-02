@@ -119,7 +119,16 @@ async function captureBuildingAudits(page){
        Math.abs(plinth.baseY-terrain.baseY)>1e-5||plinth.bottom>terrain.minGroundY||
        Math.abs(foundations[0].position.y-plinth.bottom)>1e-5)throw Error("Invalid estimated plinth "+id);
    }
-   audits.push({osm:id,label,expectedFloors:floors,facadeBands:maxV,heightSource:record?.hs??null,
+   const sillMesh=mesh.children.find(o=>o.name==="dorm-schematic-window-sills");
+   const profile=PRPG.facadeProfile(record,PRPG.facadeObservations?.[String(id)]);
+   const expectedSills=dormIds.includes(id)&&profile.frontage==="residential"&&profile.material!=="glass"?PRPG.dormSillPlan(g,profile).length:0;
+   if(expectedSills){
+    if(!sillMesh?.isMesh||sillMesh.userData.schematic!==true||sillMesh.userData.sillCount!==expectedSills||
+       sillMesh.geometry.index.count!==expectedSills*30)throw Error("Invalid schematic window sill geometry "+id);
+    const p=sillMesh.geometry.attributes.position;
+    for(let i=0;i<p.count;i++)if(![p.getX(i),p.getY(i),p.getZ(i)].every(Number.isFinite))throw Error("Nonfinite sill geometry "+id);
+   }else if(sillMesh)throw Error("Unexpected schematic sills "+id);
+   audits.push({osm:id,label,expectedFloors:floors,facadeBands:maxV,schematicSills:expectedSills,heightSource:record?.hs??null,
     floorSource:record?.floor_source??null,closeup,terrain,plinth});
    if(!closeup)continue;
    const box=new T.Box3().setFromObject(mesh),sphere=box.getBoundingSphere(new T.Sphere());

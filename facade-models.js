@@ -104,6 +104,86 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
  const map=new T.CanvasTexture(atlas);map.repeat.x=.25;map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
  const m=new T.MeshStandardMaterial({map,roughness:.83});cache.set(key,m);return m;
 };
+
+// Ordinary dormitory window sills: generic architectural detail, NOT a photo or
+// measured facade. Existing OSM footprint, collision, floor count and shell UVs
+// remain authoritative. Official inventory: https://postech.ac.kr/kor/college-life/dormitory.do
+const dormSillWays=new Set([136242985,136242966,136242986,136242984,136243002,136243004,
+ 136243003,136243005,136187758,136187757,136187756,136188129,136187868,
+ 136187761,136188127,136187759,136242801,136242803,136242805]);
+// Direct reuse: Gwanak facade-opening.js blob 4b5e34f1a45794308fd3b5a18cdf5d1cc5c28908,
+// write() front/jamb/ledge + sill branch only. The textured wall stays intact;
+// no recessed glazing is claimed. Local +Z points toward the street.
+function writeDormSill(emit,left,right,bottom,sillProjection=.10,sillThickness=.065){
+    function front(kind, a, b, lo, hi, z) {
+      emit(kind, [[a,lo,z], [b,lo,z], [b,hi,z], [a,hi,z]], [0,0,1]);
+    }
+    function jamb(kind, x, lo, hi, back, fore, sign) {
+      const face = [[x,lo,back], [x,hi,back], [x,hi,fore], [x,lo,fore]];
+      emit(kind, sign > 0 ? face : face.reverse(), [sign,0,0]);
+    }
+    function ledge(kind, y, a, b, back, fore, sign) {
+      const face = [[a,y,back], [a,y,fore], [b,y,fore], [b,y,back]];
+      emit(kind, sign > 0 ? face : face.reverse(), [0,sign,0]);
+    }
+    if (sillProjection > 0 && sillThickness > 0) {
+      const overhang = Math.min(sillProjection, 0.08);
+      const a = left - overhang, b = right + overhang, lo = bottom - sillThickness;
+      front("sill", a, b, lo, bottom, sillProjection);
+      ledge("sill", bottom, a, b, 0, sillProjection, 1);
+      ledge("sill", lo, a, b, 0, sillProjection, -1);
+      jamb("sill", a, lo, bottom, 0, sillProjection, -1);
+      jamb("sill", b, lo, bottom, 0, sillProjection, 1);
+    }
+}
+PRPG.dormSillPlan=function(g,profile){
+ const wall=g.groups[1],pos=g.getAttribute("position"),norm=g.getAttribute("normal"),uv=g.getAttribute("uv");
+ if(!wall||!pos||!norm||!uv||!g.index||!Number.isInteger(profile.floors)||profile.floors<1||profile.floors>5)return [];
+ const indices=g.index.array,vertices=new Set();
+ for(let i=wall.start;i<wall.start+wall.count;i++)vertices.add(indices[i]);
+ const ordered=[...vertices].sort((a,b)=>a-b),plan=[];
+ for(let i=0;i<ordered.length;i+=4){
+  const [a,b,c,d]=ordered.slice(i,i+4);
+  if(d===undefined)return [];
+  const x=pos.getX(a),z=pos.getZ(a),dx=pos.getX(b)-x,dz=pos.getZ(b)-z,len=Math.hypot(dx,dz);
+  const bays=uv.getX(b)-uv.getX(a),height=pos.getY(c)-pos.getY(a),story=height/profile.floors;
+  if(!Number.isInteger(bays)||bays<1||len/bays<1.2||story<2.1)continue;
+  const width=len/bays*profile.windowWidth,nx=norm.getX(a),nz=norm.getZ(a);
+  if(![x,z,width,nx,nz,story,profile.windowHeight].every(Number.isFinite)||Math.abs(Math.hypot(nx,nz)-1)>.001||width<.5)continue;
+  if(plan.length+bays*profile.floors>600)return []; // avoid unbounded mesh allocations on malformed footprints
+  for(let bay=0;bay<bays;bay++)for(let floor=0;floor<profile.floors;floor++){
+   const center=(bay+.5)*len/bays;
+   plan.push({x:x+dx/len*center,z:z+dz/len*center,tx:dx/len,tz:dz/len,nx,nz,
+    y:pos.getY(a)+(floor+(1-profile.windowHeight)/2)*story,width});
+  }
+ }
+ return plan;
+};
+function addDormSills(T,mesh,profile,cache){
+ const plan=PRPG.dormSillPlan(mesh.geometry,profile);
+ if(!plan.length)return;
+ const out=BuildingGeometry.acc();
+ for(const p of plan){
+  const emit=(kind,face,normal)=>{
+   // Adapt the upstream local quad to the existing shell's actual wall normal.
+   const n=[normal[0]*p.tx+normal[2]*p.nx,normal[1],normal[0]*p.tz+normal[2]*p.nz];
+   const v=face.map(([x,y,z])=>[p.x+p.tx*x+p.nx*z,y,p.z+p.tz*x+p.nz*z,...n,0,0,1]);
+   BuildingGeometry.quad(out,...v);
+  };
+  writeDormSill(emit,-p.width/2,p.width/2,p.y);
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute("position",new T.Float32BufferAttribute(out.p,3));
+ geo.setAttribute("normal",new T.Float32BufferAttribute(out.n,3));
+ geo.setIndex(out.indices);
+ const key="dorm-sill:"+profile.material;
+ if(!cache.has(key))cache.set(key,new T.MeshStandardMaterial({color:profile.material==="brick"?0xb09a87:0xadb4b1,roughness:.85}));
+ const detail=new T.Mesh(geo,cache.get(key));
+ detail.name="dorm-schematic-window-sills";
+ detail.userData.schematic=true;detail.userData.sillCount=plan.length;
+ mesh.add(detail);
+}
+
 PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
  const profile=PRPG.facadeProfile(b,reviewed),g=BuildingGeometry.shell(ring,height,false);
  const uv=g.getAttribute("uv"),pos=g.getAttribute("position"),wallStart=g.groups[1].start,indices=g.index.array,store=new Set();
@@ -111,6 +191,7 @@ PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
  // Normalize each original four-vertex wall panel to repeated bays and actual floor count.
  const ordered=[...store].sort((a,b)=>a-b);for(let i=0;i<ordered.length;i+=4){const a=ordered[i],b=ordered[i+1],c=ordered[i+2],d=ordered[i+3];if(d===undefined)break;const len=Math.hypot(pos.getX(b)-pos.getX(a),pos.getZ(b)-pos.getZ(a));const bays=Math.max(1,Math.round(len/profile.bay));uv.setXY(a,0,0);uv.setXY(b,bays,0);uv.setXY(c,bays,profile.floors);uv.setXY(d,0,profile.floors)}
  uv.needsUpdate=true;const rk="roof:"+profile.roof;if(!cache.has(rk))cache.set(rk,new T.MeshStandardMaterial({color:profile.roof,roughness:.96}));const mesh=new T.Mesh(g,[cache.get(rk),PRPG.makeFacadeMaterial(T,profile,cache)]);
+ if(dormSillWays.has(Number(b.osm))&&profile.frontage==="residential"&&profile.material!=="glass")addDormSills(T,mesh,profile,cache);
  if(b.osm===136961863)mesh.add(gymTruss(T,ring,height));
  if (b.c && (b.osm === 135973505 || b.osm === 136189133)) {
    const name = b.osm === 135973505 ? "student-union-clock-tower" : "admin-clock-tower";
