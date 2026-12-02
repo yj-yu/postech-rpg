@@ -64,6 +64,44 @@ function endBouncePose(){
  }
  return {bumpBody,stepBounce,isAirborne:mesh=>(bounces.get(mesh)?.height||0)>.01};
 };
+// Shared driver step extracted from the existing POSTECH/Gwanak-derived engine.
+// Authority stays with the caller: only the offline caller supplies parked-car impulses.
+PRPG.stepVehicleDriver=function(w,c,dt,{key,stick,obstacles,onBlocked}){
+ const p=c.g.position;
+ const keyboardThrottle=Number(key.has("KeyW"))-Number(key.has("KeyS"));
+ const throttle=Math.max(-1,Math.min(1,keyboardThrottle-(stick?.z||0)));
+ const kickboard=(c.car?.model??c.id)==="kickboard";
+ const drag=Math.exp(-(key.has("Space")?7:throttle?.25:1.3)*dt);
+ const accelerated=c.speed+throttle*(kickboard?32:12)*dt*VehPose.mul(c.g);
+ c.speed=kickboard?Math.max(-3,Math.min(42,accelerated*drag)):Math.max(-7,Math.min(24,accelerated))*drag;
+ const keyboardSteer=PRPG.steeringInput(key.has("KeyA"),key.has("KeyD"));
+ const stickSteer=(stick?.x||0)*PRPG.steeringInput(false,true);
+ const steer=Math.max(-1,Math.min(1,keyboardSteer+stickSteer));
+ c.steer=PRPG.smoothSteer(c.steer,steer,dt);c.heading=PRPG.vehicleHeading(c.heading,c.steer,c.speed,dt,c.visual.spec);
+ const {dx,dz}=PRPG.vehicleDriverMotion(c,dt);
+ const next=PRPG.slideMove(p.x,p.z,dx,dz,c.radius,obstacles,w.bounds||103);
+ if(next.blocked){
+  if(onBlocked)onBlocked(dx,dz,next);
+  else{
+   c.speed=PRPG.vehicleBlockedSpeed(c.speed,dx,dz,next.x-p.x,next.z-p.z);
+   c.sideV*=-.23;c.spin*=.3;
+  }
+ }
+ p.x=next.x;p.z=next.z;
+ VehPose.pose(c.g,p.x,p.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2,rk:c.visual.spec.kind==="moto"?0:1});
+};
+// Staged network driver callback. Remote bodies are collision obstacles, never
+// local impulse targets; seat/occupant authority remains in net-rides.
+PRPG.driveSharedVehicle=function(w,dt,c,otherSolids=[]){
+ if(w.activeVehicle!==c||c.role!=="driver"||w.uiPaused||!Number.isFinite(dt)||dt<=0)return false;
+ const p=c.g.position,x=p.x,z=p.z;
+ PRPG.stepVehicleDriver(w,c,Math.min(dt,.05),{key:PRPG.keys,stick:PRPG.touchStick,
+  obstacles:w.solids.concat(otherSolids)});
+ const yaw=Math.PI-c.heading,travel=(p.x-x)*Math.sin(yaw)+(p.z-z)*Math.cos(yaw);
+ const angle=c.visual.spec.kind==="moto"?.56:.46;
+ FleetModels.poseWheels?.(c.g,travel,-c.steer*angle/(1+Math.abs(c.speed)/22));
+ w.avatar.position.copy(p);return true;
+};
 PRPG.initVehicles=function(w){
  const bounce=PRPG.vehicleBounce(w);
  function localPoint(x,z,yaw,side,forward){
@@ -122,17 +160,7 @@ PRPG.initVehicles=function(w){
  const c=active,p=c.g.position;
  if(dialogOpen){key.clear();c.speed=0;c.steer=0;c.sideV=0;c.spin=0;}
  const stick=dialogOpen?null:PRPG.touchStick;
- const keyboardThrottle=Number(key.has("KeyW"))-Number(key.has("KeyS"));
- const throttle=Math.max(-1,Math.min(1,keyboardThrottle-(stick?.z||0)));
- const kickboard=c.id==="kickboard";
- const drag=Math.exp(-(key.has("Space")?7:throttle?.25:1.3)*dt);
- const accelerated=c.speed+throttle*(kickboard?32:12)*dt*VehPose.mul(c.g);
- c.speed=kickboard?Math.max(-3,Math.min(42,accelerated*drag)):Math.max(-7,Math.min(24,accelerated))*drag;
- const keyboardSteer=PRPG.steeringInput(key.has("KeyA"),key.has("KeyD"));
- const stickSteer=(stick?.x||0)*PRPG.steeringInput(false,true);
- const steer=Math.max(-1,Math.min(1,keyboardSteer+stickSteer));
- c.steer=PRPG.smoothSteer(c.steer,steer,dt);c.heading=PRPG.vehicleHeading(c.heading,c.steer,c.speed,dt,c.visual.spec);
- const {dx,dz}=PRPG.vehicleDriverMotion(c,dt);const next=PRPG.slideMove(p.x,p.z,dx,dz,c.radius,w.solids.concat(PRPG.vehicleObstacles(allCars(),c)),w.bounds||103);if(next.blocked){
+ PRPG.stepVehicleDriver(w,c,dt,{key,stick,obstacles:w.solids.concat(PRPG.vehicleObstacles(allCars(),c)),onBlocked(dx,dz,next){
  const impact=PRPG.vehicleSweepImpact(c,allCars(),w.solids,w.bounds||103,dx,dz,next,skids);
  const before=c.speed;
  if(impact){
@@ -147,5 +175,5 @@ PRPG.initVehicles=function(w){
   c.speed=PRPG.vehicleBlockedSpeed(before,dx,dz,next.x-p.x,next.z-p.z);c.sideV*=-.23;c.spin*=.3;
   if(before*c.speed<0){const dv=c.speed-before;bounce.bumpBody(c.g,Math.PI-c.heading,Math.sin(c.heading)*dv,-Math.cos(c.heading)*dv);}
  }
- }p.x=next.x;p.z=next.z;VehPose.pose(c.g,p.x,p.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2,rk:c.visual.spec.kind==="moto"?0:1});c.visual.mesh.rotation.y=0;c.visual.update(c.speed,c.steer*.35,dt,true);w.avatar.position.copy(p);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
+ }});c.visual.mesh.rotation.y=0;c.visual.update(c.speed,c.steer*.35,dt,true);w.avatar.position.copy(p);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
 };
