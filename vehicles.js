@@ -118,7 +118,11 @@ PRPG.initVehicles=function(w){
   const pt=road.find(q=>PRPG.canStand(q[0],q[1],r,w.solids,w.bounds||103)&&Math.hypot(q[0]-w.avatar.position.x,q[1]-w.avatar.position.z)>7&&spots.every(s=>Math.hypot(s[0]-q[0],s[1]-q[1])>Math.max(spacing,s[2]+r+.2)));
   if(!pt)continue;const visual=PRPG.fleetVisual(T,id),g=visual.root;spots.push([pt[0],pt[1],r]);g.position.set(pt[0],(w.ground?.(pt[0],pt[1])||0)+.2,pt[1]);w.scene.add(g);cars.push({g,name:spec.name,visual,speed:0,heading:pt[2]||0,steer:0,radius:r,id});
  }
- w.vehicles=cars;const traffic=PRPG.initTrafficFleet?.(w,cars,window.FleetModels,window.VehPose);w.trafficVehicles=traffic?.cars||[];const allCars=()=>cars.concat(w.trafficVehicles);for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}
+ w.vehicles=cars;
+ // Use the actual OSM access/width/direction adapter only when the staged
+ // traffic module is loaded. Never infer permission from parking road points.
+ if(w.D?.prototype===false&&PRPG.trafficRoadEntries&&!Array.isArray(w.trafficRoads))w.trafficRoads=PRPG.trafficRoadEntries(w.D);
+ const traffic=PRPG.initTrafficFleet?.(w,cars,window.FleetModels,window.VehPose);w.trafficVehicles=traffic?.cars||[];const allCars=()=>cars.concat(w.trafficVehicles);for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}
  let active=null;w.activeVehicle=null;const old=PRPG.interact;
  // Local fleet only. Shared vehicle authority remains disabled; a future
  // server adapter must replace this local impulse path, not duplicate it.
