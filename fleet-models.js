@@ -661,6 +661,37 @@ function shuttle(g,spec){
   part(g,"shuttle-interior",interior);
   return slots;
 }
+function kickboard(root,finish){
+  const body=shape(),paint=finish??0x248c83;
+  root.userData.wheelContact={front:.48,rear:-.48,track:0};
+  for(const z of [-.48,.48]){
+    for(const side of [-1,1])wheelPart(root,side*.023,.115,z,.115,.055,side,"pcx");
+  }
+  box(body,paint,0,.143,-.11,.20,.086,.75);
+  box(body,0x272c30,0,.192,-.12,.184,.013,.68);
+  beam(body,0x343c40,[0,.116,.48],[0,.31,.40],.058);
+  beam(body,paint,[0,.27,.42],[0,1.14,.28],.049);
+  beam(body,0x25282a,[-.285,1.14,.28],[.285,1.14,.28],.038);
+  box(body,0xfff1d3,0,1.05,.31,.095,.043,.040);
+  box(body,0xbc2328,0,.208,-.485,.08,.035,.029);
+  part(root,"body",body);
+  return [[0,.20,-.12]];
+}
+function standingRider(s){
+  const jacket=0x9e3347,pants=0x333d4b,skin=0xd0a282;
+  box(s,jacket,0,1.12,.055,.35,.46,.22);
+  box(s,skin,0,1.48,.083,.19,.22,.19);
+  box(s,0x333a42,0,1.59,.065,.23,.13,.24);
+  for(const side of [-1,1]){
+    const x=side*.065,z=side*.12;
+    box(s,0x282b30,x,.049,z,.095,.098,.22);
+    beam(s,pants,[side*.095,.93,.018],[x,.48,z+.075],.108);
+    beam(s,pants,[x,.48,z+.075],[x,.075,z],.091);
+    beam(s,jacket,[side*.17,1.29,.055],[side*.22,1.095,.20],.093);
+    beam(s,jacket,[side*.22,1.095,.20],[side*.243,.94,.37],.079);
+    box(s,skin,side*.243,.94,.395,.077,.069,.082);
+  }
+}
 function scooter(g,spec,finish){
   g.userData.wheelContact={front:.655,rear:-.66,track:0};
   const s=shape(),col=finish??0xe6e8e6;
@@ -768,6 +799,7 @@ function template(id,finish){
   root=new T.Group();root.name=id;root.userData.fleetId=id;
   let slots;
   if(id==="shuttle")slots=shuttle(root,spec,finish);
+  else if(id==="kickboard")slots=kickboard(root,finish);
   else if(id==="pcx")slots=scooter(root,spec,finish);
   else if(id===policeID)slots=window.FleetPoliceModel?FleetPoliceModel.build(root,spec,{shape,tri,quad,beam,box,part,wheelPart,cushion,seatList}):shell(id,root,undefined,spec);
   else if(koreanCars.has(id))slots=shell(id,root,finish,spec);
@@ -820,7 +852,7 @@ function doorIndex(id,index){
 }
 // Different seats can share a physical door, particularly in the shuttle and the Bongo.
 function doorKey(root,index){
-  const r=rig(root);if(!r||r.id==="pcx")return null;
+  const r=rig(root);if(!r||r.id==="pcx"||r.id==="kickboard")return null;
   return r.id==="shuttle"?Number(index>=10):doorIndex(r.id,index);
 }
 // A dihedral hinge rotates about a fixed, tilted pin at the foot of the A-pillar.
@@ -853,6 +885,7 @@ function entry(root,index=0){
   const r=rig(root);if(!r)return null;
   const spec=specs[r.id],w=spec.width/2;
   if(r.id==="shuttle"){const [a,b]=FleetShuttle.gates[index>=10?1:0];return new T.Vector3(-1.47,.29,(a+b)/2);}
+  if(r.id==="kickboard")return new T.Vector3(w+.23,0,0);
   if(r.id==="pcx")return new T.Vector3(w+.21,0,index?-.30:.11);
   const p=r.parts.get("door-"+doorIndex(r.id,index));if(!p)return null;
   if(p.userData.mode==="butterfly")return new T.Vector3(p.userData.side*(w+.33),0,seat(root,index).z);
@@ -888,9 +921,12 @@ function occupant(root,index,visible){
   const r=rig(root),p=seat(root,index);if(!r||!p)return;
   const key="occupant-"+index;let m=r.parts.get(key);
   if(!m&&visible){
-    const typ=(r.id==="pcx"?"bike":"car")+":"+index%4;
+    const typ=(r.id==="kickboard"?"standing":r.id==="pcx"?"bike":"car")+":"+index%4;
     if(!occupantModels.has(typ)){
-      const s=shape();human(s,0,0,0,index,r.id==="pcx");occupantModels.set(typ,geometry(s));
+      const s=shape();
+      if(r.id==="kickboard")standingRider(s);
+      else human(s,0,0,0,index,r.id==="pcx");
+      occupantModels.set(typ,geometry(s));
     }
     m=new T.Mesh(occupantModels.get(typ),surface);m.name=key;m.position.copy(p);m.castShadow=true;m.userData.pillion=true;
     r.model.add(m);r.parts.set(key,m);

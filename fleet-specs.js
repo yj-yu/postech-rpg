@@ -21,6 +21,7 @@
   model("shuttle", "교내 셔틀버스", 10, 2.50, 3.10, 21, 10.2);
   model("sl63", "메르세데스-AMG SL 63", 4.705, 1.915, 1.36, 2, 1.97);
   model("pcx", "혼다 PCX 125", 1.935, .74, 1.125, 2, .134, "moto");
+  model("kickboard", "고속 전동 킥보드", 1.25, .57, 1.20, 1, .028, "moto");
   const everyday=["avante","tucson","grandeur","ray","sorento","modely","cybertruck"];
   function hash(n){
     n=Math.imul(n^(n>>>16),0x45d9f3b);

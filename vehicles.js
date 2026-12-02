@@ -60,7 +60,10 @@ PRPG.initVehicles=function(w){
  const stick=dialogOpen?null:PRPG.touchStick;
  const keyboardThrottle=Number(key.has("KeyW"))-Number(key.has("KeyS"));
  const throttle=Math.max(-1,Math.min(1,keyboardThrottle-(stick?.z||0)));
- c.speed=Math.max(-7,Math.min(24,c.speed+throttle*12*dt*VehPose.mul(c.g)));c.speed*=Math.exp(-(key.has("Space")?7:throttle?.25:1.3)*dt);
+ const kickboard=c.id==="kickboard";
+ const drag=Math.exp(-(key.has("Space")?7:throttle?.25:1.3)*dt);
+ const accelerated=c.speed+throttle*(kickboard?32:12)*dt*VehPose.mul(c.g);
+ c.speed=kickboard?Math.max(-3,Math.min(42,accelerated*drag)):Math.max(-7,Math.min(24,accelerated))*drag;
  const keyboardSteer=PRPG.steeringInput(key.has("KeyA"),key.has("KeyD"));
  const stickSteer=(stick?.x||0)*PRPG.steeringInput(false,true);
  const steer=Math.max(-1,Math.min(1,keyboardSteer+stickSteer));

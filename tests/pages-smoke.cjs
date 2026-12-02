@@ -124,7 +124,7 @@ async function captureBuildingAudits(page){
    parkingPoints.some(([x,z,yaw])=>g.position.x===x&&g.position.z===z&&heading===yaw)),
    paved:Boolean(scene.getObjectByName('campus-footways')?.material.map)};
  });
- assert.deepEqual(parking,{count:15,parked:true,paved:true},'Fleet should start in mapped parking bays');
+ assert.deepEqual(parking,{count:16,parked:true,paved:true},'Fleet should start in mapped parking bays');
 
  assert(await page.evaluate(()=>[135973462,136182168,136961863,136173360].every(id=>__g.world.D.b.some(b=>b.osm===id))),"target OSM building footprints must exist");
  assert(await page.evaluate(()=>Boolean(__g.world.student?.userData?.hips?.length===2&&__g.world.avatar.isGroup&&__g.world.student.parent===__g.world.avatar)),'KAIST student rig not installed');
