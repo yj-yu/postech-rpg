@@ -48,8 +48,38 @@ async function auditRoadGraphics(page,name){
 
 async function captureBuildingAudits(page){
  // Inspect the deployed scene using a cloned camera, never move the avatar or change its save.
- const {shots,audits}=await page.evaluate(()=>{
+ const {shots,audits,sillDrawAudit}=await page.evaluate(()=>{
   const w=__g.world,T=THREE;
+  function compareSillDraws(w,camera){
+   const meshes=[];
+   w.scene.traverse(o=>{if(o.isMesh&&o.name==="dorm-schematic-window-sills")meshes.push(o);});
+   if(meshes.length!==19)throw Error("Unexpected sill mesh inventory in draw audit");
+   const saved=meshes.map(o=>o.visible),gl=w.renderer.getContext(),samples=[];
+   // Advisory timing: same camera and scene, interleaved order, synchronously flush GPU work.
+   // Actual GPU hardware FPS cannot be inferred from SwiftShader.
+   const sample=visible=>{
+    meshes.forEach((o,i)=>{o.visible=visible&&saved[i];});
+    gl.finish();
+    const start=performance.now();
+    w.renderer.render(w.scene,camera);
+    gl.finish();
+    const {calls,triangles}=w.renderer.info.render;
+    const elapsedMs=performance.now()-start;
+    if(![calls,triangles,elapsedMs].every(Number.isFinite))throw Error("Invalid sill draw metrics");
+    samples.push({visible,calls,triangles,elapsedMs});
+   };
+   try{
+    for(const visible of [true,false,false,true])sample(visible);
+   }finally{
+    meshes.forEach((o,i)=>{o.visible=saved[i];});
+   }
+   const on=samples.filter(x=>x.visible),off=samples.filter(x=>!x.visible);
+   const mean=(a,k)=>a.reduce((s,x)=>s+x[k],0)/a.length;
+   const addedCalls=mean(on,"calls")-mean(off,"calls"),addedTriangles=mean(on,"triangles")-mean(off,"triangles");
+   if(addedCalls<=0||addedTriangles<=0)throw Error("Sill detail not visible in fixed-camera audit");
+   return {meshCount:meshes.length,addedCalls,addedTriangles,samples};
+  }
+  let sillDrawAudit=null;
   const targets=[[135973462,'posco',5],[397201294,'c5',7],[136188889,'mueunjae',5],[136242911,'rc',13]];
   // These 19 identities are audited independently by test_osm_artifact.py.
   // Read the generated floor count so future explicit OSM height/levels win.
@@ -161,12 +191,16 @@ async function captureBuildingAudits(page){
     const png=w.renderer.domElement.toDataURL('image/png');
     if(!png.startsWith('data:image/png;base64,'))throw Error('Cannot encode building '+label);
     output.push({name:label+'-'+suffix,png:png.slice('data:image/png;base64,'.length),osm:id,floors:maxV});
+    if(id===136187759&&suffix==='se')sillDrawAudit=compareSillDraws(w,camera);
    }
   }
   w.renderer.render(w.scene,w.camera);
-  return {shots:output,audits};
+  if(!sillDrawAudit)throw Error('Missing fixed-camera sill draw audit');
+  return {shots:output,audits,sillDrawAudit};
  });
  fs.writeFileSync('smoke-output/building-mesh-audit.json',JSON.stringify(audits,null,2)+'\n');
+ fs.writeFileSync('smoke-output/dorm-sill-draw-audit.json',JSON.stringify(sillDrawAudit,null,2)+'\n');
+ console.log('Dorm sill draw audit '+JSON.stringify(sillDrawAudit));
  for(const {name,png,osm,floors} of shots){
   const bytes=Buffer.from(png,'base64');
   assert(bytes.length>1000,'Empty WebGL building screenshot: '+name);
