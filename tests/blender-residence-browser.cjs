@@ -103,13 +103,16 @@ async function run(){
       }
       const camera=w.camera.clone(),half=T.MathUtils.degToRad(camera.fov/2),horizontal=Math.atan(Math.tan(half)*camera.aspect);
       const distance=sphere.radius/Math.sin(Math.min(half,horizontal))*1.12;
+      // Freeze the avatar and the other residence for pixel comparisons.
+      // LOD was exercised above; now change only this facade's visibility.
+      w.avatar.position.copy(start);w.updateLandmarks(0);
       const samples=[];let different=false;
       for(const [angle,side] of [[Math.PI/4,'se'],[5*Math.PI/4,'nw']]){
        camera.position.copy(sphere.center).add(new T.Vector3(Math.cos(angle),.40,Math.sin(angle)).normalize().multiplyScalar(distance));
        camera.lookAt(sphere.center);camera.updateMatrixWorld(true);
        const pair=[];
-       for(const [d,lod] of [[0,'near'],[500,'far']]){
-        setDistance(o,d);requireState(o,lod==='near');
+       for(const lod of ['near','far']){
+        o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
         w.renderer.render(w.scene,camera);
         const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
         if(!png.startsWith('data:image/png;base64,'))throw Error('No WebGL screenshot');
@@ -121,6 +124,7 @@ async function run(){
       }
       if(!different)throw Error('Identical near/far WebGL frames '+row.osm);
       results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples});
+      w.updateLandmarks(0);
      }
     }finally{w.options=oldOptions;w.avatar.position.copy(start);w.updateLandmarks(0);w.renderer.render(w.scene,w.camera)}
     return {results,shots};
