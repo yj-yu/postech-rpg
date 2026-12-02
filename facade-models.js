@@ -16,6 +16,14 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
  if(cache.has(key))return cache.get(key);const cv=document.createElement("canvas");cv.width=cv.height=256;const c=cv.getContext("2d");c.fillStyle=profile.wall;c.fillRect(0,0,256,256);
  if(profile.material==="brick"){c.strokeStyle="#d5c5b377";c.lineWidth=1.5;for(let y=0;y<256;y+=16){c.beginPath();c.moveTo(0,y);c.lineTo(256,y);c.stroke();for(let x=(y/16%2)*16;x<256;x+=32){c.beginPath();c.moveTo(x,y);c.lineTo(x,y+16);c.stroke()}}}
  const W=profile.windowWidth*256,H=profile.windowHeight*256,x=(256-W)/2,y=(256-H)/2;c.fillStyle="#494b4a";c.fillRect(x-4,y-4,W+8,H+8);c.fillStyle=profile.window;c.fillRect(x,y,W,H);const gl=c.createLinearGradient(x,y,x+W,y+H);gl.addColorStop(0,"#e1eef455");gl.addColorStop(.5,"#b0d0e520");gl.addColorStop(1,"#10222e55");c.fillStyle=gl;c.fillRect(x,y,W,H);c.fillStyle="#b9c2c4";c.fillRect(x+W/2-1.5,y,3,H);c.fillRect(x,y+H*.68,W,2);c.fillStyle="#eeeeee55";c.fillRect(0,250,256,6);
+ // Paint the reveal and projecting sill into the shared bay texture.
+ // Glazed facades have a thin metal cap; masonry has a deeper ledge.
+ const sill=profile.material==="glass"?3:7;
+ c.fillStyle="rgba(16,27,31,.36)";c.fillRect(x,y,W,5);c.fillRect(x,y,3,H);
+ c.fillStyle="rgba(28,32,30,.32)";c.fillRect(x-5,y+H+4,W+10,sill);
+ c.fillStyle=profile.material==="brick"?"#b09a87":"#adb4b1";
+ c.fillRect(x-6,y+H,W+12,sill);
+ c.fillStyle="rgba(249,244,227,.52)";c.fillRect(x-6,y+H,W+12,2);
  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
  const m=new T.MeshStandardMaterial({map,roughness:.83});cache.set(key,m);return m;
 };

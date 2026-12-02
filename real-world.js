@@ -4,6 +4,33 @@ PRPG.heightSampler=function(D){
  return (x,z)=>{const u=clamp((x-x0)/(x1-x0)*(n-1),0,n-1),w=clamp((z-z0)/(z1-z0)*(n-1),0,n-1),i=Math.min(n-2,Math.floor(u)),j=Math.min(n-2,Math.floor(w)),a=u-i,b=w-j;const nw=v[j*n+i],ne=v[j*n+i+1],sw=v[(j+1)*n+i],se=v[(j+1)*n+i+1];/* Three PlaneGeometry uses the NE–SW diagonal, not a bilinear patch. */return (a+b<=1?nw+(ne-nw)*a+(sw-nw)*b:se+(sw-se)*(1-a)+(ne-se)*(1-b))-base};
 };
 PRPG.validRealMap=D=>!D.prototype&&Array.isArray(D.origin)&&D.origin.length===2&&D.origin.every(Number.isFinite)&&Array.isArray(D.bounds)&&D.bounds.length===4&&D.bounds.every(Number.isFinite)&&D.bounds[2]>D.bounds[0]&&D.bounds[3]>D.bounds[1]&&Number.isInteger(D.hm?.n)&&D.hm.n>=2&&D.hm.n<=256&&D.hm.v?.length===D.hm.n**2&&D.hm.v.every(Number.isFinite)&&D.b?.length>10&&D.r?.length>10;
+// Cut only the mapped pond out of the coarse visual terrain. All terrain
+// coordinates are already in world metres; other surfaces use their usual shader.
+function cutPondFromTerrain(T, material, ring) {
+ const points=ring.map(([x,z])=>new T.Vector2(x,z));
+ const bounds=new T.Box2().setFromPoints(points);
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.pondRing={value:points};
+  shader.uniforms.pondBox={value:new T.Vector4(bounds.min.x,bounds.min.y,bounds.max.x,bounds.max.y)};
+  shader.vertexShader='varying vec2 pondXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\npondXZ=position.xz;');
+  shader.fragmentShader='varying vec2 pondXZ; uniform vec4 pondBox; uniform vec2 pondRing['+points.length+'];\n'+
+   shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+    if(all(greaterThanEqual(pondXZ,pondBox.xy)) && all(lessThanEqual(pondXZ,pondBox.zw))){
+     bool inside=false;
+     vec2 a=pondRing[${points.length-1}];
+     for(int i=0;i<${points.length};i++){
+      vec2 b=pondRing[i];
+      if((a.y>pondXZ.y)!=(b.y>pondXZ.y)){
+       if(pondXZ.x<(b.x-a.x)*(pondXZ.y-a.y)/(b.y-a.y)+a.x) inside=!inside;
+      }
+      a=b;
+     }
+     if(inside) discard;
+    }`);
+ };
+ material.customProgramCacheKey=()=> 'jigok-basin-'+points.length;
+}
 // One static texture per pond, in metres. Shore colour follows the OSM ring.
 function styleJigokPond(T, mesh, ring, ground) {
  const xs=ring.map(p=>p[0]), zs=ring.map(p=>p[1]);
@@ -31,19 +58,57 @@ function styleJigokPond(T, mesh, ring, ground) {
  for(let i=0;i<pos.count;i++)uv.setXY(i,(pos.getX(i)-x0)/width,1-(pos.getZ(i)-z0)/depth);
  mesh.material=new T.MeshStandardMaterial({map:texture,roughness:.48,side:T.DoubleSide});
  mesh.name='jigok-pond-water';
- // Keep the level surface visible over the coarse DEM inside the mapped shoreline.
- mesh.position.y=Math.max(...ring.map(([x,z])=>ground(x,z)))+.06;
- // Close the visible gap where the DEM slopes below the level water.
- const bank=[];
+ // The DEM cannot resolve the basin. Set water just below its lowest rim
+ // and join the existing land to a submerged inner bank without a vertical wall.
+ mesh.position.y=Math.min(...ring.map(([x,z])=>ground(x,z)))-.18;
+ const cx=(x0+Math.max(...xs))/2,cz=(z0+Math.max(...zs))/2;
+ const bank=[],colors=[];
+ function profile([x,z]){
+  const rise=ground(x,z)-mesh.position.y;
+  const inset=Math.min(.38,Math.max(.06,(rise+.45)*1.7/Math.max(1,Math.hypot(cx-x,cz-z))));
+  return [[x,rise,z],[x+(cx-x)*inset,-.28,z+(cz-z)*inset]];
+ }
  for(let i=0;i<ring.length;i++){
-  const [x,z]=ring[i], [u,v]=ring[(i+1)%ring.length];
-  const a=ground(x,z)-mesh.position.y-.03, b=ground(u,v)-mesh.position.y-.03;
-  bank.push(x,0,z,u,0,v,u,b,v,x,0,z,u,b,v,x,a,z);
+  const [a,b]=profile(ring[i]),[c,d]=profile(ring[(i+1)%ring.length]);
+  bank.push(...a,...c,...d,...a,...d,...b);
+  for(const v of [a,c,d,a,d,b])colors.push(...(v[1]<0?[.18,.17,.11]:[.30,.32,.18]));
  }
  const bankGeometry=new T.BufferGeometry();
  bankGeometry.setAttribute('position',new T.Float32BufferAttribute(bank,3));
+ bankGeometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
  bankGeometry.computeVertexNormals();
- mesh.add(new T.Mesh(bankGeometry,new T.MeshStandardMaterial({color:0x726c55,side:T.DoubleSide})));
+ mesh.add(new T.Mesh(bankGeometry,new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide})));
+ // Sparse deciduous trees along the southern bank, as seen from the road.
+ // Positions follow the visual slope; exact planting locations are schematic.
+ const south=ring.filter(([x,z])=>z>cz).sort((a,b)=>a[0]-b[0]);
+ const trees=[];
+ for(const rim of south){
+  if(trees.some(tree=>Math.hypot(tree.x-rim[0],tree.z-rim[1])<10))continue;
+  const [outer,inner]=profile(rim),t=.18;
+  trees.push({x:outer[0]*(1-t)+inner[0]*t,y:outer[1]*(1-t)+inner[1]*t,z:outer[2]*(1-t)+inner[2]*t});
+ }
+ const stems=new T.InstancedMesh(new T.CylinderGeometry(.13,.22,1,7),
+  new T.MeshStandardMaterial({color:0x67584a}),trees.length*3);
+ const leaves=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),
+  new T.MeshStandardMaterial({roughness:1}),trees.length*2);
+ const pose=new T.Object3D(),up=new T.Vector3(0,1,0);
+ trees.forEach(({x,y,z},i)=>{
+  const fork=new T.Vector3(x,y+2.4,z);
+  function branch(index,a,b){
+   const dir=b.clone().sub(a);
+   pose.position.copy(a).lerp(b,.5);pose.quaternion.setFromUnitVectors(up,dir.clone().normalize());
+   pose.scale.set(1,dir.length(),1);pose.updateMatrix();stems.setMatrixAt(index,pose.matrix);
+  }
+  branch(i*3,new T.Vector3(x,y-.15,z),fork);
+  for(let j=0;j<2;j++){
+   const side=j?1:-1,end=new T.Vector3(x+side*1.25,y+4.4+j*.7,z+side*.45);
+   branch(i*3+j+1,fork,end);
+   pose.position.copy(end);pose.rotation.set(0,i+j,side*.2);pose.scale.set(2.1,1.8+j*.25,1.9);
+   pose.updateMatrix();leaves.setMatrixAt(i*2+j,pose.matrix);
+   leaves.setColorAt(i*2+j,new T.Color([0x89944d,0xb69550,0x8a995f,0xab8751][(i+j)%4]));
+  }
+ });
+ mesh.add(stems,leaves);
 }
 // Model Jigok's brown brick cladding along its curved OSM perimeter.
 function longestBuildingEdge(ring){
@@ -228,7 +293,10 @@ PRPG.buildRealWorld=function(D,canvas){
  const T=THREE,scene=new T.Scene(),renderer=new T.WebGLRenderer({canvas,antialias:true}),camera=new T.PerspectiveCamera(55,1,.1,1800),ground=PRPG.heightSampler(D),solids=[],bounds=D.bounds;
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));scene.background=new T.Color(0xb7cad1);scene.fog=new T.Fog(0xb7cad1,400,8500);
  const hemi=new T.HemisphereLight(0xffebd2,0x536b58,2),sun=new T.DirectionalLight(0xffc28a,2);sun.position.set(-50,80,30);scene.add(hemi,sun);
- const [x0,z0,x1,z1]=bounds,n=D.hm.n,terrain=new T.PlaneGeometry(x1-x0,z1-z0,n-1,n-1);terrain.rotateX(-Math.PI/2);terrain.translate((x0+x1)/2,0,(z0+z1)/2);const pos=terrain.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,ground(pos.getX(i),pos.getZ(i)));terrain.computeVertexNormals();PRPG.worldUV(T,terrain,2.51);scene.add(new T.Mesh(terrain,new T.MeshStandardMaterial({color:0xd6dec0,map:PRPG.groundTexture(T,'grass')})));
+ const [x0,z0,x1,z1]=bounds,n=D.hm.n,terrain=new T.PlaneGeometry(x1-x0,z1-z0,n-1,n-1);terrain.rotateX(-Math.PI/2);terrain.translate((x0+x1)/2,0,(z0+z1)/2);const pos=terrain.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,ground(pos.getX(i),pos.getZ(i)));terrain.computeVertexNormals();PRPG.worldUV(T,terrain,2.51);const grass=new T.MeshStandardMaterial({color:0xd6dec0,map:PRPG.groundTexture(T,'grass')});
+ const pond=(D.a||[]).find(a=>a.p?.length>=3 && (a.n||'').replace(/\s/g,'')==='지곡연못');
+ if(pond)cutPondFromTerrain(T,grass,pond.p);
+ scene.add(new T.Mesh(terrain,grass));
  // Spawn only on motor-accessible road classes; do not allocate a second, unused road mesh.
  const roadPoints=[];
  for(const road of D.r){if(road.tu||!PRPG.isMotorRoad(road.t))continue;const path=road.displayPath||road.p;if(!Array.isArray(path))continue;for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.01)continue;const steps=Math.ceil(len/4);for(let j=0;j<steps;j++)roadPoints.push([a[0]+dx*(j+.5)/steps,a[1]+dz*(j+.5)/steps]);}}
