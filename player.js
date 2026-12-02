@@ -4,15 +4,23 @@
  // KAIST player.js @ 39c6ee514e4fb74944348f688f30322d05aa93e4:
  // retain input changes between rendered frames, including a complete tap.
  let footInput={x:0,z:0,run:false},lastEnd=null,lastWorld=null;
+ let stick={x:0,z:0,run:false};
+ let lastForwardPress=-Infinity, sprintSource=null;
  const changes=[];
  const now=()=>typeof performance!=="undefined"?performance.now():0;
  class InputKeys extends Set {
   add(key){super.add(key);recordInput(now());return this}
   delete(key){const removed=super.delete(key);if(removed)recordInput(now());return removed}
-  clear(){sources.clear();super.clear();resetFootInput()}
+  clear(){stick={x:0,z:0,run:false};lastForwardPress=-Infinity;sprintSource=null;sources.clear();super.clear();resetFootInput()}
  }
  const keys=PRPG.keys=new InputKeys();
- function readInput(){return {x:Number(keys.has("KeyD"))-Number(keys.has("KeyA")),z:Number(keys.has("KeyS"))-Number(keys.has("KeyW")),run:keys.has("ShiftLeft")||keys.has("ShiftRight")}}
+ PRPG.setWalkStick=function(x,z,run=false){
+  if(!Number.isFinite(x)||!Number.isFinite(z))return;
+  const scale=Math.max(1,Math.hypot(x,z));
+  stick={x:x/scale,z:z/scale,run:Boolean(run)};
+  recordInput(now());
+ };
+ function readInput(){return {x:stick.x+Number(keys.has("KeyD"))-Number(keys.has("KeyA")),z:stick.z+Number(keys.has("KeyS"))-Number(keys.has("KeyW")),run:stick.run||sprintSource!==null||keys.has("ShiftLeft")||keys.has("ShiftRight")}}
  function resetFootInput(){changes.length=0;footInput=readInput();lastEnd=null}
  function recordInput(time){
   const w=PRPG.world||lastWorld;
@@ -25,8 +33,18 @@
  function press(source,key){if(sources.has(source))return;sources.set(source,key);keys.add(key)}
  function release(source){const key=sources.get(source);if(!key)return;sources.delete(source);if(!Array.from(sources.values()).includes(key))keys.delete(key)}
  const blocked=e=>document.querySelector("dialog[open]")||e.target?.matches?.("input,textarea,select,[contenteditable=true]")||(e.code==="Space"&&e.target?.matches?.("button,a"));
- addEventListener("keydown",e=>{if(blocked(e))return;const key=aliases[e.code]||e.code;if(aliases[e.code]||e.code==="Space")e.preventDefault();press("keyboard:"+e.code,key);if(e.code==="KeyE"&&!e.repeat)PRPG.interact?.()});
- addEventListener("keyup",e=>release("keyboard:"+e.code));
+ addEventListener("keydown",e=>{if(blocked(e))return;const key=aliases[e.code]||e.code;if(aliases[e.code]||e.code==="Space")e.preventDefault();const source="keyboard:"+e.code;
+  if(key==="KeyW"&&!e.repeat&&!keys.has(key)){
+   const w=PRPG.world||lastWorld,time=now();
+   if(w?.activeVehicle||w?.uiPaused||w?.avatar?.visible===false)lastForwardPress=-Infinity;
+   else {if(time-lastForwardPress<=280)sprintSource=source;lastForwardPress=time;}
+  }
+  press(source,key);if(e.code==="KeyE"&&!e.repeat)PRPG.interact?.()});
+ addEventListener("keyup",e=>{
+  const source="keyboard:"+e.code;
+  if(source===sprintSource){sprintSource=null;recordInput(now());}
+  release(source);
+ });
  addEventListener("blur",()=>keys.clear());addEventListener("pagehide",()=>keys.clear());
  document.addEventListener("visibilitychange",()=>{if(document.hidden)keys.clear()});
  document.addEventListener("focusin",e=>{if(document.querySelector("dialog[open]")||e.target?.matches?.("input,textarea,select,button,a,[contenteditable=true]"))keys.clear()});
