@@ -39,6 +39,11 @@ PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
    const name = b.osm === 135973505 ? "student-union-clock-tower" : "admin-clock-tower";
    mesh.add(walkwayClockTower(T, b.c, height, name));
  }
+
+ // POSTECH university blog, article 42786. Setbacks and heights are approximate.
+ if (b.osm === 942763731 && ring.length === 4) {
+   mesh.add(changeupUpperFloor(T, ring, height));
+ }
  // Stable public OSM identity for renderer diagnostics; no save or gameplay state.
  if(Number.isSafeInteger(b.osm)&&b.osm>0)mesh.userData.osmWayId=b.osm;
  return mesh;
@@ -115,4 +120,24 @@ function walkwayClockTower(T, center, roofHeight, name) {
    tower.add(clock);
  }
  return tower;
+}
+
+function changeupUpperFloor(T, ring, height) {
+ const [a, b, c] = ring;
+ const length = Math.hypot(b[0]-a[0], b[1]-a[1]);
+ const width = Math.hypot(c[0]-b[0], c[1]-b[1]);
+ const upper = new T.Group();
+ upper.name = "changeup-stepped-roof";
+ upper.position.set((a[0]+c[0])/2, height, (a[1]+c[1])/2);
+ upper.rotation.y = -Math.atan2(b[1]-a[1], b[0]-a[0]);
+ const glazing = new T.MeshStandardMaterial({color:0x7098a6, roughness:.36});
+ const fascia = new T.MeshStandardMaterial({color:0xe3e4df, roughness:.8});
+ for (const [offset, span, depth, rise] of [[-.23,.32,.50,3.9],[.16,.40,.60,4.7]]) {
+   const wall = new T.Mesh(new T.BoxGeometry(length*span, rise, width*depth), glazing);
+   wall.position.set(length*offset, rise/2, 0);
+   const cap = new T.Mesh(new T.BoxGeometry(length*span, 1.2, width*depth), fascia);
+   cap.position.set(length*offset, rise+.6, 0);
+   upper.add(wall, cap);
+ }
+ return upper;
 }
