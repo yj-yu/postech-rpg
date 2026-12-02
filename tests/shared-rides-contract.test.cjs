@@ -5,6 +5,33 @@ const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
 const read=p=>fs.readFileSync(path.join(__dirname,"..",p),"utf8");
 const clientSource=read("net-rides.js"),originSource=read("shared-vehicle-origin.js"),fleetSource=read("fleet-specs.js");
 (async()=>{
+  const planCtx=vm.createContext({PRPG:{}});
+  for(const source of [fleetSource,read("collision.js"),read("fleet-adapter.js"),originSource])vm.runInContext(source,planCtx);
+  const {PRPG,FleetSpecs,FleetSpawn}=planCtx;
+
+  // A real-map plan must be independent of road enumeration, live avatar
+  // position and duplicate sub-decimetre samples; no unsafe rounded position.
+  const planWorld={D:{prototype:false},spawn:[0,0],bounds:[-50,-50,50,50],
+    solids:[{circle:true,x:10,z:0,radius:2}],
+    roadPoints:[[10,0],[20.01,0],[20.04,0],[25,0],[30,0],[-20,0],[49,0],[0,0],[NaN,0],[0,20]]};
+  const plan=PRPG.sharedParkingPlan(planWorld);
+  assert.equal(JSON.stringify(plan),JSON.stringify(PRPG.sharedParkingPlan({...planWorld,
+    roadPoints:[...planWorld.roadPoints].reverse(),avatar:{position:{x:20,z:0}}})));
+  assert.equal(plan.map(p=>p.id).join(","),"p:-20.0:0.0,p:0.0:20.0,p:20.0:0.0,p:30.0:0.0");
+  assert.equal(PRPG.sharedParkingPlan(planWorld,2).length,2);
+  assert.equal(PRPG.sharedParkingPlan({...planWorld,D:{prototype:true}}).length,0);
+  assert.equal(PRPG.sharedParkingPlan({...planWorld,bounds:[50,-50,-50,50]}).length,0);
+  const origin=PRPG.sharedParkedOrigin(20,0),radius=PRPG.vehicleRadius(FleetSpecs[origin.model]);
+  const roundedWorld={...planWorld,roadPoints:[[20.04,0]],solids:[{circle:true,x:20-radius-.98,z:0,radius:1}]};
+  assert.equal(PRPG.canStand(20.04,0,radius,roundedWorld.solids,roundedWorld.bounds),true);
+  assert.equal(PRPG.sharedParkingPlan(roundedWorld).length,0);
+  for(const c of plan){
+    assert.equal(c.model,FleetSpawn.parkedModel(c.x,c.z));
+    assert.equal(c.yaw,Math.PI);
+    assert.equal(PRPG.canStand(c.x,c.z,c.radius,planWorld.solids,planWorld.bounds),true);
+    for(const p of plan)if(p!==c)assert.ok(Math.hypot(p.x-c.x,p.z-c.z)>Math.max(9,p.radius+c.radius+1));
+  }
+
   const {SharedVehicles}=await import("../server/vehicles.js");
   const db=new Map(),world={
     store:{get:async k=>structuredClone(db.get(k)),put:async(k,v)=>db.set(k,structuredClone(v))},

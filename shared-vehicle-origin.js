@@ -8,3 +8,32 @@ PRPG.sharedParkedOrigin=function(x,z,yaw=0){
   const model=FleetSpawn.parkedModel(x,z);
   return {id:"p:"+x.toFixed(1)+":"+z.toFixed(1),source:"parked",model,kind:FleetSpecs[model].kind,x,z,yaw,hp:100};
 };
+
+// Deterministic online parking plan. Use the canonical map spawn, never the
+// player's live position, and validate each rounded origin with the engine's
+// existing conservative fleet radius and static collision geometry.
+// Staged only: the offline fleet and network capability remain unchanged.
+PRPG.sharedParkingPlan=function(w,count=15){
+  if(w.D?.prototype||!Array.isArray(w.spawn)||w.spawn.length!==2||!w.spawn.every(Number.isFinite)||
+    !Array.isArray(w.roadPoints)||!Array.isArray(w.solids)||!Array.isArray(w.bounds)||
+    w.bounds.length!==4||!w.bounds.every(Number.isFinite)||w.bounds[2]<=w.bounds[0]||
+    w.bounds[3]<=w.bounds[1]||!Number.isInteger(count)||count<1)return [];
+  const [sx,sz]=w.spawn,unique=new Map(),result=[];
+  for(const q of w.roadPoints){
+    if(!Array.isArray(q))continue;
+    // Gwanak's vehicles face +Z; POSTECH's initial heading=0 faces -Z.
+    const origin=PRPG.sharedParkedOrigin(q[0],q[1],Math.PI);
+    if(origin)unique.set(origin.id,origin);
+  }
+  const candidates=[...unique.values()].sort((a,b)=>
+    Math.hypot(a.x-sx,a.z-sz)-Math.hypot(b.x-sx,b.z-sz)||a.x-b.x||a.z-b.z);
+  for(const c of candidates){
+    const radius=PRPG.vehicleRadius(FleetSpecs[c.model]);
+    if(Math.hypot(c.x-sx,c.z-sz)<=Math.max(7,radius+1)||
+      !PRPG.canStand(c.x,c.z,radius,w.solids,w.bounds)||
+      !result.every(p=>Math.hypot(p.x-c.x,p.z-c.z)>Math.max(9,p.radius+radius+1)))continue;
+    result.push({...c,radius});
+    if(result.length>=Math.min(count,15))break;
+  }
+  return result;
+};
