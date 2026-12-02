@@ -81,9 +81,9 @@ const KEYS=[
   [-3.5,"#1f3168","#596090","#de7e5c","#ff8248",0.12,"#8090c4","#433b34",0.92,1.44,0.88],
   [0.5,"#305294","#b598a8","#ff9452","#ff8e47",0.72,"#a6b6e0","#64503c",0.98,1.3,1.0],
   [5,  "#4270b8","#cbbec0","#ffb87a","#ffbc78",1.75,"#c0d0ee","#70634c",0.95,1.15,0.9],
-  [14, "#3a78c8","#b4cce6","#f4dec2","#ffe6c8",2.6,"#d4e4fa","#7d7e63",0.93,1.04,0.55],
-  [32, "#3071cc","#a4c4e6","#e2ebf2","#fff4e6",3.05,"#dceaff","#828968",0.96,1.02,0.3],
-  [70, "#2c6ac6","#a0c2e6","#e4ecf4","#fff9f0",3.2,"#dceaff","#848b6a",0.96,1.02,0.25]];
+  [14, "#5396dc","#b4cce6","#f4dec2","#ffe6c8",2.6,"#d4e4fa","#7d7e63",0.93,1.04,0.55],
+  [32, "#468bd9","#bed9ef","#e2ebf2","#fff4e6",3.05,"#dceaff","#828968",0.96,1.02,0.3],
+  [70, "#3d83d5","#b7d6f1","#e4ecf4","#fff9f0",3.2,"#dceaff","#848b6a",0.96,1.02,0.25]];
 const KC=KEYS.map(k=>k.map(v=>typeof v==="string"?new T.Color(v):v));
 
 function sample(tab,deg,i,out){let a=tab[0],b=tab[tab.length-1];if(deg<=a[0])a=b=tab[0];else if(deg>=b[0])a=b;else for(let j=1;j<tab.length;j++){if(deg<=tab[j][0]){a=tab[j-1];b=tab[j];break;}}
@@ -98,6 +98,6 @@ sample(KC,deg,1,u.top.value);sample(KC,deg,2,u.hor.value);sample(KC,deg,3,u.uSun
 u.sunDir.value.set(s.x,s.y,s.z);u.uMoonDir.value.set(moon.x,moon.y,moon.z);u.uNight.value=1-daylight;u.uScat.value=sample(KC,deg,10)*(1-k*.6);u.uCloud.value.x=.28+k*.55;u.uCloud.value.w=.6+k*.3;u.uOct.value=w.options?.quality==="low"?2:3;u.uCloudLit.value.set(daylight>.5?"#eef3ff":"#6679a0");u.uCloudDark.value.set(daylight>.5?"#9baebf":"#33425a");
 if(sun){sun.position.set(s.x*120,Math.max(10,s.y*120),s.z*120);sun.color.copy(u.sunCol.value);sun.intensity=sample(KC,deg,5)*(1-k*.55);if(daylight<.1){sun.color.set("#a9c7ff");sun.intensity=.55}}
 if(hemi){sample(KC,deg,6,hemi.color);sample(KC,deg,7,hemi.groundColor);hemi.intensity=Math.max(1.25,sample(KC,deg,8)*1.55)}
-fill.intensity=.22+.30*(1-daylight);w.renderer.toneMappingExposure=Math.max(1.18,sample(KC,deg,9)*1.18);
+fill.intensity=.22+.23*daylight+.30*(1-daylight);w.renderer.toneMappingExposure=Math.max(1.18,sample(KC,deg,9)*1.18);
 if(w.scene.fog){w.scene.fog.color.copy(u.hor.value);w.scene.fog.near=kind==="clear"?400:160;w.scene.fog.far=kind==="clear"?8500:kind==="cloud"?4000:1800}if(w.scene.background?.isColor)w.scene.background.copy(u.hor.value);
 }u.uTime.value=t*.001;u.uCloud.value.y=t*.000008;u.uCloud.value.z=t*.000004;};};

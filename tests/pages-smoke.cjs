@@ -103,6 +103,21 @@ async function captureBuildingAudits(page){
  }
  assert(await page.evaluate(()=>PRPG.validRealMap(__g.world.D)),"deployment must use real map");
  assert(await page.evaluate(()=>{const s=__g.world.scene;return Boolean(s.getObjectByName("gym-steel-truss")&&s.getObjectByName("library-roof-terrace")&&s.getObjectByName("jigok-brick-courses")&&s.getObjectByName("jigok-glazed-entrance")&&s.getObjectByName("posco-curved-roof")&&s.getObjectByName("student-union-clock-tower")&&s.getObjectByName("admin-clock-tower")&&s.getObjectByName("postech-78-stairs")?.count===78)}),"POSTECH building detail models must render");
+ const landmarks=await page.evaluate(()=>{
+  const {scene,D,ground,walkingGround}=__g.world;
+  const names=['library-curved-curtain-wall','library-columned-entrance','changeup-wraparound-glazing',
+   'jigok-pond-water','storm-hill-lawn','postech-main-gate','postech-78-stair-rails',
+   'ponix-easter-egg','science-inquiry-sculpture','future-korean-scientist','nobel-cat'];
+  const stair=D.r.find(r=>r.n==='78계단'&&r.t==='steps');
+  return {
+   missing:names.filter(name=>!scene.getObjectByName(name)),
+   treads:PRPG.stairTreads(stair.p,ground).every(({x,z,top})=>Math.abs(walkingGround(x,z)-top)<.001),
+   visits:['stairs','rc','jigok'].every(id=>D.poi.some(p=>p.id===id))
+  };
+ });
+ assert.deepEqual(landmarks.missing,[],'Campus landmark models must render');
+ assert(landmarks.treads,'The player surface must follow the visible 78 stairs');
+ assert(landmarks.visits,'Stairs, RC and Jigok need real visit points');
  assert(await page.evaluate(()=>[135973462,136182168,136961863,136173360].every(id=>__g.world.D.b.some(b=>b.osm===id))),"target OSM building footprints must exist");
  assert(await page.evaluate(()=>Boolean(__g.world.student?.userData?.hips?.length===2&&__g.world.avatar.isGroup&&__g.world.student.parent===__g.world.avatar)),'KAIST student rig not installed');
  const activate=async selector=>{const b=typeof selector==='string'?page.locator(selector):selector;if(name==='mobile')await b.tap();else await b.click()};

@@ -19,9 +19,9 @@ function toneCampusGrass(texture) {
  // the target rather than multiplying an already dark photograph.
  for (let i = 0; i < rgb.length; i += 4) {
    const variation = (luminance(i) - mean) * .68;
-   rgb[i] = 160 + variation;
-   rgb[i+1] = 190 + variation;
-   rgb[i+2] = 135 + variation;
+   rgb[i] = 170 + variation;
+   rgb[i+1] = 201 + variation;
+   rgb[i+2] = 139 + variation;
  }
  context.putImageData(pixels, 0, 0);
  texture.image = canvas;
@@ -105,5 +105,27 @@ PRPG.addNature=async function(w){
  function inside(x,z,p){let v=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])v=!v}return v}
  function nearRoad(x,z){for(const r of D.r||[]){if(r.tu)continue;const p=r.displayPath||r.p||[];for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));if(Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<PRPG.roadWidth(r.t)/2+3)return true}}return false}
  for(let i=0;i<1200&&points.length<180;i++){const x=x0+((i*.61803398875)%1)*(x1-x0),z=z0+((i*.41421356237)%1)*(z1-z0);if(!D.prototype&&!polygons.some(a=>inside(x,z,a.p)))continue;if(D.prototype&&(Math.abs(x)<12||Math.abs(z)<12||D.poi.some(p=>Math.hypot(x-p.c[0],z-p.c[1])<18)))continue;if(!PRPG.canStand(x,z,2,w.solids,D.prototype?104:D.bounds)||nearRoad(x,z))continue;points.push([x,z,4+(i%7)*.65,i*2.39996])}
+ if(!D.prototype){
+  // Taller pines frame the library. Use the existing CC0 Nature Kit model
+  // with irregular heights, rotations and crown spread from the reference.
+  const library=D.b.find(b=>b.osm===136182168);
+  if(library){
+   const candidates=[[199.4,290.7,13.2],[208.1,289.7,11.6],[224.1,282.9,14.4],
+    [232.8,275,13.1],[238.1,270.3,10.8],[145.8,247.7,12.8]];
+   PRPG.loadNature(T,"models/kenney/nature/tree_pineTallA_detailed.json").then(pine=>{
+    const box=new T.Box3().setFromObject(pine),height=box.max.y-box.min.y;
+    if(!(height>0))return;
+    const grove=new T.Group();grove.name='library-pines';
+    candidates.forEach(([x,z,h],i)=>{
+     if(!PRPG.canStand(x,z,1,w.solids,D.bounds)||nearRoad(x,z))return;
+     const frame=new T.Group(),scale=h/height;
+     frame.position.set(x,ground(x,z)-box.min.y*scale,z);
+     frame.rotation.y=i*2.39996;frame.scale.set(scale*(.86+i%3*.11),scale,scale);
+     frame.add(pine.clone());grove.add(frame);
+    });
+    w.scene.add(grove);
+   }).catch(error=>console.warn('Optional library pines unavailable',error.message));
+  }
+ }
  if(!points.length)return;const dummy=new T.Object3D();model.traverse(m=>{if(!m.isMesh)return;const geo=m.geometry.clone().applyMatrix4(m.matrixWorld);const inst=new T.InstancedMesh(geo,m.material,points.length);points.forEach(([x,z,h,a],i)=>{const s=h/height;dummy.position.set(x,ground(x,z)-box.min.y*s,z);dummy.scale.setScalar(s);dummy.rotation.y=a;dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix)});inst.instanceMatrix.needsUpdate=true;inst.computeBoundingSphere();w.scene.add(inst)});
 };
