@@ -432,7 +432,9 @@ PRPG.initGroupPhoto=function(w){
   stop();phase="playing";game=PRPG.createPhotoGame();game.start();
   const token=epoch;clock=el("p");feedback=el("p");feedback.setAttribute("role","status");
   const group=el("div");group.setAttribute("role","group");group.setAttribute("aria-label","가상의 친구 12명");
+  group.setAttribute("style","display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px");
   faces=game.state.ppl.map((p,i)=>btn("친구 "+(i+1),()=>{if(!live(token))return;game.tap(p.x,p.y);render(token);}));
+  faces.forEach(b=>b.setAttribute("style","min-height:44px;white-space:normal;overflow-wrap:anywhere"));
   group.append(...faces);
   shoot=btn("찰칵!",()=>{if(!live(token))return;game.buttons[0][1]();render(token);});
   root.replaceChildren(clock,group,feedback,shoot);render(token);raf=requestAnimationFrame(t=>frame(t,token));
@@ -462,7 +464,7 @@ PRPG.initGroupPhoto=function(w){
   root.replaceChildren(el("p",st.result+" · "+st.score+"/300점 · 최고 "+best+"점"+(st.badge?" · 추억 사진 도장":"")),btn("다시 도전",start),btn("처음으로",menu));
  }
  document.addEventListener("visibilitychange",()=>{last=null;});
- for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();e.stopImmediatePropagation();}},true);
+ for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();if(type==="keydown"&&e.repeat&&(e.key===" "||e.key==="Enter"))e.preventDefault();e.stopImmediatePropagation();}},true);
  dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
 };
 })();

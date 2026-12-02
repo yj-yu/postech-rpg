@@ -29,7 +29,8 @@ function ui(code,eq,ok){
  const w={avatar:{visible:true},activeVehicle:{}};P.initGroupPhoto(w);
  const open=aside.children[0],d=body.children[0],root=d.children[5];
  open.onclick();eq(d.open,false);ok(msg.textContent.includes("차량"));w.activeVehicle=null;
- open.onclick();eq(d.open,true);eq(P.keys.size,0);root.children[1].onclick();eq(frames.size,1);eq(root.children[1].children.length,12);
+ open.onclick();eq(d.open,true);eq(P.keys.size,0);
+ let prevented=0,stopped=0;events.keydown({key:"Enter",repeat:true,preventDefault(){prevented++},stopImmediatePropagation(){stopped++}});eq(prevented,1);eq(stopped,1);events.keydown({key:"Enter",repeat:false,preventDefault(){prevented++},stopImmediatePropagation(){stopped++}});eq(prevented,1);eq(stopped,2);root.children[1].onclick();eq(frames.size,1);eq(root.children[1].children.length,12);
  const frame=()=>{now+=250;const f=[...frames];frames.clear();for(const [,fn] of f)fn(now);};frame();
  const before=root.children[0].textContent;document.hidden=true;docEvents.visibilitychange();for(let i=0;i<10;i++)frame();eq(root.children[0].textContent,before);
  document.hidden=false;docEvents.visibilitychange();frame();eq(root.children[0].textContent,before);
