@@ -396,6 +396,41 @@ PRPG.buildRealWorld=function(D,canvas){
   }
   shell.add(bands);
  }
+ // Schematic two-part coping for ordinary flat roof shells. All roof edges
+ // share one instanced mesh, independent of building collision geometry.
+ const roofEdges=[];
+ const landmarkRoofs=new Set([136173360,136182168,135973462,136961863,135973505,136189133,942763731]);
+ function recordRoofEdges(b,ring,roofY){
+  if(landmarkRoofs.has(Number(b.osm))||b.fl<2)return;
+  const roofColor=PRPG.facadeProfile(b).roof;
+  for(let i=0;i<ring.length;i++){
+   const a=ring[i],end=ring[(i+1)%ring.length],dx=end[0]-a[0],dz=end[1]-a[1];
+   const length=Math.hypot(dx,dz);
+   if(length<.15)continue;
+   roofEdges.push({x:(a[0]+end[0])/2,z:(a[1]+end[1])/2,y:roofY,length,angle:-Math.atan2(dz,dx),roofColor});
+  }
+ }
+ function addRoofEdges(){
+  if(!roofEdges.length)return;
+  const rims=new T.InstancedMesh(new T.BoxGeometry(1,1,1),mat(0xffffff),roofEdges.length*2);
+  rims.name="campus-roof-coping";
+  const pose=new T.Object3D(),color=new T.Color();
+  let index=0;
+  function course(edge,offset,height,width,lightness){
+   pose.position.set(edge.x,edge.y+offset,edge.z);
+   pose.rotation.y=edge.angle;pose.scale.set(edge.length,height,width);pose.updateMatrix();
+   rims.setMatrixAt(index,pose.matrix);
+   color.set(edge.roofColor).lerp(newWhite,lightness);
+   rims.setColorAt(index++,color);
+  }
+  const newWhite=new T.Color(0xffffff);
+  for(const edge of roofEdges){
+   course(edge,.13,.30,.22,.05);
+   course(edge,.32,.08,.34,.24);
+  }
+  scene.add(rims);
+  roofEdges.length=0;
+ }
  for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),floor=Math.min(...ys);
   const isJigok = b.osm === 136173360;
   const facade = isJigok ? {...b, mat: b.mat || "brick", col: b.col || "#845b4e"}
@@ -407,7 +442,9 @@ PRPG.buildRealWorld=function(D,canvas){
    addPoscoEntrance(T,mesh,ring,height,ground,floor);
   }
   if (isJigok) { addJigokRoof(T,mesh,ring,height); addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); addJigokRoadEntrance(T,mesh,ring,ground,floor); }
+  recordRoofEdges(b,ring,floor+height);
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
+ addRoofEdges();
  addDocumented78Stairs(T,scene,D,ground);
  const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;if((a.n||"").replace(/\s/g,"")==="지곡연못")styleJigokPond(T,m,a.p,ground);scene.add(m);}
  const clear=(x,z,r=1)=>PRPG.canStand(x,z,r,solids,bounds);
