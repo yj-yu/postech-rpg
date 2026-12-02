@@ -1,4 +1,12 @@
 /* Standalone vehicle prototype; adapter for future shared KAIST physics. */
+// Restore the PR #56 adapter omitted by the integration merge.
+// Gwanak vehicles.js @ 5336c26a20ac3de88cd23e6616a705e88ac74e4f: D.v*=-.23.
+// Keep low-speed contacts and glancing scrapes stationary instead of reversing along the road.
+PRPG.vehicleBlockedSpeed=function(speed,dx,dz,movedX,movedZ){
+ const lx=dx-movedX,lz=dz-movedZ,lost=Math.hypot(lx,lz),requested=Math.hypot(dx,dz);
+ if(Math.abs(speed)<2||lost<1e-6||requested<1e-6||lx*dx+lz*dz<.8*lost*requested)return 0;
+ speed*=-.23;return speed;
+};
 // Gwanak vehicles.js @ afac1a65c2c1b2b1b1e6514ec20da2e123324f6f: localPoint, doorPath, nearby.
 PRPG.vehicleDoorPath=function(w,x,z,ex,ez,solids){
   if(![x,z,ex,ez].every(Number.isFinite))return false;
