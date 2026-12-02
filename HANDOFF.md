@@ -139,3 +139,5 @@ Read Gwanak lexicon.js at bd59541e9db26ebccb1994aab5cc1575c980522c and extended 
 
 ## Main integration
 Reconcile lexicon catalogue expansion with discovery regression from integration/fix-lexicon-release-bd7e0e3. Merge page8 best-score refresh (#82) without overwriting other research activities. Update static allowlist with all current runtime scripts/styles. Full CI pending.
+
+Integrated staged net-rides bridge #81, no runtime activation; retain two-client verification gate.
