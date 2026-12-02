@@ -629,13 +629,26 @@ PRPG.initBlenderResidences=async function(w){
   if(!b||JSON.stringify(b.p)!==JSON.stringify(row.ring)||JSON.stringify(b.c)!==JSON.stringify(row.center)||Math.max(2,Math.min(80,Number(b.h)||8))!==row.height)continue;
   let shell;w.scene.traverse(o=>{if(o.userData?.osmWayId===id)shell=o});
   const fallback=shell?.getObjectByName(id===136242911?"rc21-reference-facade":"sangnam20-reference-facade");
-  if(!fallback)continue;
+  // A cached GLB can retain the same footprint and height while the floor
+  // count or facade plan changes. Do not hide the current procedural facade.
+  if(!fallback||!Number.isInteger(row.floors)||row.floors!==b.fl||!Number.isInteger(row.panels)||row.panels<=0||row.panels!==fallback.userData?.panelCount)continue;
   seen.add(id);
   try{
    loader ||= new T.GLTFLoader();
    const asset=await loader.loadAsync("models/blender-buildings/"+row.file);
    const detail=asset?.scene;
    if(!detail?.isObject3D)throw Error("Invalid GLTF scene");
+   // GLTFLoader can resolve an empty scene or a stale/wrong mesh successfully.
+   // Only replace the reference facade when the actual mesh budget agrees.
+   let triangles=0,meshes=0;
+   detail.traverse(o=>{
+    if(!o.isMesh)return;
+    const g=o.geometry,pos=g?.getAttribute("position"),normal=g?.getAttribute("normal");
+    const count=g?.index?.count??pos?.count;
+    if(!pos||!normal||pos.count!==normal.count||!Number.isInteger(count)||count<=0||count%3!==0)throw Error("Invalid Blender mesh");
+    triangles+=count/3;meshes++;
+   });
+   if(!meshes||triangles!==row.triangles)throw Error("Blender mesh budget mismatch");
    detail.name="blender-residence-"+id;detail.position.set(b.c[0],0,b.c[1]);detail.visible=false;
    detail.userData={source:row.reference,schematicDimensions:true,triangles:row.triangles};shell.add(detail);
    result.push({id,detail,fallback,c:b.c,near:false});
