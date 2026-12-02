@@ -6,4 +6,9 @@
 #touch [data-key="KeyS"] { left:calc(50% - 18px); bottom:0; }
 #touch [data-key="KeyA"] { top:calc(50% - 18px); left:0; }
 #touch [data-key="KeyD"] { top:calc(50% - 18px); right:0; }
-@media (pointer:coarse), (max-width:760px) { #touch { display:block; } }
+/* A narrow desktop window still has a mouse. Follow the primary pointer. */
+#touch { display:none; }
+@media (pointer:coarse) { #touch { display:block; } }
+@media (pointer:fine) {
+  #hx-bar kbd, #hx-move kbd { display:none; }
+}
