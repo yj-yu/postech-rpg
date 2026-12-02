@@ -332,7 +332,7 @@ function fitRoofStrip(ring){
 // POSTECH Dining Services exterior photograph: blue panel surround, glazed
 // lobby and framed canopy. Dimensions and alignment to the OSM arrival loop
 // are approximate. All pieces are generated here with one instanced box mesh.
-function addPoscoEntrance(T, shell, ring, height, ground, floor) {
+function addPoscoEntrance(T, shell, ring, height, ground, floor, roads) {
  const court = [-151.1,122.2];
  let wall, nearest = Infinity;
  for (let i=0; i<ring.length; i++) {
@@ -372,7 +372,7 @@ function addPoscoEntrance(T, shell, ring, height, ground, floor) {
  });
  portal.name="posco-blue-lobby-portal";
  portal.position.set(wall.x,bottom,wall.z);portal.rotation.y=turn;shell.add(portal);
- PRPG.addPoscoForecourt?.(T,shell,wall,turn,width,ground,floor);
+ PRPG.addPoscoForecourt?.(T,shell,wall,turn,width,ground,floor,roads);
 }
 
 function addPoscoCurvedRoof(T,mesh,ring,center,height){
@@ -529,7 +529,7 @@ PRPG.buildRealWorld=function(D,canvas){
   if (Number(b.osm)===136182168 && b.c) addLibraryTerrace(mesh,b.c,height,ring);
   if (Number(b.osm)===135973462 && b.c) {
    addPoscoCurvedRoof(T,mesh,ring,b.c,height);
-   addPoscoEntrance(T,mesh,ring,height,ground,floor);
+   addPoscoEntrance(T,mesh,ring,height,ground,floor,D.r);
   }
   if (isJigok) { addJigokCurb(T,scene,D.r,ring,ground); addJigokRoof(T,mesh,ring,height); addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); addJigokRoadEntrance(T,mesh,ring,ground,floor); }
   recordRoofEdges(b,ring,floor+height);
