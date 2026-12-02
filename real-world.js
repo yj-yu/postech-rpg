@@ -366,6 +366,7 @@ function addPoscoEntrance(T, shell, ring, height, ground, floor) {
  });
  portal.name="posco-blue-lobby-portal";
  portal.position.set(wall.x,bottom,wall.z);portal.rotation.y=turn;shell.add(portal);
+ PRPG.addPoscoForecourt?.(T,shell,wall,turn,width,ground,floor);
 }
 
 function addPoscoCurvedRoof(T,mesh,ring,center,height){
