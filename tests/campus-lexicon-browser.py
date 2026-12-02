@@ -43,7 +43,7 @@ def run(browser):
         page.get_by_role('button', name='포스텍 생활 사전', exact=True).click()
         dialog = page.locator('#campus-lexicon')
         expect(dialog).to_be_visible()
-        expect(dialog.locator('section > p').first).to_contain_text(f'{count}/10')
+        expect(dialog.locator('section > p').first).to_contain_text(f'{count}/29')
         return dialog
 
     def close(dialog):
@@ -56,24 +56,32 @@ def run(browser):
     try:
         a, b = tab(), tab()  # both adapters exist before either discovery
         a.evaluate('k=>localStorage.setItem(k,\'["m1"]\')', OLD)
-        close(show(a, 2, 0))
-        assert set(words(b)) == {'stairs', 'notice'}
-        close(show(b, 4, 100))
-        assert set(words(a)) == {'stairs', 'notice', 'pond', 'spring'}
-        d = show(a, 6, 200)
+        close(show(a, 4, 0))
+        assert set(words(b)) == {'stairs', 'notice', 'storm', 'teletubby'}
+        close(show(b, 6, 100))
+        assert set(words(a)) == {'stairs', 'notice', 'storm', 'teletubby', 'pond', 'spring'}
+        d = show(a, 21, 200)
         d.get_by_role('button', name='밥약', exact=True).click()
-        close(show(b, 7, 300))
+        close(show(b, 22, 300))
         d.get_by_role('button', name='사전으로', exact=True).click()
-        expect(d.locator('section > p').first).to_contain_text('7/10')
+        expect(d.locator('section > p').first).to_contain_text('22/29')
         expect(d.get_by_role('button', name='포카전', exact=True)).to_be_enabled()
         close(d)
         a.reload()
-        close(show(a, 7))
-        expected = {'stairs', 'notice', 'pond', 'spring', 'bobyak', 'gwajam', 'pokawar'}
-        assert set(words(a)) == expected and len(words(a)) == 7
+        close(show(a, 22))
+        expected = {'stairs', 'notice', 'storm', 'teletubby', 'pond', 'spring', 'bobyak', 'gwajam', 'pokawar',
+                    'pokajun', 'saejun', 'chukjun', 'gpos', 'marcus', 'poscat', 'plus', 'cheero', 'atlas', 'starlovers',
+                    'pbs', 'bluepeanuts', 'pohang-station'}
+        assert set(words(a)) == expected and len(words(a)) == 22
         assert b.evaluate('k=>localStorage.getItem(k)', OLD) == '["m1"]'
+        # Both pages already initialized; a later rumor must not erase b's collection.
+        a.evaluate('()=>{w.avatar.position={x:200,z:0}}')
+        b.evaluate('()=>{w.avatar.position={x:0,z:0}}')
+        b.get_by_role('button', name='캠퍼스 소문 듣기', exact=True).click()
+        a.get_by_role('button', name='캠퍼스 소문 듣기', exact=True).click()
+        assert set(a.evaluate('k=>JSON.parse(localStorage.getItem(k))', OLD)) == {'m1', 'm2', 'm8'}
         assert not errors, errors
-        print('Lexicon: real two-tab storage, stale dialog refresh, reload and legacy rumors passed (7/10)')
+        print('Lexicon: real two-tab storage, stale dialog refresh, reload and legacy rumors passed (22/29)')
     finally:
         context.close()
 

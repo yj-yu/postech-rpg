@@ -616,25 +616,37 @@ function addResidenceFacade(T,mesh,b,ring,height,cache){
 // stay intact; the reference-informed procedural facade is the distant fallback.
 PRPG.initBlenderResidences=async function(w){
  const T=THREE,manifest=await fetch("models/blender-buildings/manifest.json").then(r=>{if(!r.ok)throw Error("Blender manifest "+r.status);return r.json()});
- if(manifest.schema!==1||!Array.isArray(manifest.models))return [];
- const result=[];const loader=new T.GLTFLoader();
+ const result=[];w.blenderResidences=result;
+ if(manifest?.schema!==1||!Array.isArray(manifest.models)||!manifest.models.length)return result;
+ // A missing optional asset must not strand previously loaded residences or
+ // disable the other building's near LOD. Keep its procedural facade visible.
+ const seen=new Set();let loader;
  for(const row of manifest.models){
-  const id=Number(row.osm);if(![136242911,136240952].includes(id)||row.file!==id+".glb")continue;
+  const id=row?.osm;
+  if(![136242911,136240952].includes(id)||row.file!==id+".glb"||seen.has(id))continue;
+  if(row.status!=="reference-informed-schematic"||!Number.isInteger(row.triangles)||row.triangles<=0||row.triangles>300000||!Number.isInteger(row.bytes)||row.bytes<=20||row.bytes>=12000000)continue;
   const b=w.D.b.find(b=>b.osm===id);
   if(!b||JSON.stringify(b.p)!==JSON.stringify(row.ring)||JSON.stringify(b.c)!==JSON.stringify(row.center)||Math.max(2,Math.min(80,Number(b.h)||8))!==row.height)continue;
   let shell;w.scene.traverse(o=>{if(o.userData?.osmWayId===id)shell=o});
   const fallback=shell?.getObjectByName(id===136242911?"rc21-reference-facade":"sangnam20-reference-facade");
   if(!fallback)continue;
-  const asset=await loader.loadAsync("models/blender-buildings/"+row.file);
-  const detail=asset.scene;detail.name="blender-residence-"+id;detail.position.set(b.c[0],0,b.c[1]);detail.visible=false;
-  detail.userData={source:row.reference,schematicDimensions:true,triangles:row.triangles};shell.add(detail);
-  result.push({id,detail,fallback,c:b.c,near:false});
+  seen.add(id);
+  try{
+   loader ||= new T.GLTFLoader();
+   const asset=await loader.loadAsync("models/blender-buildings/"+row.file);
+   const detail=asset?.scene;
+   if(!detail?.isObject3D)throw Error("Invalid GLTF scene");
+   detail.name="blender-residence-"+id;detail.position.set(b.c[0],0,b.c[1]);detail.visible=false;
+   detail.userData={source:row.reference,schematicDimensions:true,triangles:row.triangles};shell.add(detail);
+   result.push({id,detail,fallback,c:b.c,near:false});
+  }catch(e){console.warn("Optional Blender residence unavailable",id);}
  }
+ if(!result.length)return result;
  const old=w.updateLandmarks;w.updateLandmarks=dt=>{old?.(dt);const p=w.avatar.position;
   for(const o of result){const d=Math.hypot(p.x-o.c[0],p.z-o.c[1]),limit=w.options?.quality==="low"?60:115;
    o.near=d<(o.near?limit+12:limit);o.detail.visible=o.near;o.fallback.visible=!o.near}
  };
- w.blenderResidences=result;return result;
+ return result;
 };
 
 PRPG.buildRealWorld=function(D,canvas){

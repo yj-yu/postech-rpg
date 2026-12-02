@@ -79,7 +79,7 @@ PRPG.MEMES=[
   }
 ];
 PRPG.MEMES.push(...[{"id":"storm-wind","place":"stairs","title":"폭풍의 언덕","line":"친구: 언덕은 오르막인데 바람 저항까지 추가됐어.","source":"https://m.namu.moe/w/포항공과대학교/캠퍼스"},{"id":"festival-stage","place":"jigok","title":"축준위의 밤","line":"무대팀: 조명 테스트는 성공, 이제 케이블 이름표만 찾으면 된다.","source":"https://www.postech.ac.kr/kor/newscenter/postechian_list.do?articleNo=10130&mode=view"},{"id":"gpos-debug","place":"student","title":"게임 개발 동아리","line":"동아리원: 일단 재현 가능한 버그부터 잡자. 이번엔 진짜 마지막 수정!","source":"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"},{"id":"poscat-route","place":"student","title":"최단 경로","line":"동아리원: 최단 거리와 최소 경사, 목적함수를 둘로 나눠야겠다.","source":"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"}]);
-PRPG.initMemes=function(w){const button=document.createElement("button"),out=document.createElement("p");button.textContent="캠퍼스 소문 듣기";button.type="button";out.setAttribute("role","status");document.querySelector("aside").append(button,out);let seen=new Set();try{const v=JSON.parse(localStorage.getItem("postech.memes.v1")||"[]");if(Array.isArray(v))seen=new Set(v)}catch{}button.onclick=()=>{if(!w.avatar.visible){out.textContent="차에서 내려 소문을 들어보세요.";return}const p=w.avatar.position;const nearby=new Set(w.D.poi.filter(q=>Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17).map(q=>q.id));const pool=PRPG.MEMES.filter(m=>nearby.has(m.place));if(!pool.length){out.textContent="캠퍼스 장소 가까이에서 소문을 들을 수 있어요.";return}const m=pool.find(x=>!seen.has(x.id))||pool[0];seen.add(m.id);try{localStorage.setItem("postech.memes.v1",JSON.stringify([...seen]))}catch{}out.textContent=m.title+" · "+m.line+" (창작 대사) · 수집 "+seen.size+"/"+PRPG.MEMES.length;};};
+PRPG.initMemes=function(w){const button=document.createElement("button"),out=document.createElement("p");button.textContent="캠퍼스 소문 듣기";button.type="button";out.setAttribute("role","status");document.querySelector("aside").append(button,out);let seen=new Set();const key="postech.memes.v1";function syncSeen(){try{const v=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(v))for(const id of v)if(typeof id==="string")seen.add(id);}catch{}}syncSeen();button.onclick=()=>{if(!w.avatar.visible||w.activeVehicle){out.textContent="차에서 내려 소문을 들어보세요.";return}const p=w.avatar.position;const nearby=new Set(w.D.poi.filter(q=>Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17).map(q=>q.id));const pool=PRPG.MEMES.filter(m=>nearby.has(m.place));if(!pool.length){out.textContent="캠퍼스 장소 가까이에서 소문을 들을 수 있어요.";return}syncSeen();const m=pool.find(x=>!seen.has(x.id))||pool[0];seen.add(m.id);syncSeen();try{localStorage.setItem(key,JSON.stringify([...seen]))}catch{}out.textContent=m.title+" · "+m.line+" (창작 대사) · 수집 "+PRPG.MEMES.filter(row=>seen.has(row.id)).length+"/"+PRPG.MEMES.length;};};
 /* Gwanak lexicon.js @ 418e57ccef41361ed286e80d52676f80660093a0:
  * direct word tuple, has/learn/save and conditional discovery loop port.
  * POSTECH adapter: existing POI/visit API, local storage and native dialog.
@@ -239,6 +239,14 @@ PRPG.WIKI_LEXICON=[
   "https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"
  ]
 ];
+// 2026-12-03: independent fact summaries; wiki topics cross-checked with official links.
+// https://namu.moe/w/포항공과대학교 (symbol), https://www.namu.moe/w/포항공과대학교/총학생회 (PBS),
+// https://d.namu.moe/w/포항공과대학교/동아리 (jazz), https://d.namu.moe/w/포항공과대학교/교육·연구 (PAL),
+// https://www.namu.moe/w/포항공과대학교/주변지역 (station). Hints are game discovery points, not facility locations.
+PRPG.WIKI_LEXICON.push(...[["zinnia","백일홍","포스텍의 교화로, 학교는 학자의 인내와 끈기를 상징한다고 설명한다.","친구: 꽃처럼 꾸준히 연구하자.",["nobel","admin","jigok"],"https://postech.ac.kr/kor/university-introduction/symbol.do"],["pbs","PBS","학생 자치 언론기구 중 방송을 담당하는 조직.","가상 방송부원: 마이크 체크, 오늘도 캠퍼스에서 생중계!",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],["bluepeanuts","BLUE PEANUTS","공식 동아리 목록에 있는 재즈 연주 동아리.","가상 연주자: 실험은 재현하고 연주는 즉흥으로.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],["pal","포항가속기연구소","방사광을 활용한 연구기관으로 PLS-Ⅱ와 PAL-XFEL을 운영한다.","가상 연구원: 오늘의 빛은 실험 데이터로 남긴다.",["research"],"https://www.postech.ac.kr/kor/research-industry-academia/research_infrastructure.do"],["pohang-station","포항역","캠퍼스 밖의 KTX 교통 거점. 학교의 공식 오시는 길에도 안내되어 있다.","친구: 집에 갈 열차 시간부터 확인하자.",["student","admin"],"https://picl.postech.ac.kr/picl/direction.do"]]);
+// Gwanak rpg-life.js bundleOk pattern: derive completion from existing collected IDs.
+// No reward mutations or new storage keys; older collections can count immediately.
+const POSTECH_FIELD_NOTES=[["캠퍼스 문화 취재",["pbs","bluepeanuts","zinnia"]],["연구와 귀향 취재",["pal","pohang-station"]]];
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
@@ -293,7 +301,7 @@ PRPG.initCampusLexicon=function(w){
  }
  function book(){
   syncWords();
-  root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다.`));
+  root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
   const names=new Map(w.D.poi.map(q=>[q.id,q.n]));
   W.forEach((word,i)=>{const b=button(has(word[0])?word[1]:"아직 못 들은 말",()=>wordCard(i));b.disabled=!has(word[0]);
    const row=el("p");row.append(b);if(b.disabled){const hints=word[5].filter(id=>names.has(id)).map(id=>names.get(id));row.append(el("small",hints.length?" · "+hints.join(" / "):" · 현재 지도에 해당 장소가 표시되지 않음"));}root.append(row);});
