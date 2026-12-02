@@ -201,13 +201,19 @@ function addJigokCurb(T,scene,roads,ring,ground){
    strip(t,u,road+.22,road+1.82,.292,.292,mortar);
    for(let k=0;k<4;k++)strip(t+.009/len,u-.009/len,road+.23+.4*k,road+.60+.4*k,.30,.30,bricks[(k+j+i)%4]);
   }
-  const p=point(a,b,.5,road+.34,.30);
+  const p=point(a,b,.5,road-.40,.18);
   for(const [g,m,dy] of [[postGeo,postMaterial,.32],[bandGeo,bandMaterial,.49]]){
    const part=new T.Mesh(g,m);part.position.set(p[0],p[1]+dy,p[2]);group.add(part);
   }
   if(i===2){
-   strip(.35,.65,road-.75,road-.32,.194,.194,metal);
-   for(let k=0;k<6;k++)strip(.36+.048*k,.38+.048*k,road-.69,road-.38,.205,.205,slot);
+   // Square grate set into the brick apron behind the curb.
+   const grateSize=Math.min(.66,len*.5),t0=.5-grateSize/(2*len);
+   strip(t0,t0+grateSize/len,road+.82,road+.82+grateSize,.314,.314,metal);
+   const pitch=grateSize/6;
+   for(let col=0;col<5;col++)for(let row=0;row<5;row++){
+    const t=t0+(col+.8)*pitch/len,w=road+.82+(row+.8)*pitch;
+    strip(t,t+.55*pitch/len,w,w+.55*pitch,.32,.32,slot);
+   }
   }
  }
  if(!vertices.length)return;
