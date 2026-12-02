@@ -4,8 +4,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 html='''<meta name="viewport" content="width=device-width,initial-scale=1"><style>canvas{width:200px;height:180px;touch-action:none}button{width:60px;height:50px;touch-action:none}</style><div id="status"></div><div id="message"></div><canvas id="view"></canvas><button id="view-mode">V</button><button id="action">E</button><nav><button data-key="KeyW">W</button><button data-key="KeyA">A</button><button data-key="KeyS">S</button><button data-key="KeyD">D</button></nav><dialog id="modal"><button>close</button></dialog>'''
-stub='''window.PRPG={interact(){}}; class Pos{constructor(x=0,y=0,z=0){this.set(x,y,z)} set(x,y,z){Object.assign(this,{x,y,z})} copy(p){this.set(p.x,p.y,p.z)}}class Group{constructor(){this.position=new Pos();this.rotation={y:0};this.userData={};}add(){}}window.THREE={Group};window.FleetSpecs={avante:{name:'car',length:4.71,width:1.825,kind:'car'}};window.FleetModels={create:()=>new Group(),occupant(){}};window.VehPose={CAR:{},pose(g,x,z,yaw){g.position.set(x,.2,z);g.rotation.y=yaw},mul(){return 1}};'''
-setup='''PRPG.fleetOrder=['avante'];window.w={scene:{add(){}},avatar:{position:new Pos(0,1.1,0),visible:true},camera:{position:new Pos(),lookAt(){}},renderer:{domElement:document.getElementById('view')},roadPoints:[[0,10]],solids:[],bounds:104,ground:()=>0};window.updateView=PRPG.initView(w);window.vehicle=PRPG.initVehicles(w);w.avatar.position.set(0,1.1,6);window.tick=n=>{for(let i=0;i<n;i++){const driving=vehicle(.02);if(!driving)PRPG.move(w,.02);updateView(.02,driving)}};window.read=()=>({x:w.activeVehicle.g.position.x,z:w.activeVehicle.g.position.z,s:w.activeVehicle.speed,h:w.activeVehicle.heading,yaw:w.view.yaw,steer:w.activeVehicle.steer});'''
+stub='''window.PRPG={interact(){}}; class Pos{constructor(x=0,y=0,z=0){this.set(x,y,z)} set(x,y,z){Object.assign(this,{x,y,z})} copy(p){this.set(p.x,p.y,p.z)}}class Group{constructor(){this.position=new Pos();this.rotation={x:0,y:0,z:0};this.userData={};}add(){}updateWorldMatrix(){}}window.THREE={Group};window.FleetSpecs={avante:{name:'car',length:4.71,width:1.825,kind:'car'}};window.FleetModels={create:()=>new Group(),occupant(){}};window.VehPose={CAR:{},pose(g,x,z,yaw){g.position.set(x,.2,z);g.rotation.y=yaw},mul(){return 1}};'''
+setup='''PRPG.fleetOrder=['avante'];window.w={scene:{add(){}},avatar:{position:new Pos(0,1.1,0),visible:true},camera:{position:new Pos(),lookAt(){}},renderer:{domElement:document.getElementById('view'),render(){return w.vehicles.map(c=>[c.g.position.y,c.g.rotation.x,c.g.rotation.z])}},roadPoints:[[0,10]],solids:[],bounds:104,ground:()=>0};window.updateView=PRPG.initView(w);window.vehicle=PRPG.initVehicles(w);w.avatar.position.set(0,1.1,6);window.tick=n=>{for(let i=0;i<n;i++){const driving=vehicle(.02);if(!driving)PRPG.move(w,.02);updateView(.02,driving)}};window.read=()=>({x:w.activeVehicle.g.position.x,z:w.activeVehicle.g.position.z,s:w.activeVehicle.speed,h:w.activeVehicle.heading,yaw:w.view.yaw,steer:w.activeVehicle.steer});'''
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
  for mobile in (False, True):
@@ -47,4 +47,83 @@ with sync_playwright() as p:
    page.evaluate('document.getElementById("modal").close();PRPG.interact()');assert page.evaluate('!w.activeVehicle && w.avatar.visible')
    print('touch' if mobile else 'keyboard','right' if right else 'left',after)
    page.close()
+ # Production driving loop: native input must move a local parked car,
+ # stop it at a wall, and suspend movement while a modal is open.
+ for mobile in (False, True):
+  page=browser.new_page(viewport={'width':390,'height':844},is_mobile=mobile,has_touch=mobile)
+  page.set_content(html);page.add_script_tag(content=stub)
+  page.evaluate("FleetSpecs.avante.mass=1.31;FleetSpecs.ray={name:'ray',length:3.595,width:1.595,mass:1.05,kind:'car'}")
+  for name in ['collision.js','camera.js','player.js','fleet-adapter.js','vehicles.js']:page.add_script_tag(path=ROOT/name)
+  page.add_script_tag(content=setup.replace("['avante']","['avante','ray']").replace('roadPoints:[[0,10]]','roadPoints:[[0,10],[0,-12]]'))
+  session=page.context.new_cdp_session(page)
+  if mobile:page.locator('#action').tap()
+  else:page.keyboard.press('e')
+  assert page.evaluate("w.vehicles.length===2 && w.activeVehicle===w.vehicles[0]")
+  page.evaluate('w.solids=[{x0:-10,x1:10,z0:-18,z1:-17}]')
+  if mobile:
+   box=page.locator('[data-key="KeyW"]').bounding_box()
+   session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':box['x']+box['width']/2,'y':box['y']+box['height']/2,'id':1}]})
+  else:page.keyboard.down('ArrowUp')
+  first=page.evaluate("""()=>{const other=w.vehicles[1],start=other.g.position.z;for(let i=0;i<250;i++){tick(1);if(other.g.position.z<start-.01)return {z:other.g.position.z,s:read().s,frame:i,render:w.renderer.render(w.scene,w.camera),base:w.vehicles.map(c=>[c.g.position.y,c.g.rotation.x,c.g.rotation.z])};}return null;}""")
+  if mobile:session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  else:page.keyboard.up('ArrowUp')
+  assert first and first['z']<-12 and abs(first['s'])<12, first
+  assert all(pose[0]>.2 for pose in first['render']), first
+  assert first['base']==[[.2,0,0],[.2,0,0]], first
+  assert page.evaluate('PRPG.keys.size')==0
+  page.evaluate('document.getElementById("modal").showModal();tick(10)')
+  assert page.evaluate('w.vehicles[1].g.position.z')==first['z']
+  assert page.evaluate('w.renderer.render(w.scene,w.camera)')==first['render']
+  page.evaluate('document.getElementById("modal").close();tick(250)')
+  end=page.evaluate("""()=>{const a=w.vehicles[0],b=w.vehicles[1],p=b.g.position;return {z:p.z,clear:PRPG.canStand(p.x,p.z,b.radius,w.solids,w.bounds),gap:PRPG.vehicleContact(a,b).gap};}""")
+  assert end['clear'] and end['gap']>=0 and -17<end['z']<first['z'], end
+  page.evaluate('tick(100)')
+  assert page.evaluate('w.vehicles[1].g.position.z')==end['z']
+  assert page.evaluate('w.renderer.render(w.scene,w.camera)')==[[.2,0,0],[.2,0,0]]
+  print('touch' if mobile else 'keyboard','parked impact',first,end)
+  page.close()
+ # Main's parking-point priority and heading must survive engine integration.
+ page=browser.new_page()
+ page.set_content(html);page.add_script_tag(content=stub)
+ for name in ['collision.js','camera.js','player.js','fleet-adapter.js','vehicles.js']:page.add_script_tag(path=ROOT/name)
+ page.add_script_tag(content=setup.replace('roadPoints:[[0,10]]','roadPoints:[[0,10]],parkingPoints:[[9,10,Math.PI/2]]').replace('ground:()=>0','ground:(x,z,...rest)=>{if(rest.length)throw Error("heading passed as terrain coordinate");return 0}'))
+ assert page.evaluate('w.vehicles.length===1 && w.vehicles[0].g.position.x===9 && w.vehicles[0].g.position.z===10 && w.vehicles[0].heading===Math.PI/2 && w.vehicles[0].g.rotation.y===Math.PI/2')
+ print('parking-point priority, ground arity and initial yaw passed')
+ page.close()
+ # Three-component parking points must retain radius separately from yaw.
+ page=browser.new_page()
+ page.set_content(html);page.add_script_tag(content=stub)
+ page.evaluate("FleetSpecs.shuttle={name:'bus',length:10,width:2.5,mass:10.2,kind:'car'};FleetSpecs.ray={name:'ray',length:3.595,width:1.595,mass:1.05,kind:'car'}")
+ for name in ['collision.js','camera.js','player.js','fleet-adapter.js','vehicles.js']:page.add_script_tag(path=ROOT/name)
+ page.add_script_tag(content=setup.replace("['avante']","['shuttle','ray']").replace('roadPoints:[[0,10]]','parkingPoints:[[0,10,0],[0,15.5,0],[0,25,0]]'))
+ assert page.evaluate('w.vehicles.length===2 && w.vehicles[1].g.position.z===25')
+ print('parking radius remains separate from heading')
+ page.close()
+ # Native input, offset parked target; verify mesh heading follows donor spin.
+ for mobile in (False, True):
+  page=browser.new_page(viewport={'width':390,'height':844},is_mobile=mobile,has_touch=mobile)
+  page.set_content(html);page.add_script_tag(content=stub)
+  page.evaluate("FleetSpecs.avante.mass=1.31;FleetSpecs.ray={name:'ray',length:3.595,width:1.595,mass:1.05,kind:'car'}")
+  for name in ['collision.js','camera.js','player.js','fleet-adapter.js','vehicles.js']:page.add_script_tag(path=ROOT/name)
+  page.add_script_tag(content=setup.replace("['avante']","['avante','ray']").replace('roadPoints:[[0,10]]','roadPoints:[[0,10],[.7,-12]]'))
+  session=page.context.new_cdp_session(page)
+  if mobile:
+   page.locator('#action').tap()
+   box=page.locator('[data-key="KeyW"]').bounding_box()
+   session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':box['x']+box['width']/2,'y':box['y']+box['height']/2,'id':1}]})
+  else:
+   page.keyboard.press('e');page.keyboard.down('ArrowUp')
+  first=page.evaluate("""()=>{const b=w.vehicles[1];for(let i=0;i<250;i++){tick(1);if(b.heading>1e-4)return {heading:b.heading,yaw:b.g.rotation.y,driverHeading:w.activeVehicle.heading,sideV:w.activeVehicle.sideV,spin:w.activeVehicle.spin};}return null;}""")
+  if mobile:session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  else:page.keyboard.up('ArrowUp')
+  assert first and abs(first['yaw']-(3.141592653589793-first['heading']))<1e-9, first
+  assert first['driverHeading']<0 and first['sideV']>0 and first['spin']>0, first
+  page.evaluate('tick(300)')
+  end=page.evaluate('w.vehicles[1].heading')
+  assert end>=first['heading'] and end<3.141592653589793, end
+  page.evaluate('tick(100)')
+  assert page.evaluate('w.vehicles[1].heading')==end
+  assert page.evaluate('Math.abs(w.activeVehicle.sideV)<1e-7 && Math.abs(w.activeVehicle.spin)<1e-7')
+  print('touch' if mobile else 'keyboard','off-centre parked spin',first,end)
+  page.close()
  browser.close()

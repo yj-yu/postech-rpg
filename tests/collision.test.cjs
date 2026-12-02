@@ -30,3 +30,23 @@ check(P.vehicleBlockedSpeed(10,0,0,0,0)===0);
 const hit=P.slideMove(0,0,5,0,.65,wall);
 check(hit.blocked&&Math.abs(P.vehicleBlockedSpeed(10,5,0,hit.x,hit.z)+2.3)<1e-9);
 console.log('vehicle restitution integration checks passed');
+
+// Render-only Gwanak bounce must not change collision/camera coordinates.
+const body={position:{x:2,y:1,z:3},rotation:{x:.1,y:Math.PI,z:.2},updateWorldMatrix(){}};
+const snapshot=()=>[body.position.x,body.position.y,body.position.z,body.rotation.x,body.rotation.z];
+const basePose=snapshot(),camera={},otherCamera={};let failRender=false;
+const world={camera,renderer:{render(){if(failRender)throw Error('render failure');return snapshot()}}};
+const bounce=P.vehicleBounce(world);
+bounce.bumpBody(body,Math.PI,0,5.4);bounce.stepBounce(.02);
+assert.deepEqual(world.renderer.render(null,camera),basePose);
+bounce.bumpBody(body,Math.PI,0,12);bounce.stepBounce(.02);
+const lifted=world.renderer.render(null,camera);check(lifted[1]>1&&lifted[3]>.1);
+assert.deepEqual(snapshot(),basePose);assert.deepEqual(world.renderer.render(null,otherCamera),basePose);
+failRender=true;assert.throws(()=>world.renderer.render(null,camera),/render failure/);failRender=false;
+assert.deepEqual(snapshot(),basePose);
+for(let i=0;i<100;i++)bounce.stepBounce(.02);
+assert.deepEqual(world.renderer.render(null,camera),basePose);
+bounce.bumpBody(body,Math.PI,0,-12);bounce.stepBounce(.02);
+const reverseLift=world.renderer.render(null,camera);check(reverseLift[1]>1&&reverseLift[3]<.1);
+assert.deepEqual(snapshot(),basePose);
+console.log('Gwanak render-only bounce checks passed');

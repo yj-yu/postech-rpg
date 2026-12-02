@@ -124,6 +124,7 @@ async function captureBuildingAudits(page){
    const expectedSills=dormIds.includes(id)&&profile.frontage==="residential"&&profile.material!=="glass"?PRPG.dormSillPlan(g,profile).length:0;
    // This fixed mapped inventory must actually generate detail; a shared planner regression must not pass with zero meshes.
    if(dormIds.includes(id)&&(!Number.isInteger(expectedSills)||expectedSills<1||expectedSills>600))throw Error("Missing or excessive mapped dorm window sills "+id);
+   let sillTriangles=0,sillBufferBytes=0;
    if(expectedSills){
     if(!sillMesh?.isMesh||sillMesh.userData.schematic!==true||sillMesh.userData.sillCount!==expectedSills||
        sillMesh.geometry.index.count!==expectedSills*30)throw Error("Invalid schematic window sill geometry "+id);
@@ -133,8 +134,18 @@ async function captureBuildingAudits(page){
      if(![p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i)].every(Number.isFinite)||Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)>1e-4)throw Error("Invalid sill vertex or normal "+id);
     }
     for(let i=0;i<ix.count;i++){const v=ix.getX(i);if(!Number.isInteger(v)||v<0||v>=p.count)throw Error("Invalid sill index "+id);}
+    // Check actual Float32 triangle winding after the local-to-world facade transform.
+    const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),normal=new T.Vector3();
+    for(let i=0;i<ix.count;i+=3){
+     const va=ix.getX(i),vb=ix.getX(i+1),vc=ix.getX(i+2);
+     a.fromBufferAttribute(p,va);b.fromBufferAttribute(p,vb).sub(a);c.fromBufferAttribute(p,vc).sub(a);
+     normal.fromBufferAttribute(n,va);
+     if(b.cross(c).dot(normal)<=1e-8)throw Error("Degenerate or inverted sill face "+id);
+    }
+    sillTriangles=ix.count/3;
+    sillBufferBytes=p.array.byteLength+n.array.byteLength+ix.array.byteLength;
    }else if(sillMesh)throw Error("Unexpected schematic sills "+id);
-   audits.push({osm:id,label,expectedFloors:floors,facadeBands:maxV,schematicSills:expectedSills,heightSource:record?.hs??null,
+   audits.push({osm:id,label,expectedFloors:floors,facadeBands:maxV,schematicSills:expectedSills,sillTriangles,sillBufferBytes,heightSource:record?.hs??null,
     floorSource:record?.floor_source??null,closeup,terrain,plinth});
    if(!closeup)continue;
    const box=new T.Box3().setFromObject(mesh),sphere=box.getBoundingSphere(new T.Sphere());

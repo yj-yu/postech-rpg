@@ -137,10 +137,18 @@ function writeDormSill(emit,left,right,bottom,sillProjection=.10,sillThickness=.
     }
 }
 PRPG.dormSillPlan=function(g,profile){
- const wall=g.groups[1],pos=g.getAttribute("position"),norm=g.getAttribute("normal"),uv=g.getAttribute("uv");
+ const wall=g.groups?.[1],pos=g.getAttribute("position"),norm=g.getAttribute("normal"),uv=g.getAttribute("uv");
  if(!wall||!pos||!norm||!uv||!g.index||!Number.isInteger(profile.floors)||profile.floors<1||profile.floors>5)return [];
+ if(![profile.windowWidth,profile.windowHeight].every(v=>Number.isFinite(v)&&v>0&&v<1))return [];
  const indices=g.index.array,vertices=new Set();
- for(let i=wall.start;i<wall.start+wall.count;i++)vertices.add(indices[i]);
+ if(!Number.isInteger(wall.start)||!Number.isInteger(wall.count)||wall.start<0||wall.count<=0||
+    wall.count%6!==0||wall.start+wall.count>indices.length||wall.count>3600)return [];
+ for(let i=wall.start;i<wall.start+wall.count;i++){
+  const v=indices[i];
+  if(!Number.isInteger(v)||v<0||v>=pos.count||v>=norm.count||v>=uv.count)return [];
+  vertices.add(v);
+ }
+ if(vertices.size!==wall.count/6*4)return []; // only independent shell quads are supported
  const ordered=[...vertices].sort((a,b)=>a-b),plan=[];
  for(let i=0;i<ordered.length;i+=4){
   const [a,b,c,d]=ordered.slice(i,i+4);
