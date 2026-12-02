@@ -1,0 +1,87 @@
+"""Build reference-informed, close-range RC 21 and Sangnam 20 facade GLBs with Blender.
+Run after export_residence_plans.cjs:
+blender -b -t 2 --python-exit-code 1 --python tools/model_residence_blender.py -- smoke-output/residence-plans.json models/blender-buildings smoke-output/blender-source
+No source photographs are embedded. The current reference plan is schematic.
+Blender (x,y,z)=(game x,-game z,height), origin at each OSM building centroid.
+"""
+import bpy, json, math, sys, struct
+from pathlib import Path
+from collections import defaultdict
+
+args=sys.argv[sys.argv.index("--")+1:]
+source, target, authoring=map(Path,args)
+target.mkdir(parents=True,exist_ok=True)
+authoring.mkdir(parents=True,exist_ok=True)
+plans=json.loads(source.read_text(encoding="utf-8"))
+manifest={"schema":1,"generator":"Blender "+bpy.app.version_string,"models":[]}
+def linear(c):
+    return c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4
+
+def material(colour,role):
+    key=role+" "+colour
+    m=bpy.data.materials.get(key)
+    if m:return m
+    m=bpy.data.materials.new(key);m.use_nodes=True
+    rgb=tuple(linear(int(colour[i:i+2],16)/255) for i in (1,3,5))
+    m.diffuse_color=(*rgb,1)
+    bsdf=m.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value=(*rgb,1)
+    bsdf.inputs["Roughness"].default_value={"glass":.23,"metal":.38,"ledge":.72,"wall":.84}[role]
+    bsdf.inputs["Metallic"].default_value={"glass":.18,"metal":.42,"ledge":.02,"wall":0}[role]
+    return m
+
+def role(p):
+    if p["colour"] in ("#4c777a","#41616b"):return "glass"
+    if p["depth"]>=.135:return "ledge"
+    if p["depth"]>=.07:return "metal"
+    return "wall"
+
+def panel_box(p,center):
+    # Preserve the source facade layout. Wall panels are very thin; separate
+    # window glass/frame/sills have real depth and chamfered edges.
+    depth=p["depth"];r=role(p)
+    thickness={"wall":.024,"glass":.045,"metal":.045,"ledge":.11}[r]
+    back=max(.008,depth-thickness)
+    def v(x,y,d):
+        return (p["a"][0]-center[0]+p["ux"]*x+p["nx"]*d,
+                -(p["a"][1]-center[1]+p["uz"]*x+p["nz"]*d),y)
+    a,b,c,d=p["x1"],p["x2"],p["y1"],p["y2"]
+    return [v(x,y,z) for z in (back,depth) for x,y in ((a,c),(b,c),(b,d),(a,d))]
+faces=((0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7))
+
+for plan in plans:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    groups=defaultdict(list)
+    for p in plan["panels"]:groups[(role(p),p["colour"])].append(p)
+    for (r,colour),panels in groups.items():
+        verts=[];polys=[]
+        for p in panels:
+            offset=len(verts);verts.extend(panel_box(p,plan["center"]))
+            polys.extend(tuple(offset+i for i in face) for face in faces)
+        mesh=bpy.data.meshes.new(r+"-mesh");mesh.from_pydata(verts,[],polys);mesh.update()
+        obj=bpy.data.objects.new(r+"-"+colour[1:],mesh);bpy.context.collection.objects.link(obj)
+        obj.data.materials.append(material(colour,r))
+        # Recalculate outward normals for all disconnected solids.
+        import bmesh
+        bm=bmesh.new();bm.from_mesh(mesh);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(mesh);bm.free()
+        if r in ("metal","ledge"):
+            bevel=obj.modifiers.new("Architectural edge chamfer","BEVEL")
+            bevel.width=.012 if r=="metal" else .018;bevel.segments=2;bevel.limit_method="ANGLE"
+            bevel.angle_limit=math.radians(25)
+        obj.select_set(True)
+    name=str(plan["id"])
+    bpy.ops.wm.save_as_mainfile(filepath=str((authoring/(name+".blend")).resolve()))
+    file=target/(name+".glb")
+    bpy.ops.export_scene.gltf(filepath=str(file.resolve()),export_format="GLB",export_apply=True)
+    # Validate the actual exported GLB header, geometry budgets and material data.
+    raw=file.read_bytes()
+    magic,version,total=struct.unpack_from("<4sII",raw)
+    assert magic==b"glTF" and version==2 and total==len(raw)
+    n,kind=struct.unpack_from("<I4s",raw,12);assert kind==b"JSON"
+    gltf=json.loads(raw[20:20+n])
+    tris=sum(gltf["accessors"][p["indices"]]["count"]//3 for m in gltf["meshes"] for p in m["primitives"] if "indices" in p)
+    assert 0<tris<=300000 and len(raw)<12000000,(name,tris,len(raw))
+    assert len(gltf.get("materials",[]))>=4
+    manifest["models"].append({"osm":plan["id"],"name":plan["name"],"file":name+".glb","center":plan["center"],"ring":plan["ring"],"height":plan["height"],"floors":plan["floors"],"panels":len(plan["panels"]),"triangles":tris,"bytes":len(raw),"reference":plan["reference"],"page":2,"status":"reference-informed-schematic"})
+    print("BLENDER_MODEL",name,tris,len(raw),flush=True)
+(target/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

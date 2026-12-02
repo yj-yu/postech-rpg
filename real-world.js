@@ -612,6 +612,31 @@ function addResidenceFacade(T,mesh,b,ring,height,cache){
  mesh.add(detail);
 }
 
+// Optional Blender-authored high-detail facade overlays. OSM shell and collisions
+// stay intact; the reference-informed procedural facade is the distant fallback.
+PRPG.initBlenderResidences=async function(w){
+ const T=THREE,manifest=await fetch("models/blender-buildings/manifest.json").then(r=>{if(!r.ok)throw Error("Blender manifest "+r.status);return r.json()});
+ if(manifest.schema!==1||!Array.isArray(manifest.models))return [];
+ const result=[];const loader=new T.GLTFLoader();
+ for(const row of manifest.models){
+  const id=Number(row.osm);if(![136242911,136240952].includes(id)||row.file!==id+".glb")continue;
+  const b=w.D.b.find(b=>b.osm===id);
+  if(!b||JSON.stringify(b.p)!==JSON.stringify(row.ring)||JSON.stringify(b.c)!==JSON.stringify(row.center)||Math.max(2,Math.min(80,Number(b.h)||8))!==row.height)continue;
+  let shell;w.scene.traverse(o=>{if(o.userData?.osmWayId===id)shell=o});
+  const fallback=shell?.getObjectByName(id===136242911?"rc21-reference-facade":"sangnam20-reference-facade");
+  if(!fallback)continue;
+  const asset=await loader.loadAsync("models/blender-buildings/"+row.file);
+  const detail=asset.scene;detail.name="blender-residence-"+id;detail.position.set(b.c[0],0,b.c[1]);detail.visible=false;
+  detail.userData={source:row.reference,schematicDimensions:true,triangles:row.triangles};shell.add(detail);
+  result.push({id,detail,fallback,c:b.c,near:false});
+ }
+ const old=w.updateLandmarks;w.updateLandmarks=dt=>{old?.(dt);const p=w.avatar.position;
+  for(const o of result){const d=Math.hypot(p.x-o.c[0],p.z-o.c[1]),limit=w.options?.quality==="low"?60:115;
+   o.near=d<(o.near?limit+12:limit);o.detail.visible=o.near;o.fallback.visible=!o.near}
+ };
+ w.blenderResidences=result;return result;
+};
+
 PRPG.buildRealWorld=function(D,canvas){
  if(!PRPG.validRealMap(D))throw Error("실제 지도 데이터 검증 실패");
  const T=THREE,scene=new T.Scene(),renderer=new T.WebGLRenderer({canvas,antialias:true}),camera=new T.PerspectiveCamera(55,1,.1,1800),ground=PRPG.heightSampler(D),solids=[],bounds=D.bounds;
@@ -763,5 +788,7 @@ PRPG.buildRealWorld=function(D,canvas){
  for(const p of D.poi){if(!p.id||!p.c)continue;const m=new T.Mesh(new T.OctahedronGeometry(1.3),markerMat);m.position.set(p.c[0],walkingGround(...p.c)+3,p.c[1]);scene.add(m);}
  function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener("resize",resize);resize();
  const updateLighting=()=>{const d=PRPG.campusLightState(Date.now()).daylight;hemi.intensity=.85+1.15*d;sun.intensity=.32+1.68*d;};updateLighting();
- return {D,scene,renderer,camera,avatar,solids,bounds,ground,walkingGround,updateLandmarks,spawn,roadPoints:spawnCandidates,parkingPoints:parking.flatMap(lot=>lot.slots),updateLighting};
+ const w={D,scene,renderer,camera,avatar,solids,bounds,ground,walkingGround,updateLandmarks,spawn,roadPoints:spawnCandidates,parkingPoints:parking.flatMap(lot=>lot.slots),updateLighting};
+ w.blenderResidencesReady=PRPG.initBlenderResidences(w).catch(e=>{console.warn("Optional Blender facade unavailable",e.message);return []});
+ return w;
 };

@@ -37,6 +37,18 @@ jobs:
           python tools/match_real_poi.py
           python tests/test_osm_artifact.py
           python tools/build_surrounding_relief.py || echo '::warning::Surrounding DEM unavailable; campus remains playable'
+      - name: Build Blender residence GLBs
+        id: blender-models
+        continue-on-error: true
+        run: |
+          mkdir -p smoke-output/blender-source
+          node tools/export_residence_plans.cjs campus-real.json smoke-output/residence-plans.json
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender
+          blender -b -t 2 --python-exit-code 1 --python tools/model_residence_blender.py -- smoke-output/residence-plans.json models/blender-buildings smoke-output/blender-source
+      - name: Report optional Blender model build
+        if: steps.blender-models.outcome == 'failure'
+        run: echo '::warning::Blender model build failed; retain existing reference facade'
       - name: Assemble static site with local Three.js
         env:
           POSTECH_SERVER: ${{ vars.POSTECH_SERVER }}

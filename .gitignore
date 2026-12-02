@@ -7,3 +7,6 @@ server/postech-data.json*
 server/.wrangler/
 server/.dev.vars
 server/.env*
+
+# Blender-generated deployment files; authoring source is archived in CI.
+models/blender-buildings/*.glb
