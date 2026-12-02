@@ -518,13 +518,14 @@ PRPG.buildRealWorld=function(D,canvas){
  for(const road of D.r){
   if(road.tu||road.t==='waterway'||(road.t==='steps'&&road.n==='78계단')||!road.p?.length)continue;
   const vertices=PRPG.isWalkingRoad(road.t)?footwayVertices:asphaltVertices;
-  for(const value of PRPG.drapedRoadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),D,ground,PRPG.isWalkingRoad(road.t) ? .20 : .16))vertices.push(value);
+  for(const value of PRPG.drapedRoadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),D,ground,PRPG.isWalkingRoad(road.t) ? .10 : .16))vertices.push(value);
  }
+ const pavers=PRPG.paverTexture(T);
  const aggregate = new T.TextureLoader().load("content/ground/gwanak-asphalt-normal.jpg");
  aggregate.wrapS = aggregate.wrapT = T.RepeatWrapping;
  for(const [vertices,material] of [
   [asphaltVertices,{color:0xc5c5c5,map:PRPG.groundTexture(T,'gwanak-asphalt'),normalMap:aggregate,normalScale:new T.Vector2(.30,.30)}],
-  [footwayVertices,{color:0xb9ab95,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}]
+  [footwayVertices,{color:0xd2cbc1,map:pavers}]
  ]){
   if(!vertices.length)continue;
   const geometry=new T.BufferGeometry();
@@ -532,9 +533,29 @@ PRPG.buildRealWorld=function(D,canvas){
   geometry.computeVertexNormals();
   if(material.map)PRPG.worldUV(T,geometry,2.5);
   const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({...material,side:T.DoubleSide}));
-  mesh.name=material.map?'campus-asphalt':'campus-footways';
+  mesh.name=material.map===pavers?'campus-footways':'campus-asphalt';
   mesh.userData.triangles=geometry.attributes.position.count/3;
   scene.add(mesh);
+ }
+ // A weathered paved edge makes the Jigok loop read as a built road.
+ const loopEdges=[];
+ for(const road of D.r){
+  if(road.tu||!PRPG.isMotorRoad(road.t)||!road.p?.every(([x,z])=>Math.hypot(x+49,z+43)<200))continue;
+  const path=road.displayPath||road.p;
+  loopEdges.push(...PRPG.drapedRoadRibbon(path,PRPG.roadWidth(road.t)+.55,D,ground,.117));
+ }
+ if(loopEdges.length){
+  const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(loopEdges,3));
+  geometry.computeVertexNormals();PRPG.worldUV(T,geometry,2.51);
+  const edge=new T.Mesh(geometry,new T.MeshStandardMaterial({color:0xa6a09a,map:pavers,roughness:.98,side:T.DoubleSide}));
+  edge.name='jigok-road-edges';scene.add(edge);
+ }
+ const parking=PRPG.parkingLots(D,ground);
+ const parkingAsphalt=new T.MeshStandardMaterial({color:0x96928d,map:PRPG.groundTexture(T,'gwanak-asphalt'),roughness:.96,side:T.DoubleSide});
+ const parkingPaint=new T.MeshStandardMaterial({color:0xd6d2c7,roughness:.97,side:T.DoubleSide});
+ for(const lot of parking){
+  PRPG.addLandmarkSurface(T,scene,D,ground,lot.ring,'campus-parking',parkingAsphalt,.095);
+  PRPG.addLandmarkSurfaces(T,scene,D,ground,lot.lines,'campus-parking-markings',parkingPaint,.114);
  }
  const facadeCache=new Map(),mats=new Map();function mat(color){if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));return mats.get(color);}
  // The library tour confirms a sixth-floor roof terrace; exact dimensions and location on roof are schematic.
@@ -611,5 +632,5 @@ PRPG.buildRealWorld=function(D,canvas){
  for(const p of D.poi){if(!p.id||!p.c)continue;const m=new T.Mesh(new T.OctahedronGeometry(1.3),markerMat);m.position.set(p.c[0],walkingGround(...p.c)+3,p.c[1]);scene.add(m);}
  function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener("resize",resize);resize();
  const updateLighting=()=>{const d=PRPG.campusLightState(Date.now()).daylight;hemi.intensity=.85+1.15*d;sun.intensity=.32+1.68*d;};updateLighting();
- return {D,scene,renderer,camera,avatar,solids,bounds,ground,walkingGround,updateLandmarks,spawn,roadPoints:spawnCandidates,updateLighting};
+ return {D,scene,renderer,camera,avatar,solids,bounds,ground,walkingGround,updateLandmarks,spawn,roadPoints:spawnCandidates,parkingPoints:parking.flatMap(lot=>lot.slots),updateLighting};
 };

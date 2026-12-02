@@ -21,7 +21,7 @@ async function auditRoadGraphics(page,name){
   for(const road of D.r){
    if(road.tu||road.t==='waterway'||(road.t==='steps'&&road.n==='78계단')||!road.p?.length)continue;
    const walking=PRPG.isWalkingRoad(road.t);
-   const vertices=PRPG.drapedRoadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),D,w.ground,walking?.20:.16);
+   const vertices=PRPG.drapedRoadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),D,w.ground,walking?.10:.16);
    if(vertices.length%9||vertices.some(v=>!Number.isFinite(v)))throw Error('Invalid draped road triangle');
    counts[walking?'footways':'asphalt']+=vertices.length/9;
   }
@@ -118,6 +118,14 @@ async function captureBuildingAudits(page){
  assert.deepEqual(landmarks.missing,[],'Campus landmark models must render');
  assert(landmarks.treads,'The player surface must follow the visible 78 stairs');
  assert(landmarks.visits,'Stairs, RC and Jigok need real visit points');
+ const parking=await page.evaluate(()=>{
+  const {vehicles,parkingPoints,scene}=__g.world;
+  return {count:vehicles.length,parked:vehicles.every(({g,heading})=>
+   parkingPoints.some(([x,z,yaw])=>g.position.x===x&&g.position.z===z&&heading===yaw)),
+   paved:Boolean(scene.getObjectByName('campus-footways')?.material.map)};
+ });
+ assert.deepEqual(parking,{count:15,parked:true,paved:true},'Fleet should start in mapped parking bays');
+
  assert(await page.evaluate(()=>[135973462,136182168,136961863,136173360].every(id=>__g.world.D.b.some(b=>b.osm===id))),"target OSM building footprints must exist");
  assert(await page.evaluate(()=>Boolean(__g.world.student?.userData?.hips?.length===2&&__g.world.avatar.isGroup&&__g.world.student.parent===__g.world.avatar)),'KAIST student rig not installed');
  const activate=async selector=>{const b=typeof selector==='string'?page.locator(selector):selector;if(name==='mobile')await b.tap();else await b.click()};

@@ -106,6 +106,23 @@ PRPG.addNature=async function(w){
  function nearRoad(x,z){for(const r of D.r||[]){if(r.tu)continue;const p=r.displayPath||r.p||[];for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));if(Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<PRPG.roadWidth(r.t)/2+3)return true}}return false}
  for(let i=0;i<1200&&points.length<180;i++){const x=x0+((i*.61803398875)%1)*(x1-x0),z=z0+((i*.41421356237)%1)*(z1-z0);if(!D.prototype&&!polygons.some(a=>inside(x,z,a.p)))continue;if(D.prototype&&(Math.abs(x)<12||Math.abs(z)<12||D.poi.some(p=>Math.hypot(x-p.c[0],z-p.c[1])<18)))continue;if(!PRPG.canStand(x,z,2,w.solids,D.prototype?104:D.bounds)||nearRoad(x,z))continue;points.push([x,z,4+(i%7)*.65,i*2.39996])}
  if(!D.prototype){
+  const avoid=(D.a||[]).filter(a=>/^(parking|water|pond|lake|pitch|track|grass)$/.test(a.t)&&a.p?.length>=3);
+  // Irregular groves on the dormitory slopes and around the Jigok loop.
+  // Keep the mapped playing fields, parking and the open hill lawn clear.
+  const groves=[[-103,-50,32,29],[-22,-103,44,25],[-93,-121,60,19],
+   [-173,-54,42,25],[-54,27,48,24],[-225,-166,48,30],
+   [193,282,48,14],[-190,259,42,17],[19,252,48,19]];
+  for(const [gx,gz,rx,rz] of groves){
+   for(let i=0;i<58;i++){
+    const angle=i*2.39996,r=Math.sqrt((i+.5)/58);
+    const x=gx+Math.cos(angle)*rx*r,z=gz+Math.sin(angle)*rz*r;
+    if(avoid.some(a=>inside(x,z,a.p))||nearRoad(x,z)||!PRPG.canStand(x,z,2,w.solids,D.bounds))continue;
+    if(points.some(p=>Math.hypot(x-p[0],z-p[1])<4.8))continue;
+    points.push([x,z,4.6+(i*7%11)*.50,angle]);
+   }
+  }
+ }
+ if(!D.prototype){
   // Taller pines frame the library. Use the existing CC0 Nature Kit model
   // with irregular heights, rotations and crown spread from the reference.
   const library=D.b.find(b=>b.osm===136182168);
@@ -127,5 +144,82 @@ PRPG.addNature=async function(w){
    }).catch(error=>console.warn('Optional library pines unavailable',error.message));
   }
  }
- if(!points.length)return;const dummy=new T.Object3D();model.traverse(m=>{if(!m.isMesh)return;const geo=m.geometry.clone().applyMatrix4(m.matrixWorld);const inst=new T.InstancedMesh(geo,m.material,points.length);points.forEach(([x,z,h,a],i)=>{const s=h/height;dummy.position.set(x,ground(x,z)-box.min.y*s,z);dummy.scale.setScalar(s);dummy.rotation.y=a;dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix)});inst.instanceMatrix.needsUpdate=true;inst.computeBoundingSphere();w.scene.add(inst)});
+  if(!points.length)return;
+ const dummy=new T.Object3D();
+ model.traverse(m=>{
+  if(!m.isMesh)return;
+  const geo=m.geometry.clone().applyMatrix4(m.matrixWorld);
+  const material=m.material.clone();
+  const trunk=material.color.r>material.color.g;
+  material.color.set(trunk?0x6b5542:0x496442);
+  const inst=new T.InstancedMesh(geo,material,points.length);
+  inst.name=trunk?'campus-tree-trunks':'campus-tree-canopy';
+  const varied=new T.Color();
+  points.forEach(([x,z,h,a],i)=>{
+   const scale=h/height;
+   dummy.position.set(x,ground(x,z)-box.min.y*scale,z);
+   dummy.scale.set(scale*(.82+i%6*.075),scale,scale*(.89+i%4*.077));
+   dummy.rotation.y=a;dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);
+   varied.setScalar(.78+i%7*.052);inst.setColorAt(i,varied);
+  });
+  inst.computeBoundingSphere();w.scene.add(inst);
+ });
+};
+PRPG.paverTexture=function(T){
+ const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#99958b';ctx.fillRect(0,0,256,256);
+ for(let row=0;row<8;row++){
+  const offset=row%2*32;
+  for(let column=-1;column<4;column++){
+   const shade=175+(row*13+((column+4)%4)*23)%32;
+   ctx.fillStyle='rgb('+shade+','+(shade-3)+','+(shade-9)+')';
+   ctx.fillRect(column*64+offset+1,row*32+1,63,31);
+  }
+ }
+ const map=new T.CanvasTexture(canvas);
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ return map;
+};
+
+PRPG.parkingLots=function(D,ground){
+ const lots=[];
+ for(const {t,p} of D.a||[]){
+  if(t!=='parking'||p?.length<3)continue;
+  const center=p.reduce(([x,z],q)=>[x+q[0]/p.length,z+q[1]/p.length],[0,0]);
+  const distance=Math.hypot(...center);
+  if(distance>540)continue;
+  const edges=p.map(([x,z],i)=>[p[(i+1)%p.length][0]-x,p[(i+1)%p.length][1]-z]);
+  const longest=edges.reduce((best,e)=>Math.hypot(...e)>Math.hypot(...best)?e:best,[0,0]);
+  const length=Math.hypot(...longest);
+  if(length<5)continue;
+  const [ux,uz]=longest.map(v=>v/length);
+  const local=p.map(([x,z])=>[(x-center[0])*ux+(z-center[1])*uz,(x-center[0])*uz-(z-center[1])*ux]);
+  const world=(u,v)=>[center[0]+ux*u+uz*v,center[1]+uz*u-ux*v];
+  function inside(u,v){
+   let hit=false;
+   for(let i=0,j=local.length-1;i<local.length;j=i++){
+    const [a,b]=local[i],[c,d]=local[j];
+    if((b>v)!==(d>v)&&u<a+(v-b)*(c-a)/(d-b))hit=!hit;
+   }
+   return hit;
+  }
+  const minU=Math.min(...local.map(v=>v[0])),maxU=Math.max(...local.map(v=>v[0]));
+  const minV=Math.min(...local.map(v=>v[1])),maxV=Math.max(...local.map(v=>v[1]));
+  const slots=[],lines=[];
+  for(let v=minV+3.4;v<=maxV-3.4;v+=8.5){
+   for(let u=minU+1.8;u<=maxU-1.8;u+=3.6){
+    const corners=[[-1.7,-3.25],[1.7,-3.25],[1.7,3.25],[-1.7,3.25]];
+    if(!corners.every(([du,dv])=>inside(u+du,v+dv)))continue;
+    const cornerHeights=corners.map(([du,dv])=>ground(...world(u+du,v+dv)));
+    if(Math.max(...cornerHeights)-Math.min(...cornerHeights)>1.55)continue;
+    slots.push([...world(u,v),Math.atan2(uz,ux)]);
+    for(const side of [-1.65,1.65])lines.push([
+     world(u+side-.045,v-2.9),world(u+side+.045,v-2.9),
+     world(u+side+.045,v+2.9),world(u+side-.045,v+2.9)
+    ]);
+   }
+  }
+  lots.push({ring:p,distance,slots,lines});
+ }
+ return lots.sort((a,b)=>a.distance-b.distance);
 };

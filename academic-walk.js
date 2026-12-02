@@ -1,7 +1,13 @@
 // Fit local surfaces to the same DEM triangles used by streets and terrain.
 PRPG.addLandmarkSurface=function(T,scene,D,ground,ring,name,material,offset){
- const outline=ring.map(([x,z])=>new T.Vector2(x,-z));
- const triangles=T.ShapeUtils.triangulateShape(outline,[]).flatMap(face=>face.flatMap(i=>[outline[i].x,0,-outline[i].y]));
+ return PRPG.addLandmarkSurfaces(T,scene,D,ground,[ring],name,material,offset);
+};
+PRPG.addLandmarkSurfaces=function(T,scene,D,ground,rings,name,material,offset){
+ if(!rings.length)return;
+ const triangles=rings.flatMap(ring=>{
+  const outline=ring.map(([x,z])=>new T.Vector2(x,-z));
+  return T.ShapeUtils.triangulateShape(outline,[]).flatMap(face=>face.flatMap(i=>[outline[i].x,0,-outline[i].y]));
+ });
  const vertices=PRPG.drapeRoadTriangles(triangles,D,ground,offset);
  const geo=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(vertices,3));
  PRPG.worldUV(T,geo,2.51);geo.computeVertexNormals();
