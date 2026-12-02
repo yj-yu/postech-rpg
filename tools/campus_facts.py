@@ -65,6 +65,21 @@ def fallback_floors(name, english, tags, default, osm_id=None):
         "생활관21동", "21동생활관", "기숙사21동", "21동기숙사", "rc동", "생활관21동rc",
     }:
         return 13, {"floor_source": "official", "floor_source_url": RC_SOURCE}
+    # 2026 housing guide p11 identifies Building 14 as the four-floor community centre.
+    guide = "https://www.postech.ac.kr/_res/postech/kor/etc/dormitory%20guide_20260224.pdf"
+    special = {
+        "136187755": ({"남자기숙사14", "maledormitory14"}, 4, "official"),
+        "136187867": ({"기숙사16dice", "dormitory16dice"}, 4, "estimated_official_range"),
+        "136242421": ({"남자기숙사18", "maledormitory18"}, 4, "estimated_official_range"),
+        "136240952": ({"기숙사20동lg상남관", "dormitory20lgsangnamdormitory"}, 4, "estimated_official_range"),
+    }
+    entry = special.get(str(osm_id))
+    if entry and tags.get("building") == "dormitory" and (names - {""}) and (names - {""}) <= entry[0]:
+        _, floors, source = entry
+        provenance = {"floor_source": source, "floor_source_url": guide if source == "official" else DORM_SOURCE}
+        if source == "estimated_official_range":
+            provenance["floor_range"] = [3, 5]
+        return floors, provenance
     documented = documented_dorm(name, english, osm_id)
     if documented is not None:
         return documented

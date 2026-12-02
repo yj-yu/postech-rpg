@@ -61,3 +61,66 @@ assert.equal(P.trafficRejoinStep(q,line,NaN,1,[],bounds).state,"invalid");
 assert.equal(P.trafficRejoinStep(q,line,.1,-1,[],bounds).state,"invalid");
 assert.equal(q.rejoin,undefined);
 console.log("Traffic rejoin motion: both directions, four frame intervals, blocked/retry and invalid inputs passed");
+
+function cruising(dir,s=50,curve=line){
+ const p=curve.at(s),fx=p.dx*dir,fz=p.dz*dir,yaw=Math.atan2(fx,fz);
+ return {x:p.x-fz*2.2,z:p.z+fx*2.2,yaw,t:{s,dir,lane:2.2,v:10}};
+}
+for(const dir of [-1,1]){
+ for(const dt of [1/120,1/60,.1,.5]){
+  for(const nearPlayer of [false,true])for(const slope of [.8,1,1.2]){
+   const q=cruising(dir),travel=10*(nearPlayer?.70:1)*Math.min(dt,.1)*slope;
+   const result=P.trafficCruiseStep(q,line,dt,1,[],bounds,{nearPlayer,slope});
+   assert.equal(result.state,"driving");near(result.distance,travel);near(q.t.s,50+dir*travel);
+   near(q.x,q.t.s);near(q.z,dir*2.2);
+  }
+ }
+ const q=cruising(dir,dir===1?99.6:.4),end=dir===1?100:0;
+ assert.equal(P.trafficCruiseStep(q,line,.1,1,[],bounds).state,"endpoint");
+ near(q.x,end);near(q.t.s,end);near(q.z,dir*2.2);
+ const stopped=[q.x,q.z,q.yaw,q.t.s,q.t.dir];
+ for(let i=0;i<20;i++)assert.equal(P.trafficCruiseStep(q,line,.1,1,[],bounds).state,"endpoint");
+ assert.deepEqual([q.x,q.z,q.yaw,q.t.s,q.t.dir],stopped);
+ const blocked=cruising(dir),wall={circle:true,x:50+dir*2,z:dir*2.2,radius:.5};
+ const before=[blocked.x,blocked.z,blocked.yaw,blocked.t.s];
+ for(let i=0;i<10;i++)assert.equal(P.trafficCruiseStep(blocked,line,.1,1,[wall],bounds).state,"blocked");
+ assert.deepEqual([blocked.x,blocked.z,blocked.yaw,blocked.t.s],before);
+ assert.equal(P.trafficCruiseStep(blocked,line,.1,1,[],bounds).state,"driving");
+ near(blocked.t.s,50+dir);
+}
+const bendBounds=[-20,-20,120,120];
+const turn=P.trafficRoute([[0,0],[20,0],[20,30],[40,30]]);
+for(const dir of [-1,1]){
+ const q=cruising(dir,dir===1?18:52,turn);
+ let result,steps=0;
+ for(;steps<500;steps++){
+  const x=q.x,z=q.z,s=q.t.s,yaw=q.yaw;
+  result=P.trafficCruiseStep(q,turn,.05,1,[],bendBounds);
+  assert(result.distance<=.5+1e-7);
+  assert(Math.hypot(q.x-x,q.z-z)<=.5+1e-7);
+  assert(Math.abs(q.yaw-yaw)<=Math.PI*.3+1e-7);
+  assert((q.t.s-s)*dir>=0);
+  assert(P.canStand(q.x,q.z,1,[],bendBounds));
+  if(result.state==="endpoint")break;
+  assert.equal(result.state,"driving");
+ }
+ assert.equal(result.state,"endpoint");assert(steps<500);
+ near(q.t.s,dir===1?turn.len:0);
+}
+const paused=cruising(1),before=[paused.x,paused.z,paused.yaw,paused.t.s];
+assert.equal(P.trafficCruiseStep(paused,line,0,1,[],bounds).state,"paused");
+assert.equal(P.trafficCruiseStep(paused,line,.1,1,[],bounds,{running:false}).state,"paused");
+assert.equal(P.trafficCruiseStep(paused,line,.1,1,[],bounds,{slope:0}).state,"paused");
+assert.deepEqual([paused.x,paused.z,paused.yaw,paused.t.s],before);
+assert.equal(P.trafficCruiseStep(paused,line,NaN,1,[],bounds).state,"invalid");
+assert.equal(P.trafficCruiseStep(paused,line,.1,1,[],bounds,{slope:Infinity}).state,"invalid");
+paused.t.taken=true;
+assert.equal(P.trafficCruiseStep(paused,line,.1,1,[],bounds).state,"detached");
+paused.t.taken=false;paused.t.skidding=true;paused.cruiseTarget={s:60};
+assert.equal(P.trafficCruiseStep(paused,line,.1,1,[],bounds).state,"detached");
+assert.equal(paused.cruiseTarget,undefined);
+assert.deepEqual([paused.x,paused.z,paused.yaw,paused.t.s],before);
+const rejoining=body(1);rejoining.cruiseTarget={s:90};
+assert.equal(P.trafficRejoinStep(rejoining,line,.1,1,[],bounds).state,"returning");
+assert.equal(rejoining.cruiseTarget,undefined);
+console.log("Traffic cruise: donor speeds, endpoint hold, swept blocking/retry, bends and detachment passed");

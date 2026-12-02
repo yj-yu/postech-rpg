@@ -125,3 +125,10 @@ Mobile HUD layout fix: the Gwanak panel manager sets an inline left coordinate; 
 
 
 Responsive layout validation: desktop goal panel stays in the right column; on narrow phones the Gwanak panel manager intentionally collapses it to a compact chip under the left status panel while the minimap remains at top-right. Browser smoke now tests the two layouts separately.
+
+
+## All-building A-quality target / housing reference pass
+User explicitly requests A-quality for every civilian building, no B/C downgrades. Keep the real OSM inventory and each identity; do not label generic models A-complete. Official housing guide p11 and RC introduction p2 inspected visually: individual roof colour families for 28 mapped residence/apartment IDs, exterior indexed quad panels for RC21 and LG Sangnam20; correct missing floor fallbacks for 14/16/18/20 with provenance. Browser QA writes a full building inventory by OSM ID and checks each mesh plus the two facades. Exact dimensions and unobserved faces remain approximate. No source imagery distributed. Existing PR75 ordinary dorm sill changes remain separate; this pass changes real-world.js, not facade-models.js. Continue individual reference work and close-up renders until all buildings meet the same standard. Fictional marine theme remains separate from actual military locations. New browser deployment pending.
+
+## Blender residence assets
+Add an optional Pages build of Blender-authored RC21/Sangnam20 GLBs directly from the existing residenceFacadePlan. Real 3D bevelled frame/ledge boxes and material groups, source .blend archived, GLB metadata/budget validated, model/footprint match required at runtime. Near/far LOD uses original reference facade fallback. Browser smoke checks manifest load and LOD. Local Blender unavailable; CI result pending. Do not report Blender assets generated until the artifact and actual rendering are verified. Continue individual models, not blanket schematic A-grade certification.

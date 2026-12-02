@@ -62,6 +62,7 @@ P.trafficRejoinStep=function(q,curve,dt,radius,solids,bounds){
     !Number.isFinite(q.x)||!Number.isFinite(q.z)||!curve)return {state:"invalid"};
  dt=Math.min(dt,.1);
  if(!q.rejoin){
+  delete q.cruiseTarget;
   const copy={...q,t:{...q.t}},p=P.trafficMergePoint(copy,curve);
   if(!p)return {state:"invalid"};
   q.rejoin={...p,s:copy.t.s};
@@ -85,5 +86,48 @@ P.trafficRejoinStep=function(q,curve,dt,radius,solids,bounds){
   return {state:"joined"};
  }
  return {state:"returning"};
+};
+
+// Gwanak assets.js @ 474cec6bf2ba263a7f415f3ec35d6e37c0e66c10, ambient (493–497).
+// Direct lane position, 70% pedestrian-near speed, terrain speed multiplier
+// and yaw smoothing. POSTECH adapters: per-road curve, swept collision,
+// bounded movement at a sharp bend, and no automatic opposite-lane teleport.
+// Endpoint is an explicit stop until a mapped, collision-safe turn is available.
+// q coordinates/yaw use Gwanak +Z convention; distance is for wheel animation.
+P.trafficCruiseStep=function(q,curve,dt,radius,solids,bounds,options={}){
+ const t=q?.t, result=(state,distance=0)=>({state,distance});
+ const slope=options?.slope??1;
+ if(!t||!curve||typeof curve.at!=="function"||!Number.isFinite(curve.len)||curve.len<=0||
+    ![q.x,q.z,q.yaw,t.s,t.lane,t.v,dt,radius,slope].every(Number.isFinite)||
+    t.s<0||t.s>curve.len||t.lane<0||t.v<0||t.v>20||!(t.dir===1||t.dir===-1)||
+    dt<0||radius<=0||slope<0||slope>2||!Array.isArray(solids))return result("invalid");
+ if(t.taken||t.skidding||q.rejoin){delete q.cruiseTarget;return result("detached");}
+ if(!dt||options?.running===false||!t.v||!slope)return result("paused");
+ dt=Math.min(dt,.1);
+ const travel=t.v*(options?.nearPlayer?.70:1)*dt*slope;
+ if(!q.cruiseTarget){
+  const s=clamp(t.s+t.dir*travel,0,curve.len);
+  if(s===t.s)return result("endpoint");
+  const p=curve.at(s),fx=p.dx*t.dir,fz=p.dz*t.dir;
+  q.cruiseTarget={s,dir:t.dir,x:p.x-fz*t.lane,z:p.z+fx*t.lane,yaw:Math.atan2(fx,fz)};
+ }
+ const p=q.cruiseTarget;
+ if(p.dir!==t.dir||![p.s,p.x,p.z,p.yaw].every(Number.isFinite)||
+    p.s<0||p.s>curve.len||(p.s-t.s)*t.dir<0){delete q.cruiseTarget;return result("invalid");}
+ const distance=Math.hypot(p.x-q.x,p.z-q.z),k=Math.min(1,travel/Math.max(.000001,distance));
+ const dx=(p.x-q.x)*k,dz=(p.z-q.z)*k;
+ if(!P.canStand(q.x,q.z,radius,solids,bounds))return result("blocked");
+ const next=P.slideMove(q.x,q.z,dx,dz,radius,solids,bounds);
+ if(!P.canStand(next.x,next.z,radius,solids,bounds)||
+    Math.hypot(next.x-q.x-dx,next.z-q.z-dz)>1e-7)return result("blocked");
+ const moved=Math.hypot(next.x-q.x,next.z-q.z);
+ q.x=next.x;q.z=next.z;
+ const d=Math.atan2(Math.sin(p.yaw-q.yaw),Math.cos(p.yaw-q.yaw));
+ q.yaw+=d*Math.min(1,dt*6);t.yaw=q.yaw;
+ if(Math.hypot(p.x-q.x,p.z-q.z)<1e-7){
+  t.s=p.s;delete q.cruiseTarget;
+  if(t.s===(t.dir===1?curve.len:0))return result("endpoint",moved);
+ }
+ return result("driving",moved);
 };
 })(PRPG);

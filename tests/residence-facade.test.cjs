@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const c={PRPG:{}};vm.createContext(c);vm.runInContext(fs.readFileSync("real-world.js","utf8"),c);
+const P=c.PRPG,ring=[[0,0],[30,0],[30,12],[0,12]];
+const a=P.residenceFacadePlan({osm:136242911,fl:13},ring,50.6);
+const b=P.residenceFacadePlan({osm:136240952,fl:4},ring,15.8);
+assert(a.length>b.length&&b.length>0);
+assert(a.some(p=>p.colour==="#d3a24f")&&a.some(p=>p.colour==="#925346"));
+assert(b.some(p=>p.colour==="#a2513d"));
+for(const list of [a,b])for(const p of list)assert([p.x1,p.x2,p.y1,p.y2,p.depth,p.nx,p.nz].every(Number.isFinite)&&p.y2>p.y1&&p.x2>p.x1);
+assert(P.housingRoofProfile({osm:136242911}).colour!==P.housingRoofProfile({osm:136240952}).colour);
+assert.equal(P.housingRoofProfile({osm:999}),null);assert.equal(P.residenceFacadePlan({osm:999},ring,10).length,0);
+console.log("Residence reference facade and roof plans passed");
