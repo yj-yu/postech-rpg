@@ -24,3 +24,40 @@ for(const dir of [-1,1]){
 const bad={t:{s:20,dir:0,lane:2.2},x:20,z:0,startX:20,startZ:0};
 assert.equal(P.trafficMergePoint(bad,line),null);assert.equal(bad.t.s,20);assert.equal(P.trafficMergePoint(null,line),null);
 console.log("Traffic route/rejoin contract passed (294 collision offsets)");
+
+vm.runInContext(fs.readFileSync("collision.js","utf8"),c);
+function body(dir){return {x:50,z:dir*6,yaw:dir*Math.PI/2,startX:50,startZ:dir*2.2,t:{s:50,dir,lane:2.2,skidding:true}};}
+const bounds=[-10,-20,110,20];
+for(const dir of [-1,1]){
+ for(const dt of [1/120,1/60,.1,.5]){
+  const q=body(dir);let result;
+  for(let i=0;i<1500;i++){
+   const x=q.x,z=q.z,yaw=q.yaw;
+   result=P.trafficRejoinStep(q,line,dt,1,[],bounds);
+   assert(Math.hypot(q.x-x,q.z-z)<=4*Math.min(dt,.1)+1e-7);
+   assert(Math.abs(q.yaw-yaw)<=2.4*Math.min(dt,.1)+1e-7);
+   if(result.state==="joined")break;
+   assert.equal(result.state,"returning");assert.equal(q.t.s,50);assert.equal(q.t.skidding,true);
+  }
+  assert.equal(result.state,"joined");assert.equal(q.t.skidding,false);near(q.z,dir*2.2);near(q.x,q.t.s);
+  assert.equal(q.rejoin,undefined);near(Math.sin(q.yaw),dir);
+ }
+ const q=body(dir),wall={x0:48,x1:65,z0:dir>0?3:-4,z1:dir>0?4:-3};
+ let result;
+ for(let i=0;i<500;i++){
+  result=P.trafficRejoinStep(q,line,.1,1,[wall],bounds);
+  assert(P.canStand(q.x,q.z,1,[wall],bounds));assert.equal(q.t.s,50);
+  assert.equal(q.t.skidding,true);
+ }
+ assert.equal(result.state,"blocked");
+ const before=[q.x,q.z,q.yaw];
+ assert.equal(P.trafficRejoinStep(q,line,.1,1,[wall],bounds).state,"blocked");
+ assert.deepEqual([q.x,q.z,q.yaw],before);
+ for(let i=0;i<500;i++){result=P.trafficRejoinStep(q,line,.1,1,[],bounds);if(result.state==="joined")break;}
+ assert.equal(result.state,"joined");near(q.z,dir*2.2);
+}
+const q=body(1);
+assert.equal(P.trafficRejoinStep(q,line,NaN,1,[],bounds).state,"invalid");
+assert.equal(P.trafficRejoinStep(q,line,.1,-1,[],bounds).state,"invalid");
+assert.equal(q.rejoin,undefined);
+console.log("Traffic rejoin motion: both directions, four frame intervals, blocked/retry and invalid inputs passed");

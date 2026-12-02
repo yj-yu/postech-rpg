@@ -51,4 +51,39 @@ P.trafficMergePoint=function(q,curve){
  t.s<0||t.s>curve.len||t.lane<0||!(t.dir===1||t.dir===-1))return null;
  return mergePoint(q,curve);
 };
+
+// Gwanak vehicles.js @ 474cec6bf2ba263a7f415f3ec35d6e37c0e66c10,
+// moveSkids: 4 m/s return and 2.4 rad/s yaw limit, with POSTECH's existing
+// circle collision sweep. Stage the arc length until the body actually arrives.
+// A blocked return stays detached: caller may retry after obstacles move.
+P.trafficRejoinStep=function(q,curve,dt,radius,solids,bounds){
+ if(!q||!q.t||!Number.isFinite(q.yaw)||!Number.isFinite(dt)||dt<=0||
+    !Number.isFinite(radius)||radius<=0||!Array.isArray(solids)||
+    !Number.isFinite(q.x)||!Number.isFinite(q.z)||!curve)return {state:"invalid"};
+ dt=Math.min(dt,.1);
+ if(!q.rejoin){
+  const copy={...q,t:{...q.t}},p=P.trafficMergePoint(copy,curve);
+  if(!p)return {state:"invalid"};
+  q.rejoin={...p,s:copy.t.s};
+ }
+ const p=q.rejoin;
+ if(![p.x,p.z,p.yaw,p.s].every(Number.isFinite)||p.s<0||p.s>curve.len)return {state:"invalid"};
+ const d=Math.hypot(p.x-q.x,p.z-q.z),k=Math.min(1,4*dt/Math.max(.001,d));
+ const dx=(p.x-q.x)*k,dz=(p.z-q.z)*k;
+ const angle=(d>1?Math.atan2(dx,dz):p.yaw)-q.yaw;
+ const yaw=q.yaw+clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-2.4*dt,2.4*dt);
+ // Reuse collision.js's .25m substeps; reject lateral slide on a rejoin,
+ // which could otherwise push a vehicle off its validated path.
+ const next=P.slideMove(q.x,q.z,dx,dz,radius,solids,bounds);
+ if(!P.canStand(next.x,next.z,radius,solids,bounds)||
+    Math.hypot(next.x-q.x-dx,next.z-q.z-dz)>1e-7)return {state:"blocked"};
+ q.x=next.x;q.z=next.z;q.yaw=yaw;
+ const remaining=Math.hypot(p.x-q.x,p.z-q.z);
+ const turn=Math.atan2(Math.sin(p.yaw-q.yaw),Math.cos(p.yaw-q.yaw));
+ if(remaining<1e-7&&Math.abs(turn)<1e-7){
+  q.t.s=p.s;q.t.yaw=q.yaw;q.t.skidding=false;delete q.rejoin;
+  return {state:"joined"};
+ }
+ return {state:"returning"};
+};
 })(PRPG);
