@@ -1,0 +1,146 @@
+// Real exported assets, not a synthetic mesh test. Run after site assembly.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const IDS=[136242911,136240952],root='_site/models/blender-buildings',output='smoke-output';
+function validateManifest(m){
+ assert.equal(m.schema,1);
+ assert.match(m.generator,/^Blender \d/);
+ assert.deepEqual(m.models.map(r=>r.osm).sort((a,b)=>a-b),[...IDS].sort((a,b)=>a-b));
+ for(const r of m.models){
+  assert.equal(r.file,r.osm+'.glb');
+  assert(Number.isFinite(r.height)&&r.height>=3&&r.height<=80);
+  assert(Number.isInteger(r.floors)&&r.floors>0);
+  assert(Number.isInteger(r.panels)&&r.panels>0&&r.panels<=10000);
+  assert(Number.isInteger(r.triangles)&&r.triangles>0&&r.triangles<=300000);
+  assert(Number.isInteger(r.bytes)&&r.bytes>20&&r.bytes<12000000);
+  assert(Array.isArray(r.center)&&r.center.length===2&&r.center.every(Number.isFinite));
+  assert(Array.isArray(r.ring)&&r.ring.length>=3&&r.ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)));
+  assert.equal(r.status,'reference-informed-schematic');
+ }
+}
+function validateGLB(buf,row){
+ assert.equal(buf.length,row.bytes,'GLB size mismatch');
+ assert.equal(buf.toString('ascii',0,4),'glTF');
+ assert.equal(buf.readUInt32LE(4),2);
+ assert.equal(buf.readUInt32LE(8),buf.length);
+ const n=buf.readUInt32LE(12);
+ assert(n>0&&n%4===0&&20+n+8<=buf.length);
+ assert.equal(buf.toString('ascii',16,20),'JSON');
+ const g=JSON.parse(buf.toString('utf8',20,20+n));
+ assert.equal(buf.readUInt32LE(20+n)+28+n,buf.length);
+ assert.equal(buf.readUInt32LE(24+n),0x004e4942,'missing BIN chunk');
+ assert.equal(g.asset.version,'2.0');
+ assert(g.materials.length>=4);
+ let tris=0,primitives=0;
+ for(const mesh of g.meshes)for(const p of mesh.primitives){
+  assert.equal(p.mode??4,4);
+  const indices=g.accessors[p.indices],pos=g.accessors[p.attributes.POSITION],normal=g.accessors[p.attributes.NORMAL];
+  assert(indices&&indices.type==='SCALAR'&&[5121,5123,5125].includes(indices.componentType)&&indices.count>0&&indices.count%3===0);
+  assert(pos&&pos.type==='VEC3'&&pos.componentType===5126&&pos.count>0);
+  assert(normal&&normal.type==='VEC3'&&normal.count===pos.count);
+  assert(Array.isArray(pos.min)&&Array.isArray(pos.max)&&pos.min.length===3&&pos.max.length===3&&pos.min.every((v,i)=>Number.isFinite(v)&&Number.isFinite(pos.max[i])&&v<=pos.max[i]));
+  const mat=g.materials[p.material]?.pbrMetallicRoughness;
+  assert(mat&&Array.isArray(mat.baseColorFactor)&&mat.baseColorFactor.length===4&&mat.baseColorFactor.every(v=>Number.isFinite(v)&&v>=0&&v<=1));
+  for(const v of [mat.metallicFactor??1,mat.roughnessFactor??1])assert(Number.isFinite(v)&&v>=0&&v<=1);
+  tris+=indices.count/3;primitives++;
+ }
+ assert.equal(tris,row.triangles,'GLB triangle count mismatch');
+ return {osm:row.osm,bytes:buf.length,triangles:tris,meshes:g.meshes.length,primitives,materials:g.materials.length};
+}
+async function run(){
+ fs.mkdirSync(output,{recursive:true});
+ const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
+ const outcome=process.env.POSTECH_BLENDER_OUTCOME;
+ if(outcome==='failure'){
+  assert.equal(manifest.models.length,0,'failed export must not publish partial models');
+  fs.writeFileSync(path.join(output,'blender-render-status.json'),JSON.stringify({status:'export-failed-fallback-only'},null,2));
+  console.log('Blender export failed; actual model render audit NOT performed');return;
+ }
+ // Empty manifest is not evidence of a successful Blender export.
+ validateManifest(manifest);
+ const exported=manifest.models.map(row=>{
+  const source=path.join(output,'blender-source',row.osm+'.blend');
+  assert(fs.statSync(source).size>12,'missing Blender authoring file');
+  return validateGLB(fs.readFileSync(path.join(root,row.file)),row);
+ });
+ const {chromium}=require('playwright');
+ const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+ try{
+ for(const [name,options] of [['desktop',{viewport:{width:1280,height:800}}],['mobile',{viewport:{width:390,height:844},isMobile:true,hasTouch:true}]]){
+  const page=await browser.newPage(options);
+  try{
+   await page.goto('http://localhost:8765/postech-rpg/?title=1&server=off',{waitUntil:'load'});
+   await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,{},{timeout:30000});
+   const report=await page.evaluate(async rows=>{
+    const w=__g.world,T=THREE,assets=await w.blenderResidencesReady,start=w.avatar.position.clone(),oldOptions=w.options;
+    const results=[],shots=[];
+    if(assets.length!==rows.length)throw Error('Not all exported GLBs loaded');
+    function setDistance(o,d){w.avatar.position.x=o.c[0]+d;w.avatar.position.z=o.c[1];w.updateLandmarks(0)}
+    function requireState(o,near){if(o.detail.visible!==near||o.fallback.visible===near)throw Error('LOD visibility mismatch '+o.id)}
+    try{
+     for(const row of rows){
+      const o=assets.find(a=>a.id===row.osm);
+      if(!o)throw Error('Missing loaded residence '+row.osm);
+      let triangles=0,meshes=0;
+      o.detail.traverse(x=>{
+       if(!x.isMesh)return;
+       const g=x.geometry,p=g.getAttribute('position'),n=g.getAttribute('normal');
+       if(!p||!n||p.count!==n.count||!p.array.every(Number.isFinite)||!n.array.every(Number.isFinite))throw Error('Invalid loaded mesh '+row.osm);
+       if(!x.material?.isMeshStandardMaterial)throw Error('Missing PBR material '+row.osm);
+       triangles+=(g.index?.count??p.count)/3;meshes++;
+      });
+      if(!meshes||triangles!==row.triangles)throw Error('Loaded geometry does not match export '+row.osm);
+      w.options={...oldOptions,quality:'low'};
+      for(const [d,near] of [[80,false],[59,true],[65,true],[73,false],[65,false]]){setDistance(o,d);requireState(o,near)}
+      w.options={...oldOptions,quality:'high'};
+      for(const [d,near] of [[140,false],[114,true],[120,true],[128,false],[120,false]]){setDistance(o,d);requireState(o,near)}
+      setDistance(o,0);requireState(o,true);
+      const box=new T.Box3().setFromObject(o.detail),sphere=box.getBoundingSphere(new T.Sphere());
+      const y=o.detail.parent.position.y;
+      if(!Number.isFinite(sphere.radius)||sphere.radius<=0||Math.abs(box.min.y-y)>.3||Math.abs(box.max.y-y-row.height)>.3)throw Error('GLB height/origin mismatch '+row.osm);
+      for(const [axis,i] of [['x',0],['z',1]]){
+       const lo=Math.min(...row.ring.map(p=>p[i])),hi=Math.max(...row.ring.map(p=>p[i]));
+       if(Math.abs(box.min[axis]-lo)>.5||Math.abs(box.max[axis]-hi)>.5)throw Error('GLB footprint alignment mismatch '+row.osm);
+      }
+      const camera=w.camera.clone(),half=T.MathUtils.degToRad(camera.fov/2),horizontal=Math.atan(Math.tan(half)*camera.aspect);
+      const distance=sphere.radius/Math.sin(Math.min(half,horizontal))*1.12;
+      // Freeze the avatar and the other residence for pixel comparisons.
+      // LOD was exercised above; now change only this facade's visibility.
+      w.avatar.position.copy(start);w.updateLandmarks(0);
+      const samples=[];let different=false;
+      for(const [angle,side] of [[Math.PI/4,'se'],[5*Math.PI/4,'nw']]){
+       camera.position.copy(sphere.center).add(new T.Vector3(Math.cos(angle),.40,Math.sin(angle)).normalize().multiplyScalar(distance));
+       camera.lookAt(sphere.center);camera.updateMatrixWorld(true);
+       const pair=[];
+       for(const lod of ['near','far']){
+        o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
+        w.renderer.render(w.scene,camera);
+        const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+        if(!png.startsWith('data:image/png;base64,'))throw Error('No WebGL screenshot');
+        pair.push(png);
+        shots.push({osm:row.osm,side,lod,png:png.slice(22)});
+        samples.push({side,lod,calls:info.calls,triangles:info.triangles});
+       }
+       different ||= pair[0]!==pair[1];
+      }
+      if(!different)throw Error('Identical near/far WebGL frames '+row.osm);
+      results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples});
+      w.updateLandmarks(0);
+     }
+    }finally{w.options=oldOptions;w.avatar.position.copy(start);w.updateLandmarks(0);w.renderer.render(w.scene,w.camera)}
+    return {results,shots};
+   },manifest.models);
+   for(const shot of report.shots){
+    const bytes=Buffer.from(shot.png,'base64');
+    assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
+    fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
+   }
+   assert.equal(report.shots.length,8);
+   fs.writeFileSync(path.join(output,'blender-render-'+name+'.json'),JSON.stringify({exported,results:report.results},null,2));
+   console.log('Blender render audit '+name+' '+JSON.stringify(report.results));
+  }finally{await page.close()}
+ }
+ }finally{await browser.close()}
+ fs.writeFileSync(path.join(output,'blender-render-status.json'),JSON.stringify({status:'render-audit-passed',exported},null,2));
+}
+module.exports={validateManifest,validateGLB};
+if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1});

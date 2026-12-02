@@ -143,3 +143,5 @@ Reconcile lexicon catalogue expansion with discovery regression from integration
 Integrated staged net-rides bridge #81, no runtime activation; retain two-client verification gate.
 
 Integrated #75 Gwanak dorm window sill geometry and fixed-camera A/B metrics into current main, preserving Blender and whole-campus inventory audits. Dimensions schematic; current combined CI pending.
+
+Integrated #80 Blender export budget correction and independent rendered GLB audit; fallback remains explicitly distinguished from real generated assets. Combined CI pending.

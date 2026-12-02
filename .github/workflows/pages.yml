@@ -46,9 +46,15 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends blender
           blender -b -t 2 --python-exit-code 1 --python tools/model_residence_blender.py -- smoke-output/residence-plans.json models/blender-buildings smoke-output/blender-source
+          mkdir -p smoke-output/blender-export
+          cp models/blender-buildings/{manifest.json,136242911.glb,136240952.glb} smoke-output/blender-export/
       - name: Report optional Blender model build
         if: steps.blender-models.outcome == 'failure'
-        run: echo '::warning::Blender model build failed; retain existing reference facade'
+        run: |
+          echo '::warning::Blender model build failed; retain existing reference facade'
+          git show HEAD:models/blender-buildings/manifest.json > models/blender-buildings/manifest.json
+          rm -f models/blender-buildings/{136242911.glb,136240952.glb}
+          rm -rf smoke-output/blender-export
       - name: Assemble static site with local Three.js
         env:
           POSTECH_SERVER: ${{ vars.POSTECH_SERVER }}
@@ -81,6 +87,7 @@ jobs:
       - name: Browser smoke test
         env:
           NODE_PATH: /tmp/postech-deps/node_modules
+          POSTECH_BLENDER_OUTCOME: ${{ steps.blender-models.outcome }}
         run: |
           mkdir -p _serve
           ln -s "$PWD/_site" _serve/postech-rpg
@@ -92,6 +99,7 @@ jobs:
           result=0
           node tests/shared-ride-body-browser.cjs || result=1
           node tests/pages-smoke.cjs || result=1
+          node tests/blender-residence-browser.cjs || result=1
           python tests/engine-steering-browser.py || result=1
           node tests/multiplayer-browser.cjs || result=1
           POSTECH_TEST_TRANSPORT=worker node tests/multiplayer-browser.cjs || result=1
