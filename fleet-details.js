@@ -24,7 +24,7 @@ function shade(color,k){
 }
 const trim=0x21262a,shadow=0x14191d,rim=0xb4bcc1,glass=0x263c49,led=0xe5faff,red=0xb3222b;
 function build(id,root,spec,finish,tools){
- const {shape,quad,tri,beam,box,part,wheel,cushion,seatList}=tools,p=models[id],L=spec.length/2,W=spec.width/2;
+ const {shape,quad,tri,beam,box,part,wheelPart,cushion,seatList}=tools,p=models[id],L=spec.length/2,W=spec.width/2;
  const ct=id==="cybertruck",cab=id==="cybercab",sl=id==="sl63",sports=id==="roadster",ycar=id==="modely";
  root.userData.wheelContact={front:p.axles[1]*L,rear:p.axles[0]*L,track:2*(W-.063)};
  const angular=ct,body=shape(),top=shape(),screen=shape(),coat=finish??p.paint,R=p.tire;
@@ -192,15 +192,15 @@ function build(id,root,spec,finish,tools){
  }
  for(const side of [1,-1]){
    for(const a of p.axles){
-     wheel(body,side*(W-.063),R,a*L,R,.143,side,id);
-     if(cab){
+     wheelPart(root,side*(W-.063),R,a*L,R,.143,side,id,cab?rimShape=>{
+
        const x=side*(W+.015),disc=.85*R,cz=a*L;
        for(let k=0;k<18;k++){
          const point=(j,r,offset)=>[x+side*offset,R+r*Math.sin(j*Math.PI/9),cz+r*Math.cos(j*Math.PI/9)];
-         quad(body,shade(coat,.84),point(k,disc,0),point(k+1,disc,0),point(k+1,disc*.83,.015),point(k,disc*.83,.015));
-         tri(body,shade(coat,.92),point(k,disc*.83,.015),point(k+1,disc*.83,.015),[x+side*.027,R,cz]);
+         quad(rimShape,shade(coat,.84),point(k,disc,0),point(k+1,disc,0),point(k+1,disc*.83,.015),point(k,disc*.83,.015));
+         tri(rimShape,shade(coat,.92),point(k,disc*.83,.015),point(k+1,disc*.83,.015),[x+side*.027,R,cz]);
        }
-     }
+     }:null);
      if(ct){
        const f=[[1.17,-.58],[1.17,.40],[.68,1.12],[-.68,1.12],[-1.17,.40],[-1.17,-.58]];
        for(let i=1;i<f.length;i++){

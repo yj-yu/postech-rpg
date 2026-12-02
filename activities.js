@@ -1,6 +1,7 @@
 /* Data-driven campus activities, inspired by Gwanak MiniGames.spot. */
 PRPG.initActivities=function(w){
  PRPG.initClubRecruit(w);
+ PRPG.initGroupPhoto(w);
  PRPG.initScienceWar(w);
  PRPG.initPenaltyPractice(w);
  PRPG.initFestivalSnack(w);
@@ -380,4 +381,90 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
   dialog.addEventListener("close",()=>{stop();phase="closed";PRPG.keys.clear();open.focus();});
   dialog.addEventListener("cancel",()=>{stop();phase="closed";});
  };
+})();
+
+/* Direct core port: Gwanak campushappen.js photoGame @ b1a540a2794f5ffdd9135e023a293a3d38afc928.
+ * Same-owner requested reuse. Canvas/XP/save hooks adapted; no external assets.
+ * Graduation photography inspiration: POSTECH department report 2026-02-20.
+ * Fictional activity; no camera, real student photos, or personal data. */
+(function(){
+"use strict";
+PRPG.photoRecord=function(old,score){const valid=n=>Number.isInteger(n)&&n>=0&&n<=300;return Math.max(valid(old)?old:0,valid(score)?score:0);};
+PRPG.createPhotoGame=function(rng=Math.random){
+ const rr=()=>rng(),pk=a=>a[Math.floor(rr()*a.length)],say=(st,t,s)=>{st.say=t;st.sayT=s||1.5;};
+ const MG={snd(){},tip(){},sub(){}},rec=()=>({best:0});
+ const done=(st,id,score,result,o)=>{st.over=true;st.result=result;st.badge=o.titles.some(([condition])=>condition);};
+function photoGame(){const W=360,H=400,N=12,SHOTS=3,DUR=30;let st;
+  const shoot=()=>{if(!st||st.over||st.flash>0)return;const open=st.ppl.filter(p=>!p.shut).length;const s=open===N?100:Math.max(0,open*7-20);st.score+=s;st.shots++;st.flash=.5;st.last=open;
+    say(st,open===N?"찰칵! 모두 눈을 떴다. 액자에 걸 사진":`찰칵… ${N-open}명이 눈을 감았다`,1.4);MG.snd(open===N?"good":"click");if(st.shots>=SHOTS)fin();};
+  const fin=()=>{const s=st.score;done(st,"photo",s,s>=300?"전원 눈 뜬 사진 세 장! 사진관 전설":s>=200?"그중 한 장은 쓸 만하다":"모두가 한 명씩 눈을 감은 사진만 남았다",{name:"단체 사진",xp:40,div:7,good:s>=200,titles:[[s>=300,"단체 사진의 신"]]});};
+  const g={id:"photo",title:"📸 단체 사진",w:W,h:H,buttons:[["찰칵!",shoot,true,true],["다시",()=>g.start()]],
+   start(){st={clock:0,ppl:[],score:0,shots:0,flash:0,over:false,say:"",sayT:0,last:-1};for(let i=0;i<N;i++)st.ppl.push({x:50+(i%6)*52,y:i<6?170:240,shut:rr()<.3,t:1+rr()*3,f:pk(["🧑‍🎓","👩‍🎓","👨‍🎓"])});
+     say(st,"기사님: 자, 하나 둘 셋에 눈 크게 뜨세요~",2);MG.tip("눈 감은 사람(😑)을 눌러 깨운다. 모두 눈을 뜬 순간 '찰칵!' 세 장.");MG.sub(`최고 ${rec("photo").best}점`);},
+   key(k,d,rep){if(d&&!rep&&(k===" "||k==="Enter")){shoot();return true;}return false;},
+   tap(x,y){if(!st||st.over)return;let b=null,bd=30;for(const p of st.ppl){const d=Math.hypot(x-p.x,y-p.y);if(d<bd){bd=d;b=p;}}if(b&&b.shut){b.shut=false;b.t=1.2+rr()*2.4;MG.snd("click");}},
+   step(dt){st.clock+=dt;st.sayT-=dt;st.flash-=dt;if(st.over)return;const sp=1+st.shots*.35;for(const p of st.ppl){p.t-=dt*sp;if(p.t<=0){if(!p.shut){p.shut=true;p.t=9;}else p.t=9;}}
+     if(st.clock>=DUR&&!st.over){while(st.shots<SHOTS&&!st.over){st.flash=0;shoot();}}},
+   get state(){return st;}};return g;}
+ return photoGame();
+};
+PRPG.initGroupPhoto=function(w){
+ const key="postech.group.photo.best.v1";let best=0;
+ try{best=PRPG.photoRecord(JSON.parse(localStorage.getItem(key)||"0"),0)}catch{}
+ const el=(tag,label)=>{const e=document.createElement(tag);if(label!==undefined)e.textContent=label;return e;};
+ const btn=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=fn;return b;};
+ const dialog=el("dialog");dialog.id="group-photo";dialog.setAttribute("aria-labelledby","group-photo-title");
+ const title=el("h2","졸업 기념 · 친구들과 단체 사진");title.id="group-photo-title";
+ const intro=el("p","가상의 친구 12명과 30초 동안 기념 사진 세 장을 찍어요. 실제 졸업생, 사진, 촬영 장소나 공식 행사 규칙이 아닙니다. 카메라 권한이나 개인정보가 필요하지 않아요.");
+ const source=el("a","포스텍 학위수여식 소식");source.href="https://semi.postech.ac.kr/semi/communication/news.do?articleNo=44523&mode=view";source.target="_blank";source.rel="noopener noreferrer";
+ const wiki=el("a","공개 위키(학교 배경 참고)");wiki.href="https://en.wikipedia.org/wiki/Pohang_University_of_Science_and_Technology";wiki.target="_blank";wiki.rel="noopener noreferrer";
+ const root=el("section"),close=btn("캠퍼스로 돌아가기",()=>dialog.close());
+ dialog.append(title,intro,source,el("span"," · "),wiki,root,close);document.body.append(dialog);
+ let game=null,raf=0,last=null,epoch=0,phase="closed",clock,feedback,faces,shoot;
+ function stop(){if(raf)cancelAnimationFrame(raf);raf=0;last=null;++epoch;}
+ const open=btn("친구들과 단체 사진",()=>{
+  if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 참여하세요.";return;}
+  if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
+ });open.id="group-photo-open";document.querySelector("aside").append(open);
+ function menu(){stop();phase="menu";game=null;root.replaceChildren(el("p","최고 "+best+"/300점"+(best===300?" · 추억 사진 도장":"")+" · 눈 감은 친구를 눌러 깨우고 세 장을 찍으세요. 시간이 끝나면 남은 사진은 자동 촬영됩니다."),btn("사진 준비",start));}
+ function start(){
+  if(!dialog.open||!["menu","finished"].includes(phase))return;
+  stop();phase="playing";game=PRPG.createPhotoGame();game.start();
+  const token=epoch;clock=el("p");feedback=el("p");feedback.setAttribute("role","status");
+  const group=el("div");group.setAttribute("role","group");group.setAttribute("aria-label","가상의 친구 12명");
+  group.setAttribute("style","display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px");
+  faces=game.state.ppl.map((p,i)=>btn("친구 "+(i+1),()=>{if(!live(token))return;game.tap(p.x,p.y);render(token);}));
+  faces.forEach(b=>b.setAttribute("style","min-height:44px;white-space:normal;overflow-wrap:anywhere"));
+  group.append(...faces);
+  shoot=btn("찰칵!",()=>{if(!live(token))return;game.buttons[0][1]();render(token);});
+  root.replaceChildren(clock,group,feedback,shoot);render(token);raf=requestAnimationFrame(t=>frame(t,token));
+ }
+ function live(token){return token===epoch&&phase==="playing"&&dialog.open&&!document.hidden&&game&&!game.state.over;}
+ function render(token){
+  if(token!==epoch||!game)return;
+  const st=game.state;if(st.over){finish();return;}
+  clock.textContent=Math.max(0,Math.ceil(30-st.clock))+"초 · "+st.shots+"/3장 · "+st.score+"점";
+  faces.forEach((b,i)=>{const p=st.ppl[i],label="친구 "+(i+1)+(p.shut?" · 눈 감음":" · 눈 뜸");if(b.textContent!==label)b.textContent=label;});
+  const count=st.ppl.filter(p=>p.shut).length;
+  const msg=(st.sayT>0?st.say+" · ":"")+(count?"눈 감은 친구 "+count+"명":"모두 눈을 떴어요!");
+  if(feedback.textContent!==msg)feedback.textContent=msg;
+  shoot.disabled=st.flash>0;
+ }
+ function frame(t,token){
+  if(token!==epoch||phase!=="playing"||!dialog.open)return;raf=0;
+  if(document.hidden)last=null;else{
+   if(last!==null)game.step(Math.min(.25,Math.max(0,(t-last)/1000)));last=t;
+   render(token);if(token!==epoch)return;
+  }
+  raf=requestAnimationFrame(next=>frame(next,token));
+ }
+ function finish(){
+  const st=game.state;stop();phase="finished";best=PRPG.photoRecord(best,st.score);
+  try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  root.replaceChildren(el("p",st.result+" · "+st.score+"/300점 · 최고 "+best+"점"+(st.badge?" · 추억 사진 도장":"")),btn("다시 도전",start),btn("처음으로",menu));
+ }
+ document.addEventListener("visibilitychange",()=>{last=null;});
+ for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();if(type==="keydown"&&e.repeat&&(e.key===" "||e.key==="Enter"))e.preventDefault();e.stopImmediatePropagation();}},true);
+ dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
+};
 })();

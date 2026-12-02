@@ -91,6 +91,48 @@ function addJigokRoadEntrance(T, mesh, ring, ground, floor) {
   group.add(lamp);
  });
 }
+// November 2025 street views show a dark projecting skirt below a shallow
+// arcuate roof, a short row of lights and a segmented metal ridge fitting.
+function addJigokRoof(T, shell, ring, height) {
+ const roof=new T.Group();
+ roof.name='jigok-layered-roof';
+ roof.position.y=height;
+ const center=ring.reduce(([x,z],p)=>[x+p[0]/ring.length,z+p[1]/ring.length],[0,0]);
+ const point=([x,z],scale,y)=>[center[0]+(x-center[0])*scale,y,center[1]+(z-center[1])*scale];
+ const skirt=[], fascia=[];
+ for(let i=0;i<ring.length;i++){
+  const a=ring[i],b=ring[(i+1)%ring.length];
+  const lo=point(a,1.025,.12),end=point(b,1.025,.12);
+  const hi=point(a,.87,1.38),next=point(b,.87,1.38);
+  skirt.push(...lo,...hi,...end,...end,...hi,...next);
+  fascia.push(...lo,...end,...point(a,1.025,-.22),...end,...point(b,1.025,-.22),...point(a,1.025,-.22));
+ }
+ const material=color=>new T.MeshStandardMaterial({color,side:T.DoubleSide,roughness:.72});
+ function surface(vertices,color){
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geometry.computeVertexNormals();
+  roof.add(new T.Mesh(geometry,material(color)));
+ }
+ surface(skirt,0x504843);surface(fascia,0x373534);
+ const deck=new T.ShapeGeometry(new T.Shape(ring.map(p=>{const [x,y,z]=point(p,.87,0);return new T.Vector2(x,-z)})));
+ deck.rotateX(-Math.PI/2);
+ const top=new T.Mesh(deck,material(0x544d47));top.position.y=1.38;roof.add(top);
+ const arch=new T.Group();
+ arch.position.set(center[0],1.38,center[1]);arch.rotation.y=-.40;
+ const section=new T.Shape();section.moveTo(-19,0);section.quadraticCurveTo(0,6.25,19,0);section.closePath();
+ const vault=new T.Mesh(new T.ExtrudeGeometry(section,{depth:13,bevelEnabled:false,curveSegments:36}),material(0x68635e));
+ vault.position.z=-6.5;arch.add(vault);
+ function box(w,h,d,x,y,z,mat){
+  const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);arch.add(m);
+ }
+ const glass=material(0x344854),trim=material(0x9c9fa0);
+ box(10,.58,.1,1,1.8,-6.55,glass);
+ for(let i=0;i<=8;i++)box(.07,.61,.15,-4+i*1.25,1.8,-6.6,trim);
+ const hood=new T.Mesh(new T.CylinderGeometry(.58,.58,6,16,1,false,0,Math.PI),trim);
+ hood.geometry.rotateZ(Math.PI/2);hood.rotation.x=Math.PI/2;hood.position.set(-3,2.98,-4.9);arch.add(hood);
+ for(let i=0;i<5;i++)box(.08,.48,1.02,-5.8+i*1.4,3.08,-4.9,material(0x72787a));
+ roof.add(arch);shell.add(roof);
+}
 // Official POSTECH guidebook describes a curved roof, but not its measured profile.
 // Fit a schematic barrel to an interior rectangular strip of the OSM footprint.
 // Intersect polygon cross-sections at every vertex interval, so a concave outline
@@ -194,8 +236,7 @@ PRPG.buildRealWorld=function(D,canvas){
  for(const road of D.r){
   if(road.tu||road.t==='waterway'||(road.t==='steps'&&road.n==='78계단')||!road.p?.length)continue;
   const vertices=PRPG.isWalkingRoad(road.t)?footwayVertices:asphaltVertices;
-  const ribbon=PRPG.roadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),ground);
-  for(const value of PRPG.drapeRoadTriangles(ribbon,D,ground,PRPG.isWalkingRoad(road.t) ? .20 : .16))vertices.push(value);
+  for(const value of PRPG.drapedRoadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),D,ground,PRPG.isWalkingRoad(road.t) ? .20 : .16))vertices.push(value);
  }
  const aggregate = new T.TextureLoader().load("content/ground/gwanak-asphalt-normal.jpg");
  aggregate.wrapS = aggregate.wrapT = T.RepeatWrapping;
@@ -208,7 +249,10 @@ PRPG.buildRealWorld=function(D,canvas){
   geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   geometry.computeVertexNormals();
   if(material.map)PRPG.worldUV(T,geometry,2.5);
-  scene.add(new T.Mesh(geometry,new T.MeshStandardMaterial({...material,side:T.DoubleSide})));
+  const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({...material,side:T.DoubleSide}));
+  mesh.name=material.map?'campus-asphalt':'campus-footways';
+  mesh.userData.triangles=geometry.attributes.position.count/3;
+  scene.add(mesh);
  }
  const facadeCache=new Map(),mats=new Map();function mat(color){if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));return mats.get(color);}
  // The library tour confirms a sixth-floor roof terrace; exact dimensions and location on roof are schematic.
@@ -226,7 +270,7 @@ PRPG.buildRealWorld=function(D,canvas){
   const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
   if (Number(b.osm)===136182168 && b.c) addLibraryTerrace(mesh,b.c,height);
   if (Number(b.osm)===135973462 && b.c) addPoscoCurvedRoof(T,mesh,ring,b.c,height);
-  if (isJigok) { addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); addJigokRoadEntrance(T,mesh,ring,ground,floor); }
+  if (isJigok) { addJigokRoof(T,mesh,ring,height); addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); addJigokRoadEntrance(T,mesh,ring,ground,floor); }
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
  addDocumented78Stairs(T,scene,D,ground);
  const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;if((a.n||"").replace(/\s/g,"")==="지곡연못")styleJigokPond(T,m,a.p,ground);scene.add(m);}

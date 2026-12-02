@@ -1,8 +1,27 @@
 /* Independent keyboard and pointer ownership; retain the public PRPG.keys Set. */
 (function(){
  const aliases={ArrowUp:"KeyW",ArrowDown:"KeyS",ArrowLeft:"KeyA",ArrowRight:"KeyD"},sources=new Map();
- class InputKeys extends Set {clear(){sources.clear();super.clear()}}
+ // KAIST player.js @ 39c6ee514e4fb74944348f688f30322d05aa93e4:
+ // retain input changes between rendered frames, including a complete tap.
+ let footInput={x:0,z:0,run:false},lastEnd=null,lastWorld=null;
+ const changes=[];
+ const now=()=>typeof performance!=="undefined"?performance.now():0;
+ class InputKeys extends Set {
+  add(key){super.add(key);recordInput(now());return this}
+  delete(key){const removed=super.delete(key);if(removed)recordInput(now());return removed}
+  clear(){sources.clear();super.clear();resetFootInput()}
+ }
  const keys=PRPG.keys=new InputKeys();
+ function readInput(){return {x:Number(keys.has("KeyD"))-Number(keys.has("KeyA")),z:Number(keys.has("KeyS"))-Number(keys.has("KeyW")),run:keys.has("ShiftLeft")||keys.has("ShiftRight")}}
+ function resetFootInput(){changes.length=0;footInput=readInput();lastEnd=null}
+ function recordInput(time){
+  const w=PRPG.world||lastWorld;
+  if(w&&(w.activeVehicle||w.uiPaused||w.avatar?.visible===false)){resetFootInput();return}
+  const input=readInput(),last=changes[changes.length-1]||footInput;
+  if(last.x!==input.x||last.z!==input.z||last.run!==input.run)changes.push({...input,time});
+  // Bound the history even when rendering is suspended.
+  if(changes.length>256)footInput=changes.shift();
+ }
  function press(source,key){if(sources.has(source))return;sources.set(source,key);keys.add(key)}
  function release(source){const key=sources.get(source);if(!key)return;sources.delete(source);if(!Array.from(sources.values()).includes(key))keys.delete(key)}
  const blocked=e=>document.querySelector("dialog[open]")||e.target?.matches?.("input,textarea,select,[contenteditable=true]")||(e.code==="Space"&&e.target?.matches?.("button,a"));
@@ -15,5 +34,46 @@
   b.addEventListener("pointerdown",e=>{if(document.querySelector("dialog[open]")||e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);press("pointer:"+e.pointerId,b.dataset.key)});
   for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>release("pointer:"+e.pointerId));
  });
+ // Source: KAIST player.js walk/walkFrame; preserve POSTECH speed, swept
+ // circle collision, root height and camera conventions. As in KAIST's
+ // footBlocked rule, walking must also respect parked vehicle footprints.
+ function walk(w,input,seconds,solids){
+  const length=Math.hypot(input.x,input.z);
+  if(length<=.05||seconds<=0)return;
+  const [dx,dz]=PRPG.cameraMove(input.x/Math.max(1,length),input.z/Math.max(1,length),w.view?.yaw||0);
+  const p=w.avatar.position,speed=input.run?12:6;
+  const next=PRPG.slideMove(p.x,p.z,dx*speed*seconds,dz*speed*seconds,.65,solids,w.bounds||104);
+  if(w.student&&Math.hypot(next.x-p.x,next.z-p.z)>.001){
+   const angle=Math.atan2(next.x-p.x,next.z-p.z)-w.student.rotation.y;
+   w.student.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.min(1,seconds*12);
+  }
+  p.x=next.x;p.z=next.z;
+ }
+ function walkFrame(w,dt,end,wallDt,solids){
+  if(wallDt<=0)return;
+  const secondsPerMs=dt/(wallDt*1000);
+  let from=end-wallDt*1000,used=0;
+  for(const change of changes){
+   if(change.time>end)break;
+   const until=Math.max(from,change.time);
+   walk(w,footInput,(until-from)*secondsPerMs,solids);
+   from=until;footInput=change;used++;
+  }
+  if(used)changes.splice(0,used);
+  walk(w,footInput,(end-from)*secondsPerMs,solids);
+ }
+ PRPG.move=function(w,dt,end=now()){
+  if(document.querySelector('dialog[open]')||w.uiPaused||w.activeVehicle||w.avatar.visible===false){keys.clear();return}
+  if(!Number.isFinite(dt)||dt<=0)return;
+  if(lastWorld&&lastWorld!==w)resetFootInput();
+  lastWorld=w;
+  // After a long pause do not replay input accumulated while not walking.
+  const gap=lastEnd===null?dt:(end-lastEnd)/1000;
+  if(gap>.25||gap<0)resetFootInput();
+  const wallDt=gap>0&&gap<=.25?gap:dt;
+  lastEnd=end;
+  const p=w.avatar.position,solids=w.vehicles?.length?w.solids.concat(PRPG.vehicleObstacles(w.vehicles)):w.solids;
+  walkFrame(w,dt,end,wallDt,solids);
+  if(w.ground)p.y=w.ground(p.x,p.z)+1.1;
+ };
 })();
-PRPG.move=function(w,dt){const k=PRPG.keys,p=w.avatar.position;if(document.querySelector('dialog[open]')){k.clear();return;}let x=Number(k.has("KeyD"))-Number(k.has("KeyA")),z=Number(k.has("KeyS"))-Number(k.has("KeyW"));const n=Math.hypot(x,z)||1,v=(k.has("ShiftLeft")||k.has("ShiftRight"))?12:6;const [dx,dz]=PRPG.cameraMove(x/n,z/n,w.view?.yaw||0);const next=PRPG.slideMove(p.x,p.z,dx*v*dt,dz*v*dt,.65,w.solids,w.bounds||104);if(w.student&&Math.hypot(next.x-p.x,next.z-p.z)>.001){const target=Math.atan2(next.x-p.x,next.z-p.z),delta=target-w.student.rotation.y;w.student.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*12);}p.x=next.x;p.z=next.z;if(w.ground)p.y=w.ground(p.x,p.z)+1.1;};

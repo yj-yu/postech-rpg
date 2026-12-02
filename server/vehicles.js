@@ -42,7 +42,7 @@ function campusOrigin(m,hour) {
     Math.hypot(+parts[1]-m.x,+parts[2]-m.z)<.15 && FleetSpawn.parkedModel(+parts[1],+parts[2])===m.model;
 }
 function validModel(m) {
-  return position(m) && Object.hasOwn(fleet,m.model) && m.kind===fleet[m.model].kind;
+  return position(m) && typeof m.model==="string" && Object.hasOwn(fleet,m.model) && m.kind===fleet[m.model].kind;
 }
 function vehicle(m) {
   return {id:m.id,model:m.model,kind:m.kind,source:m.source,x:m.x,z:m.z,yaw:angle(m.yaw),v:0,

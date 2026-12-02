@@ -1,5 +1,23 @@
 /* Standalone vehicle prototype; adapter for future shared KAIST physics. */
+// Gwanak vehicles.js @ afac1a65c2c1b2b1b1e6514ec20da2e123324f6f: localPoint, doorPath, nearby.
+PRPG.vehicleDoorPath=function(w,x,z,ex,ez,solids){
+  if(![x,z,ex,ez].every(Number.isFinite))return false;
+  const heightAt=(px,pz)=>w.ground?.(px,pz)??0;
+  let height=heightAt(x,z);
+  if(!Number.isFinite(height))return false;
+  const count=Math.max(1,Math.ceil(Math.hypot(ex-x,ez-z)/.55));
+  for(let i=1;i<=count;i++){
+    const a=i/count,px=x+(ex-x)*a,pz=z+(ez-z)*a;
+    if(!PRPG.canStand(px,pz,.65,solids,w.bounds||104))return false;
+    const y=heightAt(px,pz);if(!Number.isFinite(y)||Math.abs(y-height)>1.15)return false;height=y;
+  }
+  return true;
+};
 PRPG.initVehicles=function(w){
+ function localPoint(x,z,yaw,side,forward){
+  const sn=Math.sin(yaw),cs=Math.cos(yaw);
+  return [x+cs*side+sn*forward,z-sn*side+cs*forward];
+ }
  const T=THREE, cars=[], key=PRPG.keys, hint=document.createElement("div");hint.id="vehicle-status";document.getElementById("status").after(hint);
  function box(group,s,x,y,z,color){const m=new T.Mesh(new T.BoxGeometry(...s),new T.MeshStandardMaterial({color}));m.position.set(x,y,z);group.add(m);}
  const order=PRPG.fleetOrder,spots=[];
@@ -11,11 +29,23 @@ PRPG.initVehicles=function(w){
  }
  w.vehicles=cars;for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}
  let active=null;w.activeVehicle=null;const old=PRPG.interact;
- function nearby(){return cars.find(c=>Math.hypot(c.g.position.x-w.avatar.position.x,c.g.position.z-w.avatar.position.z)<Math.max(5,c.radius+1.3));}
- PRPG.interact=()=>{if(active){const q=PRPG.exitSpot(active.g.position.x,active.g.position.z,active.heading,w.solids.concat(PRPG.vehicleObstacles(cars)),w.bounds||104,active.radius);if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
+ function nearby(){
+  const p=w.avatar.position,foot=w.ground?.(p.x,p.z)??0;let best=null,dist=4.8;
+  for(const c of cars){const q=c.g.position;
+   if(Math.abs(q.y-foot)>2.2||Math.hypot(q.x-p.x,q.z-p.z)>Math.max(6.5,c.radius+1.3)||Math.abs(c.speed)>4)continue;
+   const spec=c.visual.spec,gate=c.id==="shuttle"&&window.FleetShuttle?.gates?.[0],along=gate?(gate[0]+gate[1])/2:.28;
+   const solids=w.solids.concat(PRPG.vehicleObstacles(cars,c));
+   for(const side of [-1,1]){
+    const [x,z]=localPoint(q.x,q.z,Math.PI-c.heading,side*(spec.width/2+.22),along),d=Math.hypot(x-p.x,z-p.z);
+    if(d>=dist||!PRPG.vehicleDoorPath(w,p.x,p.z,x,z,solids))continue;
+    dist=d;best=c;
+   }
+  }return best;
+ }
+ PRPG.interact=()=>{if(active){const p=active.g.position,otherSolids=w.solids.concat(PRPG.vehicleObstacles(cars,active));const q=PRPG.exitSpot(p.x,p.z,active.heading,w.solids.concat(PRPG.vehicleObstacles(cars)),w.bounds||104,active.radius,q=>PRPG.vehicleDoorPath(w,p.x,p.z,q.x,q.z,otherSolids));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
  document.getElementById("action").onclick=()=>PRPG.interact();
  return dt=>{if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
  const c=active,p=c.g.position;if(document.querySelector('dialog[open]')){key.clear();c.speed=0;c.steer=0;}const throttle=Number(key.has("KeyW"))-Number(key.has("KeyS"));c.speed=Math.max(-7,Math.min(24,c.speed+throttle*12*dt*VehPose.mul(c.g)));c.speed*=Math.exp(-(key.has("Space")?7:throttle?.25:1.3)*dt);
  const steer=PRPG.steeringInput(key.has("KeyA"),key.has("KeyD"));c.steer=PRPG.smoothSteer(c.steer,steer,dt);c.heading=PRPG.vehicleHeading(c.heading,c.steer,c.speed,dt,c.visual.spec);
- const next=PRPG.slideMove(p.x,p.z,Math.sin(c.heading)*c.speed*dt,-Math.cos(c.heading)*c.speed*dt,c.radius,w.solids.concat(PRPG.vehicleObstacles(cars,c)),w.bounds||103);p.x=next.x;p.z=next.z;if(next.blocked)c.speed=0;VehPose.pose(c.g,p.x,p.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2,rk:c.visual.spec.kind==="moto"?0:1});c.visual.mesh.rotation.y=0;c.visual.update(c.speed,c.steer*.35,dt,true);w.avatar.position.copy(p);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
+ const dx=Math.sin(c.heading)*c.speed*dt,dz=-Math.cos(c.heading)*c.speed*dt;const next=PRPG.slideMove(p.x,p.z,dx,dz,c.radius,w.solids.concat(PRPG.vehicleObstacles(cars,c)),w.bounds||103);if(next.blocked)c.speed=PRPG.vehicleBlockedSpeed(c.speed,dx,dz,next.x-p.x,next.z-p.z);p.x=next.x;p.z=next.z;VehPose.pose(c.g,p.x,p.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2,rk:c.visual.spec.kind==="moto"?0:1});c.visual.mesh.rotation.y=0;c.visual.update(c.speed,c.steer*.35,dt,true);w.avatar.position.copy(p);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
 };
