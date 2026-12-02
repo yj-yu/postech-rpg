@@ -12,6 +12,40 @@ async function touchMove(page,start){
  }finally{try{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await session.detach();}}
  await page.waitForFunction(()=>!PRPG.keys.has('KeyW')&&!PRPG.keys.has('KeyA'));
 }
+
+async function auditRoadGraphics(page,name){
+ // Rebuild only CPU road arrays from the real deployed OSM/DEM. Do not alter scene or save.
+ const result=await page.evaluate(async()=>{
+  const w=__g.world,D=w.D,counts={asphalt:0,footways:0};
+  const started=performance.now();
+  for(const road of D.r){
+   if(road.tu||road.t==='waterway'||(road.t==='steps'&&road.n==='78계단')||!road.p?.length)continue;
+   const walking=PRPG.isWalkingRoad(road.t);
+   const vertices=PRPG.drapedRoadRibbon(road.displayPath||road.p,PRPG.roadWidth(road.t),D,w.ground,walking?.20:.16);
+   if(vertices.length%9||vertices.some(v=>!Number.isFinite(v)))throw Error('Invalid draped road triangle');
+   counts[walking?'footways':'asphalt']+=vertices.length/9;
+  }
+  const rebuildMs=performance.now()-started;
+  for(const kind of Object.keys(counts)){
+   const mesh=w.scene.getObjectByName('campus-'+kind);
+   if(!mesh||!mesh.isMesh||counts[kind]<=0||mesh.geometry.attributes.position.count!==counts[kind]*3||mesh.userData.triangles!==counts[kind])throw Error('Road triangle count mismatch: '+kind);
+  }
+  // Frame pacing is advisory only: software Chromium is not a physical phone.
+  // Limit the sample window even on slow CI runners, never gate on FPS.
+  const firstFrame=w.renderer.info.render.frame,begin=performance.now();
+  const frameSample=await new Promise(resolve=>{
+   let raf=0,done=false,last=null,intervals=[];
+   const finish=()=>{if(done)return;done=true;clearTimeout(timer);cancelAnimationFrame(raf);resolve({intervals,elapsedMs:performance.now()-begin,renderedFrames:w.renderer.info.render.frame-firstFrame});};
+   const timer=setTimeout(finish,5000);
+   const tick=t=>{if(last!==null)intervals.push(t-last);last=t;if(intervals.length>=12)finish();else raf=requestAnimationFrame(tick);};
+   raf=requestAnimationFrame(tick);
+  });
+  return {roads:D.r.length,triangles:counts,rebuildMs,frameSample,quality:w.options?.quality||null};
+ });
+ fs.writeFileSync('smoke-output/roads-'+name+'.json',JSON.stringify(result,null,2)+'\n');
+ console.log('Road graphics audit '+name+' '+JSON.stringify(result));
+}
+
 async function captureBuildingAudits(page){
  // Inspect the deployed scene using a cloned camera, never move the avatar or change its save.
  const shots=await page.evaluate(()=>{
@@ -87,6 +121,7 @@ async function captureBuildingAudits(page){
  await page.locator('#building-labels').uncheck();assert.equal(await page.evaluate(()=>__g.world.options.labels),false);
  await page.locator('#building-labels').check();await activate('#game-options form button');
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+ await auditRoadGraphics(page,name);
  const oldMode=await page.evaluate(()=>__g.world.view.mode);
  async function changeView(expected){if(name==='desktop')await page.keyboard.press('v');else{await activate('#hx-more');const overlay=page.locator('#hx-more-ov');await overlay.waitFor({state:'visible'});await activate(overlay.getByRole('button',{name:'🎥 시점 변경 (V)',exact:true}));await overlay.waitFor({state:'detached'});}
  assert.equal(await page.evaluate(()=>__g.world.view.mode),expected,'camera preset failed');
