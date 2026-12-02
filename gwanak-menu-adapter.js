@@ -12,7 +12,22 @@ function open(tab){if(titleEl)hideTitle();if(pauseEl)resume(true);tab=TABS.some(
     menuEl.innerHTML=`<div class="book"><div class="gm-tabs" role="tablist" aria-label="메뉴">${TABS.map(t=>`<button type="button" role="tab" id="gmt-${t.id}" data-t="${t.id}" style="--tc:${t.c}">${E(t.n)}${t.k?`<kbd>${t.k}</kbd>`:""}</button>`).join("")}</div>
       <section class="gm-page" role="tabpanel"><div class="gm-head"><h2 id="gm-h"></h2><span class="sub" id="gm-sub"></span><span class="sp"></span><button type="button" class="gm-x" id="gm-x" aria-label="메뉴 닫기">✕</button></div><div class="gm-body" id="gm-body"></div></section></div>`;
     document.body.appendChild(menuEl);
-    menuEl.addEventListener("click",e=>{if(e.target===menuEl)close();});$("gm-x").onclick=close;
+    menuEl.addEventListener("click",e=>{if(e.target===menuEl)close();});
+    const closeButton=$("gm-x");closeButton.onclick=close;
+    // A touch release must close the book exactly once, before a following dock tap.
+    // Prevent the compatibility click from being retargeted after the overlay is removed.
+    let closeTouch=null;
+    closeButton.addEventListener("touchstart",e=>{
+      const t=e.changedTouches[0];closeTouch=e.touches.length===1&&t?{id:t.identifier,x:t.clientX,y:t.clientY}:null;
+    },{passive:true});
+    closeButton.addEventListener("touchcancel",()=>{closeTouch=null},{passive:true});
+    closeButton.addEventListener("touchend",e=>{
+      const start=closeTouch;closeTouch=null;if(!start||e.touches.length)return;
+      const t=Array.from(e.changedTouches).find(t=>t.identifier===start.id);
+      if(!t||Math.hypot(t.clientX-start.x,t.clientY-start.y)>12)return;
+      if(!closeButton.contains(document.elementFromPoint(t.clientX,t.clientY)))return;
+      if(e.cancelable){e.preventDefault();e.stopPropagation();close();}
+    },{passive:false});
     menuEl.querySelectorAll(".gm-tabs button").forEach(b=>b.onclick=()=>{snd("click");show(b.dataset.t);});
     menuEl.querySelector(".gm-tabs").addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp"&&e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;e.preventDefault();e.stopPropagation();
       const i=TABS.findIndex(t=>t.id===cur),d=(e.key==="ArrowDown"||e.key==="ArrowRight")?1:-1;const n=TABS[(i+d+TABS.length)%TABS.length].id;show(n);$("gmt-"+n).focus();});
