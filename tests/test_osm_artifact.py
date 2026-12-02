@@ -52,6 +52,31 @@ class CampusArtifactTest(unittest.TestCase):
             self.assertEqual(accounted[place], 1, place)
 
 
+    def test_traffic_metadata_matches_source(self):
+        """Audit additive road metadata, not a claim of actual traffic permission."""
+        root = Path(os.environ.get("POSTECH_BUILD_DIR", Path(__file__).resolve().parents[1]))
+        data = json.loads((root / "campus-real.json").read_text())
+        keys = ("access", "vehicle", "motor_vehicle", "motorcar", "oneway", "width",
+                "lanes", "junction", "service", "area", "bridge", "tunnel")
+        source = {}
+        raw = root / "data/raw"
+        for tile in sorted((raw / "osm").glob("t*.osm")) + list(raw.glob("campus.osm")):
+            for way in ET.parse(tile).getroot().findall("way"):
+                source[int(way.get("id"))] = {t.get("k"): t.get("v") for t in way.findall("tag")}
+        count = 0
+        for road in data["r"]:
+            if road["t"] == "waterway":
+                self.assertNotIn("traffic_tags", road)
+                continue
+            tags = source[road["osm"]]
+            expected = {k: tags[k] for k in keys if k in tags}
+            expected["ambiguous"] = any((k.split(":")[0] in keys and ":" in k)
+                                        or k.endswith(":conditional") for k in tags)
+            self.assertEqual(road["traffic_tags"], expected, road["osm"])
+            count += 1
+        self.assertGreater(count, 0)
+        print("OSM road traffic metadata audited:", count)
+
     def test_documented_floor_targets(self):
         """Keep generated OSM identity, documented floors and estimates auditable in CI."""
         root = Path(os.environ.get("POSTECH_BUILD_DIR", Path(__file__).resolve().parents[1]))

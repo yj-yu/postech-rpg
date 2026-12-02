@@ -150,8 +150,17 @@ for wid, (ids, tags) in ways.items():
     if 'highway' in tags:
         cs = coords(ids)
         if len(cs) < 2: continue
+        # Preserve only the public OSM traffic tags needed by the engine.
+        # Conditional or directional tags require review; do not copy their values.
+        traffic_keys = ('access', 'vehicle', 'motor_vehicle', 'motorcar', 'oneway',
+                        'width', 'lanes', 'junction', 'service', 'area', 'bridge', 'tunnel')
+        traffic_tags = {k: tags[k] for k in traffic_keys if k in tags}
+        traffic_tags['ambiguous'] = any(
+            k.startswith(tuple(key + ':' for key in traffic_keys))
+            or k.endswith(':conditional') for k in tags)
         rs.append({'osm': int(wid), 't': tags['highway'], 'n': tags.get('name'), 'p': [P(*c) for c in cs],
-                   'tu': 1 if tags.get('tunnel') in ('yes', 'building_passage') else 0})
+                   'tu': 1 if tags.get('tunnel') in ('yes', 'building_passage') else 0,
+                   'traffic_tags': traffic_tags})
     elif tags.get('waterway') in ('stream', 'river', 'canal', 'ditch', 'drain'):
         cs = coords(ids)
         if len(cs) >= 2:

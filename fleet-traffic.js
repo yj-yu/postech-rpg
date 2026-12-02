@@ -42,6 +42,31 @@ P.trafficRoutes=function(roads,isMotorRoad){
  if(!Array.isArray(roads)||typeof isMotorRoad!=="function")return [];
  return roads.filter(r=>r&&!r.tu&&isMotorRoad(r.t)).map(r=>P.trafficRoute(r.displayPath||r.p)).filter(Boolean);
 };
+// OSM metadata boundary for the Gwanak traffic port. Fail closed rather than
+// inferring public access, direction or measured width. Never exceed the
+// rendered road width; retain raw OSM point order for one-way roads.
+P.trafficRoadEntries=function(D){
+ if(D?.prototype!==false||!Array.isArray(D.r)||typeof P.roadWidth!=="function")return [];
+ const entries=[];
+ for(const road of D.r){
+  const t=road?.traffic_tags;
+  if(!road||road.tu||road.displayPath||!P.isMotorRoad?.(road.t)||!t||t.ambiguous!==false)continue;
+  if(t.junction||t.service||t.area&&t.area!=="no"||t.bridge&&t.bridge!=="no"||t.tunnel&&t.tunnel!=="no")continue;
+  const access=[t.access,t.vehicle,t.motor_vehicle,t.motorcar].filter(v=>v!==undefined);
+  if(!access.length||access.some(v=>!["yes","designated","permissive"].includes(v)))continue;
+  const m=typeof t.width==="string"&&t.width.trim().match(/^(\d+(?:\.\d+)?)\s*m?$/);
+  if(!m)continue;
+  const measured=Number(m[1]),rendered=P.roadWidth(road.t);
+  if(!Number.isFinite(measured)||measured<=0||measured>30||!Number.isFinite(rendered)||rendered<=0)continue;
+  const width=Math.min(measured,rendered);
+  const dirs=t.oneway==="yes"?[1]:t.oneway==="-1"?[-1]:t.oneway==="no"?[1,-1]:[];
+  if(!dirs.length||dirs.length===1&&t.lanes!=="1"||t.lanes!==undefined&&t.lanes!==String(dirs.length))continue;
+  if(!P.trafficRoute(road.p))continue;
+  for(const dir of dirs)entries.push({road,dir,width,...(dirs.length===1?{lane:0}:{})});
+ }
+ return entries;
+};
+
 // Preserve Gwanak yaw convention (+Z). Caller adapts to PI - yaw for a
 // POSTECH vehicle heading. Only the traffic record's arc length is changed.
 P.trafficMergePoint=function(q,curve){
@@ -147,10 +172,12 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6){
   const id=models[i],spec=specs[id];
   if(!spec||![spec.length,spec.width].every(Number.isFinite)||spec.length<=0||spec.width<=0)continue;
   const radius=Math.hypot(spec.length/2,spec.width/2)+.1;
-  const v=id==="pcx"?7:9+(i%4),lane=id==="pcx"?3.4:2.2,desired=i%2?1:-1;
+  const v=id==="pcx"?7:9+(i%4),donorLane=id==="pcx"?3.4:2.2,desired=i%2?1:-1;
   const ordered=routes.filter(q=>q.dir===desired).concat(routes.filter(q=>q.dir!==desired));
   let found=false;
-  for(const {curve,dir,width} of ordered){
+  for(const {curve,dir,width,lane:laneOverride} of ordered){
+   // Reviewed single-lane roads use their center; two-way roads retain donor offsets.
+   const lane=laneOverride===0?0:donorLane;
    if(lane+spec.width/2+.2>width/2)continue;
    const pad=Math.max(12,radius+6);
    for(let s=pad;s<=curve.len-pad;s+=Math.max(8,radius*2+2)){
