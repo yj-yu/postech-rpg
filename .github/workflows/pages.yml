@@ -78,6 +78,7 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://localhost:8765/postech-rpg/ >/dev/null && break; sleep 1; done
           # Exercise each suite even when another fails; still block release on any failure.
           result=0
+          node tests/shared-ride-body-browser.cjs || result=1
           node tests/pages-smoke.cjs || result=1
           python tests/engine-steering-browser.py || result=1
           node tests/multiplayer-browser.cjs || result=1
