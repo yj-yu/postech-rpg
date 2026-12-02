@@ -164,10 +164,33 @@ function changeupLandmark(T, ring, height) {
  upper.name = "changeup-stepped-roof";
  upper.position.set((a[0]+c[0])/2, height, (a[1]+c[1])/2);
  upper.rotation.y = -Math.atan2(b[1]-a[1], b[0]-a[0]);
- const glazing = new T.MeshStandardMaterial({color:0x7098a6, roughness:.36});
+ // One original repeating pane texture for both clerestories.
+ const pane = document.createElement("canvas");
+ pane.width = 64;
+ pane.height = 128;
+ const ctx = pane.getContext("2d");
+ const reflection = ctx.createLinearGradient(0, 0, 12, 128);
+ reflection.addColorStop(0, "#b8cfd6");
+ reflection.addColorStop(.52, "#799eae");
+ reflection.addColorStop(1, "#486e80");
+ ctx.fillStyle = reflection;
+ ctx.fillRect(0, 0, 64, 128);
+ ctx.fillStyle = "#49636e";
+ ctx.fillRect(0, 0, 2, 128);
+ ctx.fillRect(0, 100, 64, 2);
+ const paneMap = new T.CanvasTexture(pane);
+ paneMap.wrapS = T.RepeatWrapping;
+ paneMap.colorSpace = T.SRGBColorSpace;
+ const glazing = new T.MeshStandardMaterial({map:paneMap, roughness:.36});
  const fascia = new T.MeshStandardMaterial({color:0xe3e4df, roughness:.8});
  for (const [offset, span, depth, rise] of [[-.23,.32,.50,3.9],[.16,.40,.60,4.7]]) {
    const wall = new T.Mesh(new T.BoxGeometry(length*span, rise, width*depth), glazing);
+   const uv = wall.geometry.attributes.uv;
+   const normals = wall.geometry.attributes.normal;
+   for (let i = 0; i < uv.count; i++) {
+     const faceWidth = Math.abs(normals.getX(i)) > .5 ? width*depth : length*span;
+     uv.setX(i, uv.getX(i)*Math.max(1, Math.round(faceWidth/1.65)));
+   }
    wall.position.set(length*offset, rise/2, 0);
    const cap = new T.Mesh(new T.BoxGeometry(length*span, 1.2, width*depth), fascia);
    cap.position.set(length*offset, rise+.6, 0);
