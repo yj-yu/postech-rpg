@@ -6,3 +6,18 @@ for (const {x,z,top} of treads) assert.equal(P.stairWalkingHeight(treads,slope,x
 assert.equal(P.stairWalkingHeight(treads,slope,4,1),slope(4,1));
 assert.equal(P.stairWalkingHeight(treads,slope,0,-2),slope(0,-2));
 assert.equal(P.stairTreads([[0,0],[0,0]],slope).length,0);
+const dorm={n:"남자 기숙사 17",hs:"default",floor_source:"estimated_official_range",fl:4};
+const square=[[0,0],[20,0],[20,20],[0,20]],grade=(x,z)=>x*.5;
+const planned=P.dormPlinthPlan(dorm,square,grade,16,0);
+assert.equal(planned.lift,2);assert.equal(planned.baseY,2);assert.equal(planned.bottom,-.1);
+assert.equal(planned.source,"estimated-dem-plinth");
+assert.equal(P.dormPlinthPlan(dorm,square,()=>0,16,0),null);
+assert.equal(P.dormPlinthPlan(dorm,square,(x,z)=>x*.1,16,0),null);
+assert.equal(P.dormPlinthPlan({...dorm,hs:"osm"},square,grade,16,0),null);
+assert.equal(P.dormPlinthPlan({...dorm,floor_source:"official"},square,grade,16,0),null);
+assert.equal(P.dormPlinthPlan({...dorm,n:"RC"},square,grade,16,0),null);
+assert.equal(P.dormPlinthPlan(dorm,square,()=>NaN,16,0),null);
+assert.equal(P.dormPlinthPlan(dorm,[],grade,16,0),null);
+const reversed=P.dormPlinthPlan(dorm,[...square].reverse(),grade,16,0);
+assert.equal(reversed.lift,planned.lift);
+console.log("estimated dorm plinth bounds and eligibility passed");
