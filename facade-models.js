@@ -59,13 +59,20 @@ function gymTruss(T,ring,height){
  }
  const bays=Math.max(2,Math.round(length/5));
  const span=length*.94, depth=1.8;
+ // Add an inboard chord so the exposed pipework has depth in oblique views.
+ // The triangular section is schematic. Derive the roof side from ring winding.
+ const area2 = ring.reduce((sum, a, i) => {
+   const b = ring[(i + 1) % ring.length];
+   return sum + (a[0]-start[0])*(b[1]-start[1]) - (a[1]-start[1])*(b[0]-start[0]);
+ }, 0);
+ const inboard = Math.sign(area2) * 1.2;
  const frame=new T.InstancedMesh(new T.CylinderGeometry(.16,.16,1,8),
-   new T.MeshStandardMaterial({color:0xb6bdc0,roughness:.65}),bays+2);
+   new T.MeshStandardMaterial({color:0xb6bdc0,roughness:.65}),2*bays+4);
  frame.name="gym-steel-truss";
  const up=new T.Vector3(0,1,0), transform=new T.Object3D();
- function pipe(index,x1,y1,x2,y2){
-   const direction=new T.Vector3(x2-x1,y2-y1,0);
-   transform.position.set((x1+x2)/2,(y1+y2)/2,0);
+ function pipe(index,x1,y1,x2,y2,z1=0,z2=0){
+   const direction=new T.Vector3(x2-x1,y2-y1,z2-z1);
+   transform.position.set((x1+x2)/2,(y1+y2)/2,(z1+z2)/2);
    transform.scale.set(1,direction.length(),1);
    transform.quaternion.setFromUnitVectors(up,direction.normalize());
    transform.updateMatrix();frame.setMatrixAt(index,transform.matrix);
@@ -73,6 +80,11 @@ function gymTruss(T,ring,height){
  pipe(0,-span/2,0,span/2,0);pipe(1,-span/2,depth,span/2,depth);
  for(let i=0;i<bays;i++)pipe(i+2,span*(i/bays-.5),(i%2)*depth,
    span*((i+1)/bays-.5),((i+1)%2)*depth);
+ pipe(bays+2,-span/2,0,span/2,0,inboard,inboard);
+ for(let i=0;i<=bays;i++){
+   const x=span*(i/bays-.5);
+   pipe(bays+3+i,x,0,x,(i%2)*depth,inboard,0);
+ }
  frame.position.set((start[0]+end[0])/2,height+.15,(start[1]+end[1])/2);
  frame.rotation.y=-Math.atan2(end[1]-start[1],end[0]-start[0]);
  return frame;
