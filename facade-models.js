@@ -6,8 +6,10 @@ PRPG.facadeProfile=function(b,reviewed){
  const base={material,wall:material==="brick"?"#a58270":material==="glass"?"#789aa4":"#c4c2ba",roof:"#858b8d",window:"#355565",floors:Math.max(1,Math.min(30,Number(b.fl)||Math.round((Number(b.h)||8)/3.7))),bay:3.4,windowWidth:.67,windowHeight:.58};
  // Schematic street-level treatments keyed to the campus inventory.
  base.frontage = material === "glass" ? "curtain" :
+   kind === "lecture" && /아파트|apartment/i.test([b.n,b.en].join(" ")) ? "apartment" :
    kind === "dorm" ? "residential" : kind === "lab" ? "ribbon" :
    kind === "food" ? "shopfront" : "classroom";
+ if (base.frontage === "apartment") Object.assign(base,{bay:4.2,windowWidth:.84,windowHeight:.72});
  if (base.frontage === "residential") Object.assign(base,{bay:3.1,windowWidth:.60,windowHeight:.57});
  if (base.frontage === "ribbon") Object.assign(base,{bay:3.8,windowWidth:.94,windowHeight:.48});
  if (base.frontage === "shopfront") Object.assign(base,{bay:4.4,windowWidth:.82,windowHeight:.70});
@@ -49,6 +51,18 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
      paint.fillRect(glassX,glassY,glassWidth*.48,drop);
      paint.fillStyle="#8d8173";
      for(let slat=4;slat<drop;slat+=6)paint.fillRect(glassX,glassY+slat,glassWidth*.48,1);
+   }
+   if(profile.frontage==="apartment"){
+     // Recessed balcony glazing, solid spandrel and a slender metal rail.
+     paint.fillStyle="#334a55";
+     paint.fillRect(x,y,6,H);
+     paint.fillStyle="#cad0cc";
+     paint.fillRect(x+W*.33,y,3,H);paint.fillRect(x+W*.67,y,3,H);
+     paint.fillStyle="#646f70";
+     paint.fillRect(x-3,y+H*.72,W+6,4);
+     for(let bar=0;bar<9;bar++)paint.fillRect(x+bar*W/8,y+H*.72,2,H*.28);
+     paint.fillStyle="#ddd8ca";
+     paint.fillRect(x-5,y+H-4,W+10,10);
    }
    if(profile.frontage==="ribbon" || profile.frontage==="curtain"){
      paint.fillStyle="#546976";
