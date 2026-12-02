@@ -60,7 +60,7 @@ P.trafficRoadEntries=function(D){
   if(!Number.isFinite(measured)||measured<=0||measured>30||!Number.isFinite(rendered)||rendered<=0)continue;
   const width=Math.min(measured,rendered);
   const dirs=t.oneway==="yes"?[1]:t.oneway==="-1"?[-1]:t.oneway==="no"?[1,-1]:[];
-  if(!dirs.length||t.lanes!==undefined&&t.lanes!==String(dirs.length))continue;
+  if(!dirs.length||dirs.length===1&&t.lanes!=="1"||t.lanes!==undefined&&t.lanes!==String(dirs.length))continue;
   if(!P.trafficRoute(road.p))continue;
   for(const dir of dirs)entries.push({road,dir,width,...(dirs.length===1?{lane:0}:{})});
  }

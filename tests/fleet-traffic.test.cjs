@@ -211,6 +211,8 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
   assert.equal(entries(road({...tags,...patch})).length,0,JSON.stringify(patch));
  for(const extra of [{tu:1},{t:"footway"},{displayPath:[[150,0],[0,0]]},{p:[[0,0],[0,0]]},{traffic_tags:undefined}])
   assert.equal(entries(road(tags,extra)).length,0);
+ assert.equal(entries(road({...tags,oneway:"yes",lanes:undefined})).length,0);
+ assert.equal(entries(road({...tags,oneway:"-1",lanes:"2"})).length,0);
  assert.equal(P.trafficRoadEntries({prototype:true,r:[road()]}).length,0);
  assert.equal(P.trafficRoadEntries({r:[road()]}).length,0);
  assert.equal(entries(road({...tags,width:"10"}))[0].width,8);
