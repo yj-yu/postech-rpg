@@ -147,3 +147,5 @@ Integrated #75 Gwanak dorm window sill geometry and fixed-camera A/B metrics int
 Integrated #80 Blender export budget correction and independent rendered GLB audit; fallback remains explicitly distinguished from real generated assets. Combined CI pending.
 
 Integrated #73 kickboard model/standing rider and steering/speed changes into latest engine, retaining recoil and other regression coverage. Earlier server allowlist issue addressed separately; combined CI pending.
+
+Integrated #78 route/collision rejoin core and optional engine hooks while preserving kickboard. Runtime module intentionally not loaded until current browser/traffic collision checks and performance verification pass; it is staged, not live traffic.

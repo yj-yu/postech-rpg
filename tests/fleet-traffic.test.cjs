@@ -1,0 +1,162 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const c={PRPG:{}};vm.createContext(c);vm.runInContext(fs.readFileSync("fleet-traffic.js","utf8"),c);
+const P=c.PRPG;
+function near(a,b){assert(Math.abs(a-b)<1e-8,`${a} != ${b}`);}
+const line=P.trafficRoute([[0,0],[0,0],[100,0]]);
+near(line.len,100);near(line.at(20).x,20);near(line.at(4).x,4);near(line.at(-8).x,0);near(line.at(110).x,100);
+const bend=P.trafficRoute([[0,0],[10,0],[10,20]]);
+near(bend.len,30);near(bend.at(15).z,5);near(bend.at(5).x,5);
+assert.equal(P.trafficRoute([[0,0],[0,0]]),null);
+assert.equal(P.trafficRoute([[0,0],[NaN,2]]),null);
+assert.equal(P.trafficRoute(null),null);
+const routes=P.trafficRoutes([{t:"residential",p:[[0,0],[100,0]]},{t:"residential",p:[[1000,0],[1020,0]]},{t:"footway",p:[[0,0],[0,20]]},{t:"residential",tu:true,p:[[0,0],[0,20]]},{t:"residential",p:[[0,0],[10,0]],displayPath:[[0,0],[14,0]]}],t=>t==="residential");
+assert.equal(routes.length,3);near(routes[0].len,100);near(routes[1].at(0).x,1000);near(routes[2].len,14);
+for(const dir of [-1,1]){
+ for(let s=0;s<=100;s+=5){
+  for(let shift=-15;shift<=15;shift+=5){
+   const x=Math.max(0,Math.min(100,s+shift)),q={t:{s,dir,lane:2.2},x,z:dir*2.2,startX:s,startZ:dir*2.2};
+   const p=P.trafficMergePoint(q,line);
+   assert(q.t.s>=0&&q.t.s<=100);near(p.x,q.t.s);near(p.z,dir*2.2);near(Math.sin(p.yaw),dir);near(Math.cos(p.yaw),0);
+   assert(Math.abs(q.t.s-Math.max(0,Math.min(100,x+dir*6)))<=1.5);
+  }
+ }
+}
+const bad={t:{s:20,dir:0,lane:2.2},x:20,z:0,startX:20,startZ:0};
+assert.equal(P.trafficMergePoint(bad,line),null);assert.equal(bad.t.s,20);assert.equal(P.trafficMergePoint(null,line),null);
+console.log("Traffic route/rejoin contract passed (294 collision offsets)");
+
+vm.runInContext(fs.readFileSync("collision.js","utf8"),c);
+function body(dir){return {x:50,z:dir*6,yaw:dir*Math.PI/2,startX:50,startZ:dir*2.2,t:{s:50,dir,lane:2.2,skidding:true}};}
+const bounds=[-10,-20,110,20];
+for(const dir of [-1,1]){
+ for(const dt of [1/120,1/60,.1,.5]){
+  const q=body(dir);let result;
+  for(let i=0;i<1500;i++){
+   const x=q.x,z=q.z,yaw=q.yaw;
+   result=P.trafficRejoinStep(q,line,dt,1,[],bounds);
+   assert(Math.hypot(q.x-x,q.z-z)<=4*Math.min(dt,.1)+1e-7);
+   assert(Math.abs(q.yaw-yaw)<=2.4*Math.min(dt,.1)+1e-7);
+   if(result.state==="joined")break;
+   assert.equal(result.state,"returning");assert.equal(q.t.s,50);assert.equal(q.t.skidding,true);
+  }
+  assert.equal(result.state,"joined");assert.equal(q.t.skidding,false);near(q.z,dir*2.2);near(q.x,q.t.s);
+  assert.equal(q.rejoin,undefined);near(Math.sin(q.yaw),dir);
+ }
+ const q=body(dir),wall={x0:48,x1:65,z0:dir>0?3:-4,z1:dir>0?4:-3};
+ let result;
+ for(let i=0;i<500;i++){
+  result=P.trafficRejoinStep(q,line,.1,1,[wall],bounds);
+  assert(P.canStand(q.x,q.z,1,[wall],bounds));assert.equal(q.t.s,50);
+  assert.equal(q.t.skidding,true);
+ }
+ assert.equal(result.state,"blocked");
+ const before=[q.x,q.z,q.yaw];
+ assert.equal(P.trafficRejoinStep(q,line,.1,1,[wall],bounds).state,"blocked");
+ assert.deepEqual([q.x,q.z,q.yaw],before);
+ for(let i=0;i<500;i++){result=P.trafficRejoinStep(q,line,.1,1,[],bounds);if(result.state==="joined")break;}
+ assert.equal(result.state,"joined");near(q.z,dir*2.2);
+}
+const q=body(1);
+assert.equal(P.trafficRejoinStep(q,line,NaN,1,[],bounds).state,"invalid");
+assert.equal(P.trafficRejoinStep(q,line,.1,-1,[],bounds).state,"invalid");
+assert.equal(q.rejoin,undefined);
+console.log("Traffic rejoin motion: both directions, four frame intervals, blocked/retry and invalid inputs passed");
+
+function cruising(dir,s=50,curve=line){
+ const p=curve.at(s),fx=p.dx*dir,fz=p.dz*dir,yaw=Math.atan2(fx,fz);
+ return {x:p.x-fz*2.2,z:p.z+fx*2.2,yaw,t:{s,dir,lane:2.2,v:10}};
+}
+for(const dir of [-1,1]){
+ for(const dt of [1/120,1/60,.1,.5]){
+  for(const nearPlayer of [false,true])for(const slope of [.8,1,1.2]){
+   const q=cruising(dir),travel=10*(nearPlayer?.70:1)*Math.min(dt,.1)*slope;
+   const result=P.trafficCruiseStep(q,line,dt,1,[],bounds,{nearPlayer,slope});
+   assert.equal(result.state,"driving");near(result.distance,travel);near(q.t.s,50+dir*travel);
+   near(q.x,q.t.s);near(q.z,dir*2.2);
+  }
+ }
+ const q=cruising(dir,dir===1?99.6:.4),end=dir===1?100:0;
+ assert.equal(P.trafficCruiseStep(q,line,.1,1,[],bounds).state,"endpoint");
+ near(q.x,end);near(q.t.s,end);near(q.z,dir*2.2);
+ const stopped=[q.x,q.z,q.yaw,q.t.s,q.t.dir];
+ for(let i=0;i<20;i++)assert.equal(P.trafficCruiseStep(q,line,.1,1,[],bounds).state,"endpoint");
+ assert.deepEqual([q.x,q.z,q.yaw,q.t.s,q.t.dir],stopped);
+ const blocked=cruising(dir),wall={circle:true,x:50+dir*2,z:dir*2.2,radius:.5};
+ const before=[blocked.x,blocked.z,blocked.yaw,blocked.t.s];
+ for(let i=0;i<10;i++)assert.equal(P.trafficCruiseStep(blocked,line,.1,1,[wall],bounds).state,"blocked");
+ assert.deepEqual([blocked.x,blocked.z,blocked.yaw,blocked.t.s],before);
+ assert.equal(P.trafficCruiseStep(blocked,line,.1,1,[],bounds).state,"driving");
+ near(blocked.t.s,50+dir);
+}
+const bendBounds=[-20,-20,120,120];
+const turn=P.trafficRoute([[0,0],[20,0],[20,30],[40,30]]);
+for(const dir of [-1,1]){
+ const q=cruising(dir,dir===1?18:52,turn);
+ let result,steps=0;
+ for(;steps<500;steps++){
+  const x=q.x,z=q.z,s=q.t.s,yaw=q.yaw;
+  result=P.trafficCruiseStep(q,turn,.05,1,[],bendBounds);
+  assert(result.distance<=.5+1e-7);
+  assert(Math.hypot(q.x-x,q.z-z)<=.5+1e-7);
+  assert(Math.abs(q.yaw-yaw)<=Math.PI*.3+1e-7);
+  assert((q.t.s-s)*dir>=0);
+  assert(P.canStand(q.x,q.z,1,[],bendBounds));
+  if(result.state==="endpoint")break;
+  assert.equal(result.state,"driving");
+ }
+ assert.equal(result.state,"endpoint");assert(steps<500);
+ near(q.t.s,dir===1?turn.len:0);
+}
+const paused=cruising(1),before=[paused.x,paused.z,paused.yaw,paused.t.s];
+assert.equal(P.trafficCruiseStep(paused,line,0,1,[],bounds).state,"paused");
+assert.equal(P.trafficCruiseStep(paused,line,.1,1,[],bounds,{running:false}).state,"paused");
+assert.equal(P.trafficCruiseStep(paused,line,.1,1,[],bounds,{slope:0}).state,"paused");
+assert.deepEqual([paused.x,paused.z,paused.yaw,paused.t.s],before);
+assert.equal(P.trafficCruiseStep(paused,line,NaN,1,[],bounds).state,"invalid");
+assert.equal(P.trafficCruiseStep(paused,line,.1,1,[],bounds,{slope:Infinity}).state,"invalid");
+paused.t.taken=true;
+assert.equal(P.trafficCruiseStep(paused,line,.1,1,[],bounds).state,"detached");
+paused.t.taken=false;paused.t.skidding=true;paused.cruiseTarget={s:60};
+assert.equal(P.trafficCruiseStep(paused,line,.1,1,[],bounds).state,"detached");
+assert.equal(paused.cruiseTarget,undefined);
+assert.deepEqual([paused.x,paused.z,paused.yaw,paused.t.s],before);
+const rejoining=body(1);rejoining.cruiseTarget={s:90};
+assert.equal(P.trafficRejoinStep(rejoining,line,.1,1,[],bounds).state,"returning");
+assert.equal(rejoining.cruiseTarget,undefined);
+console.log("Traffic cruise: donor speeds, endpoint hold, swept blocking/retry, bends and detachment passed");
+
+{
+P.isMotorRoad=t=>t==="residential";
+vm.runInContext(fs.readFileSync("fleet-specs.js","utf8"),c);
+const specs=c.FleetSpecs;
+const road={t:"residential",p:[[0,0],[150,0]]},entries=[{road,dir:1,width:8},{road,dir:-1,width:8}];
+const worldBounds=[-20,-20,170,20],player={x:0,z:0};
+for(const list of [[],[{road,dir:1,width:4}],[{road:{...road,tu:true},dir:1,width:8}],[{road:{...road,t:"footway"},dir:1,width:8}]])
+ assert.equal(P.trafficSpawnPlan(list,["avante"],specs,[],worldBounds,player).length,0);
+const seeds=P.trafficSpawnPlan(entries,Array(20).fill("avante"),specs,[],worldBounds,player,20);
+assert.equal(seeds.length,6);
+for(let i=0;i<seeds.length;i++){
+ const q=seeds[i];near(q.z,q.t.dir*2.2);assert.equal(q.t.dir,i%2?1:-1);
+ assert(Math.hypot(q.x-player.x,q.z-player.z)>=12+q.radius);
+ for(const other of seeds.slice(0,i))assert(Math.hypot(q.x-other.x,q.z-other.z)>=q.radius+other.radius+2);
+}
+assert.equal(P.trafficSpawnPlan(entries,["avante"],specs,[{x0:0,x1:150,z0:-5,z1:5}],worldBounds,player).length,0);
+const created=[],occupants=[],wheels=[];
+const models={create(id){return {id,position:{x:0,y:0,z:0},rotation:{y:0},userData:{}};},
+ occupant(g,i,on){occupants.push([g,i,on]);},poseWheels(g,d){wheels.push(d);}};
+const pose={CAR:{},mul:()=>1,pose(g,x,z,yaw){g.position.x=x;g.position.z=z;g.rotation.y=yaw;}};
+const w={D:{prototype:false},trafficRoads:entries,bounds:worldBounds,solids:[],avatar:{position:player},scene:{add:g=>created.push(g)}};
+const parked=[];
+assert.equal(P.initTrafficFleet({...w,trafficRoads:undefined},parked,models,pose).cars.length,0);
+assert.equal(created.length,0);
+const fleet=P.initTrafficFleet(w,parked,models,pose);
+assert.equal(fleet.cars.length,6);assert.equal(created.length,6);assert.equal(occupants.length,6);assert.equal(parked.length,0);assert.equal(w.vehicles,undefined);
+const target=fleet.cars[0],x0=target.g.position.x;
+fleet.step(.05);assert.notEqual(target.g.position.x,x0);near(target.heading,Math.PI-target.g.rotation.y);assert(wheels.some(d=>d>0));
+const q=target.traffic;
+assert.equal(fleet.detach(target,{vx:0,vz:-3,spin:.2}),true);assert.equal(q.t.skidding,true);
+for(let i=0;i<500&&q.t.skidding;i++)fleet.step(.05);
+assert.equal(q.t.skidding,false);near(q.z,q.t.dir*q.t.lane);
+assert.equal(fleet.detach({}, {vx:0,vz:0,spin:0}),false);assert.equal(fleet.detach(target,{vx:NaN,vz:0,spin:0}),false);
+console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and skid/rejoin passed");
+}
