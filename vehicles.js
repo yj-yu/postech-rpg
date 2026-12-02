@@ -53,7 +53,16 @@ PRPG.initVehicles=function(w){
  PRPG.interact=()=>{if(active){const p=active.g.position,otherSolids=w.solids.concat(PRPG.vehicleObstacles(cars,active));const q=PRPG.exitSpot(p.x,p.z,active.heading,w.solids.concat(PRPG.vehicleObstacles(cars)),w.bounds||104,active.radius,q=>PRPG.vehicleDoorPath(w,p.x,p.z,q.x,q.z,otherSolids));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
  document.getElementById("action").onclick=()=>PRPG.interact();
  return dt=>{if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
- const c=active,p=c.g.position;if(document.querySelector('dialog[open]')){key.clear();c.speed=0;c.steer=0;}const throttle=Number(key.has("KeyW"))-Number(key.has("KeyS"));c.speed=Math.max(-7,Math.min(24,c.speed+throttle*12*dt*VehPose.mul(c.g)));c.speed*=Math.exp(-(key.has("Space")?7:throttle?.25:1.3)*dt);
- const steer=PRPG.steeringInput(key.has("KeyA"),key.has("KeyD"));c.steer=PRPG.smoothSteer(c.steer,steer,dt);c.heading=PRPG.vehicleHeading(c.heading,c.steer,c.speed,dt,c.visual.spec);
+ const c=active,p=c.g.position;
+ const dialogOpen=Boolean(document.querySelector('dialog[open]'));
+ if(dialogOpen){key.clear();c.speed=0;c.steer=0;}
+ const stick=dialogOpen?null:PRPG.touchStick;
+ const keyboardThrottle=Number(key.has("KeyW"))-Number(key.has("KeyS"));
+ const throttle=Math.max(-1,Math.min(1,keyboardThrottle-(stick?.z||0)));
+ c.speed=Math.max(-7,Math.min(24,c.speed+throttle*12*dt*VehPose.mul(c.g)));c.speed*=Math.exp(-(key.has("Space")?7:throttle?.25:1.3)*dt);
+ const keyboardSteer=PRPG.steeringInput(key.has("KeyA"),key.has("KeyD"));
+ const stickSteer=(stick?.x||0)*PRPG.steeringInput(false,true);
+ const steer=Math.max(-1,Math.min(1,keyboardSteer+stickSteer));
+ c.steer=PRPG.smoothSteer(c.steer,steer,dt);c.heading=PRPG.vehicleHeading(c.heading,c.steer,c.speed,dt,c.visual.spec);
  const dx=Math.sin(c.heading)*c.speed*dt,dz=-Math.cos(c.heading)*c.speed*dt;const next=PRPG.slideMove(p.x,p.z,dx,dz,c.radius,w.solids.concat(PRPG.vehicleObstacles(cars,c)),w.bounds||103);if(next.blocked)c.speed=PRPG.vehicleBlockedSpeed(c.speed,dx,dz,next.x-p.x,next.z-p.z);p.x=next.x;p.z=next.z;VehPose.pose(c.g,p.x,p.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2,rk:c.visual.spec.kind==="moto"?0:1});c.visual.mesh.rotation.y=0;c.visual.update(c.speed,c.steer*.35,dt,true);w.avatar.position.copy(p);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
 };
