@@ -88,3 +88,12 @@ Next: check exact PR CI, recheck main and merge only after passing tests. Coordi
 
 
 PR #71 original head 9544481 passed the full Pages PR CI [46832166943](https://github.com/yj-yu/postech-rpg/actions/runs/46832166943), including static/unit and browser smoke. Reconciled the three changed files against main 89c971a: all three base blobs were unchanged; preserved concurrent engine, graphics and campus-life changes. Previous main [46835042672](https://github.com/yj-yu/postech-rpg/actions/runs/46835042672) deployed; latest main [46840723045](https://github.com/yj-yu/postech-rpg/actions/runs/46840723045) was still running. Reconciled head requires fresh CI before merging. Next: verify exact CI, then implement real body/seat adapter without enabling public shared rides prematurely.
+
+
+## 2026-12-02: staged shared vehicle bodies and seat geometry
+
+Main at review: 4d90f78f5b72615d2aab16f1b45727fef9a52b3d. PR #71 merged as a433cf3 in the preceding run; current main Pages status could not be established (combined status empty, PR-only workflow listing empty for main, public URL inaccessible in this environment). Reviewed open PRs #65, #66, #72, #73; their vehicle physics, fleet catalogue and smoke changes are untouched. No production endpoint or credentials verified.
+
+Adapted Gwanak vehicles.js sharedModel/sharedPlace/sharedPillion at d4ede5159c1ae6197e5128a2640ba63ccff93cef using the already imported FleetModels and VehPose directly. The staged adapter uses native +Z yaw, terrain contact and original seat positions; bounds passenger visuals to actual seats, clears departed occupants and validates model IDs/finite pose data. The pure contract passed in an isolated JS runtime with test doubles; new CI also exercises the real Three.js body, slope pose, distinct seat coordinates and occupant visibility in Chromium. This is not WebSocket or playable shared vehicle verification. The adapter is not loaded by index.html and no capability/routing is enabled.
+
+Next start: verify exact PR head CI, including actual Chromium body test, and latest main Pages; reconcile without touching pending vehicle engine PRs. Then connect the deterministic parking bodies to the real vehicle mount/dismount and passenger-follow logic (driver-only physics, collision-safe exits, reset cleanup) and the upstream net-rides socket lifecycle. Do not advertise cars until real two-client driver/passenger tests against both local transports pass. No public Worker deploy attempted.

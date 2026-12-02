@@ -122,11 +122,17 @@ async function captureBuildingAudits(page){
    const sillMesh=mesh.children.find(o=>o.name==="dorm-schematic-window-sills");
    const profile=PRPG.facadeProfile(record,PRPG.facadeObservations?.[String(id)]);
    const expectedSills=dormIds.includes(id)&&profile.frontage==="residential"&&profile.material!=="glass"?PRPG.dormSillPlan(g,profile).length:0;
+   // This fixed mapped inventory must actually generate detail; a shared planner regression must not pass with zero meshes.
+   if(dormIds.includes(id)&&(!Number.isInteger(expectedSills)||expectedSills<1||expectedSills>600))throw Error("Missing or excessive mapped dorm window sills "+id);
    if(expectedSills){
     if(!sillMesh?.isMesh||sillMesh.userData.schematic!==true||sillMesh.userData.sillCount!==expectedSills||
        sillMesh.geometry.index.count!==expectedSills*30)throw Error("Invalid schematic window sill geometry "+id);
-    const p=sillMesh.geometry.attributes.position;
-    for(let i=0;i<p.count;i++)if(![p.getX(i),p.getY(i),p.getZ(i)].every(Number.isFinite))throw Error("Nonfinite sill geometry "+id);
+    const p=sillMesh.geometry.attributes.position,n=sillMesh.geometry.attributes.normal,ix=sillMesh.geometry.index;
+    if(!p||!n||p.count!==expectedSills*20||n.count!==p.count)throw Error("Invalid sill vertex budget "+id);
+    for(let i=0;i<p.count;i++){
+     if(![p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i)].every(Number.isFinite)||Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)>1e-4)throw Error("Invalid sill vertex or normal "+id);
+    }
+    for(let i=0;i<ix.count;i++){const v=ix.getX(i);if(!Number.isInteger(v)||v<0||v>=p.count)throw Error("Invalid sill index "+id);}
    }else if(sillMesh)throw Error("Unexpected schematic sills "+id);
    audits.push({osm:id,label,expectedFloors:floors,facadeBands:maxV,schematicSills:expectedSills,heightSource:record?.hs??null,
     floorSource:record?.floor_source??null,closeup,terrain,plinth});
