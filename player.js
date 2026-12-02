@@ -52,14 +52,14 @@
   b.addEventListener("pointerdown",e=>{if(document.querySelector("dialog[open]")||e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);press("pointer:"+e.pointerId,b.dataset.key)});
   for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>release("pointer:"+e.pointerId));
  });
- // Source: KAIST player.js walk/walkFrame; preserve POSTECH speed, swept
+ // Source: KAIST player.js walk/walkFrame; use swept
  // circle collision, root height and camera conventions. As in KAIST's
  // footBlocked rule, walking must also respect parked vehicle footprints.
  function walk(w,input,seconds,solids){
   const length=Math.hypot(input.x,input.z);
   if(length<=.05||seconds<=0)return;
   const [dx,dz]=PRPG.cameraMove(input.x/Math.max(1,length),input.z/Math.max(1,length),w.view?.yaw||0);
-  const p=w.avatar.position,speed=input.run?12:6;
+  const p=w.avatar.position,speed=input.run?14:8;
   const next=PRPG.slideMove(p.x,p.z,dx*speed*seconds,dz*speed*seconds,.65,solids,w.bounds||104);
   if(w.student&&Math.hypot(next.x-p.x,next.z-p.z)>.001){
    const angle=Math.atan2(next.x-p.x,next.z-p.z)-w.student.rotation.y;
@@ -92,6 +92,7 @@
   lastEnd=end;
   const p=w.avatar.position,solids=w.vehicles?.length?w.solids.concat(PRPG.vehicleObstacles(w.vehicles)):w.solids;
   walkFrame(w,dt,end,wallDt,solids);
-  if(w.ground)p.y=w.ground(p.x,p.z)+1.1;
+  const ground=w.walkingGround||w.ground;
+  if(ground)p.y=ground(p.x,p.z)+1.1;
  };
 })();

@@ -50,11 +50,18 @@ grid.children[0].onclick();check(grid.children[0].textContent.includes("1개"),"
 function key(k,repeat){const e={key:k,repeat,preventDefault(){},stopImmediatePropagation(){}};for(const f of events.keydown??[])f(e);}
 key("2",false);check(grid.children[1].textContent.includes("1개"),"numeric key");
 key("2",true);check(grid.children[1].textContent.includes("1개"),"repeat ignored");
+saved.set("postech.research.gpu.queue.best.v1","80"); // Another tab completed while this game was running.
 for(let i=0;i<805;i++)tick(50);
 check(frames.size===0,"finish stops frame");
 check(root.children[0].textContent.startsWith("배정 결과"),"finish renders");
-check(Number(saved.get("postech.research.gpu.queue.best.v1"))>=45,"record never reduced");
+check(saved.get("postech.research.gpu.queue.best.v1")==="80","other-tab best must survive");
+check(root.children[2].textContent.includes("80"),"result displays shared best");
 root.children[3].onclick();check(frames.size===1,"replay");
 dialog.close();check(frames.size===0&&open.focused,"close cleans up");
+saved.set("postech.research.gpu.queue.best.v1","95");
+open.onclick();check(root.children[0].textContent.includes("95"),"menu refreshes shared best");
+dialog.close();saved.set("postech.research.gpu.queue.best.v1","{invalid");
+open.onclick();check(root.children[0].textContent.includes("95"),"invalid storage keeps in-memory best");
+dialog.close();
 check(saved.get("postech.research.v1")==='{"gpu":3}'&&saved.get("postech.research.page8.best.v1")==="220","old saves intact");
 console.log("GPU queue: "+checks+" checks passed");

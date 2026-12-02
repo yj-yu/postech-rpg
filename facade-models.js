@@ -14,6 +14,13 @@ PRPG.facadeProfile=function(b,reviewed){
  if (base.frontage === "ribbon") Object.assign(base,{bay:3.8,windowWidth:.94,windowHeight:.48});
  if (base.frontage === "shopfront") Object.assign(base,{bay:4.4,windowWidth:.82,windowHeight:.70});
  if (base.frontage === "curtain") Object.assign(base,{bay:2.7,windowWidth:.96,windowHeight:.87});
+ if ([135973505,136188643,136188882,136188883,136188886,136188889,136189133,136189135].includes(Number(b.osm))) {
+  Object.assign(base,{frontage:"ribbon",wall:"#d1c3b9",window:"#344b4e",windowWidth:.91,windowHeight:.52});
+ }
+ if (Number(b.osm)===136961695) {
+  Object.assign(base,{frontage:"lab-panels",wall:"#a5aeb6",window:"#426168",roof:"#a4adb4",
+   bay:3.2,windowWidth:.94,windowHeight:.39});
+ }
  // Official POSTECH facility page lists five above-ground floors; window spacing remains schematic.
  if(Number(b.osm)===135973462)base.floors=5;
  const color=x=>typeof x==="string"&&/^#[0-9a-f]{6}$/i.test(x);
@@ -25,6 +32,16 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
  const key=JSON.stringify([profile.frontage,profile.material,profile.wall,profile.window,profile.bay,profile.windowWidth,profile.windowHeight]);
  if(cache.has(key))return cache.get(key);const cv=document.createElement("canvas");cv.width=cv.height=256;const c=cv.getContext("2d");c.fillStyle=profile.wall;c.fillRect(0,0,256,256);
  if(profile.material==="brick"){c.strokeStyle="#d5c5b377";c.lineWidth=1.5;for(let y=0;y<256;y+=16){c.beginPath();c.moveTo(0,y);c.lineTo(256,y);c.stroke();for(let x=(y/16%2)*16;x<256;x+=32){c.beginPath();c.moveTo(x,y);c.lineTo(x,y+16);c.stroke()}}}
+ if(profile.frontage==="ribbon"&&profile.wall==="#d1c3b9"){
+  c.strokeStyle="#9c908866";c.lineWidth=1;
+  for(let y=0;y<256;y+=43){c.beginPath();c.moveTo(0,y);c.lineTo(256,y);c.stroke();}
+  for(let y=0;y<256;y+=43)c.strokeRect(y%86?86:172,y,1,43);
+ }
+ if(profile.frontage==="lab-panels"){
+  c.strokeStyle="#63758055";c.lineWidth=1;
+  for(let y=0;y<256;y+=32){c.beginPath();c.moveTo(0,y);c.lineTo(256,y);c.stroke();}
+  for(let x=64;x<256;x+=64){c.beginPath();c.moveTo(x,0);c.lineTo(x,256);c.stroke();}
+ }
  const W=profile.windowWidth*256,H=profile.windowHeight*256,x=(256-W)/2,y=(256-H)/2;c.fillStyle="#494b4a";c.fillRect(x-4,y-4,W+8,H+8);c.fillStyle=profile.window;c.fillRect(x,y,W,H);const gl=c.createLinearGradient(x,y,x+W,y+H);gl.addColorStop(0,"#e1eef455");gl.addColorStop(.5,"#b0d0e520");gl.addColorStop(1,"#10222e55");c.fillStyle=gl;c.fillRect(x,y,W,H);c.fillStyle="#b9c2c4";c.fillRect(x+W/2-1.5,y,3,H);c.fillRect(x,y+H*.68,W,2);c.fillStyle="#eeeeee55";c.fillRect(0,250,256,6);
  // Paint the reveal and projecting sill into the shared bay texture.
  // Glazed facades have a thin metal cap; masonry has a deeper ledge.
@@ -71,6 +88,11 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
      paint.fillRect(x+W*.25,y,2,H);
      paint.fillRect(x+W*.75,y,2,H);
    }
+   if(profile.frontage==="lab-panels"){
+     paint.fillStyle="#e2e6e6";paint.fillRect(0,0,bay%2===0?9:3,256);
+     paint.fillRect(0,0,256,9);paint.fillRect(0,y-4,256,4);paint.fillRect(0,y+H,256,4);
+     for(let i=1;i<4;i++)paint.fillRect(x+i*W/4-2,y,4,H);
+   }
    if(profile.frontage==="classroom" || profile.frontage==="shopfront"){
      paint.fillStyle="#676760";
      paint.fillRect(0,0,bay===0?5:1,256);
@@ -93,10 +115,12 @@ PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
  if (b.c && (b.osm === 135973505 || b.osm === 136189133)) {
    const name = b.osm === 135973505 ? "student-union-clock-tower" : "admin-clock-tower";
    mesh.add(walkwayClockTower(T, b.c, height, name));
+   if(b.osm===135973505)mesh.add(studentUnionEntry(T,ring,height));
  }
 
  // POSTECH university blog, article 42786. Setbacks and heights are approximate.
  if (b.osm === 942763731 && ring.length === 4) {
+   g.setDrawRange(0,0);
    mesh.add(changeupLandmark(T, ring, height));
  }
  // Stable public OSM identity for renderer diagnostics; no save or gameplay state.
@@ -187,9 +211,10 @@ function walkwayClockTower(T, center, roofHeight, name) {
  dial.width = dial.height = 128;
  const ctx = dial.getContext("2d");
  ctx.translate(64, 64);
- ctx.fillStyle = "#eee9d9";
- ctx.beginPath(); ctx.arc(0, 0, 62, 0, 2 * Math.PI); ctx.fill();
- ctx.fillStyle = "#343e42";
+ ctx.fillStyle = "#3a302c";
+ ctx.fillRect(-64,-64,128,128);
+ ctx.strokeStyle="#b2a289";ctx.lineWidth=4;ctx.strokeRect(-61,-61,122,122);
+ ctx.fillStyle = "#d3b580";
  for (let hour = 0; hour < 12; hour++) {
    ctx.fillRect(-2, -54, 4, 9);
    ctx.rotate(Math.PI / 6);
@@ -212,67 +237,169 @@ function walkwayClockTower(T, center, roofHeight, name) {
 }
 
 function changeupLandmark(T, ring, height) {
- const [a, b, c] = ring;
- const length = Math.hypot(b[0]-a[0], b[1]-a[1]);
- const width = Math.hypot(c[0]-b[0], c[1]-b[1]);
- const upper = new T.Group();
- upper.name = "changeup-stepped-roof";
- upper.position.set((a[0]+c[0])/2, height, (a[1]+c[1])/2);
- upper.rotation.y = -Math.atan2(b[1]-a[1], b[0]-a[0]);
- // One original repeating pane texture for both clerestories.
- const pane = document.createElement("canvas");
- pane.width = 64;
- pane.height = 128;
- const ctx = pane.getContext("2d");
- const reflection = ctx.createLinearGradient(0, 0, 12, 128);
- reflection.addColorStop(0, "#b8cfd6");
- reflection.addColorStop(.52, "#799eae");
- reflection.addColorStop(1, "#486e80");
- ctx.fillStyle = reflection;
- ctx.fillRect(0, 0, 64, 128);
- ctx.fillStyle = "#49636e";
- ctx.fillRect(0, 0, 2, 128);
- ctx.fillRect(0, 100, 64, 2);
- const paneMap = new T.CanvasTexture(pane);
- paneMap.wrapS = T.RepeatWrapping;
- paneMap.colorSpace = T.SRGBColorSpace;
- const glazing = new T.MeshStandardMaterial({map:paneMap, roughness:.36});
- const fascia = new T.MeshStandardMaterial({color:0xe3e4df, roughness:.8});
- for (const [offset, span, depth, rise] of [[-.23,.32,.50,3.9],[.16,.40,.60,4.7]]) {
-   const wall = new T.Mesh(new T.BoxGeometry(length*span, rise, width*depth), glazing);
-   const uv = wall.geometry.attributes.uv;
-   const normals = wall.geometry.attributes.normal;
-   for (let i = 0; i < uv.count; i++) {
-     const faceWidth = Math.abs(normals.getX(i)) > .5 ? width*depth : length*span;
-     uv.setX(i, uv.getX(i)*Math.max(1, Math.round(faceWidth/1.65)));
+ const [a,b,c,d]=ring;
+ const length=Math.hypot(b[0]-a[0],b[1]-a[1]),width=Math.hypot(d[0]-a[0],d[1]-a[1]);
+ const landmark=new T.Group();landmark.name="changeup-ground";
+ landmark.position.set((a[0]+c[0])/2,0,(a[1]+c[1])/2);
+ landmark.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+ const stone=new T.MeshStandardMaterial({color:0xd5dada,roughness:.83});
+ const concrete=new T.MeshStandardMaterial({color:0xaab2b7,roughness:.81});
+ const panes=landmarkGlazing(T,['#83a9bf','#507c97','#315c74','#243f50'],1);
+ function volume(parent,x,y,z,w,h,d,material){
+  const geometry=new T.BoxGeometry(w,h,d);
+  if(material===panes){
+   const {uv,normal}=geometry.attributes;
+   for(let i=0;i<uv.count;i++){
+    const faceWidth=Math.abs(normal.getX(i))>.5?d:w;
+    uv.setXY(i,uv.getX(i)*Math.max(1,Math.round(faceWidth/1.72)),uv.getY(i)*Math.max(1,Math.round(h/3.6)));
    }
-   wall.position.set(length*offset, rise/2, 0);
-   const cap = new T.Mesh(new T.BoxGeometry(length*span, 1.2, width*depth), fascia);
-   cap.position.set(length*offset, rise+.6, 0);
-   upper.add(wall, cap);
+  }
+  const mesh=new T.Mesh(geometry,material);mesh.position.set(x,y+h/2,z);parent.add(mesh);
+  return mesh;
  }
- // The architect's site plan and exterior photographs show the entry support
- // beneath the floating volume. Its section and longitudinal offset are approximate.
- // https://c3globe.com/posco-changeup-ground-by-unsangdong-architects/
- const landmark = new T.Group();
- landmark.name = "changeup-ground";
- landmark.add(upper);
- const centerX = (a[0]+c[0])/2, centerZ = (a[1]+c[1])/2;
- let entryEdge, best = -Infinity;
- for (let i=0; i<4; i++) {
-   const start = ring[i], end = ring[(i+1)%4];
-   const dx = (start[0]+end[0])/2-centerX, dz = (start[1]+end[1])/2-centerZ;
-   const score = (dx-dz)/Math.max(.001,Math.hypot(dx,dz));
-   if (score > best) { best=score; entryEdge=[start,end]; }
+ // Published exterior and photographer's front elevations show a recessed
+ // entrance, large piers, and a full-width glazed volume between two slab bands.
+ volume(landmark,0,-.15,0,length*.72,height*.50,width*.64,concrete);
+ for(const side of [-1,1]){
+  volume(landmark,side*length*.31,height*.21,0,length*.29,height*.24,width*.81,stone);
+  for(const x of [-.34,.28]){
+   const pier=volume(landmark,length*x,0,side*width*.36,2.4,height*.49,2.5,stone);
+   pier.name="changeup-entrance-pier";
+  }
+  volume(landmark,0,.1,side*width*.35,length*.32,height*.48,width*.20,panes);
  }
- const [nw,se] = entryEdge.sort((p,q)=>p[0]-q[0]);
- const dx=se[0]-nw[0], dz=se[1]-nw[1], angle=Math.atan2(dz,dx);
- const rise=height*.38;
- const pier=new T.Mesh(new T.BoxGeometry(1.7,rise,1.3),
-   new T.MeshStandardMaterial({color:0xb9bdbe,roughness:.84}));
- pier.name="changeup-entrance-pier";
- pier.rotation.y=-angle;
- pier.position.set(nw[0]+.59*dx+.5*Math.sin(angle),rise/2,nw[1]+.59*dz-.5*Math.cos(angle));
- landmark.add(pier);
+ volume(landmark,0,height*.48,0,length,height*.047,width,stone);
+ const upper=new T.Group();upper.name="changeup-wraparound-glazing";landmark.add(upper);
+ volume(upper,0,height*.527,0,length*.988,height*.31,width*.982,panes);
+ volume(landmark,0,height*.837,0,length,height*.045,width,stone);
+ const crown=new T.Group();crown.name="changeup-stepped-roof";landmark.add(crown);
+ for(const [x,span,rise,z] of [[-.24,.32,.15,-.04],[.15,.38,.19,.06]]){
+  volume(crown,length*x,height*.882,width*z,length*span,height*rise,width*.56,stone);
+  for(const side of [-1,1])volume(crown,length*x,height*.896,width*(z+side*.281),length*span*.73,height*rise*.53,.12,panes);
+ }
+ const sign=document.createElement('canvas');sign.width=512;sign.height=64;
+ const ctx=sign.getContext('2d');
+ ctx.fillStyle='#d9e4e9';ctx.fillRect(0,0,512,64);
+ ctx.strokeStyle='#385e77';ctx.lineWidth=6;ctx.strokeRect(3,3,506,58);
+ ctx.font='bold 44px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.fillStyle='#173b55';ctx.fillText('CHANGeUP GROUND',256,34);
+ const map=new T.CanvasTexture(sign);map.colorSpace=T.SRGBColorSpace;
+ const signMaterial=new T.MeshStandardMaterial({map,roughness:.8});
+ for(const side of [-1,1]){
+  const panel=new T.Mesh(new T.PlaneGeometry(12,1.5),signMaterial);
+  panel.position.set(-side*(length/2-7),height*.869,side*(width/2+.04));
+  panel.rotation.y=side===1?0:Math.PI;landmark.add(panel);
+ }
  return landmark;
+}
+
+// A continuous material around corners keeps the apparent width of the glazing grid.
+function landmarkGlazing(T, colors, horizontalBands){
+ const pane=document.createElement('canvas');pane.width=96;pane.height=96;
+ const ctx=pane.getContext('2d'),gradient=ctx.createLinearGradient(0,0,12,96);
+ colors.forEach((color,i)=>gradient.addColorStop(i/(colors.length-1),color));
+ ctx.fillStyle=gradient;ctx.fillRect(0,0,96,96);
+ ctx.fillStyle='#314e59';ctx.fillRect(0,0,2,96);
+ for(let i=0;i<horizontalBands;i++){
+  const y=96*i/horizontalBands;
+  ctx.fillStyle='#2c454e';ctx.fillRect(0,y,96,3);
+  ctx.fillStyle='#c1cfd0';ctx.fillRect(0,y+3,96,1);
+ }
+ const map=new T.CanvasTexture(pane);
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ return new T.MeshStandardMaterial({map,roughness:.32,side:T.DoubleSide});
+}
+
+PRPG.addLibraryExterior=function(T,shell,ring,height){
+ const rotunda=new T.Group();rotunda.name='library-curved-curtain-wall';
+ const glass=landmarkGlazing(T,['#749ea6','#467983','#295c68','#21444e'],5);
+ const stone=new T.MeshStandardMaterial({color:0xd5d8d5,roughness:.82,side:T.DoubleSide});
+ const soffit=new T.MeshStandardMaterial({color:0x8c9290,roughness:.76,side:T.DoubleSide});
+ const nearest=(x,z)=>ring.reduce((best,p,i)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(ring[best][0]-x,ring[best][1]-z)?i:best,0);
+ const winding=Math.sign(ring.reduce((sum,a,i)=>{
+  const b=ring[(i+1)%ring.length];return sum+a[0]*b[1]-a[1]*b[0];
+ },0));
+ const edges=ring.map((a,i)=>{
+  const b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+  return {a,b,dx,dz,length,nx:winding*dz/length,nz:-winding*dx/length};
+ });
+ function strip(group,edges,material,profile){
+  const vertices=[],uv=[];let offset=0;
+  for(const edge of edges){
+   const {a,b,nx,nz,length}=edge;
+   if(length<.01)continue;
+   const point=(p,[projection,y])=>[p[0]+nx*projection,y,p[1]+nz*projection];
+   for(let i=1;i<profile.length;i++){
+    const low=profile[i-1],high=profile[i];
+    vertices.push(...point(a,low),...point(b,low),...point(b,high),
+     ...point(a,low),...point(b,high),...point(a,high));
+    const u=offset/1.65,v=(offset+length)/1.65,l=low[1]/4,h=high[1]/4;
+    uv.push(u,l,v,l,v,h,u,l,v,h,u,h);
+   }
+   offset+=length;
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+  group.add(new T.Mesh(geo,material));
+ }
+ // Trace the two curved glass sections of the OSM footprint, extending the roof
+ // beyond the aluminum mullions while leaving the mapped masonry wings intact.
+ function arcBetween(first,last){
+  const start=nearest(...first),end=nearest(...last);
+  const forward=(end-start+edges.length)%edges.length;
+  if(forward>edges.length/2)return arcBetween(last,first);
+  return Array.from({length:forward},(_,i)=>edges[(start+i)%edges.length]);
+ }
+ const arcs=[
+  arcBetween([198.9,278.8],[232.5,247.5]),
+  arcBetween([158.2,240.5],[166,267.6])
+ ];
+ for(const arc of arcs){
+  if(!arc.length)continue;
+  strip(rotunda,arc,glass,[[.14,1.4],[.14,height-.12]]);
+  strip(rotunda,arc,soffit,[[0,height-.35],[1.65,height+.25],[1.65,height+.56],[0,height+.56]]);
+ }
+ shell.add(rotunda);
+ const corner=nearest(232.5,247.5),far=nearest(249.9,230.7);
+ const entry=edges[(corner+1)%edges.length===far?corner:far];
+ if(entry.length<10||entry.length>31)return;
+ const porch=new T.Group();porch.name='library-columned-entrance';
+ strip(porch,[entry],glass,[[.12,.10],[.12,height-.65]]);
+ strip(porch,[entry],stone,[[0,height-.67],[3.6,height-.67],[3.6,height-.25],[0,height-.25]]);
+ const pole=new T.CylinderGeometry(.15,.19,height-.65,10);
+ for(const t of [.08,.29,.50,.71,.92]){
+  const column=new T.Mesh(pole,stone);
+  column.position.set(entry.a[0]+entry.dx*t+entry.nx*3.25,(height-.65)/2,entry.a[1]+entry.dz*t+entry.nz*3.25);
+  porch.add(column);
+ }
+ shell.add(porch);
+};
+
+
+function studentUnionEntry(T,ring,height){
+ const entrance=new T.Group();entrance.name='student-union-glazed-portal';
+ const edge=ring.map((a,i)=>[a,ring[(i+1)%ring.length]]).reduce((best,pair)=>{
+  const score=([a,b])=>Math.hypot((a[0]+b[0])/2+196,(a[1]+b[1])/2-240);
+  return score(pair)<score(best)?pair:best;
+ });
+ const [a,b]=edge,dx=b[0]-a[0],dz=b[1]-a[1];
+ const angle=Math.atan2(dz,dx);
+ entrance.position.set((a[0]+b[0])/2,0,(a[1]+b[1])/2);
+ entrance.rotation.y=-angle;
+ const inward=((a[0]+b[0])/2+195)*(-Math.sin(angle))+((a[1]+b[1])/2-252)*Math.cos(angle);
+ const side=inward<0?1:-1;
+ const glass=landmarkGlazing(T,['#716c70','#434650','#29343e'],3);
+ const trim=new T.MeshStandardMaterial({color:0x785d65,roughness:.76});
+ function slab(w,h,d,y,z,material){
+  const part=new T.Mesh(new T.BoxGeometry(w,h,d),material);
+  part.position.set(0,y,side*z);entrance.add(part);
+ }
+ slab(8.3,2.8,2.2,1.40,1.12,trim);
+ slab(6.7,2.3,.14,1.36,2.28,glass);
+ for(const [w,y,depth] of [[8.1,3.77,2.05],[6.5,6.04,1.55],[5.8,8.29,1.10]]){
+  slab(w,2.28,depth,y,depth/2,glass);
+  slab(w+.23,.17,depth+.24,y+1.14,depth/2,trim);
+ }
+ return entrance;
 }
