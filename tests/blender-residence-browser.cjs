@@ -123,7 +123,42 @@ async function run(){
        different ||= pair[0]!==pair[1];
       }
       if(!different)throw Error('Identical near/far WebGL frames '+row.osm);
-      results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples});
+      // The community centre's photographed entrance orientation is not established.
+      // Match the existing longest-edge schematic frontage, not a claimed surveyed entrance.
+      let groundView=null;
+      if(row.osm===136187755){
+       const ring=row.ring,area=ring.reduce((sum,a,i)=>{const b=ring[(i+1)%ring.length];return sum+a[0]*b[1]-b[0]*a[1]},0);
+       let edge=null;
+       for(let i=0;i<ring.length;i++){
+        const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+        if(!edge||len>edge.len)edge={i,a,b,dx,dz,len};
+       }
+       if(!edge||edge.len<1||!Number.isFinite(area)||Math.abs(area)<.01)throw Error('Invalid community frontage');
+       const nx=Math.sign(area)*edge.dz/edge.len,nz=-Math.sign(area)*edge.dx/edge.len;
+       const x=(edge.a[0]+edge.b[0])/2,z=(edge.a[1]+edge.b[1])/2;
+       const cx=x+nx*9,cz=z+nz*9,eye=w.ground(cx,cz)+1.7;
+       const targetY=y+row.height/row.floors*.50;
+       if(![cx,cz,eye,targetY].every(Number.isFinite))throw Error('Invalid pedestrian camera');
+       // Record terrain obstruction instead of concealing it with a floating camera.
+       let minGroundClearance=Infinity;
+       for(let k=0;k<18;k++){
+        const t=k/18,px=cx+(x-cx)*t,pz=cz+(z-cz)*t;
+        minGroundClearance=Math.min(minGroundClearance,eye+(targetY-eye)*t-w.ground(px,pz));
+       }
+       if(!Number.isFinite(minGroundClearance))throw Error('Invalid pedestrian sightline terrain');
+       camera.position.set(cx,eye,cz);camera.lookAt(x,targetY,z);camera.updateMatrixWorld(true);
+       groundView={edge:edge.i,orientation:'schematic-longest-edge',eyeHeightM:1.7,offsetM:9,camera:[cx,eye,cz],target:[x,targetY,z],minGroundClearanceM:minGroundClearance,terrainObstructed:minGroundClearance<=0};
+       for(const lod of ['near','far']){
+        o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
+        w.renderer.render(w.scene,camera);
+        const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+        if(!png.startsWith('data:image/png;base64,'))throw Error('No pedestrian WebGL screenshot');
+        shots.push({osm:row.osm,side:'ground-front',lod,png:png.slice(22)});
+        samples.push({side:'ground-front',lod,calls:info.calls,triangles:info.triangles});
+       }
+      }
+
+      results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples,groundView});
       w.updateLandmarks(0);
      }
     }finally{w.options=oldOptions;w.avatar.position.copy(start);w.updateLandmarks(0);w.renderer.render(w.scene,w.camera)}
@@ -134,7 +169,9 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,IDS.length*4);
+   assert.equal(report.shots.length,IDS.length*4+2);
+   assert.equal(report.shots.filter(s=>s.osm===136187755&&s.side==='ground-front').length,2);
+   assert(report.results.find(r=>r.osm===136187755)?.groundView,'Missing pedestrian view report');
    fs.writeFileSync(path.join(output,'blender-render-'+name+'.json'),JSON.stringify({exported,results:report.results},null,2));
    console.log('Blender render audit '+name+' '+JSON.stringify(report.results));
   }finally{await page.close()}
