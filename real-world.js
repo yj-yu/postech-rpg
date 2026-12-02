@@ -324,19 +324,39 @@ PRPG.buildRealWorld=function(D,canvas){
  }
  const facadeCache=new Map(),mats=new Map();function mat(color){if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));return mats.get(color);}
  // The library tour confirms a sixth-floor roof terrace; exact dimensions and location on roof are schematic.
- function addLibraryTerrace(shell,center,roofHeight){
+ function addLibraryTerrace(shell,center,roofHeight,ring){
   const terrace=new T.Group();terrace.name="library-roof-terrace";terrace.position.set(center[0],roofHeight,center[1]);
   function slab(width,height,depth,x,y,z,color){const part=new T.Mesh(new T.BoxGeometry(width,height,depth),mat(color));part.position.set(x,y,z);terrace.add(part);}
   slab(18,.18,10,0,.09,0,0xb9aa95);
   for(const z of [-4.85,4.85])slab(18,1.1,.3,0,.73,z,0xc8c4ba);
   for(const x of [-8.85,8.85])slab(.3,1.1,9.4,x,.73,0,0xc8c4ba);
   shell.add(terrace);
+  // POSTECH library tour documents six storeys and a rotunda. Follow the
+  // surveyed outline for each floor division; trim dimensions are schematic.
+  const edges=ring.map((start,i)=>[start,ring[(i+1)%ring.length]])
+    .filter(([a,b])=>Math.hypot(b[0]-a[0],b[1]-a[1])>.01);
+  if(!edges.length)return;
+  const bands=new T.InstancedMesh(new T.BoxGeometry(1,1,1),mat(0xbbb8b1),edges.length*5);
+  bands.name="library-floor-divisions";
+  const panel=new T.Object3D();
+  let index=0;
+  for(const [a,b] of edges){
+   const dx=b[0]-a[0],dz=b[1]-a[1];
+   panel.rotation.y=-Math.atan2(dz,dx);
+   panel.scale.set(Math.hypot(dx,dz),.15,.24);
+   for(let floor=1;floor<6;floor++){
+    panel.position.set((a[0]+b[0])/2,roofHeight*floor/6,(a[1]+b[1])/2);
+    panel.updateMatrix();bands.setMatrixAt(index++,panel.matrix);
+   }
+  }
+  shell.add(bands);
  }
  for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),floor=Math.min(...ys);
   const isJigok = b.osm === 136173360;
-  const facade = isJigok ? {...b, mat: b.mat || "brick", col: b.col || "#845b4e"} : b;
+  const facade = isJigok ? {...b, mat: b.mat || "brick", col: b.col || "#845b4e"}
+    : Number(b.osm)===136182168 ? {...b, fl:6} : b;
   const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
-  if (Number(b.osm)===136182168 && b.c) addLibraryTerrace(mesh,b.c,height);
+  if (Number(b.osm)===136182168 && b.c) addLibraryTerrace(mesh,b.c,height,ring);
   if (Number(b.osm)===135973462 && b.c) addPoscoCurvedRoof(T,mesh,ring,b.c,height);
   if (isJigok) { addJigokRoof(T,mesh,ring,height); addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); addJigokRoadEntrance(T,mesh,ring,ground,floor); }
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
