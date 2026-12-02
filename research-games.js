@@ -134,7 +134,9 @@ function gpuGame(){const W=360,H=430,DUR=40,CAP=12,UH=22,TOP=110,CW=70,GX=[22,10
 PRPG.initGpuGame=function(w){
  const key="postech.research.gpu.queue.best.v1";
  let best=0,game=null,frame=null,last=null,epoch=0,activeChoices=[];
- try{best=PRPG.gpuRecord(JSON.parse(localStorage.getItem(key)||"0"),0)}catch{}
+ // Refresh the local-only best at menu entry and before saving: another tab may have improved it.
+ const syncBest=()=>{try{best=PRPG.gpuRecord(best,JSON.parse(localStorage.getItem(key)||"0"))}catch{}};
+ syncBest();
  const el=(tag,label)=>{const e=document.createElement(tag);if(label!==undefined)e.textContent=label;return e;};
  const button=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=fn;b.style.minHeight="44px";return b;};
  const dialog=el("dialog");dialog.id="gpu-queue-practice";dialog.setAttribute("aria-labelledby","gpu-queue-title");
@@ -147,7 +149,7 @@ PRPG.initGpuGame=function(w){
   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
  });open.id="gpu-queue-open";document.querySelector("aside").append(open);
  function stop(){++epoch;if(frame!==null)cancelAnimationFrame(frame);frame=null;last=null;activeChoices=[];}
- function menu(){stop();game=null;root.replaceChildren(el("p","최고 "+best+"점"+(best>=40?" · 연구 성과 도장":"")),button("배정 시작",start));}
+ function menu(){stop();game=null;syncBest();root.replaceChildren(el("p","최고 "+best+"점"+(best>=40?" · 연구 성과 도장":"")),button("배정 시작",start));}
  function start(){
   if(!dialog.open||game&&!game.state.over)return;
   stop();const token=epoch;game=PRPG.createGpuGame();game.start();
@@ -177,7 +179,7 @@ PRPG.initGpuGame=function(w){
  }
  function finish(){
   const st=game.state;stop();
-  best=PRPG.gpuRecord(best,st.score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  syncBest();best=PRPG.gpuRecord(best,st.score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
   root.replaceChildren(el("h3","배정 결과 "+st.score+"점"),el("p",st.result),el("p","최고 "+best+"점"+(st.score>=40?" · 연구 성과 도장 획득!":"")),button("다시 도전",start),button("연습 메뉴",menu));
  }
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{
