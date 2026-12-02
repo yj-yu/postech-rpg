@@ -130,4 +130,98 @@ P.trafficCruiseStep=function(q,curve,dt,radius,solids,bounds,options={}){
  }
  return result("driving",moved);
 };
+
+// Gwanak assets.js @ 474cec6bf2ba263a7f415f3ec35d6e37c0e66c10:
+// reuse the model catalogue, alternating directions, speeds and lane offsets.
+// POSTECH requires reviewed {road,dir,width} entries, not just a road class.
+P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6){
+ if(!Array.isArray(entries)||!Array.isArray(models)||!specs||!Array.isArray(solids)||
+ !player||![player.x,player.z].every(Number.isFinite)||!Number.isInteger(limit)||limit<1)return [];
+ const routes=entries.flatMap(e=>{
+  if(!e?.road||e.road.tu||!(e.dir===1||e.dir===-1)||!Number.isFinite(e.width)||e.width<=0||!P.isMotorRoad?.(e.road.t))return [];
+  const curve=P.trafficRoute(e.road.displayPath||e.road.p);
+  return curve&&curve.len>=30?[{...e,curve}]:[];
+ });
+ const out=[],occupied=solids.slice();
+ for(let i=0;i<models.length&&out.length<Math.min(limit,6);i++){
+  const id=models[i],spec=specs[id];
+  if(!spec||![spec.length,spec.width].every(Number.isFinite)||spec.length<=0||spec.width<=0)continue;
+  const radius=Math.hypot(spec.length/2,spec.width/2)+.1;
+  const v=id==="pcx"?7:9+(i%4),lane=id==="pcx"?3.4:2.2,desired=i%2?1:-1;
+  const ordered=routes.filter(q=>q.dir===desired).concat(routes.filter(q=>q.dir!==desired));
+  let found=false;
+  for(const {curve,dir,width} of ordered){
+   if(lane+spec.width/2+.2>width/2)continue;
+   const pad=Math.max(12,radius+6);
+   for(let s=pad;s<=curve.len-pad;s+=Math.max(8,radius*2+2)){
+    const laneAt=s=>{const p=curve.at(s),fx=p.dx*dir,fz=p.dz*dir;return {x:p.x-fz*lane,z:p.z+fx*lane,yaw:Math.atan2(fx,fz)};};
+    const p=laneAt(s);
+    if(Math.hypot(p.x-player.x,p.z-player.z)<12+radius)continue;
+    let safe=P.canStand(p.x,p.z,radius,occupied,bounds),last=p;
+    for(let j=1;safe&&j<=6;j++){
+     const next=laneAt(s+j*dir),dx=next.x-last.x,dz=next.z-last.z;
+     if(Math.hypot(dx,dz)>1.1){safe=false;break;}
+     const q=P.slideMove(last.x,last.z,dx,dz,radius,occupied,bounds);
+     safe=P.canStand(next.x,next.z,radius,occupied,bounds)&&Math.hypot(q.x-next.x,q.z-next.z)<1e-7;
+     last=next;
+    }
+    if(!safe)continue;
+    out.push({id,curve,radius,...p,t:{s,dir,v,lane,yaw:p.yaw}});
+    occupied.push({circle:true,x:p.x,z:p.z,radius:radius+2});found=true;break;
+   }
+   if(found)break;
+  }
+ }
+ return out;
+};
+// Local NPCs are not shared parked rides. No network IDs or storage changes.
+// Without reviewed road metadata, no traffic is created.
+P.initTrafficFleet=function(w,parked,models,pose){
+ const cars=[];
+ if(!w||w.D?.prototype||!Array.isArray(parked)||!Array.isArray(w.trafficRoads)||
+ !models||typeof models.create!=="function"||typeof pose?.pose!=="function")
+  return {cars,step(){},detach(){return false;}};
+ const seeds=P.trafficSpawnPlan(w.trafficRoads,FleetSpawn.trafficModels(8),FleetSpecs,
+  w.solids.concat(P.vehicleObstacles(parked)),w.bounds,w.avatar.position);
+ function place(c,dt,distance){
+  const q=c.traffic,s=c.visual.spec;
+  c.heading=Math.PI-q.yaw;
+  pose.pose(c.g,q.x,q.z,q.yaw,{...pose.CAR,wb:s.length*.6,tr:s.width*.85,y0:.2,rk:s.kind==="moto"?0:1});
+  models.poseWheels?.(c.g,distance,0);
+  c.speed=dt>0?distance/dt:0;
+ }
+ for(const q of seeds){
+  const g=models.create(q.id,undefined,true),spec=FleetSpecs[q.id];
+  g.name=q.id;
+  if(q.id!=="cybercab")models.occupant?.(g,0,true);
+  const c={id:q.id,g,radius:q.radius,heading:Math.PI-q.yaw,speed:0,visual:{spec},traffic:q};
+  place(c,0,0);w.scene.add(g);cars.push(c);
+ }
+ function step(dt){
+  if(!(dt>0)||!Number.isFinite(dt))return;
+  dt=Math.min(.1,dt);
+  for(const c of cars){
+   const q=c.traffic,p=w.avatar.position,solids=w.solids.concat(P.vehicleObstacles(parked.concat(cars),c));
+   if(!w.activeVehicle)solids.push({circle:true,x:p.x,z:p.z,radius:.65});
+   const x=q.x,z=q.z;
+   if(q.kick){
+    const k=P.vehicleSkidStep(q.kick,dt,false),next=P.slideMove(q.x,q.z,k.dx,k.dz,c.radius,solids,w.bounds);
+    q.x=next.x;q.z=next.z;
+    if(!next.blocked)q.yaw+=k.dyaw;
+    if(next.blocked||k.done)delete q.kick;
+   }else if(q.t.skidding)P.trafficRejoinStep(q,q.curve,dt,c.radius,solids,w.bounds);
+   else P.trafficCruiseStep(q,q.curve,dt,c.radius,solids,w.bounds,{
+    nearPlayer:!w.activeVehicle&&Math.hypot(q.x-p.x,q.z-p.z)<7,slope:pose.mul?.(c.g)??1
+   });
+   place(c,dt,Math.hypot(q.x-x,q.z-z));
+  }
+ }
+ function detach(c,kick){
+  if(!cars.includes(c)||!kick||![kick.vx,kick.vz,kick.spin].every(Number.isFinite))return false;
+  const q=c.traffic;
+  if(!q.t.skidding){q.startX=q.x;q.startZ=q.z;}
+  q.t.skidding=true;delete q.rejoin;delete q.cruiseTarget;q.kick={...kick};return true;
+ }
+ return {cars,step,detach};
+};
 })(PRPG);

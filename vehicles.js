@@ -80,7 +80,7 @@ PRPG.initVehicles=function(w){
   const pt=road.find(q=>PRPG.canStand(q[0],q[1],r,w.solids,w.bounds||103)&&Math.hypot(q[0]-w.avatar.position.x,q[1]-w.avatar.position.z)>7&&spots.every(s=>Math.hypot(s[0]-q[0],s[1]-q[1])>Math.max(spacing,s[2]+r+.2)));
   if(!pt)continue;const visual=PRPG.fleetVisual(T,id),g=visual.root;spots.push([pt[0],pt[1],r]);g.position.set(pt[0],(w.ground?.(pt[0],pt[1])||0)+.2,pt[1]);w.scene.add(g);cars.push({g,name:spec.name,visual,speed:0,heading:pt[2]||0,steer:0,radius:r,id});
  }
- w.vehicles=cars;for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}
+ w.vehicles=cars;const traffic=PRPG.initTrafficFleet?.(w,cars,window.FleetModels,window.VehPose);w.trafficVehicles=traffic?.cars||[];const allCars=()=>cars.concat(w.trafficVehicles);for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}
  let active=null;w.activeVehicle=null;const old=PRPG.interact;
  // Local fleet only. Shared vehicle authority remains disabled; a future
  // server adapter must replace this local impulse path, not duplicate it.
@@ -89,7 +89,7 @@ PRPG.initVehicles=function(w){
   for(const [c,q] of skids){
    if(c===active){skids.delete(c);continue;}
    const p=c.g.position,step=PRPG.vehicleSkidStep(q,dt,bounce.isAirborne(c.g));
-   const solids=w.solids.concat(PRPG.vehicleObstacles(cars,c));
+   const solids=w.solids.concat(PRPG.vehicleObstacles(allCars(),c));
    if(!active)solids.push({circle:true,x:w.avatar.position.x,z:w.avatar.position.z,radius:.65});
    const next=PRPG.slideMove(p.x,p.z,step.dx,step.dz,c.radius,solids,w.bounds||103);
    // An unchanged axis can be reported blocked while the other axis separates
@@ -108,7 +108,7 @@ PRPG.initVehicles=function(w){
   for(const c of cars){const q=c.g.position;
    if(skids.has(c)||Math.abs(q.y-foot)>2.2||Math.hypot(q.x-p.x,q.z-p.z)>Math.max(6.5,c.radius+1.3)||Math.abs(c.speed)>4)continue;
    const spec=c.visual.spec,gate=c.id==="shuttle"&&window.FleetShuttle?.gates?.[0],along=gate?(gate[0]+gate[1])/2:.28;
-   const solids=w.solids.concat(PRPG.vehicleObstacles(cars,c));
+   const solids=w.solids.concat(PRPG.vehicleObstacles(allCars(),c));
    for(const side of [-1,1]){
     const [x,z]=localPoint(q.x,q.z,Math.PI-c.heading,side*(spec.width/2+.22),along),d=Math.hypot(x-p.x,z-p.z);
     if(d>=dist||!PRPG.vehicleDoorPath(w,p.x,p.z,x,z,solids))continue;
@@ -116,9 +116,9 @@ PRPG.initVehicles=function(w){
    }
   }return best;
  }
- PRPG.interact=()=>{if(active){const p=active.g.position,otherSolids=w.solids.concat(PRPG.vehicleObstacles(cars,active));const q=PRPG.exitSpot(p.x,p.z,active.heading,w.solids.concat(PRPG.vehicleObstacles(cars)),w.bounds||104,active.radius,q=>PRPG.vehicleDoorPath(w,p.x,p.z,q.x,q.z,otherSolids));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.sideV=0;active.spin=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.sideV=0;c.spin=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
+ PRPG.interact=()=>{if(active){const p=active.g.position,otherSolids=w.solids.concat(PRPG.vehicleObstacles(allCars(),active));const q=PRPG.exitSpot(p.x,p.z,active.heading,w.solids.concat(PRPG.vehicleObstacles(allCars())),w.bounds||104,active.radius,q=>PRPG.vehicleDoorPath(w,p.x,p.z,q.x,q.z,otherSolids));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.sideV=0;active.spin=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.sideV=0;c.spin=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
  document.getElementById("action").onclick=()=>PRPG.interact();
- return dt=>{const dialogOpen=Boolean(document.querySelector('dialog[open]'));if(!dialogOpen){bounce.stepBounce(dt);stepSkids(dt);}if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
+ return dt=>{const dialogOpen=Boolean(document.querySelector('dialog[open]'));if(!dialogOpen){bounce.stepBounce(dt);stepSkids(dt);traffic?.step(dt);}if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
  const c=active,p=c.g.position;
  if(dialogOpen){key.clear();c.speed=0;c.steer=0;c.sideV=0;c.spin=0;}
  const stick=dialogOpen?null:PRPG.touchStick;
@@ -129,7 +129,7 @@ PRPG.initVehicles=function(w){
  const stickSteer=(stick?.x||0)*PRPG.steeringInput(false,true);
  const steer=Math.max(-1,Math.min(1,keyboardSteer+stickSteer));
  c.steer=PRPG.smoothSteer(c.steer,steer,dt);c.heading=PRPG.vehicleHeading(c.heading,c.steer,c.speed,dt,c.visual.spec);
- const {dx,dz}=PRPG.vehicleDriverMotion(c,dt);const next=PRPG.slideMove(p.x,p.z,dx,dz,c.radius,w.solids.concat(PRPG.vehicleObstacles(cars,c)),w.bounds||103);if(next.blocked){
+ const {dx,dz}=PRPG.vehicleDriverMotion(c,dt);const next=PRPG.slideMove(p.x,p.z,dx,dz,c.radius,w.solids.concat(PRPG.vehicleObstacles(allCars(),c)),w.bounds||103);if(next.blocked){
  const impact=PRPG.vehicleSweepImpact(c,cars,w.solids,w.bounds||103,dx,dz,next,skids);
  const before=c.speed;
  if(impact){

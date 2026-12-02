@@ -78,6 +78,7 @@ PRPG.MEMES=[
     "source": null
   }
 ];
+PRPG.MEMES.push(...[{"id":"storm-wind","place":"stairs","title":"폭풍의 언덕","line":"친구: 언덕은 오르막인데 바람 저항까지 추가됐어.","source":"https://m.namu.moe/w/포항공과대학교/캠퍼스"},{"id":"festival-stage","place":"jigok","title":"축준위의 밤","line":"무대팀: 조명 테스트는 성공, 이제 케이블 이름표만 찾으면 된다.","source":"https://www.postech.ac.kr/kor/newscenter/postechian_list.do?articleNo=10130&mode=view"},{"id":"gpos-debug","place":"student","title":"게임 개발 동아리","line":"동아리원: 일단 재현 가능한 버그부터 잡자. 이번엔 진짜 마지막 수정!","source":"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"},{"id":"poscat-route","place":"student","title":"최단 경로","line":"동아리원: 최단 거리와 최소 경사, 목적함수를 둘로 나눠야겠다.","source":"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"}]);
 PRPG.initMemes=function(w){const button=document.createElement("button"),out=document.createElement("p");button.textContent="캠퍼스 소문 듣기";button.type="button";out.setAttribute("role","status");document.querySelector("aside").append(button,out);let seen=new Set();try{const v=JSON.parse(localStorage.getItem("postech.memes.v1")||"[]");if(Array.isArray(v))seen=new Set(v)}catch{}button.onclick=()=>{if(!w.avatar.visible){out.textContent="차에서 내려 소문을 들어보세요.";return}const p=w.avatar.position;const nearby=new Set(w.D.poi.filter(q=>Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17).map(q=>q.id));const pool=PRPG.MEMES.filter(m=>nearby.has(m.place));if(!pool.length){out.textContent="캠퍼스 장소 가까이에서 소문을 들을 수 있어요.";return}const m=pool.find(x=>!seen.has(x.id))||pool[0];seen.add(m.id);try{localStorage.setItem("postech.memes.v1",JSON.stringify([...seen]))}catch{}out.textContent=m.title+" · "+m.line+" (창작 대사) · 수집 "+seen.size+"/"+PRPG.MEMES.length;};};
 /* Gwanak lexicon.js @ 418e57ccef41361ed286e80d52676f80660093a0:
  * direct word tuple, has/learn/save and conditional discovery loop port.
@@ -85,6 +86,159 @@ PRPG.initMemes=function(w){const button=document.createElement("button"),out=doc
  * No XP/currency or upstream engine/DOM dependencies. No real-person data.
  * Facts are independently summarized; jokes are fictional, not quotations.
  */
+// Public wiki topics, independently worded. The final field is the provenance URL.
+PRPG.WIKI_LEXICON=[
+ [
+  "storm",
+  "폭풍의 언덕",
+  "78계단에서 학생회관으로 이어지는 바람 센 비탈의 학생 별칭.",
+  "바람까지 팀플에 참가할 줄은 몰랐네.",
+  [
+   "stairs",
+   "student"
+  ],
+  "https://m.namu.moe/w/포항공과대학교/캠퍼스"
+ ],
+ [
+  "teletubby",
+  "텔레토비 동산",
+  "국제관 맞은편 언덕을 부르는 비공식 별칭.",
+  "과제는 잠시 내려놓고 잔디 구경부터.",
+  [
+   "international",
+   "stairs"
+  ],
+  "https://m.namu.moe/w/포항공과대학교/캠퍼스"
+ ],
+ [
+  "steps138",
+  "138계단",
+  "학술정보관 옆의 또 다른 계단으로, 위키에는 108계단이라는 별칭도 소개된다.",
+  "계단 이름에도 버전 관리가 필요해.",
+  [
+   "library"
+  ],
+  "https://m.namu.moe/w/포항공과대학교/캠퍼스"
+ ],
+ [
+  "posville",
+  "포스빌",
+  "옛 낙원아파트 일부를 연구원 숙소로 바꾼 곳으로 소개된다.",
+  "이름을 외웠으니 오늘 길찾기는 성공.",
+  [
+   "research"
+  ],
+  "https://m.namu.moe/w/포항공과대학교/캠퍼스"
+ ],
+ [
+  "pokajun",
+  "포준위",
+  "포카전을 준비하는 학생 준비위원회 약칭.",
+  "응원 연습도 일정표에 넣어야지.",
+  [
+   "student",
+   "gym"
+  ],
+  "https://www.postech.ac.kr/kor/newscenter/postechian_list.do?articleNo=10130&mode=view"
+ ],
+ [
+  "saejun",
+  "새준위",
+  "새내기새로배움터 준비위원회의 줄임말.",
+  "새내기 첫 퀘스트는 길 잃지 않기.",
+  [
+   "student",
+   "rc"
+  ],
+  "https://www.postech.ac.kr/kor/newscenter/postechian_list.do?articleNo=10130&mode=view"
+ ],
+ [
+  "chukjun",
+  "축준위",
+  "해맞이한마당을 준비하는 학생 조직의 별칭.",
+  "무대 조명 테스트가 오늘의 실험이다.",
+  [
+   "student",
+   "jigok"
+  ],
+  "https://www.postech.ac.kr/kor/newscenter/postechian_list.do?articleNo=10130&mode=view"
+ ],
+ [
+  "gpos",
+  "G-POS",
+  "학교 동아리 목록과 공개 위키에 소개된 게임 개발 동아리.",
+  "버그 하나를 고치면 숨은 보스가 등장한다.",
+  [
+   "student"
+  ],
+  "https://www.namu.moe/w/포항공과대학교/동아리"
+ ],
+ [
+  "marcus",
+  "MARCUS",
+  "수학을 주제로 활동하는 동아리.",
+  "피자도 원으로 근사하면 수학 문제지.",
+  [
+   "student",
+   "eng2"
+  ],
+  "https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"
+ ],
+ [
+  "poscat",
+  "POSCAT",
+  "알고리즘 학습 동아리.",
+  "최단 경로로 학생회관에 가는 건 어떨까?",
+  [
+   "student",
+   "eng3"
+  ],
+  "https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"
+ ],
+ [
+  "plus",
+  "PLUS",
+  "인터넷과 정보보안 분야 동아리.",
+  "내 비밀번호는 게임 퀘스트가 아니야.",
+  [
+   "student",
+   "research"
+  ],
+  "https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"
+ ],
+ [
+  "cheero",
+  "CHEERO",
+  "포스텍 응원단.",
+  "응원은 팀 전체의 버프!",
+  [
+   "student",
+   "gym"
+  ],
+  "https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"
+ ],
+ [
+  "atlas",
+  "전시분과 연합전시",
+  "공개 동아리 위키는 학생회관 아틀라스홀에서 열리는 연합 전시를 소개한다.",
+  "이번 작품 제목은 마감 직전의 정적.",
+  [
+   "student"
+  ],
+  "https://www.namu.moe/w/포항공과대학교/동아리"
+ ],
+ [
+  "starlovers",
+  "별사랑",
+  "천체 관측 동아리.",
+  "별 보러 갔다가 일출까지 보는 건 계획에 없었는데.",
+  [
+   "student",
+   "nobel"
+  ],
+  "https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"
+ ]
+];
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
@@ -105,6 +259,9 @@ PRPG.initCampusLexicon=function(w){
   ["bobyak","밥약","밥 약속. 주로 선배가 후배에게 밥을 사 주는 자리.","새내기의 3월 달력은 밥약으로 꽉 찬다.",()=>places.has("student")||places.has("jigok"),["student","jigok"],null],
   ["gwajam","과잠","학과 이름이 등에 크게 적힌 야구 점퍼.","입고 지하철을 타려면 용기가 조금 필요하다.",()=>places.has("student"),["student"],null]
  ];
+ // Reuse Gwanak lexicon's existing conditional discovery and save loop.
+ for(const [id,word,definition,joke,hints,source] of PRPG.WIKI_LEXICON)
+  W.push([id,word,definition,joke,()=>hints.some(h=>places.has(h)),hints,source]);
  const S={w:[]};
  // Merge discoveries from another tab before rendering or saving; keep the upstream
  // learn/save loop and the original {w: [...]} format. This is not an atomic cross-tab lock.
@@ -131,7 +288,7 @@ PRPG.initCampusLexicon=function(w){
  const open=button("포스텍 생활 사전",()=>{if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 생활 사전을 열어 보세요.";return;}if(dialog.open)return;PRPG.keys.clear();discover();book();dialog.showModal();});
  function wordCard(i){const word=W[i];if(!has(word[0]))return;
   root.replaceChildren(el("h3",word[1]),el("p",(word[6]?"뜻 · ":"일반 대학 생활어 · ")+word[2]),el("p","창작 한마디 · "+word[3]));
-  if(word[6]){const a=el("a",word[6]===WIKI?"공개 위키 참고 (비공식)":"학교 공식 자료");a.href=word[6];a.target="_blank";a.rel="noopener noreferrer";root.append(a);}
+  if(word[6]){const a=el("a",/namu\.moe\//.test(word[6])?"공개 위키 참고 (비공식)":"학교 공식 자료");a.href=word[6];a.target="_blank";a.rel="noopener noreferrer";root.append(a);}
   root.append(button("사전으로",book));
  }
  function book(){

@@ -124,3 +124,39 @@ const rejoining=body(1);rejoining.cruiseTarget={s:90};
 assert.equal(P.trafficRejoinStep(rejoining,line,.1,1,[],bounds).state,"returning");
 assert.equal(rejoining.cruiseTarget,undefined);
 console.log("Traffic cruise: donor speeds, endpoint hold, swept blocking/retry, bends and detachment passed");
+
+{
+P.isMotorRoad=t=>t==="residential";
+vm.runInContext(fs.readFileSync("fleet-specs.js","utf8"),c);
+const specs=c.FleetSpecs;
+const road={t:"residential",p:[[0,0],[150,0]]},entries=[{road,dir:1,width:8},{road,dir:-1,width:8}];
+const worldBounds=[-20,-20,170,20],player={x:0,z:0};
+for(const list of [[],[{road,dir:1,width:4}],[{road:{...road,tu:true},dir:1,width:8}],[{road:{...road,t:"footway"},dir:1,width:8}]])
+ assert.equal(P.trafficSpawnPlan(list,["avante"],specs,[],worldBounds,player).length,0);
+const seeds=P.trafficSpawnPlan(entries,Array(20).fill("avante"),specs,[],worldBounds,player,20);
+assert.equal(seeds.length,6);
+for(let i=0;i<seeds.length;i++){
+ const q=seeds[i];near(q.z,q.t.dir*2.2);assert.equal(q.t.dir,i%2?1:-1);
+ assert(Math.hypot(q.x-player.x,q.z-player.z)>=12+q.radius);
+ for(const other of seeds.slice(0,i))assert(Math.hypot(q.x-other.x,q.z-other.z)>=q.radius+other.radius+2);
+}
+assert.equal(P.trafficSpawnPlan(entries,["avante"],specs,[{x0:0,x1:150,z0:-5,z1:5}],worldBounds,player).length,0);
+const created=[],occupants=[],wheels=[];
+const models={create(id){return {id,position:{x:0,y:0,z:0},rotation:{y:0},userData:{}};},
+ occupant(g,i,on){occupants.push([g,i,on]);},poseWheels(g,d){wheels.push(d);}};
+const pose={CAR:{},mul:()=>1,pose(g,x,z,yaw){g.position.x=x;g.position.z=z;g.rotation.y=yaw;}};
+const w={D:{prototype:false},trafficRoads:entries,bounds:worldBounds,solids:[],avatar:{position:player},scene:{add:g=>created.push(g)}};
+const parked=[];
+assert.equal(P.initTrafficFleet({...w,trafficRoads:undefined},parked,models,pose).cars.length,0);
+assert.equal(created.length,0);
+const fleet=P.initTrafficFleet(w,parked,models,pose);
+assert.equal(fleet.cars.length,6);assert.equal(created.length,6);assert.equal(occupants.length,6);assert.equal(parked.length,0);assert.equal(w.vehicles,undefined);
+const target=fleet.cars[0],x0=target.g.position.x;
+fleet.step(.05);assert.notEqual(target.g.position.x,x0);near(target.heading,Math.PI-target.g.rotation.y);assert(wheels.some(d=>d>0));
+const q=target.traffic;
+assert.equal(fleet.detach(target,{vx:0,vz:-3,spin:.2}),true);assert.equal(q.t.skidding,true);
+for(let i=0;i<500&&q.t.skidding;i++)fleet.step(.05);
+assert.equal(q.t.skidding,false);near(q.z,q.t.dir*q.t.lane);
+assert.equal(fleet.detach({}, {vx:0,vz:0,spin:0}),false);assert.equal(fleet.detach(target,{vx:NaN,vz:0,spin:0}),false);
+console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and skid/rejoin passed");
+}

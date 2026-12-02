@@ -90,7 +90,7 @@
   if(gap>.25||gap<0)resetFootInput();
   const wallDt=gap>0&&gap<=.25?gap:dt;
   lastEnd=end;
-  const p=w.avatar.position,solids=w.vehicles?.length?w.solids.concat(PRPG.vehicleObstacles(w.vehicles)):w.solids;
+  const p=w.avatar.position,vehicles=(w.vehicles||[]).concat(w.trafficVehicles||[]),solids=vehicles.length?w.solids.concat(PRPG.vehicleObstacles(vehicles)):w.solids;
   walkFrame(w,dt,end,wallDt,solids);
   const ground=w.walkingGround||w.ground;
   if(ground)p.y=ground(p.x,p.z)+1.1;
