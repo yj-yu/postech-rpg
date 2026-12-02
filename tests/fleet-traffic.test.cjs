@@ -188,3 +188,32 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  assert.equal(sweep(car(7,4)),null,"unowned moving target");
  console.log("Relative NPC impulse, parked compatibility, nonclosing and ambiguous contacts passed");
 }
+
+
+{
+ P.isMotorRoad=t=>t==="residential"||t==="primary";
+ P.roadWidth=t=>t==="primary"?8:4;
+ const tags={ambiguous:false,access:"yes",oneway:"no",width:"8 m",lanes:"2"};
+ const road=(traffic_tags=tags,extra={})=>({t:"primary",p:[[0,0],[150,0]],traffic_tags,...extra});
+ const entries=(...r)=>P.trafficRoadEntries({prototype:false,r});
+ const both=entries(road());
+ assert.equal(both.length,2);assert.equal(both[0].dir,1);assert.equal(both[1].dir,-1);near(both[0].width,8);
+ for(const [oneway,dir] of [["yes",1],["-1",-1]]){
+  const list=entries(road({...tags,oneway,lanes:"1"},{t:"residential"}));
+  assert.equal(list.length,1);assert.equal(list[0].dir,dir);near(list[0].lane,0);near(list[0].width,4);
+  const seeds=P.trafficSpawnPlan(list,["avante"],c.FleetSpecs,[],[-20,-20,170,20],{x:0,z:0});
+  assert.equal(seeds.length,1);near(seeds[0].z,0);assert.equal(seeds[0].t.dir,dir);
+ }
+ for(const patch of [{ambiguous:true},{ambiguous:undefined},{access:undefined},{access:"private"},
+ {motorcar:"no"},{motor_vehicle:"destination"},{width:undefined},{width:"8;10"},{width:"8 ft"},
+ {width:"31"},{width:"0"},{oneway:undefined},{oneway:"reversible"},{lanes:"3"},
+ {junction:"roundabout"},{service:"parking_aisle"},{area:"yes"},{bridge:"yes"},{tunnel:"yes"}])
+  assert.equal(entries(road({...tags,...patch})).length,0,JSON.stringify(patch));
+ for(const extra of [{tu:1},{t:"footway"},{displayPath:[[150,0],[0,0]]},{p:[[0,0],[0,0]]},{traffic_tags:undefined}])
+  assert.equal(entries(road(tags,extra)).length,0);
+ assert.equal(P.trafficRoadEntries({prototype:true,r:[road()]}).length,0);
+ assert.equal(P.trafficRoadEntries({r:[road()]}).length,0);
+ assert.equal(entries(road({...tags,width:"10"}))[0].width,8);
+ assert.equal(entries(road({...tags,width:"3"}))[0].width,3);
+ console.log("OSM traffic metadata: explicit access, width, direction, one-way center and exclusion gates passed");
+}
