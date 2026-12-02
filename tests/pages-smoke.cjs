@@ -148,7 +148,17 @@ async function captureBuildingAudits(page){
  await activate('#hx-life');await activate('#letter-open');assert(await page.locator('#player-letter').evaluate(d=>d.open));
  await activate('#player-letter form button');assert(!(await page.locator('#player-letter').evaluate(d=>d.open)));
  await activate('#hx-life');assert(await page.locator('#side').isHidden(),'life panel should close after the letter check');
- await activate('#hx-menu');assert(await page.locator('#gm-menu').isVisible());await activate('#gm-x');await activate('#hx-map');assert(await page.locator('#ui-map').isVisible());await activate('#ui-mapX');
+ for(let n=0;n<(name==='mobile'?3:1);n++){
+    await activate('#hx-menu');await page.locator('#gm-menu').waitFor({state:'visible'});
+    const hit=await page.locator('#gm-x').evaluate(el=>{const r=el.getBoundingClientRect();return {hit:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),touchAction:getComputedStyle(el).touchAction};});
+    assert(hit.hit,'menu close button obscured');
+    assert.equal(hit.touchAction,'none','close button must own its touch gesture');
+    if(name==='desktop'){await page.locator('#gm-x').focus();await page.keyboard.press('Enter');}
+    else await activate('#gm-x');
+    await page.locator('#gm-menu').waitFor({state:'detached'});
+    assert.equal(await page.evaluate(()=>__g.world.uiPaused),false,'menu close did not resume gameplay');
+  }
+  await activate('#hx-map');assert(await page.locator('#ui-map').isVisible());await activate('#ui-mapX');
  await activate('#hx-more');await activate(page.locator('#hx-more-ov').getByRole('button',{name:'💬 채팅',exact:true}));
  assert(await page.locator('#net-box').isVisible(),'explicit chat open failed');
  assert(await page.locator('#mp-chat-send').isDisabled(),'solo chat must not send');

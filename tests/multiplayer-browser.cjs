@@ -11,7 +11,7 @@ const site='http://localhost:8765/postech-rpg/?title=1&server=off';
 const pin=()=> '2'+randomInt(100,1000)+'7';
 async function run(){
  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'postech-online-smoke-'));
- let server,worker,browser,stage='start local server';
+ let server,worker,browser,activePage,stage='start local server';
  try{
   const useWorker=process.env.POSTECH_TEST_TRANSPORT==='worker';
   let port;
@@ -33,34 +33,48 @@ async function run(){
   const health=await fetch(endpoint+'/health').then(r=>r.json());assert(health.ok&&health.v===4&&/^postech-v4-/.test(health.build));
   browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
   const errors=[];
-  async function open(){
-   const page=await browser.newPage({viewport:{width:1280,height:800}});page.setDefaultTimeout(45000);
+  async function open(label){
+   stage=label+' / create browser page';
+   const page=await browser.newPage({viewport:{width:960,height:600}});activePage=page;page.setDefaultTimeout(45000);
    page.on('pageerror',()=>errors.push('page error'));
-   await page.goto(site,{waitUntil:'load'});
-   await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0);
-   await page.locator('#gm-title [data-a="play"]').click();
-   await page.waitForFunction(()=>!document.getElementById('gm-title')&&!__g.world.uiPaused);
-   await page.locator('#hx-settings').click();await page.locator('#graphics-quality').selectOption('low');await page.locator('#game-options form button').click();
+   // Software Chromium shares a GPU process across contexts. Use the real saved
+   // low quality option before the first rendered frame, not after startup.
+   await page.addInitScript(()=>localStorage.setItem('postech.options.v1',JSON.stringify({quality:'low'})));
+   await page.bringToFront();
+   stage=label+' / load site';await page.goto(site,{waitUntil:'load'});
+   stage=label+' / first rendered frame';
+   // The second SwiftShader context can need longer to complete its first
+   // real draw. Keep the rendered-frame assertion; do not bypass the canvas.
+   await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,null,{polling:250,timeout:90000});
+   stage=label+' / title play';await page.locator('#gm-title [data-a="play"]').click();
+   await page.waitForFunction(()=>!document.getElementById('gm-title')&&!__g.world.uiPaused,null,{polling:250});
+   stage=label+' / settings';await page.locator('#hx-settings').click();
+   assert.equal(await page.locator('#graphics-quality').inputValue(),'low');
+   await page.locator('#game-options form button').click();
    return page;
   }
-  async function lobby(page){
-   await page.locator('#hx-online').click();await page.locator('#mp-server').fill(endpoint);
-   await page.locator('#mp-connect').click();
-   await page.waitForFunction(()=>!document.getElementById('mp-create').disabled||!!__g.world.multiplayer.you);
+  async function lobby(page,label){
+   activePage=page;await page.bringToFront();
+   stage=label+' / lobby open';await page.locator('#hx-online').click();
+   stage=label+' / endpoint';await page.locator('#mp-server').fill(endpoint);
+   stage=label+' / connect';await page.locator('#mp-connect').click();
+   stage=label+' / v4 welcome';
+   await page.waitForFunction(()=>!document.getElementById('mp-create').disabled||!!__g.world.multiplayer.you,null,{polling:250});
   }
-  async function create(page,name,code){
-   await lobby(page);await page.locator('#mp-name').fill(name);await page.locator('#mp-pin').fill(code);
-   await page.locator('#mp-create').click();
-   await page.waitForFunction(()=>!!__g.world.multiplayer.you&&__g.world.clock.synced);
+  async function create(page,name,code,label){
+   await lobby(page,label);stage=label+' / auth form';await page.locator('#mp-name').fill(name);await page.locator('#mp-pin').fill(code);
+   stage=label+' / submit create';await page.locator('#mp-create').click();
+   stage=label+' / created and synced clock';
+   await page.waitForFunction(()=>!!__g.world.multiplayer.you&&__g.world.clock.synced,null,{polling:250});
    assert(await page.locator('#mp-pin').inputValue()==='');
-   await page.locator('#multiplayer form[method=dialog] button').click();
+   stage=label+' / close lobby';await page.locator('#multiplayer form[method=dialog] button').click();
   }
   async function chatPanel(page){
    await page.locator('#hx-more').click();
    await page.locator('#hx-more-ov').getByRole('button',{name:'💬 채팅',exact:true}).click();
   }
-  stage='create two independent characters';const a=await open(),code=pin();await create(a,'테스트가',code);
-  const b=await open();await create(b,'테스트나',pin());
+  const a=await open('client A'),code=pin();await create(a,'테스트가',code,'client A');
+  const b=await open('client B');await create(b,'테스트나',pin(),'client B');
   const identity=await a.evaluate(()=>{const u=__g.world.multiplayer.you;return {id:u.id,sid:u.sid}});
   const other=await b.evaluate(()=>__g.world.multiplayer.you.id);assert(identity.id!==other,'characters must differ');
   const ta=await a.evaluate(()=>__g.world.clock.epoch()),tb=await b.evaluate(()=>__g.world.clock.epoch());
@@ -89,7 +103,7 @@ async function run(){
   await a.locator('#mp-connect').click();
   await a.waitForFunction(({id,visit})=>__g.world.multiplayer.you?.id===id&&PRPG.getVisited().has(visit),{id:identity.id,visit});
   stage='duplicate login and session notice';
-  await b.close();const replacement=await open();await lobby(replacement);
+  await b.close();const replacement=await open('replacement');await lobby(replacement,'replacement');
   await replacement.locator('#mp-sid').fill(identity.sid);await replacement.locator('#mp-pin').fill(code);await replacement.locator('#mp-login').click();
   await replacement.waitForFunction(id=>__g.world.multiplayer.you?.id===id,identity.id);
   await a.waitForFunction(()=>!__g.world.multiplayer.you&&document.getElementById('mp-status').textContent==='다른 기기에서 같은 캐릭터로 접속');
@@ -97,7 +111,26 @@ async function run(){
   assert(await replacement.evaluate(id=>PRPG.getVisited().has(id),visit),'saved visit missing after PIN login');
   assert(errors.length===0,'client page errors occurred');
   console.log((useWorker?'Worker':'Node')+' two Chromium clients: v4 auth, clock, keyboard/remote pose, HUD chat, visit save, resume and duplicate login passed');
- }catch(e){throw Error('multiplayer browser smoke failed at '+stage+' ('+e.name+')')}
+ }catch(e){
+  // Only fixed boolean/number diagnostics: never log URLs, PINs, account IDs,
+  // tokens, arbitrary server messages, screenshots or Playwright call arguments.
+  if(activePage&&!activePage.isClosed()){
+   try{
+    const diagnostic=await activePage.evaluate(()=>{
+     const w=window.__g?.world;
+     return {world:!!w,frame:w?.renderer?.info?.render?.frame??null,
+      visible:document.visibilityState==='visible',paused:!!w?.uiPaused,
+      title:!!document.getElementById('gm-title'),
+      lobby:!!document.getElementById('multiplayer')?.open,
+      settings:!!document.getElementById('game-options')?.open,
+      canCreate:document.getElementById('mp-create')?.disabled===false,
+      authenticated:!!w?.multiplayer?.you,clockSynced:!!w?.clock?.synced};
+    });
+    console.error('sanitized browser state '+JSON.stringify(diagnostic));
+   }catch{}
+  }
+  throw Error('multiplayer browser smoke failed at '+stage+' ('+e.name+')');
+ }
  finally{
   try{if(browser)await browser.close();}finally{
   try{if(worker)await worker.stop();

@@ -12,7 +12,33 @@ function open(tab){if(titleEl)hideTitle();if(pauseEl)resume(true);tab=TABS.some(
     menuEl.innerHTML=`<div class="book"><div class="gm-tabs" role="tablist" aria-label="메뉴">${TABS.map(t=>`<button type="button" role="tab" id="gmt-${t.id}" data-t="${t.id}" style="--tc:${t.c}">${E(t.n)}${t.k?`<kbd>${t.k}</kbd>`:""}</button>`).join("")}</div>
       <section class="gm-page" role="tabpanel"><div class="gm-head"><h2 id="gm-h"></h2><span class="sub" id="gm-sub"></span><span class="sp"></span><button type="button" class="gm-x" id="gm-x" aria-label="메뉴 닫기">✕</button></div><div class="gm-body" id="gm-body"></div></section></div>`;
     document.body.appendChild(menuEl);
-    menuEl.addEventListener("click",e=>{if(e.target===menuEl)close();});$("gm-x").onclick=close;
+    menuEl.addEventListener("click",e=>{if(e.target===menuEl)close();});
+    const closeButton=$("gm-x");closeButton.onclick=close;
+    // Touch uses a captured primary pointer instead of relying on a delayed
+    // compatibility click/touchend after the browser has handled a gesture.
+    // Keep ordinary click for mouse, keyboard and assistive technology.
+    closeButton.style.touchAction="none";
+    let closePointer=null;
+    closeButton.addEventListener("pointerdown",e=>{
+      if(e.pointerType!=="touch")return;
+      if(!e.isPrimary||e.button!==0){closePointer=null;return;}
+      closePointer={id:e.pointerId,x:e.clientX,y:e.clientY};
+      e.preventDefault();
+      closeButton.setPointerCapture(e.pointerId);
+    });
+    closeButton.addEventListener("pointermove",e=>{
+      if(closePointer?.id===e.pointerId&&Math.hypot(e.clientX-closePointer.x,e.clientY-closePointer.y)>12)closePointer=null;
+    });
+    const cancelClose=e=>{if(closePointer?.id===e.pointerId)closePointer=null;};
+    closeButton.addEventListener("pointercancel",cancelClose);
+    closeButton.addEventListener("lostpointercapture",cancelClose);
+    closeButton.addEventListener("pointerup",e=>{
+      if(e.pointerType!=="touch")return;
+      const start=closePointer;closePointer=null;
+      if(!start||start.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12)return;
+      if(!closeButton.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
+      e.preventDefault();e.stopPropagation();close();
+    });
     menuEl.querySelectorAll(".gm-tabs button").forEach(b=>b.onclick=()=>{snd("click");show(b.dataset.t);});
     menuEl.querySelector(".gm-tabs").addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp"&&e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;e.preventDefault();e.stopPropagation();
       const i=TABS.findIndex(t=>t.id===cur),d=(e.key==="ArrowDown"||e.key==="ArrowRight")?1:-1;const n=TABS[(i+d+TABS.length)%TABS.length].id;show(n);$("gmt-"+n).focus();});
