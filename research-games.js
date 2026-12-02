@@ -13,6 +13,7 @@ PRPG.initResearchGames=function(w){
  dialog.addEventListener("close",()=>{PRPG.keys.clear();open.focus()});
  PRPG.initPage8Game(w);
  PRPG.initGpuGame(w);
+ PRPG.initReviewerGame(w);
 };
 
 /* Direct port: yj-yu/gwanak-rpg researchgames.js @ 37063cd67ece23a19c0705f2f87fcad272d9181a.
@@ -185,6 +186,106 @@ PRPG.initGpuGame=function(w){
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{
   if(!dialog.open)return;PRPG.keys.clear();e.stopImmediatePropagation();
   if(type==="keydown"&&/^[1-4]$/.test(e.key)){e.preventDefault();if(!e.repeat)activeChoices[+e.key-1]?.onclick();}
+  if(type==="keydown"&&e.repeat&&(e.key==="Enter"||e.key===" "))e.preventDefault();
+ },true);
+ document.addEventListener("visibilitychange",()=>{last=null;});
+ dialog.addEventListener("close",()=>{if(dialog.open)return;stop();game=null;PRPG.keys.clear();open.focus();});
+};
+
+/* Direct reuse: yj-yu/gwanak-rpg researchgames.js @ 474cec6bf2ba263a7f415f3ec35d6e37c0e66c10, REV and reviewerGame.
+ * Same-owner requested reuse; canvas rendering and Gwanak XP/save/audio hooks adapted.
+ * Official background: https://www.postech.ac.kr/kor/usage-guide/research_ethics.do
+ * Public background: https://en.wikipedia.org/wiki/Peer_review
+ * All questions, experiments, and editorial outcomes are fictional; never claim experiments
+ * or share data without actually doing the work and obtaining required permissions.
+ */
+PRPG.REVIEWER_SOURCE="https://www.postech.ac.kr/kor/usage-guide/research_ethics.do";
+PRPG.reviewerRecord=function(old,score){
+ const valid=n=>Number.isInteger(n)&&n>=0&&n<=12;
+ return Math.max(valid(old)?old:0,valid(score)?score:0);
+};
+PRPG.createReviewerGame=function(rng=Math.random){
+ const rr=rng,shuf=a=>a.slice().sort(()=>rr()-.5);
+ const GOAL={reviewer:10},rec=()=>({best:0}),MG={tip(){},sub(){},snd(){}};
+ const done=(st,id,score,result)=>{st.over=true;st.score=score;st.result=result;};
+const REV=[["실험이 데이터셋 하나뿐입니다.","좋은 지적입니다. 데이터셋 두 개를 더해 실험을 늘렸습니다 (표 3).","충분하다고 생각합니다.","향후 연구로 남기겠습니다."],
+ ["관련 연구 [17]을 인용하지 않았습니다.","놓쳤습니다. 2장에 [17]과의 차이를 덧붙였습니다.","[17]은 저희와 상관없습니다.","참고하겠습니다."],
+ ["그림 4에 축 이름이 없습니다.","축 이름과 단위를 넣었습니다.","보면 아실 겁니다.","다음 판에서 고치겠습니다."],
+ ["통계적 유의성이 보고되지 않았습니다.","다섯 번 반복한 평균, 표준편차, 검정 결과를 넣었습니다.","차이가 커서 필요 없습니다.","지면 관계상 생략했습니다."],
+ ["문장을 좀 더 다듬어 주세요.","전체 문장을 교정받아 다듬었습니다.","제 문장이 더 좋습니다.","노력하겠습니다."],
+ ["이 방법은 너무 단순해 보입니다.","단순한 덕분에 열 배 빠르다는 것을 실행 시간 비교로 보였습니다 (그림 6).","리뷰어께서 이해를 못 하신 듯합니다.","동의하기 어렵습니다."],
+ ["재현할 수 있게 코드를 공개해 주세요.","코드와 데이터를 공개 저장소에 올렸습니다.","공개할 이유가 없습니다.","나중에 공개하겠습니다."],
+ ["한계점 논의가 없습니다.","6장에 한계점과 실패 사례를 따로 적었습니다.","한계는 없습니다.","다음 논문에서 다루겠습니다."],
+ ["리뷰어 2: 제 예전 논문도 인용하면 좋겠습니다.","관련 있는 부분이라 4장에 인용하고 비교했습니다.","왜요?","검토해 보겠습니다."]];
+function reviewerGame(){const W=360,H=430,N=6,T=10,OY=210,OH=62;let st;
+  const next=()=>{const q=st.pool.pop();st.q=q;st.opts=shuf([[q[1],2],[q[2],-1],[q[3],1]]);st.t=T;};
+  const pick=i=>{if(!st||st.over||st.msgT>0)return;const o=st.opts[i];if(!o)return;st.pts+=o[1];st.k++;st.msg=o[1]===2?"리뷰어: 성실한 답변 감사합니다":o[1]===1?"리뷰어: …일단 넘어가죠":"리뷰어 2의 눈썹이 올라갔다";st.msgT=1.1;st.log.push(o[1]);MG.snd(o[1]===2?"good":"click");};
+  const g={id:"reviewer",title:"✉️ 리뷰어 2의 답장",w:W,h:H,buttons:[["다시",()=>g.start(),true]],
+   start(){st={pool:shuf(REV).slice(0,N),k:0,pts:0,msg:"",msgT:0,over:false,clock:0,log:[]};next();MG.tip("심사평마다 답변을 고른다(1~3 키). 고쳐서 보여 주는 답이 최고, 따지면 감점, 미루면 반쯤.");MG.sub(`최고 ${rec("reviewer").best}점, 성과 기준 ${GOAL.reviewer}점`);},
+   key(k,d){if(d&&/^[123]$/.test(k)){pick(+k-1);return true;}return false;},tap(x,y){if(y>=OY)pick(Math.floor((y-OY)/OH));},
+   step(dt){st.clock+=dt;if(st.over)return;if(st.msgT>0){st.msgT-=dt;if(st.msgT<=0){if(st.k>=N){const p=st.pts,dec=p>=11?"게재 승인 (Accept)":p>=8?"소폭 수정 후 게재 (Minor)":p>=4?"대폭 수정 (Major)":"게재 불가 (Reject)";
+         done(st,"reviewer",Math.max(0,p),`${dec}`,{name:"리뷰어 답장",xp:40,div:.3,good:p>=GOAL.reviewer,titles:[[p>=12,"리뷰어 2를 감동시킨 사람"]]});}else next();}return;}
+     st.t-=dt;if(st.t<=0){st.k++;st.log.push(0);st.msg="답장을 못 정했다. 이 지적은 그냥 넘어갔다";st.msgT=1.2;}},
+   get state(){return st;}};return g;}
+ return reviewerGame();
+};
+PRPG.initReviewerGame=function(w){
+ const key="postech.research.reviewer.best.v1";
+ let best=0,game=null,frame=null,last=null,epoch=0,choices=[];
+ const syncBest=()=>{try{best=PRPG.reviewerRecord(best,JSON.parse(localStorage.getItem(key)||"0"))}catch{}};
+ const el=(tag,label)=>{const e=document.createElement(tag);if(label!==undefined)e.textContent=label;return e;};
+ const button=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=fn;b.style.cssText="min-height:44px;white-space:normal;text-align:left";return b;};
+ const dialog=el("dialog");dialog.id="reviewer-practice";dialog.setAttribute("aria-labelledby","reviewer-title");
+ const title=el("h2","연구실 · 리뷰어 2의 답장");title.id="reviewer-title";
+ const intro=el("p","가상의 논문 심사평 여섯 개에 각각 10초 안에 답하세요. 실제 연구·심사 결과가 아닙니다. 하지 않은 실험을 했다고 답하거나 권한 없이 자료를 공개해서는 안 됩니다. 다른 탭에서는 시간이 멈춥니다.");
+ const source=el("a","포스텍 공식 연구윤리 안내");source.href=PRPG.REVIEWER_SOURCE;source.target="_blank";source.rel="noopener noreferrer";
+ const root=el("section");dialog.append(title,intro,source,root,button("캠퍼스로 돌아가기",()=>dialog.close()));document.body.append(dialog);
+ const open=button("연구실 리뷰어 2 답장 연습",()=>{
+  if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 연구실 놀이에 참여하세요.";return;}
+  if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
+ });open.id="reviewer-open";document.querySelector("aside").append(open);
+ function stop(){++epoch;if(frame!==null)cancelAnimationFrame(frame);frame=null;last=null;choices=[];}
+ function menu(){stop();game=null;syncBest();root.replaceChildren(el("p","최고 "+best+"/12점"+(best>=10?" · 연구 성과 도장":"")),button("답장 시작",start));}
+ function start(){
+  if(!dialog.open||game&&!game.state.over)return;
+  stop();const token=epoch;game=PRPG.createReviewerGame();game.start();
+  const status=el("p"),question=el("h3"),feedback=el("p");feedback.setAttribute("role","status");
+  const group=el("div");group.setAttribute("role","group");group.setAttribute("aria-label","심사평에 대한 답변");group.style.cssText="display:grid;gap:6px";
+  const live=()=>dialog.open&&epoch===token&&game&&!game.state.over;
+  let shown=null;
+  function refresh(){
+   const st=game.state;
+   if(shown!==st.q){
+    shown=st.q;question.textContent="심사평 "+(st.k+1)+"/6 · "+st.q[0];
+    const q=st.q;
+    choices=st.opts.map((o,i)=>button((i+1)+". "+o[0],()=>{
+     if(!live()||document.hidden||game.state.q!==q||game.state.msgT>0)return;
+     game.key(String(i+1),true);refresh();
+    }));
+    group.replaceChildren(...choices);
+   }
+   status.textContent=Math.max(0,Math.ceil(st.t))+"초 · "+st.pts+"점 · 답변 "+st.k+"/6";
+   for(const b of choices)b.disabled=st.msgT>0;
+   const message=st.msgT>0?st.msg:"";if(feedback.textContent!==message)feedback.textContent=message;
+  }
+  function tick(now){
+   frame=null;if(!live())return;
+   if(document.hidden){last=null;}else{
+    const dt=last===null?0:Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+    if(dt>0)game.step(dt);if(game.state.over){finish();return;}refresh();
+   }
+   frame=requestAnimationFrame(tick);
+  }
+  root.replaceChildren(status,question,group,feedback);refresh();frame=requestAnimationFrame(tick);
+ }
+ function finish(){
+  const st=game.state;stop();syncBest();best=PRPG.reviewerRecord(best,st.score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  const next=button("다시 도전",start);
+  root.replaceChildren(el("h3","답장 결과 "+st.score+"/12점"),el("p",st.result),el("p","최고 "+best+"점"+(st.score>=10?" · 연구 성과 도장 획득!":"")),next,button("연습 메뉴",menu));next.focus();
+ }
+ for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{
+  if(!dialog.open)return;PRPG.keys.clear();e.stopImmediatePropagation();
+  if(type==="keydown"&&/^[1-3]$/.test(e.key)){e.preventDefault();if(!e.repeat)choices[+e.key-1]?.onclick();}
   if(type==="keydown"&&e.repeat&&(e.key==="Enter"||e.key===" "))e.preventDefault();
  },true);
  document.addEventListener("visibilitychange",()=>{last=null;});
