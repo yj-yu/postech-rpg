@@ -551,13 +551,15 @@ PRPG.housingRoofProfile=function(b){
 // university RC introduction. Window placement, exact colours, and unseen
 // sides are approximate. Use the existing SNU shell and indexed quad builder.
 PRPG.residenceFacadePlan=function(b,ring,height){
- const id=Number(b.osm),rc=id===136242911;
- if(!rc&&id!==136240952)return [];
+ const id=Number(b.osm),rc=id===136242911,community=id===136187755;
+ if(!rc&&!community&&id!==136240952)return [];
  if(!Number.isFinite(height)||height<3||!Array.isArray(ring)||ring.length<3)return [];
  const floors=Math.max(1,Math.min(16,Math.round(Number(b.fl)|| (rc?13:4))));
  const story=height/floors,area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
  if(Math.abs(area)<.01)return [];
  const sign=Math.sign(area),out=[];
+ // The photographed entrance orientation is unknown; use the longest OSM edge as a schematic frontage.
+ const front=community?ring.reduce((best,a,i)=>{const q=ring[(i+1)%ring.length],v=ring[best],w=ring[(best+1)%ring.length];return Math.hypot(q[0]-a[0],q[1]-a[1])>Math.hypot(w[0]-v[0],w[1]-v[1])?i:best},0):-1;
  for(let i=0;i<ring.length;i++){
   const a=ring[i],z=ring[(i+1)%ring.length],dx=z[0]-a[0],dz=z[1]-a[1],len=Math.hypot(dx,dz);
   if(!Number.isFinite(len)||len<.15)continue;
@@ -565,6 +567,34 @@ PRPG.residenceFacadePlan=function(b,ring,height){
   function panel(x1,x2,y1,y2,depth,colour){
    if(x2-x1<.025||y2-y1<.025)return;
    out.push({a:[a[0],a[1]],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour});
+  }
+  if(community){
+   // POSTECH Times 2022-03-27: red brick, charcoal entrance surround,
+   // horizontal dark-framed glazing. Upper/other faces and dimensions estimated.
+   for(let j=0;j<floors;j++){
+    const y=j*story,Y=(j+1)*story;
+    panel(0,len,y,Y,.032,"#a96550");
+    if(len<1.7)continue;
+    const bays=Math.max(1,Math.round(len/3.1)),bay=len/bays;
+    if(j<2&&i===front){
+     const left=len*.12,right=len*.88,bottom=y+story*(j===0?.03:.24),top=Y-story*.22;
+     panel(left-.12,right+.12,bottom,top,.075,"#353a3e");
+     panel(left,right,bottom+.10,top-.10,.093,"#41616b");
+     const n=Math.max(2,Math.round((right-left)/1.7));
+     for(let k=1;k<n;k++){const x=left+(right-left)*k/n;panel(x-.035,x+.035,bottom+.10,top-.10,.12,"#353a3e")}
+     panel(left-.20,right+.20,top,Math.min(Y,top+story*.13),.38,"#353a3e");
+     if(j===0)panel(left-.20,left+.05,bottom,top,.18,"#353a3e");
+    }else{
+     for(let k=0;k<bays;k++){
+      const x=(k+.5)*bay,w=bay*(j<2?.78:.58),bottom=y+story*.28,top=Y-story*.25;
+      panel(x-w/2-.07,x+w/2+.07,bottom-.06,top+.06,.075,"#353a3e");
+      panel(x-w/2,x+w/2,bottom,top,.093,"#41616b");
+      panel(x-.025,x+.025,bottom,top,.12,"#353a3e");
+      panel(x-w/2-.09,x+w/2+.09,bottom-.08,bottom-.02,.145,"#bfc4bc");
+     }
+    }
+   }
+   continue;
   }
   const bays=Math.max(1,Math.min(30,Math.round(len/(rc?3.15:3.4)))),bay=len/bays;
   // One continuous narrow vertical glazed column on sufficiently long wings.
@@ -593,6 +623,8 @@ PRPG.residenceFacadePlan=function(b,ring,height){
  }
  return out.length<=10000?out:[];
 };
+PRPG.residenceFacadeName=id=>Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":null;
+PRPG.residenceFacadeReference=id=>Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:{url:RC_GUIDE,page:2};
 function addResidenceFacade(T,mesh,b,ring,height,cache){
  const plan=PRPG.residenceFacadePlan(b,ring,height);if(!plan.length)return;
  const out=BuildingGeometry.acc(true),colors=new Map();
@@ -607,8 +639,8 @@ function addResidenceFacade(T,mesh,b,ring,height,cache){
  geo.setAttribute("color",new T.Float32BufferAttribute(out.c,3));geo.setIndex(out.indices);geo.computeBoundingSphere();
  const key="residence-photo-reference-material";
  if(!cache.has(key))cache.set(key,new T.MeshStandardMaterial({vertexColors:true,roughness:.75}));
- const detail=new T.Mesh(geo,cache.get(key));detail.name=Number(b.osm)===136242911?"rc21-reference-facade":"sangnam20-reference-facade";
- detail.userData={source:RC_GUIDE,page:2,schematicDimensions:true,panelCount:plan.length};
+ const detail=new T.Mesh(geo,cache.get(key));detail.name=PRPG.residenceFacadeName(b.osm);
+ detail.userData={source:PRPG.residenceFacadeReference(b.osm).url,page:PRPG.residenceFacadeReference(b.osm).page,schematicDimensions:true,panelCount:plan.length};
  mesh.add(detail);
 }
 
@@ -623,12 +655,12 @@ PRPG.initBlenderResidences=async function(w){
  const seen=new Set();let loader;
  for(const row of manifest.models){
   const id=row?.osm;
-  if(![136242911,136240952].includes(id)||row.file!==id+".glb"||seen.has(id))continue;
+  if(!Number.isInteger(id)||!PRPG.residenceFacadeName(id)||row.file!==id+".glb"||seen.has(id))continue;
   if(row.status!=="reference-informed-schematic"||!Number.isInteger(row.triangles)||row.triangles<=0||row.triangles>300000||!Number.isInteger(row.bytes)||row.bytes<=20||row.bytes>=12000000)continue;
   const b=w.D.b.find(b=>b.osm===id);
   if(!b||JSON.stringify(b.p)!==JSON.stringify(row.ring)||JSON.stringify(b.c)!==JSON.stringify(row.center)||Math.max(2,Math.min(80,Number(b.h)||8))!==row.height)continue;
   let shell;w.scene.traverse(o=>{if(o.userData?.osmWayId===id)shell=o});
-  const fallback=shell?.getObjectByName(id===136242911?"rc21-reference-facade":"sangnam20-reference-facade");
+  const fallback=shell?.getObjectByName(PRPG.residenceFacadeName(id));
   // A cached GLB can retain the same footprint and height while the floor
   // count or facade plan changes. Do not hide the current procedural facade.
   if(!fallback||!Number.isInteger(row.floors)||row.floors!==b.fl||!Number.isInteger(row.panels)||row.panels<=0||row.panels!==fallback.userData?.panelCount)continue;

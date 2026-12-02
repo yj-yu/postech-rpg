@@ -1,6 +1,6 @@
 // Real exported assets, not a synthetic mesh test. Run after site assembly.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const IDS=[136242911,136240952],root='_site/models/blender-buildings',output='smoke-output';
+const IDS=[136242911,136240952,136187755],root='_site/models/blender-buildings',output='smoke-output';
 function validateManifest(m){
  assert.equal(m.schema,1);
  assert.match(m.generator,/^Blender \d/);
@@ -134,7 +134,7 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,8);
+   assert.equal(report.shots.length,IDS.length*4);
    fs.writeFileSync(path.join(output,'blender-render-'+name+'.json'),JSON.stringify({exported,results:report.results},null,2));
    console.log('Blender render audit '+name+' '+JSON.stringify(report.results));
   }finally{await page.close()}
