@@ -180,14 +180,14 @@
     },
     {
       "id": "rc",
-      "n": "RC",
+      "n": "생활관 21동 (RC)",
       "c": [
         28,
         35
       ],
       "kind": "dorm",
       "source": "https://postech.ac.kr/kor/university-introduction/campus_map.do",
-      "description": "학생 주거 공간. 게임에서는 휴식과 생활 퀘스트의 거점.",
+      "description": "신입생이 생활하는 기숙대학. 게임에서는 휴식과 생활 퀘스트의 거점.",
       "model": "placeholder"
     },
     {

@@ -30,12 +30,13 @@ PRPG.initVehicles=function(w){
  function box(group,s,x,y,z,color){const m=new T.Mesh(new T.BoxGeometry(...s),new T.MeshStandardMaterial({color}));m.position.set(x,y,z);group.add(m);}
  const order=PRPG.fleetOrder,spots=[];
  const fallback=[[3,12],[-3,-45],[48,3],[-48,3],[3,45],[-3,72],[3,-72],[22,3],[-22,3],[72,3],[-72,3],[3,90],[-3,-90],[90,3],[-90,3]];
- const road=w.roadPoints||fallback;
+ const road=w.parkingPoints?.length?w.parkingPoints:w.roadPoints||fallback;
+ const spacing=w.parkingPoints?.length?5:9;
  for(const id of order){const spec=FleetSpecs[id],r=PRPG.vehicleRadius(spec);
-  const pt=road.find(q=>PRPG.canStand(q[0],q[1],r,w.solids,w.bounds||103)&&Math.hypot(q[0]-w.avatar.position.x,q[1]-w.avatar.position.z)>7&&spots.every(s=>Math.hypot(s[0]-q[0],s[1]-q[1])>Math.max(9,s[2]+r+1)));
-  if(!pt)continue;const visual=PRPG.fleetVisual(T,id),g=visual.root;spots.push([...pt,r]);g.position.set(pt[0],(w.ground?.(...pt)||0)+.2,pt[1]);w.scene.add(g);cars.push({g,name:spec.name,visual,speed:0,heading:0,steer:0,radius:r,id});
+  const pt=road.find(q=>PRPG.canStand(q[0],q[1],r,w.solids,w.bounds||103)&&Math.hypot(q[0]-w.avatar.position.x,q[1]-w.avatar.position.z)>7&&spots.every(s=>Math.hypot(s[0]-q[0],s[1]-q[1])>Math.max(spacing,s[2]+r+.2)));
+  if(!pt)continue;const visual=PRPG.fleetVisual(T,id),g=visual.root;spots.push([...pt,r]);g.position.set(pt[0],(w.ground?.(...pt)||0)+.2,pt[1]);w.scene.add(g);cars.push({g,name:spec.name,visual,speed:0,heading:pt[2]||0,steer:0,radius:r,id});
  }
- w.vehicles=cars;for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}
+ w.vehicles=cars;for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}
  let active=null;w.activeVehicle=null;const old=PRPG.interact;
  function nearby(){
   const p=w.avatar.position,foot=w.ground?.(p.x,p.z)??0;let best=null,dist=4.8;

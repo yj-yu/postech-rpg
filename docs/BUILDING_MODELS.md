@@ -36,3 +36,12 @@ Validation: prior main Pages build/deploy succeeded; desktop/mobile screenshots 
 [네이버 거리뷰, 2025년 11월](https://map.naver.com/p/search/포항공과대학교?p=oJkhlMuktlkOnmNGNcgulg,-135,10,80,Float)에서 남서쪽으로 보면 낮고 넓은 계단, 밝은 디딤판 모서리, 짙은 유리문, 단이 진 벽돌색 차양이 보인다. 같은 지점에서 북쪽으로 돌리면 곡선 팔 끝에 밝은 등갓이 매달린 가로등이 보인다. 두 GLB는 사진 텍스처 없이 Blender에서 만든 원본 메시다. 현관 폭·단높이·유리 색과 가로등 높이·개별 등갓 배치·두 에셋 사이 거리는 게임용 근사다. 배치는 지곡회관 OSM 136173360의 북동쪽 외곽선을 기준으로 하며 측량한 문 좌표가 아니다.
 
 지곡회관 지붕은 [북서 도로 측면·정면](https://map.naver.com/p/search/포항공과대학교?p=c8ikR8L4im8pTS4ZWruuXw,153.94,6.51,80,Float)과 위 북동 현관 거리뷰에서 확인한 낮은 활 모양 단면, 짙은 처마, 짧은 창띠, 분절된 은색 상부 덮개를 모델링했다. 연못 건너 시점은 나무에 가려 지붕 뒷면을 확정하기 어렵다. 곡률, 깊이, 창 개수 및 보이지 않는 면은 게임용 근사다.
+
+## Photo-based campus exterior pass
+
+- The library follows the [POSTECH library tour](https://postechlibrary.tistory.com/1130) and [official exterior references](https://www.postech.ac.kr/kor/college-life/digital_library.do). The model follows two mapped curtain-wall arcs and includes a projecting eave, a columned entrance and a grove using the existing Kenney CC0 pine asset.
+- The ChangeUp Ground model follows the [POSTECH architectural overview](https://postech.ac.kr/kor/newscenter/university-blog.do?articleNo=42786&mode=view) and supplied street-level photos. The mapped outline controls its alignment. The recessed lower volumes, two upper slab bands, glazing and stepped roof are scaled estimates.
+- The 78 stairs have 78 walkable treads on the mapped route. The coarse terrain gives about 7.3 m of elevation change along this line. The dormitory approach uses the existing OSM stair by Building 21 without a new elevation profile.
+- The future scientist pedestal uses the [official campus map marker](https://www.postech.ac.kr/kor/university-introduction/campus_map.do?mode=getPlaceList&categoryId=56). Nobel's tabby model and patrol are original game geometry based on the submitted images. The bronze globe is placed in front of the Student Union for this scene.
+- The main gate is modeled from the supplied photos and aligns to the [Cheongam-ro barrier node](https://www.openstreetmap.org/node/13959298803). Its dimensions are estimated.
+- The PONIX easter egg uses the submitted mascot illustration, cropped to the character. The campus reference photographs are not bundled as textures.
