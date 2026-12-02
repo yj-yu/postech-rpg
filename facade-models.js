@@ -42,7 +42,7 @@ PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
 
  // POSTECH university blog, article 42786. Setbacks and heights are approximate.
  if (b.osm === 942763731 && ring.length === 4) {
-   mesh.add(changeupUpperFloor(T, ring, height));
+   mesh.add(changeupLandmark(T, ring, height));
  }
  // Stable public OSM identity for renderer diagnostics; no save or gameplay state.
  if(Number.isSafeInteger(b.osm)&&b.osm>0)mesh.userData.osmWayId=b.osm;
@@ -156,7 +156,7 @@ function walkwayClockTower(T, center, roofHeight, name) {
  return tower;
 }
 
-function changeupUpperFloor(T, ring, height) {
+function changeupLandmark(T, ring, height) {
  const [a, b, c] = ring;
  const length = Math.hypot(b[0]-a[0], b[1]-a[1]);
  const width = Math.hypot(c[0]-b[0], c[1]-b[1]);
@@ -173,5 +173,28 @@ function changeupUpperFloor(T, ring, height) {
    cap.position.set(length*offset, rise+.6, 0);
    upper.add(wall, cap);
  }
- return upper;
+ // The architect's site plan and exterior photographs show the entry support
+ // beneath the floating volume. Its section and longitudinal offset are approximate.
+ // https://c3globe.com/posco-changeup-ground-by-unsangdong-architects/
+ const landmark = new T.Group();
+ landmark.name = "changeup-ground";
+ landmark.add(upper);
+ const centerX = (a[0]+c[0])/2, centerZ = (a[1]+c[1])/2;
+ let entryEdge, best = -Infinity;
+ for (let i=0; i<4; i++) {
+   const start = ring[i], end = ring[(i+1)%4];
+   const dx = (start[0]+end[0])/2-centerX, dz = (start[1]+end[1])/2-centerZ;
+   const score = (dx-dz)/Math.max(.001,Math.hypot(dx,dz));
+   if (score > best) { best=score; entryEdge=[start,end]; }
+ }
+ const [nw,se] = entryEdge.sort((p,q)=>p[0]-q[0]);
+ const dx=se[0]-nw[0], dz=se[1]-nw[1], angle=Math.atan2(dz,dx);
+ const rise=height*.38;
+ const pier=new T.Mesh(new T.BoxGeometry(1.7,rise,1.3),
+   new T.MeshStandardMaterial({color:0xb9bdbe,roughness:.84}));
+ pier.name="changeup-entrance-pier";
+ pier.rotation.y=-angle;
+ pier.position.set(nw[0]+.59*dx+.5*Math.sin(angle),rise/2,nw[1]+.59*dz-.5*Math.cos(angle));
+ landmark.add(pier);
+ return landmark;
 }
