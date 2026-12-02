@@ -21,7 +21,51 @@ PRPG.vehicleDoorPath=function(w,x,z,ex,ez,solids){
   }
   return true;
 };
+// Direct Gwanak vehicles.js @ ff4b2c8bd2d4ac23a483600d12f4eca7493f193b, lines 127–155.
+// POSTECH adapter: per-world lifetime, render hook, existing wall restitution.
+PRPG.vehicleBounce=function(w){
+// Keep tyre/contact coordinates on the road. Only the rendered body lifts;
+// remote interpolation, parking and the local camera can all reuse a ground pose.
+const bounces=new Map();
+function bumpBody(mesh,yaw,vx,vz){
+  const speed=Math.hypot(vx,vz);
+  if(!mesh||!Number.isFinite(speed)||!Number.isFinite(yaw)||speed<=5.4)return;
+  const old=bounces.get(mesh),fx=Math.sin(yaw),fz=Math.cos(yaw);
+  bounces.set(mesh,{height:old?.height||0,vy:Math.max(old?.vy||0,Math.min(8,(speed-5.4)*.45)),
+    pitch:-(vx*fx+vz*fz)/speed*.43,roll:(vx*fz-vz*fx)/speed*.55});
+}
+function stepBounce(dt){
+  for(const [mesh,p] of bounces){
+    p.height=Math.max(0,p.height+(p.vy-9.5*dt)*dt);p.vy-=19*dt;
+    if(!p.height&&p.vy<=0)bounces.delete(mesh);
+  }
+}
+function beginBouncePose(){
+  for(const [mesh,p] of bounces){
+    const bank=Math.min(1,p.height*1.8);
+    p.baseY=mesh.position.y;p.basePitch=mesh.rotation.x;p.baseRoll=mesh.rotation.z;
+    mesh.position.y+=p.height;mesh.rotation.x+=p.pitch*bank;mesh.rotation.z+=p.roll*bank;
+  }
+}
+function endBouncePose(){
+  for(const [mesh,p] of bounces){
+    mesh.position.y=p.baseY;mesh.rotation.x=p.basePitch;mesh.rotation.z=p.baseRoll;
+    mesh.updateWorldMatrix(true,false);
+  }
+}
+ const r=w.renderer;
+ if(r&&typeof r.render==="function"){
+  const orig=r.render.bind(r);
+  r.render=function(sc,cam){
+   const bumped=cam===w.camera&&bounces.size>0;
+   if(bumped)beginBouncePose();
+   try{return orig(sc,cam);}finally{if(bumped)endBouncePose();}
+  };
+ }
+ return {bumpBody,stepBounce,isAirborne:mesh=>(bounces.get(mesh)?.height||0)>.01};
+};
 PRPG.initVehicles=function(w){
+ const bounce=PRPG.vehicleBounce(w);
  function localPoint(x,z,yaw,side,forward){
   const sn=Math.sin(yaw),cs=Math.cos(yaw);
   return [x+cs*side+sn*forward,z-sn*side+cs*forward];
@@ -34,14 +78,35 @@ PRPG.initVehicles=function(w){
  const spacing=w.parkingPoints?.length?5:9;
  for(const id of order){const spec=FleetSpecs[id],r=PRPG.vehicleRadius(spec);
   const pt=road.find(q=>PRPG.canStand(q[0],q[1],r,w.solids,w.bounds||103)&&Math.hypot(q[0]-w.avatar.position.x,q[1]-w.avatar.position.z)>7&&spots.every(s=>Math.hypot(s[0]-q[0],s[1]-q[1])>Math.max(spacing,s[2]+r+.2)));
-  if(!pt)continue;const visual=PRPG.fleetVisual(T,id),g=visual.root;spots.push([...pt,r]);g.position.set(pt[0],(w.ground?.(...pt)||0)+.2,pt[1]);w.scene.add(g);cars.push({g,name:spec.name,visual,speed:0,heading:pt[2]||0,steer:0,radius:r,id});
+  if(!pt)continue;const visual=PRPG.fleetVisual(T,id),g=visual.root;spots.push([pt[0],pt[1],r]);g.position.set(pt[0],(w.ground?.(pt[0],pt[1])||0)+.2,pt[1]);w.scene.add(g);cars.push({g,name:spec.name,visual,speed:0,heading:pt[2]||0,steer:0,radius:r,id});
  }
  w.vehicles=cars;for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}
  let active=null;w.activeVehicle=null;const old=PRPG.interact;
+ // Local fleet only. Shared vehicle authority remains disabled; a future
+ // server adapter must replace this local impulse path, not duplicate it.
+ const skids=new Map();
+ function stepSkids(dt){
+  for(const [c,q] of skids){
+   if(c===active){skids.delete(c);continue;}
+   const p=c.g.position,step=PRPG.vehicleSkidStep(q,dt,bounce.isAirborne(c.g));
+   const solids=w.solids.concat(PRPG.vehicleObstacles(cars,c));
+   if(!active)solids.push({circle:true,x:w.avatar.position.x,z:w.avatar.position.z,radius:.65});
+   const next=PRPG.slideMove(p.x,p.z,step.dx,step.dz,c.radius,solids,w.bounds||103);
+   // An unchanged axis can be reported blocked while the other axis separates
+   // an asymmetric circle envelope. Stop only when travel was actually lost.
+   const stopped=Math.hypot(next.x-p.x-step.dx,next.z-p.z-step.dz)>1e-6;
+   // Donor yaw is +Z-forward; POSTECH stores heading = PI - yaw.
+   // The conservative body radius bounds the rotated parked vehicle.
+   if(!stopped)c.heading-=step.dyaw;
+   VehPose.pose(c.g,next.x,next.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2,rk:c.visual.spec.kind==="moto"?0:1});
+   c.visual.update(0,0,dt,false);
+   if(stopped||step.done)skids.delete(c);
+  }
+ }
  function nearby(){
   const p=w.avatar.position,foot=w.ground?.(p.x,p.z)??0;let best=null,dist=4.8;
   for(const c of cars){const q=c.g.position;
-   if(Math.abs(q.y-foot)>2.2||Math.hypot(q.x-p.x,q.z-p.z)>Math.max(6.5,c.radius+1.3)||Math.abs(c.speed)>4)continue;
+   if(skids.has(c)||Math.abs(q.y-foot)>2.2||Math.hypot(q.x-p.x,q.z-p.z)>Math.max(6.5,c.radius+1.3)||Math.abs(c.speed)>4)continue;
    const spec=c.visual.spec,gate=c.id==="shuttle"&&window.FleetShuttle?.gates?.[0],along=gate?(gate[0]+gate[1])/2:.28;
    const solids=w.solids.concat(PRPG.vehicleObstacles(cars,c));
    for(const side of [-1,1]){
@@ -51,12 +116,11 @@ PRPG.initVehicles=function(w){
    }
   }return best;
  }
- PRPG.interact=()=>{if(active){const p=active.g.position,otherSolids=w.solids.concat(PRPG.vehicleObstacles(cars,active));const q=PRPG.exitSpot(p.x,p.z,active.heading,w.solids.concat(PRPG.vehicleObstacles(cars)),w.bounds||104,active.radius,q=>PRPG.vehicleDoorPath(w,p.x,p.z,q.x,q.z,otherSolids));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
+ PRPG.interact=()=>{if(active){const p=active.g.position,otherSolids=w.solids.concat(PRPG.vehicleObstacles(cars,active));const q=PRPG.exitSpot(p.x,p.z,active.heading,w.solids.concat(PRPG.vehicleObstacles(cars)),w.bounds||104,active.radius,q=>PRPG.vehicleDoorPath(w,p.x,p.z,q.x,q.z,otherSolids));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.sideV=0;active.spin=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.sideV=0;c.spin=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
  document.getElementById("action").onclick=()=>PRPG.interact();
- return dt=>{if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
+ return dt=>{const dialogOpen=Boolean(document.querySelector('dialog[open]'));if(!dialogOpen){bounce.stepBounce(dt);stepSkids(dt);}if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
  const c=active,p=c.g.position;
- const dialogOpen=Boolean(document.querySelector('dialog[open]'));
- if(dialogOpen){key.clear();c.speed=0;c.steer=0;}
+ if(dialogOpen){key.clear();c.speed=0;c.steer=0;c.sideV=0;c.spin=0;}
  const stick=dialogOpen?null:PRPG.touchStick;
  const keyboardThrottle=Number(key.has("KeyW"))-Number(key.has("KeyS"));
  const throttle=Math.max(-1,Math.min(1,keyboardThrottle-(stick?.z||0)));
@@ -65,5 +129,18 @@ PRPG.initVehicles=function(w){
  const stickSteer=(stick?.x||0)*PRPG.steeringInput(false,true);
  const steer=Math.max(-1,Math.min(1,keyboardSteer+stickSteer));
  c.steer=PRPG.smoothSteer(c.steer,steer,dt);c.heading=PRPG.vehicleHeading(c.heading,c.steer,c.speed,dt,c.visual.spec);
- const dx=Math.sin(c.heading)*c.speed*dt,dz=-Math.cos(c.heading)*c.speed*dt;const next=PRPG.slideMove(p.x,p.z,dx,dz,c.radius,w.solids.concat(PRPG.vehicleObstacles(cars,c)),w.bounds||103);if(next.blocked)c.speed=PRPG.vehicleBlockedSpeed(c.speed,dx,dz,next.x-p.x,next.z-p.z);p.x=next.x;p.z=next.z;VehPose.pose(c.g,p.x,p.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2,rk:c.visual.spec.kind==="moto"?0:1});c.visual.mesh.rotation.y=0;c.visual.update(c.speed,c.steer*.35,dt,true);w.avatar.position.copy(p);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
+ const {dx,dz}=PRPG.vehicleDriverMotion(c,dt);const next=PRPG.slideMove(p.x,p.z,dx,dz,c.radius,w.solids.concat(PRPG.vehicleObstacles(cars,c)),w.bounds||103);if(next.blocked){
+ const impact=PRPG.vehicleSweepImpact(c,cars,w.solids,w.bounds||103,dx,dz,next,skids);
+ const before=c.speed;
+ if(impact){
+  PRPG.vehicleDriverRecoil(c,impact.dvx,impact.dvz,impact.driverSpin);skids.set(impact.other,{vx:impact.vx,vz:impact.vz,spin:impact.spin});
+  // Donor collide(): render the impulse on both bodies, using the actual
+  // change in world velocity before the driver projects it onto its heading.
+  bounce.bumpBody(c.g,Math.PI-c.heading,impact.dvx,impact.dvz);
+  bounce.bumpBody(impact.other.g,Math.PI-impact.other.heading,impact.vx,impact.vz);
+ }else{
+  c.speed=PRPG.vehicleBlockedSpeed(before,dx,dz,next.x-p.x,next.z-p.z);c.sideV*=-.23;c.spin*=.3;
+  if(before*c.speed<0){const dv=c.speed-before;bounce.bumpBody(c.g,Math.PI-c.heading,Math.sin(c.heading)*dv,-Math.cos(c.heading)*dv);}
+ }
+ }p.x=next.x;p.z=next.z;VehPose.pose(c.g,p.x,p.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2,rk:c.visual.spec.kind==="moto"?0:1});c.visual.mesh.rotation.y=0;c.visual.update(c.speed,c.steer*.35,dt,true);w.avatar.position.copy(p);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
 };
