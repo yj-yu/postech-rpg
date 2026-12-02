@@ -12,6 +12,7 @@ PRPG.initResearchGames=function(w){
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();e.stopImmediatePropagation()}},true);
  dialog.addEventListener("close",()=>{PRPG.keys.clear();open.focus()});
  PRPG.initPage8Game(w);
+ PRPG.initGpuGame(w);
 };
 
 /* Direct port: yj-yu/gwanak-rpg researchgames.js @ 37063cd67ece23a19c0705f2f87fcad272d9181a.
@@ -98,4 +99,92 @@ PRPG.initPage8Game=function(w){
   }));
  }
  dialog.addEventListener("close",()=>{if(dialog.open)return;++epoch;game=null;PRPG.keys.clear();open.focus();});
+};
+
+/* Direct reuse: yj-yu/gwanak-rpg researchgames.js @ 20cf932e2ba8febacd61e09e6de9612e09857958, JOBK and gpuGame rules.
+ * Same-owner requested reuse; no external assets. Only canvas/XP/audio hooks replaced.
+ * Official background: https://www.psal.postech.ac.kr/research
+ * Public technical background: https://en.wikipedia.org/wiki/Job_scheduler
+ * Capacities, jobs, timings and outcomes fictional, not POSTECH reservation policy.
+ */
+PRPG.GPU_SOURCE="https://www.psal.postech.ac.kr/research";
+PRPG.gpuRecord=function(old,score){
+ const valid=n=>Number.isInteger(n)&&n>=0&&n<=288;
+ return Math.max(valid(old)?old:0,valid(score)?score:0);
+};
+PRPG.createGpuGame=function(rng=Math.random){
+ const rr=rng,GOAL={gpu:40},rec=()=>({best:0}),MG={tip(){},sub(){},snd(){}};
+ const say=(st,t,s)=>{st.say=t;st.sayT=s||1.5;};
+ const done=(st,id,score,result)=>{st.over=true;st.result=result;};
+const JOBK=[["내 실험","#4dabf7",1,3.6],["선배 실험","#b197fc",1,3.6],["데모 데이 준비 (급함)","#ff8787",2,2.2]];
+function gpuGame(){const W=360,H=430,DUR=40,CAP=12,UH=22,TOP=110,CW=70,GX=[22,104,186,268];let st;
+  const load=q=>q.reduce((a,j)=>a+j.rem,0);
+  const newJob=()=>{const k=rr()<.18?2:rr()<.5?0:1;st.job={u:1+Math.floor(rr()*(k===2?3:5)),k,w:JOBK[k][3]};};
+  const place=i=>{if(!st||st.over||!st.job)return;const q=st.cols[i];if(load(q)+st.job.u>CAP){say(st,`GPU ${i+1}번은 꽉 찼다`,.9);st.lost++;MG.snd("click");}else{q.push({u:st.job.u,rem:st.job.u,k:st.job.k});MG.snd("click");}newJob();};
+  const g={id:"gpu",title:"🖥️ GPU 줄서기",w:W,h:H,buttons:[["1",()=>place(0),false,true],["2",()=>place(1),false,true],["3",()=>place(2),false,true],["4",()=>place(3),false,true],["다시",()=>g.start()]],
+   start(){st={clock:0,cols:[[],[],[],[]],score:0,lost:0,done:0,over:false,say:"",sayT:0};newJob();MG.tip("위에 뜬 작업을 GPU 칸을 눌러 넣는다(1~4 키). 넘치면 실패, 오래 두면 누가 가로챈다. 급한 데모는 점수 두 배.");MG.sub(`최고 ${rec("gpu").best}점, 성과 기준 ${GOAL.gpu}점`);},
+   key(k,d){if(d&&/^[1-4]$/.test(k)){place(+k-1);return true;}return false;},tap(x,y){if(y<TOP-10)return;const i=GX.findIndex(gx=>x>=gx-6&&x<=gx+CW+6);if(i>=0)place(i);},
+   step(dt){st.clock+=dt;st.sayT-=dt;if(st.over)return;
+     for(const q of st.cols){if(!q.length)continue;q[0].rem-=dt*.9;if(q[0].rem<=0){const j=q.shift();st.score+=j.u*JOBK[j.k][2];st.done++;}}
+     if(st.job){st.job.w-=dt;if(st.job.w<=0){st.lost++;say(st,st.job.k===2?"데모 준비 작업을 놓쳤다. 다음엔 먼저 넣자":"옆 연구실이 먼저 GPU를 잡았다",1.2);newJob();}}
+     if(st.clock>=DUR){const s=st.score;done(st,"gpu",s,s>=55?"GPU 사용률 98%. 연구실 서버 관리자 등극":s>=35?"실험이 술술 잘 돌았다":"다음 날 보니 절반이 대기 중이었다",{name:"GPU 줄서기",xp:40,div:1.2,good:s>=GOAL.gpu,titles:[[s>=55,"GPU 스케줄러"]]});}},
+   get state(){return st;}};return g;}
+ const game=gpuGame();game.jobKinds=JOBK.map(j=>j[0]);return game;
+};
+PRPG.initGpuGame=function(w){
+ const key="postech.research.gpu.queue.best.v1";
+ let best=0,game=null,frame=null,last=null,epoch=0,activeChoices=[];
+ try{best=PRPG.gpuRecord(JSON.parse(localStorage.getItem(key)||"0"),0)}catch{}
+ const el=(tag,label)=>{const e=document.createElement(tag);if(label!==undefined)e.textContent=label;return e;};
+ const button=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=fn;b.style.minHeight="44px";return b;};
+ const dialog=el("dialog");dialog.id="gpu-queue-practice";dialog.setAttribute("aria-labelledby","gpu-queue-title");
+ const title=el("h2","연구실 · GPU 줄서기");title.id="gpu-queue-title";
+ const intro=el("p","가상 연구실의 GPU 네 대에 작업을 배정하세요. 40초 동안 완료한 작업만 득점하며 급한 데모는 두 배입니다. 실제 GPU 수량·예약 규정·사용률이 아닙니다.");
+ const source=el("a","포스텍 GPU 컴퓨팅 연구 소개");source.href=PRPG.GPU_SOURCE;source.target="_blank";source.rel="noopener noreferrer";
+ const root=el("section");dialog.append(title,intro,source,root,button("캠퍼스로 돌아가기",()=>dialog.close()));document.body.append(dialog);
+ const open=button("연구실 GPU 줄서기",()=>{
+  if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 연구실 놀이에 참여하세요.";return;}
+  if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
+ });open.id="gpu-queue-open";document.querySelector("aside").append(open);
+ function stop(){++epoch;if(frame!==null)cancelAnimationFrame(frame);frame=null;last=null;activeChoices=[];}
+ function menu(){stop();game=null;root.replaceChildren(el("p","최고 "+best+"점"+(best>=40?" · 연구 성과 도장":"")),button("배정 시작",start));}
+ function start(){
+  if(!dialog.open||game&&!game.state.over)return;
+  stop();const token=epoch;game=PRPG.createGpuGame();game.start();
+  const status=el("p"),job=el("p"),feedback=el("p");feedback.setAttribute("role","status");
+  const grid=el("div");grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px";
+  const live=()=>dialog.open&&epoch===token&&game&&!game.state.over;
+  const choices=Array.from({length:4},(_,i)=>button("GPU "+(i+1),()=>{if(!live()||document.hidden)return;game.key(String(i+1),true);refresh();}));
+  grid.append(...choices);root.replaceChildren(status,job,grid,feedback);
+  function refresh(){
+   const st=game.state;
+   status.textContent=Math.max(0,Math.ceil(40-st.clock))+"초 · "+st.score+"점 · 완료 "+st.done+" / 놓침 "+st.lost;
+   job.textContent=game.jobKinds[st.job.k]+" · "+st.job.u+"시간 · 대기 "+Math.max(0,st.job.w).toFixed(1)+"초";
+   choices.forEach((b,i)=>{const q=st.cols[i],load=q.reduce((a,j)=>a+j.rem,0);
+    b.textContent="GPU "+(i+1)+" · "+load.toFixed(1)+"/12 · "+q.length+"개"+(load+st.job.u>12?" (용량 초과)":"");
+   });
+   feedback.textContent=st.sayT>0?st.say:"";
+  }
+  function tick(now){
+   frame=null;if(!live())return;
+   if(document.hidden){last=null;}else{
+    const dt=last===null?0:Math.min(.05,Math.max(0,(now-last)/1000),40-game.state.clock);last=now;
+    if(dt>0)game.step(dt);if(game.state.over){finish();return;}refresh();
+   }
+   frame=requestAnimationFrame(tick);
+  }
+  refresh();frame=requestAnimationFrame(tick);activeChoices=choices;
+ }
+ function finish(){
+  const st=game.state;stop();
+  best=PRPG.gpuRecord(best,st.score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  root.replaceChildren(el("h3","배정 결과 "+st.score+"점"),el("p",st.result),el("p","최고 "+best+"점"+(st.score>=40?" · 연구 성과 도장 획득!":"")),button("다시 도전",start),button("연습 메뉴",menu));
+ }
+ for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{
+  if(!dialog.open)return;PRPG.keys.clear();e.stopImmediatePropagation();
+  if(type==="keydown"&&/^[1-4]$/.test(e.key)){e.preventDefault();if(!e.repeat)activeChoices[+e.key-1]?.onclick();}
+  if(type==="keydown"&&e.repeat&&(e.key==="Enter"||e.key===" "))e.preventDefault();
+ },true);
+ document.addEventListener("visibilitychange",()=>{last=null;});
+ dialog.addEventListener("close",()=>{if(dialog.open)return;stop();game=null;PRPG.keys.clear();open.focus();});
 };
