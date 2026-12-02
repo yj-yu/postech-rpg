@@ -48,18 +48,80 @@ async function auditRoadGraphics(page,name){
 
 async function captureBuildingAudits(page){
  // Inspect the deployed scene using a cloned camera, never move the avatar or change its save.
- const shots=await page.evaluate(()=>{
+ const {shots,audits}=await page.evaluate(()=>{
   const w=__g.world,T=THREE;
   const targets=[[135973462,'posco',5],[397201294,'c5',7],[136188889,'mueunjae',5],[136242911,'rc',13]];
-  const output=[];
-  for(const [id,label,floors] of targets){
+  // These 19 identities are audited independently by test_osm_artifact.py.
+  // Read the generated floor count so future explicit OSM height/levels win.
+  const dormIds=[136242985,136242966,136242986,136242984,136243002,136243004,
+   136243003,136243005,136187758,136187757,136187756,136188129,136187868,
+   136187761,136188127,136187759,136242801,136242803,136242805];
+  const dormCloseups=new Set([136242985,136187759,136242805,136188127,136242966]);
+  for(const id of dormIds){
+   const matches=w.D.b.filter(b=>b.osm===id);
+   if(matches.length!==1)throw Error('Expected one dorm map record for OSM '+id);
+   const b=matches[0];
+   if(!Number.isInteger(b.fl)||b.fl<1||b.fl>30)throw Error('Invalid dorm floor count '+id);
+   targets.push([id,'dorm-'+id,b.fl,dormCloseups.has(id)]);
+  }
+  // Report DEM occlusion without claiming that the low-resolution DEM is a survey.
+  function footprintGroundAudit(ring,ground,baseY,wallHeight,floors){
+   if(!Array.isArray(ring)||ring.length<3||!Number.isFinite(baseY)||!(wallHeight>0)||!(floors>0))throw Error("Invalid footprint audit input");
+   const floorHeight=wallHeight/floors;
+   let min=Infinity,max=-Infinity,samples=0,atLeastOneFloor=0;
+   for(let i=0;i<ring.length;i++){
+    const a=ring[i],b=ring[(i+1)%ring.length];
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(!Number.isFinite(len))throw Error("Invalid footprint edge");
+    if(!len)continue;
+    const n=Math.max(1,Math.ceil(len/2));
+    for(let j=0;j<n;j++){
+     const t=j/n,y=ground(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t);
+     if(!Number.isFinite(y))throw Error("Invalid terrain sample");
+     min=Math.min(min,y);max=Math.max(max,y);samples++;
+     if(y-baseY>=floorHeight)atLeastOneFloor++;
+    }
+   }
+   if(!samples)throw Error("Empty footprint audit");
+   return {samples,baseY,wallHeight,floorHeight,minGroundY:min,maxGroundY:max,groundReliefM:max-min,
+    maxBuriedM:Math.max(0,max-baseY),maxBelowGroundFloorEquivalent:Math.max(0,max-baseY)/floorHeight,
+    maxBaseAboveGroundM:Math.max(0,baseY-min),sampleFractionAtLeastOneFloorBuried:atLeastOneFloor/samples};
+  }
+  const output=[],audits=[];
+  for(const [id,label,floors,closeup=true] of targets){
    const matches=[];w.scene.traverse(o=>{if(o.isMesh&&o.userData.osmWayId===id)matches.push(o)});
    if(matches.length!==1)throw Error('Expected exactly one building mesh for OSM '+id+', got '+matches.length);
    const mesh=matches[0],g=mesh.geometry,uv=g.getAttribute('uv'),wall=g.groups[1];
    if(!wall||!uv||!g.index)throw Error('No indexed facade for OSM '+id);
    let maxV=-Infinity;
-   for(let i=wall.start;i<wall.start+wall.count;i++)maxV=Math.max(maxV,uv.getY(g.index.getX(i)));
-   if(Math.abs(maxV-floors)>1e-5)throw Error(label+' facade floor bands: '+maxV+' expected '+floors);
+   if(!Number.isInteger(wall.start)||!Number.isInteger(wall.count)||wall.start<0||
+      wall.count<=0||wall.count%3!==0||wall.start+wall.count>g.index.count)throw Error('Invalid wall index range '+id);
+   for(let i=wall.start;i<wall.start+wall.count;i++){
+    const index=g.index.getX(i);
+    if(!Number.isInteger(index)||index<0||index>=uv.count)throw Error('Invalid facade index '+id);
+    const u=uv.getX(index),v=uv.getY(index);
+    if(!Number.isFinite(u)||!Number.isFinite(v))throw Error('Invalid facade UV '+id);
+    maxV=Math.max(maxV,v);
+   }
+   if(!Number.isFinite(maxV)||Math.abs(maxV-floors)>1e-5)throw Error(label+' facade floor bands: '+maxV+' expected '+floors);
+   const record=w.D.b.find(b=>b.osm===id),pos=g.getAttribute('position');
+   if(!record||!pos)throw Error('Missing building footprint or wall positions '+id);
+   let minY=Infinity,maxY=-Infinity;
+   for(let i=wall.start;i<wall.start+wall.count;i++){
+    const y=pos.getY(g.index.getX(i));if(!Number.isFinite(y))throw Error('Invalid wall position '+id);
+    minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+   }
+   const terrain=footprintGroundAudit(record.p,w.ground,mesh.position.y+minY,maxY-minY,floors);
+   const plinth=mesh.userData.plinth??null;
+   if(plinth){
+    const foundations=[];w.scene.traverse(o=>{if(o.isMesh&&o.name==="dorm-estimated-plinth"&&o.userData.parentOsmWayId===id)foundations.push(o)});
+    if(foundations.length!==1||plinth.lift>terrain.floorHeight*.5+1e-5||
+       Math.abs(plinth.baseY-terrain.baseY)>1e-5||plinth.bottom>terrain.minGroundY||
+       Math.abs(foundations[0].position.y-plinth.bottom)>1e-5)throw Error("Invalid estimated plinth "+id);
+   }
+   audits.push({osm:id,label,expectedFloors:floors,facadeBands:maxV,heightSource:record?.hs??null,
+    floorSource:record?.floor_source??null,closeup,terrain,plinth});
+   if(!closeup)continue;
    const box=new T.Box3().setFromObject(mesh),sphere=box.getBoundingSphere(new T.Sphere());
    if(!Number.isFinite(sphere.radius)||sphere.radius<=0)throw Error('Invalid facade bounds '+label);
    const camera=w.camera.clone();
@@ -76,8 +138,9 @@ async function captureBuildingAudits(page){
    }
   }
   w.renderer.render(w.scene,w.camera);
-  return output;
+  return {shots:output,audits};
  });
+ fs.writeFileSync('smoke-output/building-mesh-audit.json',JSON.stringify(audits,null,2)+'\n');
  for(const {name,png,osm,floors} of shots){
   const bytes=Buffer.from(png,'base64');
   assert(bytes.length>1000,'Empty WebGL building screenshot: '+name);

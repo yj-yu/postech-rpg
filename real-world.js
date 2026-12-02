@@ -3,6 +3,36 @@ PRPG.heightSampler=function(D){
  const [x0,z0,x1,z1]=D.bounds,n=D.hm.n,v=D.hm.v,base=Math.min(...v),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  return (x,z)=>{const u=clamp((x-x0)/(x1-x0)*(n-1),0,n-1),w=clamp((z-z0)/(z1-z0)*(n-1),0,n-1),i=Math.min(n-2,Math.floor(u)),j=Math.min(n-2,Math.floor(w)),a=u-i,b=w-j;const nw=v[j*n+i],ne=v[j*n+i+1],sw=v[(j+1)*n+i],se=v[(j+1)*n+i+1];/* Three PlaneGeometry uses the NE–SW diagonal, not a bilinear patch. */return (a+b<=1?nw+(ne-nw)*a+(sw-nw)*b:se+(sw-se)*(1-a)+(ne-se)*(1-b))-base};
 };
+// Visual-only estimated plinth for ordinary dorms with fallback heights.
+// Reuse the original shell; never change OSM coordinates, DEM or collision.
+// A conservative half-storey cap avoids inventing large foundations from coarse DEM.
+// Actual finished-floor elevations are unknown; this is NOT a surveyed feature.
+PRPG.dormPlinthPlan=function(b,ring,ground,height,baseY){
+ if(b.hs!=="default"||b.floor_source!=="estimated_official_range"||
+    !/^(남자|여자) 기숙사 [0-9]+$/.test(b.n||"")||
+    !Number.isInteger(b.fl)||b.fl<3||b.fl>5||!Number.isFinite(height)||height<=0||
+    !Number.isFinite(baseY)||ring.length<3)return null;
+ const step=height/b.fl,ys=[];
+ for(let i=0;i<ring.length;i++){
+  const a=ring[i],end=ring[(i+1)%ring.length],len=Math.hypot(end[0]-a[0],end[1]-a[1]);
+  if(!Number.isFinite(len))return null;
+  if(!len)continue;
+  const n=Math.ceil(len/2);
+  for(let j=0;j<n;j++){
+   const t=j/n,y=ground(a[0]+(end[0]-a[0])*t,a[1]+(end[1]-a[1])*t);
+   if(!Number.isFinite(y))return null;
+   ys.push(y);
+  }
+ }
+ if(!ys.length)return null;
+ ys.sort((a,b)=>a-b);
+ if(ys[ys.length-1]-baseY<step)return null;
+ const median=(ys[Math.floor((ys.length-1)/2)]+ys[Math.floor(ys.length/2)])/2;
+ const lift=Math.min(step*.5,Math.max(0,median-baseY));
+ if(lift<.5)return null;
+ const bottom=Math.min(baseY,ys[0])-.1;
+ return {baseY:baseY+lift,bottom,lift,source:"estimated-dem-plinth"};
+};
 PRPG.validRealMap=D=>!D.prototype&&Array.isArray(D.origin)&&D.origin.length===2&&D.origin.every(Number.isFinite)&&Array.isArray(D.bounds)&&D.bounds.length===4&&D.bounds.every(Number.isFinite)&&D.bounds[2]>D.bounds[0]&&D.bounds[3]>D.bounds[1]&&Number.isInteger(D.hm?.n)&&D.hm.n>=2&&D.hm.n<=256&&D.hm.v?.length===D.hm.n**2&&D.hm.v.every(Number.isFinite)&&D.b?.length>10&&D.r?.length>10;
 // Cut only the mapped pond out of the coarse visual terrain. All terrain
 // coordinates are already in world metres; other surfaces use their usual shader.
@@ -602,7 +632,8 @@ PRPG.buildRealWorld=function(D,canvas){
   scene.add(rims);
   roofEdges.length=0;
  }
- for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),floor=Math.min(...ys);
+ for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),originalFloor=Math.min(...ys);
+  const plinth=PRPG.dormPlinthPlan(b,ring,ground,height,originalFloor),floor=plinth?.baseY??originalFloor;
   const isJigok = b.osm === 136173360;
   const facade = isJigok ? {...b, mat: b.mat || "brick", col: b.col || "#845b4e"}
     : Number(b.osm)===136182168 ? {...b, fl:6} : b;
@@ -616,6 +647,16 @@ PRPG.buildRealWorld=function(D,canvas){
    addPoscoEntrance(T,mesh,ring,height,ground,floor,D.r);
   }
   if (isJigok) { addJigokCurb(T,scene,D.r,ring,ground); addJigokRoof(T,mesh,ring,height); addJigokBrickCourses(T, mesh, ring, height, PRPG.facadeProfile(facade).floors); addJigokGlazedEntrance(T,mesh,ring); addJigokRoadEntrance(T,mesh,ring,ground,floor); }
+  if(plinth){
+   // The same Gwanak shell footprint is used for the windowless foundation.
+   // Its top cap sits inside the occupied building and no OSM ID is duplicated.
+   const foundation=new T.Mesh(BuildingGeometry.shell(ring,floor-plinth.bottom,false),mat(0x88827a));
+   foundation.name="dorm-estimated-plinth";
+   foundation.position.y=plinth.bottom;
+   foundation.userData.parentOsmWayId=b.osm;
+   scene.add(foundation);
+   mesh.userData.plinth=plinth;
+  }
   recordRoofEdges(b,ring,floor+height);
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
  addRoofEdges();
