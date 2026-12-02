@@ -7,7 +7,7 @@ html='''<meta name="viewport" content="width=device-width,initial-scale=1"><styl
 stub='''window.PRPG={interact(){}}; class Pos{constructor(x=0,y=0,z=0){this.set(x,y,z)} set(x,y,z){Object.assign(this,{x,y,z})} copy(p){this.set(p.x,p.y,p.z)}}class Group{constructor(){this.position=new Pos();this.rotation={x:0,y:0,z:0};this.userData={};}add(){}updateWorldMatrix(){}}window.THREE={Group};window.FleetSpecs={avante:{name:'car',length:4.71,width:1.825,kind:'car'}};window.FleetModels={create:()=>new Group(),occupant(){}};window.VehPose={CAR:{},pose(g,x,z,yaw){g.position.set(x,.2,z);g.rotation.y=yaw},mul(){return 1}};'''
 setup='''PRPG.fleetOrder=['avante'];window.w={scene:{add(){}},avatar:{position:new Pos(0,1.1,0),visible:true},camera:{position:new Pos(),lookAt(){}},renderer:{domElement:document.getElementById('view'),render(){return w.vehicles.map(c=>[c.g.position.y,c.g.rotation.x,c.g.rotation.z])}},roadPoints:[[0,10]],solids:[],bounds:104,ground:()=>0};window.updateView=PRPG.initView(w);window.vehicle=PRPG.initVehicles(w);w.avatar.position.set(0,1.1,6);window.tick=n=>{for(let i=0;i<n;i++){const driving=vehicle(.02);if(!driving)PRPG.move(w,.02);updateView(.02,driving)}};window.read=()=>({x:w.activeVehicle.g.position.x,z:w.activeVehicle.g.position.z,s:w.activeVehicle.speed,h:w.activeVehicle.heading,yaw:w.view.yaw,steer:w.activeVehicle.steer});'''
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox'])
+ browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
  for mobile in (False, True):
   for right in (False, True):
    page=browser.new_page(viewport={'width':390,'height':844},is_mobile=mobile,has_touch=mobile)
@@ -140,7 +140,7 @@ with sync_playwright() as p:
     r'<script src="fleet-traffic.js"></script>\1',response.text(),count=1)
    assert count==1,'traffic audit could not locate vehicles loader'
    route.fulfill(response=response,body=body)
-  page.route(re.compile(r'/postech-rpg/[?]title=1&server=off),enable_staged_traffic)
+  page.route(re.compile(r'/postech-rpg/[?]title=1&server=off$'),enable_staged_traffic)
   page.goto('http://localhost:8765/postech-rpg/?title=1&server=off',wait_until='load')
   page.wait_for_function('window.__g?.world?.renderer?.info?.render?.frame>0',timeout=60000)
   before=page.evaluate("""()=>{
