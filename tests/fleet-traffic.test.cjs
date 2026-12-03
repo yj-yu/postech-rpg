@@ -299,3 +299,30 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  }
  console.log("NPC airborne/ground donor friction and blocked skid passed");
 }
+
+/* OSM split-way continuation: donor arc progression without teleport. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const road={t:"primary",p:[[0,0],[100,0]]};
+ const next={t:"primary",p:[[200,0],[100,0]]};
+ const spec={width:1.8,length:4.5},bounds=[-20,-20,220,30];
+ for(const dir of [1,-1]){
+  const from=dir===1?road:next,to=dir===1?next:road;
+  const q=cruising(1,100,P.trafficRoute(from.p));
+  q.road=from;q.curve=P.trafficRoute(from.p);q.id="avante";
+  const pos=[q.x,q.z,q.yaw],entry={road:to,dir:-1,width:8};
+  for(const bad of [{...entry,dir:1},{...entry,width:4},
+   {...entry,road:{t:"primary",p:[[200,0],[100.01,0]]}},
+   {...entry,road:{t:"primary",p:[[100,30],[100,0]]}},
+   {...entry,road:{t:"primary",tu:true,p:to.p}},{...entry,road:from}])
+   assert.equal(P.trafficContinue(q,[bad],spec,1,[],bounds),false);
+  assert.equal(P.trafficContinue(q,[entry],spec,1,[{circle:true,x:q.x+dir*3,z:q.z,radius:.6}],bounds),false);
+  assert.equal(q.road,from);assert.deepEqual([q.x,q.z,q.yaw],pos);
+  assert(P.trafficContinue(q,[entry],spec,1,[],bounds));
+  assert.equal(q.road,to);assert.equal(q.t.dir,-1);near(q.t.s,100);
+  assert.deepEqual([q.x,q.z,q.yaw],pos);
+  const step=P.trafficCruiseStep(q,q.curve,.1,1,[],bounds);
+  assert.equal(step.state,"driving");near(step.distance,1);near(q.x,100+dir);
+ }
+ console.log("Connected OSM ways: both travel directions, reversed way order, blocked and disconnected continuation passed");
+}
