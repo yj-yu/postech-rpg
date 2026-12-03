@@ -158,7 +158,7 @@ PRPG.initVehicles=function(w){
   w.trafficRoads=review.entries;
   w.trafficSimulationAudit={assumptions:review.assumptions,rejections:review.rejections};
  }
- const traffic=PRPG.initTrafficFleet?.(w,cars,window.FleetModels,window.VehPose);w.trafficVehicles=traffic?.cars||[];const allCars=()=>cars.concat(w.trafficVehicles);for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}
+ const traffic=PRPG.initTrafficFleet?.(w,cars,window.FleetModels,window.VehPose,bounce.isAirborne);w.trafficVehicles=traffic?.cars||[];const allCars=()=>cars.concat(w.trafficVehicles);for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}
  let active=null;w.activeVehicle=null;const old=PRPG.interact;
  // Local fleet only. Shared vehicle authority remains disabled; a future
  // server adapter must replace this local impulse path, not duplicate it.

@@ -270,3 +270,32 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  assert.equal(P.trafficSimulationReview({prototype:true,r:[inferred]}).entries.length,0);
  console.log("Simulation-only through-road policy: assumptions, restrictions, strict invariance and provenance passed");
 }
+
+/* Donor moveSkids uses the same bounce-state friction for moving and parked cars. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const road={t:"primary",p:[[0,0],[150,0]]};
+ const entries=[{road,dir:1,width:8}];
+ for(const airborne of [false,true]){
+  const checked=[];
+  const models={create:id=>({position:{x:0,y:0,z:0},rotation:{y:0},userData:{}}),occupant(){}};
+  const pose={CAR:{},mul:()=>1,pose(g,x,z,yaw){Object.assign(g.position,{x,z});g.rotation.y=yaw;}};
+  const w={D:{prototype:false},trafficRoads:entries,bounds:[-20,-20,170,20],solids:[],avatar:{position:{x:0,z:0}},scene:{add(){}}};
+  const fleet=P.initTrafficFleet(w,[],models,pose,mesh=>{checked.push(mesh);return airborne;});
+  const car=fleet.cars[0],q=car.traffic,x=q.x,z=q.z,yaw=q.yaw;
+  // Isolate the lead body to exercise the actual fleet step without queue interactions.
+  fleet.cars.splice(1);
+  assert(fleet.detach(car,{vx:0,vz:8,spin:.5}));
+  fleet.step(.05);
+  const slow=1-(airborne?.22:5.5)*.05/8,travel=(1+slow)*.05*.5;
+  assert.equal(checked.length,1);assert.equal(checked[0],car.g);
+  near(q.x,x);near(q.z,z+8*travel);near(q.yaw,yaw+.5*travel);
+  near(q.kick.vz,8*slow);
+  // A true lost-motion collision still terminates the kick.
+  w.solids=[{x0:x-10,x1:x+10,z0:q.z+car.radius+.001,z1:q.z+car.radius+2}];
+  fleet.step(.05);
+  assert.equal(q.kick,undefined);assert.equal(q.t.skidding,true);
+  assert(P.canStand(q.x,q.z,car.radius,w.solids,w.bounds));
+ }
+ console.log("NPC airborne/ground donor friction and blocked skid passed");
+}
