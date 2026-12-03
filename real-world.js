@@ -907,6 +907,7 @@ PRPG.buildRealWorld=function(D,canvas){
  const walkingGround=(x,z)=>PRPG.stairWalkingHeight(treads,ground,x,z);
  PRPG.addStudentUnionPlaza(T,scene,D,ground,solids);
  PRPG.addCampusMainGate(T,scene,D,ground,solids);
+ PRPG.addLibraryParkingDrain?.(T,scene,D,ground);
  PRPG.addAdminArrival?.(T,scene,D,ground);
  const updateLandmarks=PRPG.addAcademicWalk(T,scene,D,ground,solids);
  const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;if((a.n||"").replace(/\s/g,"")==="지곡연못")styleJigokPond(T,m,a.p,ground);scene.add(m);}
