@@ -14,6 +14,9 @@ def survey(campus, ledger):
     for observation in ledger["observations"]:
         observations.setdefault(observation["road_osm"], []).append(observation)
 
+    reviews = {item["road_osm"]: item["status"] for item in ledger.get("road_reviews", [])}
+    if any(status not in ("complete", "no_imagery") for status in reviews.values()):
+        raise ValueError("Unknown whole-road review status")
     features = []
     for road in campus["r"]:
         if road["t"] == "waterway":
@@ -26,13 +29,13 @@ def survey(campus, ledger):
             "name": road.get("n"),
             "observed_frontages": [item["place"] for item in records],
             "panoramas": [item["panorama"] for item in records],
-            "status": "partial" if records else "unreviewed",
+            "status": reviews.get(way, "partial" if records else "unreviewed"),
         }
         coordinates = [[round(lon + x / east, 7), round(lat - z / 110574, 7)]
                        for x, z in road["p"]]
         features.append({"type": "Feature", "properties": properties,
                          "geometry": {"type": "LineString", "coordinates": coordinates}})
-    absent = observations.keys() - {f["properties"]["osm_way"] for f in features}
+    absent = (observations.keys() | reviews.keys()) - {f["properties"]["osm_way"] for f in features}
     if absent:
         raise ValueError(f"Observed OSM ways missing from this map: {sorted(absent)}")
     return {"type": "FeatureCollection", "attribution": "© OpenStreetMap contributors, ODbL",
