@@ -74,6 +74,27 @@ for plan in plans:
             bevel.width=.012 if r=="metal" else .018;bevel.segments=1;bevel.limit_method="ANGLE"
             bevel.angle_limit=math.radians(25)
         obj.select_set(True)
+    # Shared open frame beam plan; independent solid geometry, no photo pixels.
+    from mathutils import Vector
+    tower_groups=defaultdict(list)
+    for beam in plan.get("tower",[]):tower_groups[beam["colour"]].append(beam)
+    for colour,beams in tower_groups.items():
+        verts=[];polys=[]
+        for beam in beams:
+            def local(p):return Vector((p[0]-plan["center"][0],-(p[2]-plan["center"][1]),p[1]))
+            a,b=local(beam["a"]),local(beam["b"])
+            axis=(b-a).normalized()
+            ref=Vector((0,0,1)) if abs(axis.z)<.9 else Vector((1,0,0))
+            u=axis.cross(ref).normalized()*beam["width"]/2
+            v=axis.cross(u).normalized()*beam["width"]/2
+            offset=len(verts)
+            verts.extend(tuple(p+i*u+j*v) for p in (a,b) for i,j in ((-1,-1),(1,-1),(1,1),(-1,1)))
+            polys.extend(tuple(offset+i for i in face) for face in faces)
+        mesh=bpy.data.meshes.new("clock-tower-mesh");mesh.from_pydata(verts,[],polys);mesh.update()
+        obj=bpy.data.objects.new("clock-tower-"+colour[1:],mesh);bpy.context.collection.objects.link(obj)
+        obj.data.materials.append(material(colour,"metal" if colour!="#c9bfb0" else "wall"))
+        import bmesh
+        bm=bmesh.new();bm.from_mesh(mesh);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(mesh);bm.free()
     name=str(plan["id"])
     bpy.ops.wm.save_as_mainfile(filepath=str((authoring/(name+".blend")).resolve()))
     file=target/(name+".glb")
@@ -87,6 +108,6 @@ for plan in plans:
     tris=sum(gltf["accessors"][p["indices"]]["count"]//3 for m in gltf["meshes"] for p in m["primitives"] if "indices" in p)
     assert 0<tris<=300000 and len(raw)<12000000,(name,tris,len(raw))
     assert len(gltf.get("materials",[]))>=4
-    manifest["models"].append({"osm":plan["id"],"name":plan["name"],"file":name+".glb","center":plan["center"],"ring":plan["ring"],"height":plan["height"],"floors":plan["floors"],"panels":len(plan["panels"]),"frontage":plan.get("frontage"),"portalBottom":plan.get("portalBottom"),"triangles":tris,"bytes":len(raw),"reference":plan["reference"],"page":plan.get("page"),"status":"reference-informed-schematic"})
+    manifest["models"].append({"osm":plan["id"],"name":plan["name"],"file":name+".glb","center":plan["center"],"ring":plan["ring"],"height":plan["height"],"floors":plan["floors"],"panels":len(plan["panels"]),"towerBeams":len(plan.get("tower",[])),"frontage":plan.get("frontage"),"portalBottom":plan.get("portalBottom"),"triangles":tris,"bytes":len(raw),"reference":plan["reference"],"page":plan.get("page"),"status":"reference-informed-schematic"})
     print("BLENDER_MODEL",name,tris,len(raw),flush=True)
 (target/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

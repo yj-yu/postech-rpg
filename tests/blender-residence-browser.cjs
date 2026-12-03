@@ -15,6 +15,7 @@ function validateManifest(m){
   assert(Array.isArray(r.center)&&r.center.length===2&&r.center.every(Number.isFinite));
   assert(Array.isArray(r.ring)&&r.ring.length>=3&&r.ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)));
   assert.equal(r.status,'reference-informed-schematic');
+  assert.equal(r.towerBeams,r.osm===136188889?68:0,'clock beam manifest mismatch');
   if(r.osm===136187755||r.osm===136188889){
    assert(Number.isInteger(r.frontage)&&r.frontage>=0&&r.frontage<r.ring.length);
    assert(Number.isFinite(r.portalBottom)&&r.portalBottom>=0);
@@ -48,7 +49,18 @@ function validateGLB(buf,row){
   tris+=indices.count/3;primitives++;
  }
  assert.equal(tris,row.triangles,'GLB triangle count mismatch');
- return {osm:row.osm,bytes:buf.length,triangles:tris,meshes:g.meshes.length,primitives,materials:g.materials.length};
+ // Do not treat the raised clock as part of the original building envelope.
+ // Confirm three actual mesh groups and all 68 independently exported solids.
+ const clockNodes=(g.nodes||[]).filter(n=>n.name?.startsWith('clock-tower-'));
+ const clockTriangles=clockNodes.reduce((sum,n)=>{
+  const mesh=g.meshes[n.mesh];assert(mesh,'missing clock mesh');
+  return sum+mesh.primitives.reduce((s,p)=>s+g.accessors[p.indices].count/3,0);
+ },0);
+ const expected=row.osm===136188889?{'clock-tower-c9bfb0':144,'clock-tower-743746':576,'clock-tower-b59b64':96}:{};
+ assert.deepEqual(clockNodes.map(n=>n.name).sort(),Object.keys(expected).sort());
+ for(const n of clockNodes)assert.equal(g.meshes[n.mesh].primitives.reduce((s,p)=>s+g.accessors[p.indices].count/3,0),expected[n.name]);
+ assert.equal(clockTriangles,row.towerBeams*12);
+ return {osm:row.osm,bytes:buf.length,triangles:tris,meshes:g.meshes.length,primitives,materials:g.materials.length,clockTriangles};
 }
 async function run(){
  fs.mkdirSync(output,{recursive:true});
@@ -98,9 +110,28 @@ async function run(){
       w.options={...oldOptions,quality:'high'};
       for(const [d,near] of [[140,false],[114,true],[120,true],[128,false],[120,false]]){setDistance(o,d);requireState(o,near)}
       setDistance(o,0);requireState(o,true);
+      o.detail.updateWorldMatrix(true,true);
       const box=new T.Box3().setFromObject(o.detail),sphere=box.getBoundingSphere(new T.Sphere());
-      const y=o.detail.parent.position.y;
-      if(!Number.isFinite(sphere.radius)||sphere.radius<=0||Math.abs(box.min.y-y)>.3||Math.abs(box.max.y-y-row.height)>.3)throw Error('GLB height/origin mismatch '+row.osm);
+      const y=o.detail.parent.position.y,body=new T.Box3(),clock=new T.Box3();
+      let clockTriangles=0,clockMeshes=0;
+      o.detail.traverse(x=>{
+       if(!x.isMesh)return;
+       if(x.name.startsWith('clock-tower-')){
+        clock.expandByObject(x);clockMeshes++;
+        clockTriangles+=(x.geometry.index?.count??x.geometry.getAttribute('position').count)/3;
+       }else body.expandByObject(x);
+      });
+      if(!Number.isFinite(sphere.radius)||sphere.radius<=0||body.isEmpty()||Math.abs(body.min.y-y)>.3||Math.abs(body.max.y-y-row.height)>.3)throw Error('GLB body height/origin mismatch '+row.osm);
+      let clockAudit=null;
+      if(row.osm===136188889){
+       const plan=PRPG.memorialClockPlan(row.ring,row.height),far=o.fallback.getObjectByName('mueunjae-open-clock-tower');
+       if(plan.length!==68||row.towerBeams!==68||clockMeshes!==3||clockTriangles!==68*12||clock.isEmpty()||far?.userData.beamCount!==68)throw Error('Missing actual or fallback clock geometry');
+       const farBox=new T.Box3().setFromObject(far);
+       if(Math.abs(clock.min.y-y-row.height)>.15||Math.abs(clock.max.y-y-row.height-4.35)>.15||Math.abs(box.max.y-clock.max.y)>1e-6)throw Error('Clock roof contact/height mismatch');
+       if(!body.containsPoint(new T.Vector3(clock.min.x,body.max.y,clock.min.z))||!body.containsPoint(new T.Vector3(clock.max.x,body.max.y,clock.max.z)))throw Error('Clock outside body envelope');
+       for(const axis of ['x','y','z'])if(Math.abs(clock.min[axis]-farBox.min[axis])>.2||Math.abs(clock.max[axis]-farBox.max[axis])>.2)throw Error('Clock near/far bounds mismatch '+axis);
+       clockAudit={beams:plan.length,meshes:clockMeshes,triangles:clockTriangles,roofRiseM:clock.max.y-y-row.height,nearBounds:{min:clock.min.toArray(),max:clock.max.toArray()},farBounds:{min:farBox.min.toArray(),max:farBox.max.toArray()}};
+      }else if(clockMeshes||Math.abs(box.max.y-y-row.height)>.3)throw Error('Unexpected roof extension '+row.osm);
       for(const [axis,i] of [['x',0],['z',1]]){
        const lo=Math.min(...row.ring.map(p=>p[i])),hi=Math.max(...row.ring.map(p=>p[i]));
        if(Math.abs(box.min[axis]-lo)>.5||Math.abs(box.max[axis]-hi)>.5)throw Error('GLB footprint alignment mismatch '+row.osm);
@@ -133,6 +164,19 @@ async function run(){
        different ||= pair[0]!==pair[1];
       }
       if(!different)throw Error('Identical near/far WebGL frames '+row.osm);
+      if(clockAudit){
+       const focus=clock.getBoundingSphere(new T.Sphere());
+       camera.position.copy(focus.center).add(new T.Vector3(1,.55,1).normalize().multiplyScalar(focus.radius/Math.sin(Math.min(half,horizontal))*1.5));
+       camera.lookAt(focus.center);camera.updateMatrixWorld(true);
+       for(const lod of ['near','far']){
+        o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
+        w.renderer.render(w.scene,camera);
+        const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+        if(!png.startsWith('data:image/png;base64,'))throw Error('No clock roof screenshot');
+        shots.push({osm:row.osm,side:'clock-roof',lod,png:png.slice(22)});
+        samples.push({side:'clock-roof',lod,calls:info.calls,triangles:info.triangles});
+       }
+      }
       // The community centre's photographed entrance orientation is not established.
       // Match the DEM-selected schematic frontage, not a claimed surveyed entrance.
       let groundView=null;
@@ -240,7 +284,7 @@ async function run(){
         samples.push({side:'ground-front',lod,calls:info.calls,triangles:info.triangles});
        }
       }
-      results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples,groundView});
+      results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples,groundView,clockAudit});
       w.updateLandmarks(0);
      }
     }finally{w.options=oldOptions;w.avatar.position.copy(start);w.updateLandmarks(0);w.renderer.render(w.scene,w.camera)}
@@ -251,7 +295,9 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,IDS.length*4+6);
+   assert.equal(report.shots.length,IDS.length*4+8);
+   assert.equal(report.shots.filter(s=>s.osm===136188889&&s.side==='clock-roof').length,2);
+   assert.equal(report.results.find(r=>r.osm===136188889)?.clockAudit?.triangles,816);
    assert.equal(report.shots.filter(s=>s.osm===136188889&&s.side==='ground-front').length,2);
    const memorial=report.results.find(r=>r.osm===136188889)?.groundView;
    assert.equal(memorial?.candidates.length,12);
