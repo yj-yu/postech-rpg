@@ -108,6 +108,58 @@ P.trafficSimulationReview=function(D){
 };
 
 
+// POSTECH map adapter only: OSM ways can extend beyond the playable rectangle.
+// Clip each segment independently, retaining ordered, disconnected fragments.
+// Never connect across an outside excursion or alter the original OSM records.
+P.trafficPlayableEntries=function(entries,bounds,models,specs){
+ if(!Array.isArray(entries)||!Array.isArray(bounds)||bounds.length!==4||
+    !bounds.every(Number.isFinite)||!Array.isArray(models)||!specs)return [];
+ const out=[],cache=new Map();
+ for(const e of entries){
+  if(!e?.road||!P.trafficRoute(e.road.p)||!Number.isFinite(e.width)||e.width<=0)continue;
+  let margin=0;
+  for(const id of models){
+   const s=specs[id],lane=e.lane===0?0:id==="pcx"?3.4:2.2;
+   if(!s||![s.length,s.width].every(Number.isFinite)||s.length<=0||s.width<=0||lane+s.width/2+.2>e.width/2)continue;
+   margin=Math.max(margin,lane+Math.hypot(s.length/2,s.width/2)+.1);
+  }
+  if(!margin)continue;
+  margin+=.01; // numerical guard for the same circular envelope used by canStand
+  const box=[bounds[0]+margin,bounds[1]+margin,bounds[2]-margin,bounds[3]-margin];
+  if(box[0]>=box[2]||box[1]>=box[3])continue;
+  let byMargin=cache.get(e.road);
+  if(!byMargin){byMargin=new Map();cache.set(e.road,byMargin);}
+  let roads=byMargin.get(margin);
+  if(!roads){
+   const pts=e.road.p,inside=p=>p[0]>=box[0]&&p[0]<=box[2]&&p[1]>=box[1]&&p[1]<=box[3];
+   if(pts.every(inside))roads=[e.road];
+   else {
+    const pieces=[];let piece=null;
+    const finish=()=>{if(piece&&P.trafficRoute(piece)?.len>=6)pieces.push(piece);piece=null;};
+    for(let i=1;i<pts.length;i++){
+     const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[1]-a[1];
+     if(!dx&&!dz){if(!inside(a))finish();continue;}
+     let lo=0,hi=1;
+     for(const [p,d,min,max] of [[a[0],dx,box[0],box[2]],[a[1],dz,box[1],box[3]]]){
+      if(!d){if(p<min||p>max){lo=1;hi=0;}continue;}
+      const u=(min-p)/d,v=(max-p)/d;
+      lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));
+     }
+     if(hi<=lo){finish();continue;}
+     const at=t=>t===0?[a[0],a[1]]:t===1?[b[0],b[1]]:[clamp(a[0]+dx*t,box[0],box[2]),clamp(a[1]+dz*t,box[1],box[3])];
+     if(lo>0||!piece){finish();piece=[at(lo)];}
+     piece.push(at(hi));
+     if(hi<1)finish();
+    }
+    finish();roads=pieces.map(p=>({...e.road,p}));
+   }
+   byMargin.set(margin,roads);
+  }
+  for(const road of roads)out.push(road===e.road?e:{...e,road,sourceRoad:e.road});
+ }
+ return out;
+};
+
 // Preserve Gwanak yaw convention (+Z). Caller adapts to PI - yaw for a
 // POSTECH vehicle heading. Only the traffic record's arc length is changed.
 P.trafficMergePoint=function(q,curve){

@@ -393,3 +393,42 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  assert.equal(invalid.routes[0].spawnBlockReasons,undefined);
  console.log("Spawn blockers: bounds, polygon, other map, parked and seeded attribution passed",JSON.stringify(counts));
 }
+
+
+/* Clip the donor route inputs to POSTECH's playable rectangle, not the map itself. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const specs=c.FleetSpecs,models=["avante","cybertruck","pcx"],bounds=[0,0,120,100];
+ const road={t:"primary",p:[[-300,50],[300,50]],traffic_tags:{ambiguous:false}};
+ const entries=[{road,dir:1,width:8},{road,dir:-1,width:8}];
+ const snapshot=JSON.stringify(entries),clipped=P.trafficPlayableEntries(entries,bounds,models,specs);
+ assert.equal(clipped.length,2);assert.equal(clipped[0].road,clipped[1].road);
+ assert.equal(clipped[0].sourceRoad,road);assert.equal(JSON.stringify(entries),snapshot);
+ const p=clipped[0].road.p;assert(p[0][0]>5&&p[1][0]<115);
+ near(p[0][1],50);near(p[1][1],50);
+ const audit={staticSolidCount:0};
+ const seeds=P.trafficSpawnPlan(clipped,Array(8).fill("avante"),specs,[],bounds,{x:60,z:90},6,audit);
+ assert.equal(seeds.length,6);assert(audit.routes.every(a=>!a.spawnBlockReasons.bounds));
+ for(const q of seeds)assert(P.canStand(q.x,q.z,q.radius,[],bounds));
+ const inside={t:"primary",p:[[20,20],[90,20]]},e={road:inside,dir:1,width:8};
+ assert.equal(P.trafficPlayableEntries([e],bounds,models,specs)[0],e);
+ const split={t:"primary",p:[[20,20],[140,20],[140,80],[20,80]]};
+ const f=P.trafficPlayableEntries([{road:split,dir:1,width:8}],bounds,models,specs);
+ assert.equal(f.length,2);assert(f[0].road.p.every(p=>p[1]===20));assert(f[1].road.p.every(p=>p[1]===80));
+ assert(f.every(e=>e.sourceRoad===split));
+ const tangent={t:"primary",p:[[-40,-40],[-20,-20]]};
+ assert.equal(P.trafficPlayableEntries([{road:tangent,dir:1,width:8}],bounds,models,specs).length,0);
+ assert.equal(P.trafficPlayableEntries(entries,[0,0,1,1],models,specs).length,0);
+ assert.equal(P.trafficPlayableEntries(entries,[0,0,NaN,100],models,specs).length,0);
+ assert.equal(P.trafficPlayableEntries(entries,bounds,[],specs).length,0);
+ // Directed lane positions and vehicle envelope stay in bounds along every clipped segment.
+ for(const q of clipped)for(const id of models){
+  const s=specs[id],lane=id==="pcx"?3.4:2.2,r=Math.hypot(s.length/2,s.width/2)+.1;
+  if(lane+s.width/2+.2>q.width/2)continue;
+  const curve=P.trafficRoute(q.road.p);
+  for(let d=0;d<=curve.len;d+=.25){
+   const a=curve.at(d);assert(P.canStand(a.x-a.dz*q.dir*lane,a.z+a.dx*q.dir*lane,r,[],bounds));
+  }
+ }
+ console.log("Playable clipping: original identity, split fragments, bidirectional safe envelopes and six seeds passed");
+}

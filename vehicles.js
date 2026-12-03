@@ -155,7 +155,7 @@ PRPG.initVehicles=function(w){
  // separate. No traffic on prototype maps or from parking point heuristics.
  if(w.D?.prototype===false&&PRPG.trafficSimulationReview&&!Array.isArray(w.trafficRoads)){
   const review=PRPG.trafficSimulationReview(w.D);
-  w.trafficRoads=review.entries;
+  w.trafficRoads=PRPG.trafficPlayableEntries(review.entries,w.bounds,FleetSpawn.trafficModels(8),FleetSpecs);
   w.trafficSimulationAudit={assumptions:review.assumptions,rejections:review.rejections};
  }
  const traffic=PRPG.initTrafficFleet?.(w,cars,window.FleetModels,window.VehPose,bounce.isAirborne);w.trafficVehicles=traffic?.cars||[];const allCars=()=>cars.concat(w.trafficVehicles);for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}

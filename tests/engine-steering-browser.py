@@ -138,9 +138,10 @@ with sync_playwright() as p:
    page.goto('http://localhost:8765/postech-rpg/?title=1&server=off',wait_until='load')
    page.wait_for_function('window.__g?.world?.renderer?.info?.render?.frame>0',timeout=60000)
    before=page.evaluate("""()=>{
-    const P=PRPG,w=P.world,review=P.trafficSimulationReview(w.D),entries=review.entries,cars=w.trafficVehicles;
+    const P=PRPG,w=P.world,review=P.trafficSimulationReview(w.D),entries=P.trafficPlayableEntries(review.entries,w.bounds,FleetSpawn.trafficModels(8),FleetSpecs),cars=w.trafficVehicles;
     if(w.D.prototype!==false||!Array.isArray(w.trafficRoads)||!Array.isArray(cars)||!w.trafficSimulationAudit)throw Error('production traffic adapter absent');
     if(entries.length!==w.trafficRoads.length||!cars.length||cars.length>6)throw Error('traffic route or fleet mismatch');
+     if(JSON.stringify(entries)!==JSON.stringify(w.trafficRoads))throw Error('playable route mismatch');
     const clear=c=>P.canStand(c.g.position.x,c.g.position.z,c.radius,w.solids.concat(P.vehicleObstacles(w.vehicles.concat(cars),c)),w.bounds);
     if(!cars.every(c=>clear(c)&&c.g.parent===w.scene&&c.traffic.curve&&Number.isFinite(c.g.position.y)))throw Error('invalid traffic spawn');
     // Replay only the pure seed planner, before movement, with production inputs.
@@ -152,7 +153,8 @@ with sync_playwright() as p:
       throw Error('invalid spawn audit accounting');
     if(!spawnAudit.routes.every(a=>Object.values(a.spawnBlockReasons).reduce((n,k)=>n+k,0)===a.spawnBlocked&&
        !a.spawnBlockReasons.unclassified))throw Error('invalid spawn blocker attribution');
-    return {roads:w.D.r.length,acceptedRoads:new Set(entries.map(e=>e.road)).size,directions:entries.length,spawnAudit,
+     if(spawnAudit.routes.some(a=>a.spawnBlockReasons.bounds))throw Error('playable route still seeds outside bounds');
+    return {roads:w.D.r.length,acceptedRoads:new Set(entries.map(e=>e.sourceRoad||e.road)).size,rawDirections:review.entries.length,directions:entries.length,spawnAudit,
      strictDirections:P.trafficRoadEntries(w.D).length,assumptions:review.assumptions,parked:w.vehicles.length,
      cars:cars.map(c=>({id:c.id,x:c.g.position.x,z:c.g.position.z,s:c.traffic.t.s,dir:c.traffic.t.dir}))};
    }""")
