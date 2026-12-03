@@ -398,6 +398,61 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('동아리 취재 완료 · 캠퍼스 취재 배지'),'actual records did not complete assignment');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: real map club discovery, actual NPC dialogue, minigame save and assignment completion passed');
+   // Complete the Science War field assignment through real native dialogs.
+   // Move to a mapped sports hint if present; the student fallback is already
+   // discovered above. Do not seed or directly write any localStorage record.
+   await page.evaluate(()=>{const w=__g.world,q=w.D.poi.find(p=>['sports','gym'].includes(p.id));if(q)w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);});
+   await openMission('포카전 취재 의뢰');
+   assert((await lex.textContent()).includes('포카전, 포준위, CHEERO 3/3'),'event words not discovered');
+   assert((await lex.textContent()).includes('과학퀴즈 최고 0/5'),'fresh quiz record unexpectedly populated');
+   assert((await lex.textContent()).includes('승부차기 최고 0/5'),'fresh penalty record unexpectedly populated');
+   const quiz=page.locator('#science-war'),penalty=page.locator('#penalty-practice');
+   await activate(lex.getByRole('button',{name:'과학퀴즈 연습 열기',exact:true}));
+   await quiz.waitFor({state:'visible'});
+   assert.equal(await lex.evaluate(d=>d.open),false);
+   await activate(quiz.getByRole('button',{name:'연습 시작',exact:true}));
+   for(let i=0;i<5;i++){
+    const answer=await quiz.locator('section p').first().evaluate(el=>{
+     const q=PRPG.SCIENCE_WAR_QUESTIONS.find(q=>q[1]===el.textContent);
+     if(!q)throw Error('Rendered question missing from original bank');
+     return q[2][q[3]];
+    });
+    await activate(quiz.getByRole('button',{name:answer,exact:true}));
+    assert((await quiz.locator('section').textContent()).includes('정답!'));
+    await activate(quiz.getByRole('button',{name:i===4?'결과 보기':'다음 문제',exact:true}));
+   }
+   assert((await quiz.textContent()).includes('연습전 결과 5/5'));
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.sciencewar.best.v1'))),5);
+   await activate(quiz.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+   await quiz.waitFor({state:'hidden'});
+   await openMission('포카전 취재 의뢰');
+   assert((await lex.textContent()).includes('과학퀴즈 최고 5/5'));
+   assert((await lex.textContent()).includes('승부차기 최고 0/5'));
+   await activate(lex.getByRole('button',{name:'승부차기 연습 열기',exact:true}));
+   await penalty.waitFor({state:'visible'});
+   assert.equal(await lex.evaluate(d=>d.open),false);
+   // Fix only the random shot roll for CI, preserving actual scoring and saves.
+   await page.evaluate(()=>{PRPG.__smokePenaltyShot=PRPG.penaltyShot;PRPG.penaltyShot=(keeper,lane)=>PRPG.__smokePenaltyShot(keeper,lane,0.5);});
+   try{
+    await activate(penalty.getByRole('button',{name:'연습 시작',exact:true}));
+    for(let i=0;i<5;i++){
+     const choices=penalty.getByRole('group',{name:'슛 방향'}).getByRole('button');
+     const labels=await choices.allTextContents();
+     const rates=labels.map(label=>Number(label.match(/(\d+)%$/)?.[1]));
+     assert.equal(rates.length,3);assert(Math.max(...rates)>=85);
+     await activate(choices.nth(rates.indexOf(Math.max(...rates))));
+     assert((await penalty.locator('section').textContent()).includes('골!'));
+     await activate(penalty.getByRole('button',{name:i===4?'결과 보기':'다음 슛',exact:true}));
+    }
+    assert((await penalty.textContent()).includes('연습 결과 5/5'));
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.penalty.best.v1'))),5);
+   }finally{await page.evaluate(()=>{PRPG.penaltyShot=PRPG.__smokePenaltyShot;delete PRPG.__smokePenaltyShot;});}
+   await activate(penalty.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+   await penalty.waitFor({state:'hidden'});
+   await openMission('포카전 취재 의뢰 ✓');
+   assert((await lex.textContent()).includes('포카전 취재 완료 · 과학과 체육 취재 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: actual Science War quiz, penalty practice, persisted scores and field assignment passed');
   }
  }finally{await page.evaluate(pos=>__g.world.avatar.position.fromArray(pos),originalPosition);}
  await activate('#hx-life');assert(await page.locator('#side').isHidden(),'life panel should close after the letter check');

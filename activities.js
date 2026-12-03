@@ -153,22 +153,25 @@ PRPG.initScienceWar=function(w){
  const root=el("section");root.setAttribute("aria-live","polite");
  const close=button("캠퍼스로 돌아가기",()=>dialog.close());
  dialog.append(title,intro,source,root,close);document.body.append(dialog);
- let round=[],index=0,score=0,answered=false;
+ // Gwanak rpg-life.js quizCard: one answer and one advance per current card.
+ // A generation token adapts lifeCardGuard to this native dialog.
+ let round=[],index=0,score=0,generation=0;
  const open=button("포카전 과학퀴즈",()=>{if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 연습전에 참여하세요.";return;}if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();});
  open.id="science-war-open";document.querySelector("aside").append(open);
- function menu(){syncBest();root.replaceChildren(el("p","최고 기록 "+best+"/5"+(best===5?" · 과학퀴즈 대표 도장":"")),el("p","가상의 양교 대표가 준비한 다섯 문제를 풀고 서로의 풀이를 배워 봅시다."),button("연습 시작",start));}
+ function menu(){generation++;syncBest();root.replaceChildren(el("p","최고 기록 "+best+"/5"+(best===5?" · 과학퀴즈 대표 도장":"")),el("p","가상의 양교 대표가 준비한 다섯 문제를 풀고 서로의 풀이를 배워 봅시다."),button("연습 시작",start));}
  function start(){round=PRPG.scienceWarRound();index=0;score=0;render();}
  function render(){
-  answered=false;const q=round[index];
+  const owner=++generation,current=()=>dialog.open&&generation===owner;
+  let answered=false,advanced=false;const q=round[index];
   root.replaceChildren(el("h3","문제 "+(index+1)+"/"+round.length+" · 정답 "+score),el("p",q[1]));
   const choices=q[2].map((label,i)=>button(label,()=>{
-   if(answered)return;answered=true;const result=PRPG.scienceWarAnswer(round,index,i);
+   if(answered||!current())return;answered=true;const result=PRPG.scienceWarAnswer(round,index,i);
    if(result.correct)score++;for(const b of choices)b.disabled=true;
-   root.append(el("p",(result.correct?"정답! ":"아쉽지만 괜찮아요. 정답: "+q[2][q[3]]+". ")+result.explanation),button(index===round.length-1?"결과 보기":"다음 문제",()=>{index++;if(index===round.length)finish();else render();}));
+   root.append(el("p",(result.correct?"정답! ":"아쉽지만 괜찮아요. 정답: "+q[2][q[3]]+". ")+result.explanation),button(index===round.length-1?"결과 보기":"다음 문제",()=>{if(advanced||!current())return;advanced=true;index++;if(index===round.length)finish();else render();}));
   }));root.append(...choices);
  }
  function finish(){
-  syncBest();best=PRPG.scienceWarRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  generation++;syncBest();best=PRPG.scienceWarRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
   root.replaceChildren(el("h3","연습전 결과 "+score+"/5"),el("p",score===5?"완벽한 풀이! 과학퀴즈 대표 도장 획득.":"다른 학교 친구와 풀이를 비교하며 다시 도전해 봐요."),el("p","최고 기록 "+best+"/5"),button("다시 도전",start),button("연습 메뉴",menu));
  }
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();e.stopImmediatePropagation();}},true);
