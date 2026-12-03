@@ -346,3 +346,24 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  }
  console.log("Distributed directed traffic spawn and blocked preferred-slot fallback passed");
 }
+
+/* Optional candidate audit must not change any seed, obstacle or route policy. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const road={t:"primary",p:[[0,0],[150,0]]};
+ const entries=[{road:{...road,p:[[0,0],[20,0]]},dir:1,width:8},
+  {road,dir:1,width:4},{road,dir:1,width:8}];
+ const models=Array(6).fill("avante"),specs=c.FleetSpecs,bounds=[-20,-20,170,20],player={x:75,z:2.2};
+ const solids=[{x0:0,x1:35,z0:-5,z1:5}],audit={};
+ const snapshot=JSON.stringify({entries,solids,player});
+ const normal=P.trafficSpawnPlan(entries,models,specs,solids,bounds,player);
+ const audited=P.trafficSpawnPlan(entries,models,specs,solids,bounds,player,6,audit);
+ assert.equal(JSON.stringify(normal),JSON.stringify(audited));
+ assert.equal(JSON.stringify({entries,solids,player}),snapshot);
+ assert.equal(audit.routes.length,3);assert.equal(audit.routes[0].reason,"short-route");
+ assert(audit.routes[1].widthRejected>0);assert(audit.routes[2].playerRejected>0);
+ assert(audit.routes[2].spawnBlocked>0);assert(audit.placed>0);
+ assert.equal(audit.placed,audited.length);
+ for(const a of audit.routes)assert.equal(a.candidates,a.playerRejected+a.spawnBlocked+a.bendRejected+a.sweepBlocked+a.placed);
+ console.log("Spawn audit: exact candidate accounting and unchanged seeds passed");
+}
