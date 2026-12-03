@@ -58,6 +58,7 @@ PRPG.createSharedRideBridge=function(w,{send,drive,hidden=()=>document.hidden,ac
   const bodies=PRPG.createSharedRideBodies();
   let recovery=false,closed=false,rides,session=null;
   const pool=parking?PRPG.createSharedParkingPool(w,bodies):null;
+  const fleet=pool?w.offlineFleetGate:null;
   function obstacles(exclude){
     const rows=[...(pool?.available()||[]),...(rides?.cars()||[])];
     const remote=rows.filter(c=>c.id!==exclude&&Number.isFinite(c.x)&&Number.isFinite(c.z)&&Object.hasOwn(window.FleetSpecs,c.model))
@@ -110,19 +111,24 @@ PRPG.createSharedRideBridge=function(w,{send,drive,hidden=()=>document.hidden,ac
   if(pool)window.CampusCars=pool;
   try{rides=window.createNetworkRides({G,send,hidden,actor,exitAvatar,invalidate});}
   catch(e){delete window.Vehicles;if(pool&&window.CampusCars===pool)delete window.CampusCars;throw e;}
-  function reset(){
-    session=null;rides.reset();pool?.close();return recover();
+  function resumeFleet(){return !fleet||fleet.resume();}
+  function reset(keepFleet=false){
+    session=null;rides.reset();pool?.close();
+    return recover()&&(keepFleet||resumeFleet());
   }
   return {
     connect(cap,id,ch){
       if(closed)return false;
       if(!cap||!id)return reset();
       if(recovery)return false;
-      if(session&&(session.id!==id||session.ch!==ch)&&!reset())return false;
-      if(!session&&pool&&!pool.open()){notice("공유 차량 주차장을 열 수 없습니다.");return false;}
+      if(session&&(session.id!==id||session.ch!==ch)&&!reset(true))return false;
+      if(!session&&pool){
+        if(fleet&&!fleet.suspend()){notice("먼저 오프라인 차량에서 하차하세요.");return false;}
+        if(!pool.open()){resumeFleet();notice("공유 차량 주차장을 열 수 없습니다.");return false;}
+      }
       rides.connect(cap,id,ch);session={id,ch};return true;
     },
-    receive(m){if(!closed&&m?.t==="car")rides.receive(m);},
+    receive(m){if(!closed&&session&&m?.t==="car")rides.receive(m);},
     request(op,car){
       if(closed||recovery||!["drive","ride","leave"].includes(op))return false;
       if(op==="leave"){
@@ -142,6 +148,9 @@ PRPG.createSharedRideBridge=function(w,{send,drive,hidden=()=>document.hidden,ac
       // If no safe destination exists after forced removal, freeze the
       // avatar and its engine mount, even after the room record is gone.
       if(recovery)return !recover();
+      // A blocked offline restore is retried while the avatar walks clear,
+      // even after dispose; the caller must retain this frame callback.
+      if(!session&&fleet?.suspended())resumeFleet();
       if(closed)return false;
       rides.tick(now,dt);
       if(recovery)return true;
@@ -151,7 +160,7 @@ PRPG.createSharedRideBridge=function(w,{send,drive,hidden=()=>document.hidden,ac
       if(hidden())return true;
       return seat.frame(dt,s.car,s.index);
     },
-    reset,
+    reset:()=>reset(),
     dispose(){closed=true;const ok=reset();if(window.Vehicles===V)delete window.Vehicles;if(pool&&window.CampusCars===pool)delete window.CampusCars;return ok;},
     enabled:()=>!closed&&!recovery&&rides.enabled(),
     mine:()=>rides.mine(),
