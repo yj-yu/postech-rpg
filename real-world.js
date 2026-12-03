@@ -770,6 +770,47 @@ function addMemorialApron(T,scene,D,ring,ground,floor,pavers){
 // POSTECH official library photographs show blue-green curtain wall grids,
 // pale stone wings and the tall columned canopy. Dimensions and unseen faces
 // remain schematic. Reuse the existing mapped arc/entry selection in both LODs.
+PRPG.libraryTerracePlan=function libraryTerracePlan(ring,center){
+ if(!Array.isArray(ring)||ring.length<3||ring.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))||!Array.isArray(center)||center.length!==2||!center.every(Number.isFinite))return null;
+ const area=ring.reduce((s,a,i)=>{const b=ring[(i+1)%ring.length];return s+a[0]*b[1]-a[1]*b[0]},0);
+ if(Math.abs(area)<.01)return null;
+ const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+ const clearance=.5;
+ function inside(x,z){
+  let hit=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+   const [ax,az]=ring[j],[bx,bz]=ring[i];
+   if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;
+  }
+  return hit;
+ }
+ // Reject any polygon boundary touching the padded rectangle, including
+ // concave notches whose edges would be missed by testing only corners.
+ function touches(a,b,minX,maxX,minZ,maxZ){
+  let lo=0,hi=1;
+  for(const [start,delta,min,max] of [[a[0],b[0]-a[0],minX,maxX],[a[1],b[1]-a[1],minZ,maxZ]]){
+   if(Math.abs(delta)<1e-9){if(start<min||start>max)return false;continue}
+   const t0=(min-start)/delta,t1=(max-start)/delta;
+   lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));
+   if(lo>hi)return false;
+  }
+  return true;
+ }
+ const candidates=[center];
+ const nx=Math.max(1,Math.min(24,Math.ceil((x1-x0)/2))),nz=Math.max(1,Math.min(24,Math.ceil((z1-z0)/2)));
+ for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++)candidates.push([x0+(x1-x0)*i/nx,z0+(z1-z0)*j/nz]);
+ candidates.sort((a,b)=>Math.hypot(a[0]-center[0],a[1]-center[1])-Math.hypot(b[0]-center[0],b[1]-center[1]));
+ for(const scale of [1,.85,.7,.55]){
+  const width=18*scale,depth=10*scale;
+  for(const [x,z] of candidates){
+   const minX=x-width/2-clearance,maxX=x+width/2+clearance,minZ=z-depth/2-clearance,maxZ=z+depth/2+clearance;
+   if(minX<x0||maxX>x1||minZ<z0||maxZ>z1||!inside(x,z))continue;
+   if(ring.some((a,i)=>touches(a,ring[(i+1)%ring.length],minX,maxX,minZ,maxZ)))continue;
+   return {center:[x,z],width,depth,clearance,schematicDimensions:true,source:"https://libguides.postech.ac.kr/tour"};
+  }
+ }
+ return null;
+};
 PRPG.libraryFacadeEdges=function(ring){
  const nearest=(x,z)=>ring.reduce((best,p,i)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(ring[best][0]-x,ring[best][1]-z)?i:best,0);
  const winding=Math.sign(ring.reduce((sum,a,i)=>{
@@ -1170,13 +1211,23 @@ PRPG.buildRealWorld=function(D,canvas){
  PRPG.addStreetFeatures?.(T,scene,D,ground);
  PRPG.addLanduseSurfaces?.(T,scene,D,ground);
  const facadeCache=new Map(),mats=new Map();function mat(color){if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));return mats.get(color);}
- // The library tour confirms a sixth-floor roof terrace; exact dimensions and location on roof are schematic.
- function addLibraryTerrace(shell,center,roofHeight){
-  const terrace=new T.Group();terrace.name="library-roof-terrace";terrace.position.set(center[0],roofHeight,center[1]);
+ // The official tour documents a sixth-floor roof terrace. Its exact shape
+ // and location are unknown; keep the existing schematic model inside the OSM roof.
+ function addLibraryTerrace(shell,ring,center,roofHeight){
+  const plan=PRPG.libraryTerracePlan(ring,center);if(!plan)return;
+  const {width:w,depth:d}=plan;
+  const terrace=new T.Group();terrace.name="library-roof-terrace";terrace.position.set(plan.center[0],roofHeight,plan.center[1]);
+  terrace.userData=plan;
   function slab(width,height,depth,x,y,z,color){const part=new T.Mesh(new T.BoxGeometry(width,height,depth),mat(color));part.position.set(x,y,z);terrace.add(part);}
-  slab(18,.18,10,0,.09,0,0xb9aa95);
-  for(const z of [-4.85,4.85])slab(18,1.1,.3,0,.73,z,0xc8c4ba);
-  for(const x of [-8.85,8.85])slab(.3,1.1,9.4,x,.73,0,0xc8c4ba);
+  slab(w,.18,d,0,.09,0,0xb9aa95);
+  for(const z of [-d/2+.15,d/2-.15]){
+   slab(w,1.1,.3,0,.73,z,0xc8c4ba);
+   slab(w,.09,.34,0,1.325,z,0xe0ddd5);
+  }
+  for(const x of [-w/2+.15,w/2-.15]){
+   slab(.3,1.1,d-.6,x,.73,0,0xc8c4ba);
+   slab(.34,.09,d-.68,x,1.325,0,0xe0ddd5);
+  }
   shell.add(terrace);
  }
  // Schematic two-part coping for ordinary flat roof shells. All roof edges
@@ -1226,7 +1277,7 @@ PRPG.buildRealWorld=function(D,canvas){
   addResidenceFacade(T,mesh,b,ring,height,facadeCache,ground,floor);
   if(Number(b.osm)===136188889)addMemorialApron(T,scene,D,ring,ground,floor,pavers);
   if (Number(b.osm)===136182168 && b.c) {
-   addLibraryTerrace(mesh,b.c,height);
+   addLibraryTerrace(mesh,ring,b.c,height);
    PRPG.addLibraryExterior(T,mesh,ring,height);
   }
   if (Number(b.osm)===135973462 && b.c) {
