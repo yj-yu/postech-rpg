@@ -1,0 +1,13 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const c={PRPG:{}};vm.createContext(c);vm.runInContext(fs.readFileSync("real-world.js","utf8"),c);
+const plan=c.PRPG.libraryTerracePlan;
+const rect=[[0,0],[30,0],[30,20],[0,20]],q=plan(rect,[15,10]);
+assert.equal(q.width,18);assert.equal(q.depth,10);assert.equal(q.center[0],15);assert.equal(q.clearance,.5);assert.equal(q.schematicDimensions,true);
+const notch=[[0,0],[40,0],[40,30],[21,30],[21,12],[19,12],[19,30],[0,30]],t=plan(notch,[20,20]);
+assert(t);assert(t.center[0]+t.width/2+.5<19||t.center[0]-t.width/2-.5>21||t.center[1]+t.depth/2+.5<12);
+assert.equal(JSON.stringify(t),JSON.stringify(plan([...notch].reverse(),[20,20])));
+const narrow=plan([[0,0],[13,0],[13,8],[0,8]],[6.5,4]);assert(narrow&&narrow.width<18);
+assert.equal(plan([[0,0],[2,0],[2,2],[0,2]],[1,1]),null);
+assert.equal(plan([[0,0],[0,0],[0,0]],[0,0]),null);
+assert.equal(plan(rect,[NaN,10]),null);
+console.log("Library schematic terrace footprint tests passed");
