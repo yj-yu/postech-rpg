@@ -274,6 +274,11 @@ async function run(){
        if(!Number.isFinite(worst)||worst<before-1e-7)throw Error('Memorial threshold clearance regression');
        groundView={orientation:frontage.orientation,edge:i,baselineEdge:frontage.baselineEdge,baselineThresholdDeltaM:frontage.baselineThresholdDelta,selectedThresholdDeltaM:frontage.thresholdDelta,eyeHeightM:1.7,target:target.toArray(),chosen,candidates,
         portalBottomM:bottom,thresholdSamples,worstThresholdClearanceM:worst,nominalWorstThresholdClearanceM:before,remainingObstructionM:Math.max(0,-worst)};
+       const apron=PRPG.memorialApronPlan(w.D,ring,frontage,w.ground);
+       const apronMesh=w.scene.getObjectByName("mueunjae-schematic-apron");
+       if(Boolean(apron)!==Boolean(apronMesh))throw Error("Memorial apron plan/render mismatch");
+       if(apronMesh&&(!apronMesh.children.length||apronMesh.userData.surveyed!==false||apronMesh.userData.edge!==i))throw Error("Invalid memorial apron render/provenance");
+       groundView.apron=apron;
        camera.position.fromArray(chosen.camera);camera.lookAt(target);camera.updateMatrixWorld(true);
        for(const lod of ['near','far']){
         o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
