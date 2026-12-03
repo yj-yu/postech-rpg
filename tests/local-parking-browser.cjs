@@ -78,7 +78,13 @@ module.exports=async function browserRides(port,manifest,excluded,label='Node'){
      const x=c.x+Math.cos(c.yaw)*side*distance,z=c.z-Math.sin(c.yaw)*side*distance;
      const all=[...others,{circle:true,x:c.x,z:c.z,radius}];
      if(PRPG.canStand(x,z,.65,all,w.bounds||104)&&PRPG.vehicleDoorPath(w,c.x,c.z,x,z,others))
-      return {id:c.id,x,z};
+      {
+      // Select a point where the actual donor-derived input chooses this car,
+      // rather than relying on the direct network request used by the old test.
+      const mock={enabled:()=>true,recovering:()=>false,parked:()=>plan,cars:()=>[],
+       obstacles:id=>plan.filter(p=>p.id!==id).map(p=>({circle:true,x:p.x,z:p.z,radius:PRPG.vehicleRadius(FleetSpecs[p.model])}))};
+      if(PRPG.sharedRideAction(w,mock,{x,z})?.car.id===c.id)return {id:c.id,x,z};
+     }
     }
    }
    return null;
@@ -91,10 +97,12 @@ module.exports=async function browserRides(port,manifest,excluded,label='Node'){
   await join(b,'브라우저 동승자',choice);
   const id=choice.id;
   stage='driver claim and passenger seat';
-  assert(await a.evaluate(id=>{const r=__g.world.multiplayer.rides;return r.request('drive',r.parked().find(c=>c.id===id));},id));
+  await a.waitForFunction(()=>document.getElementById('hint').textContent==='E · 차량 타기');
+  await a.keyboard.press('e');
   await a.waitForFunction(id=>__g.world.activeVehicle?.role==='driver'&&__g.world.activeVehicle.car.id===id,id);
   await b.waitForFunction(id=>!!__g.world.multiplayer.rides.get(id)?.driver,id);
-  assert(await b.evaluate(id=>{const r=__g.world.multiplayer.rides;return r.request('ride',r.get(id));},id));
+  await b.waitForFunction(id=>PRPG.sharedRideAction(__g.world)?.car.id===id&&document.getElementById('hint').textContent==='E · 동승하기',id);
+  await b.locator('#hx-vh').click();
   await b.waitForFunction(id=>__g.world.activeVehicle?.role==='passenger'&&__g.world.activeVehicle.car.id===id,id);
   assert(await a.evaluate(()=>!__g.world.avatar.visible));
   assert(await b.evaluate(()=>!__g.world.avatar.visible));
@@ -109,11 +117,12 @@ module.exports=async function browserRides(port,manifest,excluded,label='Node'){
   await a.close();
   await b.waitForFunction(id=>{const w=__g.world,c=w.multiplayer.rides.get(id);return !c?.driver&&w.activeVehicle?.role!=='driver';},id);
   if(await b.evaluate(()=>__g.world.activeVehicle?.role==='passenger')){
-   assert(await b.evaluate(()=>__g.world.multiplayer.rides.request('leave')));
+   await b.waitForFunction(()=>document.getElementById('hint').textContent==='E · 차에서 내리기');
+   await b.keyboard.press('e');
   }
   await b.waitForFunction(()=>!__g.world.activeVehicle&&__g.world.avatar.visible);
   assert.equal(errors.length,0,'game page error');
-  console.log('Isolated '+label+': two actual Chromium games negotiated donor bridge, claimed mapped seats, drove by keyboard, replicated passenger, and recovered after disconnect');
+  console.log('Isolated '+label+': two actual Chromium games negotiated donor bridge, claimed mapped seats through keyboard and existing HUD, drove by keyboard, replicated passenger, and recovered after disconnect');
  }catch(e){
   console.error('Shared ride browser gate failed at '+stage+' ('+(e instanceof assert.AssertionError?'AssertionError':e.name==='TimeoutError'?'TimeoutError':'Error')+')');
   throw Error('Shared ride browser gate failed');
