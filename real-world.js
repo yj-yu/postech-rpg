@@ -599,6 +599,17 @@ PRPG.communityFrontage=function communityFrontage(ring, height, floors, ground, 
  }
  return {edge:selected.i,baselineEdge:baseline.i,orientation:"schematic-dem-frontage",clearance:selected.clearance,baselineClearance:baseline.clearance,thresholdDelta:selected.thresholdDelta,ownFootprint:selected.ownFootprint};
 };
+// Schematic visible portal sill on sloping ground, not a surveyed entrance
+// or an accessibility claim. Preserve the building/terrain elevations and
+// reserve at least 2 m of frame height where the estimated storey permits.
+PRPG.communityPortalBounds=function(story,thresholdDelta){
+ const nominal=story*.03, nominalTop=story*.78;
+ if(!Number.isFinite(thresholdDelta)||thresholdDelta+.08<=nominal)
+  return {bottom:nominal,top:nominalTop};
+ const bottom=Math.min(thresholdDelta+.08,Math.max(nominal,story*.86-2));
+ const top=bottom>nominal?Math.min(story*.86,Math.max(nominalTop,bottom+2)):nominalTop;
+ return {bottom,top};
+};
 PRPG.residenceFacadePlan=function(b,ring,height,frontage){
  const id=Number(b.osm),rc=id===136242911,community=id===136187755;
  if(!rc&&!community&&id!==136240952)return [];
@@ -626,7 +637,11 @@ PRPG.residenceFacadePlan=function(b,ring,height,frontage){
     if(len<1.7)continue;
     const bays=Math.max(1,Math.round(len/3.1)),bay=len/bays;
     if(j<2&&i===front){
-     const left=len*.12,right=len*.88,bottom=y+story*(j===0?.03:.24),top=Y-story*.22;
+     const left=len*.12,right=len*.88;
+     const portal=j===0?PRPG.communityPortalBounds(story,frontage?.thresholdDelta):null;
+     const bottom=portal?portal.bottom:y+story*.24,top=portal?portal.top:Y-story*.22;
+     // Opaque base instead of burying the dark glazed surround in the DEM.
+     if(portal&&bottom>story*.03+.025)panel(left-.12,right+.12,0,bottom,.065,"#bfc4bc");
      panel(left-.12,right+.12,bottom,top,.075,"#353a3e");
      panel(left,right,bottom+.10,top-.10,.093,"#41616b");
      const n=Math.max(2,Math.round((right-left)/1.7));
@@ -691,7 +706,10 @@ function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor){
  if(!cache.has(key))cache.set(key,new T.MeshStandardMaterial({vertexColors:true,roughness:.75}));
  const detail=new T.Mesh(geo,cache.get(key));detail.name=PRPG.residenceFacadeName(b.osm);
  detail.userData={source:PRPG.residenceFacadeReference(b.osm).url,page:PRPG.residenceFacadeReference(b.osm).page,schematicDimensions:true,panelCount:plan.length};
- if(frontage)detail.userData.frontage=frontage.edge;
+ if(frontage){
+  detail.userData.frontage=frontage.edge;
+  detail.userData.portalBottom=PRPG.communityPortalBounds(height/Math.max(1,Math.min(16,Math.round(Number(b.fl)||4))),frontage.thresholdDelta).bottom;
+ }
  mesh.add(detail);
 }
 
@@ -715,7 +733,8 @@ PRPG.initBlenderResidences=async function(w){
   // A cached GLB can retain the same footprint and height while the floor
   // count or facade plan changes. Do not hide the current procedural facade.
   if(!fallback||!Number.isInteger(row.floors)||row.floors!==b.fl||!Number.isInteger(row.panels)||row.panels<=0||row.panels!==fallback.userData?.panelCount)continue;
-  if(id===136187755&&row.frontage!==fallback.userData?.frontage)continue;
+  if(id===136187755&&(row.frontage!==fallback.userData?.frontage||
+   !Number.isFinite(row.portalBottom)||Math.abs(row.portalBottom-fallback.userData.portalBottom)>1e-7))continue;
   seen.add(id);
   try{
    loader ||= new T.GLTFLoader();
