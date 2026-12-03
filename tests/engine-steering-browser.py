@@ -146,12 +146,14 @@ with sync_playwright() as p:
   before=page.evaluate("""()=>{
    const P=PRPG,w=P.world;
    if(w.D.prototype!==false||!Array.isArray(w.trafficRoads)||!Array.isArray(w.trafficVehicles))throw Error('real traffic adapter absent');
-   const entries=P.trafficRoadEntries(w.D),cars=w.trafficVehicles;
+   const review=P.trafficRoadReview(w.D),entries=review.entries,cars=w.trafficVehicles;
    if(entries.length!==w.trafficRoads.length||cars.length>6)throw Error('traffic route or fleet mismatch');
    const clear=c=>P.canStand(c.g.position.x,c.g.position.z,c.radius,w.solids.concat(P.vehicleObstacles(w.vehicles.concat(cars),c)),w.bounds);
    if(!cars.every(c=>clear(c)&&c.g.parent===w.scene&&c.traffic.curve&&Number.isFinite(c.g.position.y)))throw Error('invalid traffic spawn');
    if(!entries.length&&cars.length)throw Error('unexpected unreviewed traffic');
-   return {roads:w.D.r.length,acceptedRoads:new Set(entries.map(e=>e.road)).size,directions:entries.length,
+   const acceptedRoads=new Set(entries.map(e=>e.road)).size;
+   if(acceptedRoads+Object.values(review.rejections).reduce((a,b)=>a+b,0)!==w.D.r.length)throw Error('incomplete road gate audit');
+   return {roads:w.D.r.length,acceptedRoads,directions:entries.length,rejections:review.rejections,
     tagged:w.D.r.filter(r=>r.traffic_tags&&r.traffic_tags.ambiguous===false).length,parked:w.vehicles.length,
     cars:cars.map(c=>({id:c.id,x:c.g.position.x,z:c.g.position.z,s:c.traffic.t.s,dir:c.traffic.t.dir}))};
   }""")
@@ -171,7 +173,7 @@ with sync_playwright() as p:
   assert len(before['cars'])==len(after['cars'])
   assert all(c['finite'] and c['clear'] for c in after['cars']),after
   assert not page_errors,page_errors
-  audit={'before':before,'after':after,'status':'motion-observed' if before['cars'] else 'no-safe-spawn'}
+  audit={'before':before,'after':after,'status':'motion-observed' if before['cars'] else ('no-safe-spawn' if before['acceptedRoads'] else 'no-eligible-roads')}
   (ROOT/'smoke-output').mkdir(exist_ok=True)
   (ROOT/'smoke-output/traffic-real-world.json').write_text(json.dumps(audit,indent=2)+'\n')
   print('Real OSM traffic audit',json.dumps(audit))
