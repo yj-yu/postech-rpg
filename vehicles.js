@@ -151,9 +151,13 @@ PRPG.initVehicles=function(w){
   if(!pt)continue;const visual=PRPG.fleetVisual(T,id),g=visual.root;spots.push([pt[0],pt[1],r]);g.position.set(pt[0],(w.ground?.(pt[0],pt[1])||0)+.2,pt[1]);w.scene.add(g);cars.push({g,name:spec.name,visual,speed:0,heading:pt[2]||0,steer:0,radius:r,id});
  }
  w.vehicles=cars;
- // Use the actual OSM access/width/direction adapter only when the staged
- // traffic module is loaded. Never infer permission from parking road points.
- if(w.D?.prototype===false&&PRPG.trafficRoadEntries&&!Array.isArray(w.trafficRoads))w.trafficRoads=PRPG.trafficRoadEntries(w.D);
+ // Fictional local through-road traffic; strict real-access diagnostics stay
+ // separate. No traffic on prototype maps or from parking point heuristics.
+ if(w.D?.prototype===false&&PRPG.trafficSimulationReview&&!Array.isArray(w.trafficRoads)){
+  const review=PRPG.trafficSimulationReview(w.D);
+  w.trafficRoads=review.entries;
+  w.trafficSimulationAudit={assumptions:review.assumptions,rejections:review.rejections};
+ }
  const traffic=PRPG.initTrafficFleet?.(w,cars,window.FleetModels,window.VehPose);w.trafficVehicles=traffic?.cars||[];const allCars=()=>cars.concat(w.trafficVehicles);for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}
  let active=null;w.activeVehicle=null;const old=PRPG.interact;
  // Local fleet only. Shared vehicle authority remains disabled; a future
