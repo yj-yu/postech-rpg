@@ -177,5 +177,37 @@ with sync_playwright() as p:
   (ROOT/'smoke-output').mkdir(exist_ok=True)
   (ROOT/'smoke-output/traffic-real-world.json').write_text(json.dumps(audit,indent=2)+'\n')
   print('Real OSM traffic audit',json.dumps(audit))
+  # Counterfactual on actual OSM/DEM only. Never change the map or production
+  # road gate. Instantiate a disposable fleet using the actual donor models,
+  # collision envelopes and terrain pose; then remove its meshes.
+  preview=page.evaluate("""()=>{
+   const P=PRPG,w=P.world,review=P.trafficSimulationReview(w.D);
+   const strictCount=P.trafficRoadEntries(w.D).length;
+   const occupied=w.vehicles.concat(w.trafficVehicles),sampleWorld={...w,trafficRoads:review.entries};
+   const fleet=P.initTrafficFleet(sampleWorld,occupied,window.FleetModels,window.VehPose);
+   const cars=fleet.cars,origin=cars.map(c=>({x:c.g.position.x,z:c.g.position.z}));
+   const clear=()=>cars.every(c=>P.canStand(c.g.position.x,c.g.position.z,c.radius,
+      w.solids.concat(P.vehicleObstacles(occupied.concat(cars),c)),w.bounds));
+   let maxDistance=0,allClear=clear(),finite=true;
+   try{
+    for(let frame=0;frame<120;frame++){
+     fleet.step(1/60);
+     allClear=allClear&&clear();
+     cars.forEach((c,i)=>{
+      maxDistance=Math.max(maxDistance,Math.hypot(c.g.position.x-origin[i].x,c.g.position.z-origin[i].z));
+      finite=finite&&[c.g.position.x,c.g.position.y,c.g.position.z,c.heading,c.traffic.vx,c.traffic.vz].every(Number.isFinite);
+     });
+    }
+    return {roads:new Set(review.entries.map(e=>e.road)).size,directions:review.entries.length,
+      assumptions:review.assumptions,rejections:review.rejections,cars:cars.length,maxDistance,allClear,finite,
+      strictUnchanged:strictCount===P.trafficRoadEntries(w.D).length&&strictCount===w.trafficRoads.length};
+   }finally{cars.forEach(c=>w.scene.remove(c.g));}
+  }""")
+  assert preview['allClear'] and preview['finite'] and preview['strictUnchanged'],preview
+  assert preview['cars']<=6
+  if preview['cars']:assert preview['maxDistance']>.02,preview
+  (ROOT/'smoke-output/traffic-simulation-preview.json').write_text(json.dumps(preview,indent=2)+'\n')
+  print('Counterfactual simulation only; not public access or production traffic',json.dumps(preview))
+  assert not page_errors,page_errors
   page.close()
  browser.close()
