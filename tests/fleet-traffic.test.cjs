@@ -219,3 +219,26 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  assert.equal(entries(road({...tags,width:"3"}))[0].width,3);
  console.log("OSM traffic metadata: explicit access, width, direction, one-way center and exclusion gates passed");
 }
+
+{
+ const P=c.PRPG,tags={ambiguous:false,access:"yes",oneway:"no",width:"8",lanes:"2"};
+ P.isMotorRoad=t=>t==="primary";P.roadWidth=()=>8;
+ const road=(patch={},extra={})=>({t:"primary",p:[[0,0],[150,0]],traffic_tags:{...tags,...patch},...extra});
+ const cases=[
+  [road({}, {t:"footway"}),"not-motor-road"],[road({}, {tu:1}),"modified-path-or-tunnel"],
+  [road({ambiguous:true}),"missing-or-ambiguous-tags"],[road({service:"parking_aisle"}),"special-road"],
+  [road({access:undefined}),"missing-access"],[road({access:"private"}),"restricted-access"],
+  [road({width:undefined}),"missing-width"],[road({width:"8 ft"}),"invalid-width"],[road({width:"31"}),"invalid-width"],
+  [road({oneway:undefined}),"missing-direction"],[road({oneway:"reversible"}),"invalid-direction"],
+  [road({lanes:"3"}),"lane-mismatch"],[road({}, {p:[[0,0],[0,0]]}),"invalid-polyline"]
+ ];
+ const D={prototype:false,r:[road(),...cases.map(x=>x[0])]};
+ const review=P.trafficRoadReview(D),expected={};
+ for(const [,reason] of cases)expected[reason]=(expected[reason]||0)+1;
+ assert.equal(JSON.stringify(review.rejections),JSON.stringify(expected));
+ assert.equal(review.entries.length,2);
+ assert.equal(new Set(review.entries.map(e=>e.road)).size+Object.values(review.rejections).reduce((a,b)=>a+b,0),D.r.length);
+ assert.equal(JSON.stringify(P.trafficRoadEntries(D)),JSON.stringify(review.entries));
+ assert.equal(P.trafficRoadReview({prototype:true,r:D.r}).entries.length,0);
+ console.log("Traffic review rejection accounting and fail-closed behavior passed");
+}
