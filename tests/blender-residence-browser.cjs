@@ -113,7 +113,7 @@ async function run(){
       const samples=[];let different=false;
       const angles=[[Math.PI/4,'se'],[5*Math.PI/4,'nw']];
       if(row.osm===136188889){
-       const ring=row.ring,i=PRPG.memorialFrontEdge(ring),a=ring[i],b=ring[(i+1)%ring.length];
+       const ring=row.ring,i=row.frontage,a=ring[i],b=ring[(i+1)%ring.length];
        const area=ring.reduce((s,p,k)=>{const q=ring[(k+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
        angles.push([Math.atan2(-Math.sign(area)*(b[0]-a[0]),Math.sign(area)*(b[1]-a[1])),'schematic-front']);
       }
@@ -175,7 +175,7 @@ async function run(){
       // Memorial photo direction is unknown. Audit the current schematic front
       // without moving buildings, changing terrain, or hiding occluders.
       if(row.osm===136188889){
-       const ring=row.ring,i=PRPG.memorialFrontEdge(ring),a=ring[i],b=ring[(i+1)%ring.length];
+       const ring=row.ring,i=row.frontage,a=ring[i],b=ring[(i+1)%ring.length];
        const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
        const area=ring.reduce((s,p,k)=>{const q=ring[(k+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
        if(!(len>0)||Math.abs(area)<.01)throw Error('Invalid memorial frontage');
@@ -221,12 +221,14 @@ async function run(){
        const chosen=ranked[0];
        const frontage=PRPG.memorialFrontage(ring,w.ground,y);
        if(!frontage||frontage.samples.length!==22)throw Error('Missing full-width memorial threshold');
+        if(frontage.edge!==row.frontage||frontage.edge!==o.fallback.userData.frontage)throw Error('Memorial frontage mismatch across runtime/export');
+        if(frontage.thresholdDelta>frontage.baselineThresholdDelta+1e-7)throw Error('Memorial frontage threshold regression');
        const nominal=row.height/row.floors*.04,bottom=PRPG.memorialPortalBottom(row.height/row.floors,frontage.thresholdDelta);
        if(Math.abs(row.portalBottom-bottom)>1e-7||Math.abs(o.fallback.userData.portalBottom-bottom)>1e-7)throw Error('Memorial portal mismatch across runtime/export');
        const thresholdSamples=frontage.samples.map(s=>({...s,clearanceM:bottom-s.delta,nominalClearanceM:nominal-s.delta}));
        const worst=Math.min(...thresholdSamples.map(s=>s.clearanceM)),before=Math.min(...thresholdSamples.map(s=>s.nominalClearanceM));
        if(!Number.isFinite(worst)||worst<before-1e-7)throw Error('Memorial threshold clearance regression');
-       groundView={orientation:'schematic-longest-edge',edge:i,eyeHeightM:1.7,target:target.toArray(),chosen,candidates,
+       groundView={orientation:frontage.orientation,edge:i,baselineEdge:frontage.baselineEdge,baselineThresholdDeltaM:frontage.baselineThresholdDelta,selectedThresholdDeltaM:frontage.thresholdDelta,eyeHeightM:1.7,target:target.toArray(),chosen,candidates,
         portalBottomM:bottom,thresholdSamples,worstThresholdClearanceM:worst,nominalWorstThresholdClearanceM:before,remainingObstructionM:Math.max(0,-worst)};
        camera.position.fromArray(chosen.camera);camera.lookAt(target);camera.updateMatrixWorld(true);
        for(const lod of ['near','far']){
