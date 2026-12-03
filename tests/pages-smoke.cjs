@@ -323,6 +323,52 @@ async function captureBuildingAudits(page){
  await activate('#quest-book form button');assert(!(await page.locator('#quest-book').evaluate(d=>d.open)));
  await activate('#hx-life');await activate('#letter-open');assert(await page.locator('#player-letter').evaluate(d=>d.open));
  await activate('#player-letter form button');assert(!(await page.locator('#player-letter').evaluate(d=>d.open)));
+ // Campus-life browser regression: use the actual generated map and real UI.
+ // Test positions are moved directly (not a walking/navigation test), no saves are seeded.
+ const originalPosition=await page.evaluate(()=>__g.world.avatar.position.toArray());
+ const lex=page.locator('#campus-lexicon'),recruit=page.locator('#club-recruit');
+ const lexButton=page.locator('#side').getByRole('button',{name:'포스텍 생활 사전',exact:true});
+ const openMission=async name=>{await activate(lexButton);await lex.waitFor({state:'visible'});await activate(lex.getByRole('button',{name,exact:true}));};
+ try{
+  await page.evaluate(()=>{const w=__g.world,q=w.D.poi.find(p=>p.id==='student');if(!q)throw Error('student POI missing');w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);});
+  await openMission('동아리 취재 의뢰');
+  assert((await lex.textContent()).includes('G-POS, POSCAT, CHEERO 3/3'),'student POI did not discover club words');
+  assert((await lex.textContent()).includes('동아리 홍보왕 NPC와 대화 0/1'),'fresh NPC save unexpectedly populated');
+  await activate(lex.getByRole('button',{name:'리크루팅 연습 열기',exact:true}));
+  await recruit.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false,'lexicon modal still open');
+  if(name==='desktop'){
+   // Deterministic flyer selection only; the real game's input, timer and save run.
+   await page.evaluate(()=>{const factory=PRPG.createRecruitGame;PRPG.createRecruitGame=()=>factory(()=>.3);});
+   await activate(recruit.getByRole('button',{name:'연습 시작',exact:true}));
+   const accept=recruit.getByRole('button',{name:'받기 (←)',exact:true});
+   for(let i=0;i<6;i++){
+    // Wait for a real accepted input; repeat if an input was rate-limited.
+    const expected=(i+1)*15;
+    for(let attempt=0;attempt<8;attempt++){
+     await activate(accept);
+     if(await recruit.locator('section p').nth(1).textContent().then(t=>t.includes(' · '+expected+'점')))break;
+     await page.waitForTimeout(500);
+    }
+    assert((await recruit.locator('section p').nth(1).textContent()).includes(' · '+expected+'점'),'recruit score did not advance');
+    await page.waitForTimeout(600);
+   }
+   await recruit.getByRole('button',{name:'다시 도전',exact:true}).waitFor({state:'visible',timeout:120000});
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.club.recruit.best.v1'))),90,'real mini-game result was not persisted');
+  }
+  await activate(recruit.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+  await recruit.waitFor({state:'hidden'});
+  if(name==='desktop'){
+   // Find the actual spawned fictional NPC via the existing cast jacket identity.
+   await page.evaluate(()=>{const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]==='club');const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);if(!npc)throw Error('club NPC did not spawn on generated map');w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);});
+   const talk=page.locator('#side').getByRole('button',{name:'동아리 홍보왕와 대화',exact:true});
+   await talk.waitFor({state:'visible'});await activate(talk);
+   assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.npc.talk.v1')||'[]').includes('club')),'real NPC dialogue did not persist');
+   await openMission('동아리 취재 의뢰 ✓');
+   assert((await lex.textContent()).includes('동아리 취재 완료 · 캠퍼스 취재 배지'),'actual records did not complete assignment');
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: real map club discovery, actual NPC dialogue, minigame save and assignment completion passed');
+  }
+ }finally{await page.evaluate(pos=>__g.world.avatar.position.fromArray(pos),originalPosition);}
  await activate('#hx-life');assert(await page.locator('#side').isHidden(),'life panel should close after the letter check');
  for(let n=0;n<(name==='mobile'?3:1);n++){
     await activate('#hx-menu');await page.locator('#gm-menu').waitFor({state:'visible'});

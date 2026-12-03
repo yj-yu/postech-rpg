@@ -320,6 +320,7 @@ PRPG.initCampusLexicon=function(w){
  const dialog=el("dialog");dialog.id="campus-lexicon";dialog.setAttribute("aria-labelledby","campus-lexicon-title");
  const title=el("h2","포스텍 생활 사전");title.id="campus-lexicon-title";
  const root=el("section");const close=button("닫기",()=>dialog.close());
+ let nextLifeAction=null;
  const open=button("포스텍 생활 사전",()=>{if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 생활 사전을 열어 보세요.";return;}if(dialog.open)return;PRPG.keys.clear();discover();book();dialog.showModal();});
  function wordCard(i){const word=W[i];if(!has(word[0]))return;
   root.replaceChildren(el("h3",word[1]),el("p",(word[6]?"뜻 · ":"일반 대학 생활어 · ")+word[2]),el("p","창작 한마디 · "+word[3]));
@@ -366,7 +367,15 @@ PRPG.initCampusLexicon=function(w){
    el("p","동아리 홍보왕 NPC와 대화 "+counts.talk+"/1 · 학생회관 주변의 NPC에게 가까이 다가가 대화하세요."),
    el("p","동아리 리크루팅 최고 "+counts.practice+"/90점 · 생활 패널에서 연습할 수 있습니다."),
    el("p",complete?"✓ 동아리 취재 완료 · 캠퍼스 취재 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·대화·연습 기록이 자동 반영됩니다."),
-   source,button("사전으로",book));
+   source);
+  // Hand off to the existing activity opener only after the native modal closes.
+  // Keep the original game, storage and driving guard authoritative.
+  const recruit=document.getElementById("club-recruit-open"),owner=reviewGeneration;
+  if(recruit?.id==="club-recruit-open"&&typeof recruit.click==="function")root.append(button("리크루팅 연습 열기",()=>{
+   if(!dialog.open||owner!==reviewGeneration||nextLifeAction)return;
+   nextLifeAction=recruit;dialog.close();
+  }));
+  root.append(button("사전으로",book));
  }
  function book(){
   reviewGeneration++;syncWords();
@@ -380,7 +389,12 @@ PRPG.initCampusLexicon=function(w){
    const row=el("p");row.append(b);if(b.disabled){const hints=word[5].filter(id=>names.has(id)).map(id=>names.get(id));row.append(el("small",hints.length?" · "+hints.join(" / "):" · 현재 지도에 해당 장소가 표시되지 않음"));}root.append(row);});
  }
  dialog.append(title,root,close);document.body.append(dialog);document.querySelector("aside").append(open);
- dialog.addEventListener("close",()=>{reviewGeneration++;PRPG.keys.clear();open.focus();});
+ dialog.addEventListener("close",()=>{
+  reviewGeneration++;PRPG.keys.clear();
+  const next=nextLifeAction;nextLifeAction=null;
+  if(!dialog.open&&next&&next===document.getElementById("club-recruit-open")&&!next.disabled){next.focus();next.click();}
+  else if(!dialog.open)open.focus();
+ });
 };
 
 // Keep existing rumor collection intact; register alongside it in the same life panel.
