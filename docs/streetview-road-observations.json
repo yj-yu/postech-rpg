@@ -106,6 +106,31 @@
         "입구 양옆의 회분홍색 직사각형 석재 화단",
         "화단 위 낮고 촘촘한 관목"
       ]
+    },
+    {
+      "place": "박태준학술정보관 북쪽 주차 진입부",
+      "building_osm": 136182168,
+      "road_osm": 1012928005,
+      "provider": "네이버 거리뷰",
+      "panorama": "bl811QwkunevHWPMRy2Ing",
+      "imagery_month": "2025-11",
+      "heading_degrees": 148,
+      "road_type": "service",
+      "road_reference_points": [
+        [
+          151.3,
+          216.4
+        ],
+        [
+          191.3,
+          195.6
+        ]
+      ],
+      "features": [
+        "주차 진입부 가로 배수구",
+        "가로 배수구와 만나는 세로 금속 격자",
+        "진회색 포장"
+      ]
     }
   ]
 }
