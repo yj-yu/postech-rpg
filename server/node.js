@@ -6,6 +6,8 @@ import path from "node:path";
 import { finished } from "node:stream/promises";
 import { WebSocketServer } from "ws";
 import { World } from "./world.js";
+import { parkingRelease } from "./parking-release.mjs";
+import { validateParkingRelease } from "./parking-catalog.mjs";
 import { ADMIN_HTML } from "./admin.js";
 import { staticHandler } from "./static-files.mjs";
 
@@ -100,13 +102,14 @@ const store = {
   },
   async del(k) { if (k.startsWith("s:")) saveFields.delete(k); else delete db[k]; markDirty(); },
 };
-const world = new World(store, { log: console.log, adminKey: process.env.ADMIN_KEY || "", presidentKey: process.env.PRESIDENT_KEY || "" });
+const parking = validateParkingRelease(parkingRelease);
+const world = new World(store, { parkedOrigins: parking.parkedOrigins, log: console.log, adminKey: process.env.ADMIN_KEY || "", presidentKey: process.env.PRESIDENT_KEY || "" });
 setInterval(() => { try { world.tick(); } catch (e) { console.warn(e); } }, 5000);
 
 const serveStatic = staticHandler(STATIC, DATA);
 const server = http.createServer((req, res) => {
   let u; try { u = new URL(req.url, "http://x"); } catch { res.writeHead(400); return res.end(); }
-  if (u.pathname === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, v: 4, build: "postech-v4-node", pstat: world.pstat, usage: world.usagePub(), online: world.onlineCount(), total: world.chars.size, channels: world.channels().length })); }
+  if (u.pathname === "/health") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, v: 4, build: "postech-v4-node", parkingCatalog: parking.info, pstat: world.pstat, usage: world.usagePub(), online: world.onlineCount(), total: world.chars.size, channels: world.channels().length })); }
   if (u.pathname === "/channels") { res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*" }); return res.end(JSON.stringify({ ok: true, channels: world.channels() })); }
   const J = (status, o) => { res.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*" }); res.end(JSON.stringify(o)); };
   if (u.pathname === "/suggest") {
