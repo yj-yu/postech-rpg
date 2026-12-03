@@ -282,6 +282,14 @@ PRPG.scienceWarFieldProgress=function(words,quiz,penalty){
  const b={need:{words:3,quiz:5,penalty:5}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Same Gwanak rpg-life.js bundleOk threshold check; only existing discoveries and scores.
+PRPG.researchFieldProgress=function(words,page8,reviewer){
+ const seen=new Set(Array.isArray(words)?words:[]);
+ const valid=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max?n:0;
+ const counts={words:["pal","library"].filter(id=>seen.has(id)).length,page8:valid(page8,300),reviewer:valid(reviewer,12)};
+ const b={need:{words:2,page8:200,reviewer:10}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
@@ -377,6 +385,10 @@ PRPG.initCampusLexicon=function(w){
   syncWords();
   return PRPG.scienceWarFieldProgress(S.w,read("postech.sciencewar.best.v1"),read("postech.penalty.best.v1"));
  }
+ function researchProgress(){
+  syncWords();
+  return PRPG.researchFieldProgress(S.w,read("postech.research.page8.best.v1"),read("postech.research.reviewer.best.v1"));
+ }
  // Reuse the existing club handoff for all existing life-panel openers.
  function appendLifeAction(id,label){
   const opener=document.getElementById(id),owner=reviewGeneration;
@@ -415,11 +427,26 @@ PRPG.initCampusLexicon=function(w){
   appendLifeAction("penalty-open","승부차기 연습 열기");
   root.append(button("사전으로",book));
  }
+ function researchCard(){
+  reviewGeneration++;
+  const {counts,complete}=researchProgress();
+  const source=el("a","학교 공식 연구 인프라 안내");source.href="https://postech.ac.kr/kor/research-industry-academia/research_infrastructure.do";source.target="_blank";source.rel="noopener noreferrer";
+  const wiki=el("a","포항가속기연구소 공개 위키 (비공식)");wiki.href="https://ko.wikipedia.org/wiki/포항가속기연구소";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","연구 생활 취재 의뢰"),el("p","창작 의뢰 · 연구기관과 도서관을 알아보고 논문 편집과 리뷰 답장을 연습하세요. 실제 연구 참여, 심사 또는 시설 출입 허가가 아닙니다."),
+   el("p","생활 사전: 포항가속기연구소, 박태준학술정보관 "+counts.words+"/2"),
+   el("p","8쪽 맞추기 최고 "+counts.page8+"/200점"),
+   el("p","리뷰어 답장 최고 "+counts.reviewer+"/10점"),
+   el("p",complete?"✓ 연구 생활 취재 완료 · 연구 소통 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·연습 기록이 자동 반영됩니다."),source,wiki);
+  appendLifeAction("page8-open","8쪽 맞추기 연습 열기");
+  appendLifeAction("reviewer-open","리뷰어 답장 연습 열기");
+  root.append(button("사전으로",book));
+ }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
   const mission=clubProgress();root.append(button(mission.complete?"동아리 취재 의뢰 ✓":"동아리 취재 의뢰",clubCard));
   const war=scienceWarProgress();root.append(button(war.complete?"포카전 취재 의뢰 ✓":"포카전 취재 의뢰",scienceWarCard));
+  const research=researchProgress();root.append(button(research.complete?"연구 생활 취재 의뢰 ✓":"연구 생활 취재 의뢰",researchCard));
   const practice=button("취재 복습 (3문제)",review);
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));
