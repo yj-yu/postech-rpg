@@ -434,6 +434,7 @@ PRPG.initCampusLexicon=function(w){
   const wiki=el("a","포항가속기연구소 공개 위키 (비공식)");wiki.href="https://ko.wikipedia.org/wiki/포항가속기연구소";wiki.target="_blank";wiki.rel="noopener noreferrer";
   root.replaceChildren(el("h3","연구 생활 취재 의뢰"),el("p","창작 의뢰 · 연구기관과 도서관을 알아보고 논문 편집과 리뷰 답장을 연습하세요. 실제 연구 참여, 심사 또는 시설 출입 허가가 아닙니다."),
    el("p","생활 사전: 포항가속기연구소, 박태준학술정보관 "+counts.words+"/2"),
+   el("p","게임 내 발견 힌트: "+(w.D.poi.find(p=>p.id==="research")?.n||"연구동 (현재 지도에 없음)")+" 및 "+(w.D.poi.find(p=>p.id==="library")?.n||"학술정보관 (현재 지도에 없음)")+". 연구동은 가속기연구소의 실제 위치나 출입구가 아닙니다."),
    el("p","8쪽 맞추기 최고 "+counts.page8+"/200점"),
    el("p","리뷰어 답장 최고 "+counts.reviewer+"/10점"),
    el("p",complete?"✓ 연구 생활 취재 완료 · 연구 소통 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·연습 기록이 자동 반영됩니다."),source,wiki);
