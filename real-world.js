@@ -759,11 +759,11 @@ PRPG.memorialApronPlan=function(D,ring,frontage,ground){
  }
  return null;
 };
-function addMemorialApron(T,scene,D,ring,ground,floor){
+function addMemorialApron(T,scene,D,ring,ground,floor,pavers){
  const plan=PRPG.memorialApronPlan(D,ring,PRPG.memorialFrontage(ring,ground,floor),ground);
  if(!plan)return;
  const group=new T.Group();group.name="mueunjae-schematic-apron";group.userData={...plan,sourceUrl:"https://times.postech.ac.kr/news/articleView.html?idxno=4423",surveyed:false};
- const mat=new T.MeshStandardMaterial({color:0xaaa49b,map:PRPG.groundTexture(T,"gwanak-pavers"),roughness:.96,side:T.DoubleSide});
+ const mat=new T.MeshStandardMaterial({color:0xaaa49b,map:pavers,roughness:.96,side:T.DoubleSide});
  PRPG.addLandmarkSurface(T,group,D,ground,plan.outline,"mueunjae-apron-paving",mat,.055);
  if(group.children.length)scene.add(group);
 }
@@ -1160,7 +1160,7 @@ PRPG.buildRealWorld=function(D,canvas){
   const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
   if(roof)mesh.userData.housingRoofReference=roof;
   addResidenceFacade(T,mesh,b,ring,height,facadeCache,ground,floor);
-  if(Number(b.osm)===136188889)addMemorialApron(T,scene,D,ring,ground,floor);
+  if(Number(b.osm)===136188889)addMemorialApron(T,scene,D,ring,ground,floor,pavers);
   if (Number(b.osm)===136182168 && b.c) {
    addLibraryTerrace(mesh,b.c,height);
    PRPG.addLibraryExterior(T,mesh,ring,height);
