@@ -43,3 +43,27 @@ ok(driverObstacles.every(c=>c.x!==origin.x||c.z!==origin.z));
 ok(b.connect(true,"me",2));eq(w.activeVehicle,null);eq(b.parked().length,3);eq(meshes.size,3);
 ok(b.dispose());eq(meshes.size,0);eq(window.CampusCars,undefined);eq(window.Vehicles,undefined);
 console.log("Deterministic parking lease, canonical request, remote live transitions, collision envelopes and channel cleanup passed");
+
+// A real local collision envelope, retained positions and original visibility.
+const offline={g:{position:point(20,.2,5),visible:true},radius:2};
+const traffic={g:{position:point(-20,.2,5),visible:false},radius:2};
+const local=[offline], moving=[traffic];let stops=0;
+w.vehicles=local;w.trafficVehicles=moving;
+const gate=w.offlineFleetGate=PRPG.createOfflineFleetGate(w,{stopMotion:()=>stops++});
+w.activeVehicle=offline;eq(gate.suspend(),false);eq(offline.g.visible,true);
+w.activeVehicle=null;w.avatar.position.set(0,1.1,0);
+PRPG.keys.add("KeyW");
+ok(gate.suspend());ok(gate.suspend());eq(stops,1);eq(PRPG.keys.size,0);
+eq(w.vehicles.length,0);eq(w.trafficVehicles.length,0);eq(offline.g.visible,false);
+w.avatar.position.set(20,1.1,5);
+eq(gate.resume(),false);eq(gate.suspended(),true);eq(w.vehicles.length,0);
+w.avatar.position.set(0,1.1,0);
+ok(gate.resume());eq(w.vehicles,local);eq(w.trafficVehicles,moving);eq(offline.g.visible,true);eq(traffic.g.visible,false);
+const b2=PRPG.createSharedRideBridge(w,{parking:true,send:()=>true,hidden:()=>false,drive(){}});
+ok(b2.connect(true,"me",1));ok(gate.suspended());eq(w.vehicles.length,0);
+ok(b2.connect(true,"me",2));eq(stops,2);ok(gate.suspended());
+w.avatar.position.set(20,1.1,5);
+eq(b2.dispose(),false);eq(meshes.size,0);eq(w.vehicles.length,0);
+w.avatar.position.set(0,1.1,0);
+eq(b2.frame(500,.02),false);eq(gate.suspended(),false);eq(w.vehicles,local);eq(offline.g.visible,true);
+console.log("Offline fleet gate, mount refusal, channel ownership, blocked restore and retry passed");
