@@ -290,13 +290,20 @@ PRPG.initCampusLexicon=function(w){
  const WIKI="https://m.namu.moe/w/%ED%8F%AC%ED%95%AD%EA%B3%BC%ED%95%99%EA%B5%90/%EC%BA%A0%ED%8D%BC%EC%8A%A4";
  // [id, word, definition, fictional aside, unlock condition, hint, source]
  let places=new Set();
+ // Real OSM build can omit both sports and gym POIs. Discover the event lore
+ // via Student Union (stadium nearby) or the library (2026 hacking venue).
+ // These are game discovery hints, not assertions that matches occur there.
+ // https://www.postech.ac.kr/kor/college-life/stadium.do
+ // https://pokawar.postech.ac.kr/pokawar/index.do
+ const warHints=["sports","gym"];
+ if(!w.D.poi.some(q=>warHints.includes(q.id)))warHints.push("student","library");
  const W=[
   ["stairs","78계단","학교 공식 지도에 등재된 캠퍼스 명소.","친구: 오늘의 유산소 과제 제출 완료!",()=>places.has("stairs"),["stairs"],MAP],
   ["notice","78공고","78계단의 계단 면을 활용한 홍보 문화로 알려져 있다.","친구: 픽셀 해상도는 계단 수에 맞춰 주세요.",()=>places.has("stairs"),["stairs"],WIKI],
   ["pond","지곡연못","학교 공식 지도에 소개된 연못.","친구: 버그는 잠깐 잊고 물결부터 보자.",()=>places.has("pond"),["pond"],MAP],
   ["cabin","통집","통나무집을 줄여 부르는 별칭으로 알려져 있다.","친구: 메뉴 선택 알고리즘이 아직 종료되지 않았어.",()=>places.has("cabin"),["cabin"],CABIN],
-  ["spring","해맞이한마당","봄에 열리는 학교 축제로, 학생 공연과 부스가 마련된다.","친구: 오늘만큼은 공연이 전공이다.",()=>places.has("festival")||places.has("pond"),["festival","pond"],FEST],
-  ["pokawar","포카전","포스텍과 카이스트가 과학기술, 체육 등으로 교류하는 학생대제전.","친구: 경기 후에는 풀이도 응원도 함께 복기하자.",()=>places.has("sports")||places.has("gym"),["sports","gym"],FEST],
+  ["spring","해맞이한마당","봄에 열리는 학교 축제로, 학생 공연과 부스가 마련된다. 2026년에는 지곡회관 앞에서 열렸다.","친구: 오늘만큼은 공연이 전공이다.",()=>["festival","pond","jigok"].some(id=>places.has(id)),["festival","pond","jigok"],FEST],
+  ["pokawar","포카전","포스텍과 카이스트가 과학기술, 체육 등으로 교류하는 학생대제전.","친구: 경기 후에는 풀이도 응원도 함께 복기하자.",()=>warHints.some(id=>places.has(id)),warHints,FEST],
   ["library","박태준학술정보관","공식 캠퍼스 지도에 등재된 학술정보관.","친구: 책갈피를 꽂았으니 오늘도 한 걸음 전진!",()=>places.has("library"),["library"],MAP],
   ["nobel","노벨동산","학교가 캠퍼스 명소로 소개하는 공간.","친구: 산책 중 떠오른 아이디어는 잊기 전에 기록하자.",()=>places.has("nobel"),["nobel"],MAP],
   ["bobyak","밥약","밥 약속. 주로 선배가 후배에게 밥을 사 주는 자리.","새내기의 3월 달력은 밥약으로 꽉 찬다.",()=>places.has("student")||places.has("jigok"),["student","jigok"],null],
