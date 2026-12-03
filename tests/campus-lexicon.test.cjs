@@ -21,12 +21,13 @@ function setup(values={},visited=[],withRecruit=false,mapPoi=poi){const data=new
  const researchLaunches=[];for(const b of [page8,reviewer])b.onclick=()=>{assert.equal(dialog.open,false);researchLaunches.push(b.id);};
  const snack=new El('button');snack.id='festival-snack-open';let snackLaunches=0;snack.onclick=()=>{assert.equal(dialog.open,false);snackLaunches++;};
  const relay=new El('button');relay.id='relay-practice-open';let relayLaunches=0;relay.onclick=()=>{assert.equal(dialog.open,false);relayLaunches++;};
- const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===relay.id?(withRecruit?relay:null):id===snack.id?(withRecruit?snack:null):id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
+ const photo=new El('button');photo.id='group-photo-open';let photoLaunches=0;photo.onclick=()=>{assert.equal(dialog.open,false);photoLaunches++;};
+ const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===photo.id?(withRecruit?photo:null):id===relay.id?(withRecruit?relay:null):id===snack.id?(withRecruit?snack:null):id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
  vm.runInNewContext(code,{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
  PRPG.initMemes(w);
  const open=aside.children.find(e=>e.textContent==='포스텍 생활 사전'),dialog=body.children.find(e=>e.id==='campus-lexicon'),root=dialog.children[1];
  const walk=e=>[e,...e.children.flatMap(walk)],find=t=>walk(root).find(e=>e.textContent===t);
- return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,snack,relay,get relayLaunches(){return relayLaunches},get snackLaunches(){return snackLaunches},get launches(){return launches},get clears(){return clears}};
+ return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,snack,relay,photo,get photoLaunches(){return photoLaunches},get relayLaunches(){return relayLaunches},get snackLaunches(){return snackLaunches},get launches(){return launches},get clears(){return clears}};
 }
 const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textContent==='캠퍼스 소문 듣기'));a.open.click();assert.equal(a.dialog.open,true);assert.match(a.root.children[0].textContent,/0\/31/);assert.ok(a.find(' · 현재 지도에 해당 장소가 표시되지 않음'));const locked=a.root.children.filter(r=>r.tag==='p'&&r.children[0]?.tag==='button');assert.equal(locked.length,31);assert.ok(locked.every(r=>r.children[0].disabled));assert.equal(a.find('취재 복습 (3문제)').disabled,true);assert.ok(a.find('낱말 3개 이상을 발견하면 복습할 수 있어요.'));a.dialog.close();assert.equal(a.open.focused,true);assert.equal(a.clears,2);
 a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/4\/31/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.find('취재 복습 (3문제)').disabled,false);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
@@ -166,3 +167,22 @@ for(const bad of ['0','47.19','55.01','"48"','null','{}']){team.dialog.close();t
 team.relay.disabled=true;team.find('계주 연습 열기').click();assert.equal(team.relayLaunches,1);
 const teamFallback=setup({[relayKey]:'47.2'},['student'],false,[{id:'student',n:'학생회관',c:[100,0]}]);teamFallback.open.click();teamFallback.find('친구들과 단합대회 취재 의뢰 ✓').click();assert.ok(teamFallback.find('✓ 단합대회 취재 완료 · 팀워크 취재 배지 (기존 기록으로 판정)'));assert.equal(teamFallback.find('계주 연습 열기'),undefined);
 console.log('Team assignment: discovery, lower-is-better record, stale and disabled opener, fallback and existing storage passed');
+
+// Anniversary assignment reuses existing discoveries and photo score without changing saves.
+const photoKey='postech.group.photo.best.v1',memoryMap=[{id:'stairs',n:'78계단',c:[100,0]},{id:'pond',n:'지곡연못',c:[200,0]},{id:'nobel',n:'노벨동산',c:[300,0]}];
+const memory=setup({[photoKey]:'299'},[],true,memoryMap);
+for(const [i,x] of [100,200,300].entries()){
+ memory.w.avatar.position={x,z:0};memory.open.click();memory.find('개교 40주년 추억 취재 의뢰').click();
+ assert.ok(memory.find('생활 사전: 78계단, 지곡연못, 노벨동산 '+(i+1)+'/3'));
+ if(i<2)memory.dialog.close();
+}
+assert.ok(memory.find('단체 사진 최고 299/300점 · 가상 친구들과 눈 뜬 사진 세 장'));
+const stalePhoto=memory.find('단체 사진 연습 열기');memory.find('사전으로').click();stalePhoto.click();assert.equal(memory.photoLaunches,0);
+memory.find('개교 40주년 추억 취재 의뢰').click();memory.find('단체 사진 연습 열기').click();assert.equal(memory.photoLaunches,1);
+memory.data.set(photoKey,'300');const memorySaved=[...memory.data.entries()];memory.open.click();memory.find('개교 40주년 추억 취재 의뢰 ✓').click();
+assert.ok(memory.find('✓ 40주년 추억 취재 완료 · 캠퍼스 추억 배지 (기존 기록으로 판정)'));assert.deepEqual([...memory.data.entries()],memorySaved);
+for(const bad of ['301','-1','299.5','"300"','null','{}']){memory.dialog.close();memory.data.set(photoKey,bad);memory.open.click();memory.find('개교 40주년 추억 취재 의뢰').click();assert.ok(memory.find('단체 사진 최고 0/300점 · 가상 친구들과 눈 뜬 사진 세 장'));}
+memory.photo.disabled=true;memory.find('단체 사진 연습 열기').click();assert.equal(memory.photoLaunches,1);
+const oldMemory=setup({[key]:'{"w":["stairs","pond","nobel"]}',[photoKey]:'300'},[],false,[]);
+oldMemory.open.click();oldMemory.find('개교 40주년 추억 취재 의뢰 ✓').click();assert.ok(oldMemory.find('✓ 40주년 추억 취재 완료 · 캠퍼스 추억 배지 (기존 기록으로 판정)'));assert.equal(oldMemory.find('단체 사진 연습 열기'),undefined);
+console.log('Anniversary assignment: discovery, exact photo score, stale/disabled opener, old saves and no new keys passed');
