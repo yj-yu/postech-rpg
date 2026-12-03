@@ -15,15 +15,21 @@ PRPG.sharedParkedOrigin=function(x,z,yaw=0){
 // Staged only: the offline fleet and network capability remain unchanged.
 PRPG.sharedParkingPlan=function(w,count=15){
   if(w.D?.prototype||!Array.isArray(w.spawn)||w.spawn.length!==2||!w.spawn.every(Number.isFinite)||
-    !Array.isArray(w.roadPoints)||!Array.isArray(w.solids)||!Array.isArray(w.bounds)||
+    (!Array.isArray(w.parkingPoints)&&!Array.isArray(w.roadPoints))||!Array.isArray(w.solids)||!Array.isArray(w.bounds)||
     w.bounds.length!==4||!w.bounds.every(Number.isFinite)||w.bounds[2]<=w.bounds[0]||
     w.bounds[3]<=w.bounds[1]||!Number.isInteger(count)||count<1)return [];
   const [sx,sz]=w.spawn,unique=new Map(),result=[];
-  for(const q of w.roadPoints){
-    if(!Array.isArray(q))continue;
-    // Gwanak's vehicles face +Z; POSTECH's initial heading=0 faces -Z.
-    const origin=PRPG.sharedParkedOrigin(q[0],q[1],Math.PI);
-    if(origin)unique.set(origin.id,origin);
+  // The actual POSTECH world supplies mapped parking bays, including their
+  // local -Z heading. Never fall back to the travel lane if that list is empty.
+  // Road-only fixtures/older staged callers retain their original contract.
+  const mapped=Array.isArray(w.parkingPoints);
+  for(const q of mapped?w.parkingPoints:w.roadPoints){
+    if(!Array.isArray(q)||(mapped&&!Number.isFinite(q[2])))continue;
+    const heading=mapped?q[2]:0;
+    const yaw=Math.PI-heading;
+    const origin=PRPG.sharedParkedOrigin(q[0],q[1],yaw);
+    // Rounded duplicates with different headings must not depend on iteration order.
+    if(origin&&(!unique.has(origin.id)||origin.yaw<unique.get(origin.id).yaw))unique.set(origin.id,origin);
   }
   const candidates=[...unique.values()].sort((a,b)=>
     Math.hypot(a.x-sx,a.z-sz)-Math.hypot(b.x-sx,b.z-sz)||a.x-b.x||a.z-b.z);
