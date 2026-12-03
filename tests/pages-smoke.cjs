@@ -1,6 +1,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const {createHash}=require('node:crypto');
 const url='http://localhost:8765/postech-rpg/';
 async function touchMove(page,start){
  const point=async(key,id)=>{const b=await page.locator('[data-key="'+key+'"]').boundingBox();assert(b,'missing touch button');const p={x:b.x+b.width/2,y:b.y+b.height/2,id};const hit=await page.evaluate(({x,y})=>{const el=document.elementFromPoint(x,y);return {key:el?.closest('[data-key]')?.dataset.key||null,hit:el?.id||el?.tagName,dialog:document.querySelector('dialog[open]')?.id||null,scale:visualViewport?.scale}},p);assert.equal(hit.key,key,'movement control obscured: '+JSON.stringify(hit));return p};
@@ -278,6 +279,27 @@ async function captureBuildingAudits(page){
    paved:Boolean(scene.getObjectByName('campus-footways')?.material.map)};
  });
  assert.deepEqual(parking,{count:16,parked:true,paved:true},'Fleet should start in mapped parking bays');
+ if(name==='desktop'){
+  // CI-only: use the exact assembled world and collision geometry, not guessed
+  // positions or a client-provided production catalog. No runtime loader.
+  await page.addScriptTag({content:fs.readFileSync('shared-vehicle-origin.js','utf8')});
+  const audit=await page.evaluate(()=>{
+   const w=__g.world,plan=PRPG.sharedParkingPlan(w);
+   const reversed=PRPG.sharedParkingPlan({...w,parkingPoints:[...w.parkingPoints].reverse()});
+   return {plan,slots:w.parkingPoints.length,deterministic:JSON.stringify(plan)===JSON.stringify(reversed),
+    mapped:plan.every(p=>w.parkingPoints.some(([x,z,h])=>{const o=PRPG.sharedParkedOrigin(x,z,Math.PI-h);return o?.id===p.id&&o.yaw===p.yaw})),
+    clear:plan.every(p=>PRPG.canStand(p.x,p.z,p.radius,w.solids,w.bounds)&&plan.every(q=>p===q||Math.hypot(p.x-q.x,p.z-q.z)>Math.max(9,p.radius+q.radius+1)))};
+  });
+  assert(audit.plan.length>0&&audit.plan.length<=15&&audit.deterministic&&audit.mapped&&audit.clear,'Mapped shared parking plan invalid');
+  const {SharedVehicles}=await import('../server/vehicles.js');
+  const server=new SharedVehicles({},audit.plan);
+  for(const p of audit.plan){assert(server.validOrigin(p,8));assert(!server.validOrigin({...p,x:p.x+.1},8));}
+  const map=await page.request.get(url+'campus.json');assert(map.ok());
+  const bytes=await map.body();assert(bytes.equals(fs.readFileSync('_site/campus.json')),'Served map differs from assembled map');
+  const manifest={schema:1,mapSha256:createHash('sha256').update(bytes).digest('hex'),build:process.env.GITHUB_SHA||null,parkedOrigins:audit.plan};
+  fs.writeFileSync('smoke-output/shared-parking-manifest.json',JSON.stringify(manifest,null,2)+'\n');
+  console.log('Mapped shared parking candidate manifest: '+audit.plan.length+' / '+audit.slots+' slots; staged only');
+ }
 
  assert(await page.evaluate(()=>[135973462,136182168,136961863,136173360].every(id=>__g.world.D.b.some(b=>b.osm===id))),"target OSM building footprints must exist");
  assert(await page.evaluate(()=>Boolean(__g.world.student?.userData?.hips?.length===2&&__g.world.avatar.isGroup&&__g.world.student.parent===__g.world.avatar)),'KAIST student rig not installed');
