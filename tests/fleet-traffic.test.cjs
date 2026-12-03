@@ -475,3 +475,43 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  assert.equal(JSON.stringify(entries),snapshot);
  console.log("Multi-road distribution: balanced eligible fragments, blocked-road fallback, donor directions and audit invariance passed");
 }
+
+/* OSM short split ways: donor continuous arc, no gap or teleport. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const road=(a,b)=>({t:"primary",p:[[a,0],[b,0]]});
+ const a=road(0,100),b=road(100,103.5),d=road(103.5,105.75),e=road(105.75,150);
+ const spec={width:1.8,length:4.5},bounds=[-20,-20,180,20];
+ const entries=[a,b,d,e].flatMap(road=>[1,-1].map(dir=>({road,dir,width:8})));
+ for(const dir of [1,-1]){
+  const seq=dir===1?[a,b,d,e]:[e,d,b,a];
+  const curve=P.trafficRoute(seq[0].p),q=cruising(dir,dir===1?curve.len:0,curve);
+  q.road=seq[0];q.curve=curve;q.id="avante";
+  for(const next of seq.slice(1)){
+   const before=[q.x,q.z,q.yaw],end=dir===1?next.p[1][0]:next.p[0][0];
+   const block={circle:true,x:end,z:dir*2.2,radius:.1};
+   if(P.trafficRoute(next.p).len<6){
+    assert.equal(P.trafficContinue(q,entries,spec,.4,[block],bounds),false);
+    assert.equal(q.road,seq[seq.indexOf(next)-1]);assert.deepEqual([q.x,q.z,q.yaw],before);
+   }
+   assert(P.trafficContinue(q,entries,spec,.4,[],bounds));
+   assert.equal(q.road,next);assert.deepEqual([q.x,q.z,q.yaw],before);
+   let result;
+   for(let i=0;i<200;i++){
+    const x=q.x,z=q.z;
+    result=P.trafficCruiseStep(q,q.curve,.1,.4,[],bounds);
+    assert(Math.hypot(q.x-x,q.z-z)<=1+1e-7);
+    if(result.state==="endpoint")break;
+   }
+   assert.equal(result.state,"endpoint");near(q.x,end);near(q.z,dir*2.2);
+  }
+ }
+ const short=road(100,103.5),long=road(100,160);
+ for(const order of [[short,long],[long,short]]){
+  const curve=P.trafficRoute(a.p),q=cruising(1,curve.len,curve);
+  q.road=a;q.curve=curve;q.id="avante";
+  assert(P.trafficContinue(q,order.map(road=>({road,dir:1,width:8})),spec,.4,[],bounds));
+  assert.equal(q.road,long);
+ }
+ console.log("Short split-way continuation: fractional endpoints, obstacle rejection, both directions, longer tie passed");
+}
