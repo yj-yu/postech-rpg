@@ -242,3 +242,31 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  assert.equal(P.trafficRoadReview({prototype:true,r:D.r}).entries.length,0);
  console.log("Traffic review rejection accounting and fail-closed behavior passed");
 }
+
+{
+ const P=c.PRPG;
+ P.isMotorRoad=t=>["primary","secondary","tertiary","residential","service"].includes(t);
+ P.roadWidth=t=>["primary","secondary","tertiary"].includes(t)?8:4;
+ const make=(t="primary",traffic_tags={ambiguous:false},extra={})=>({t,p:[[0,0],[150,0]],traffic_tags,...extra});
+ const inferred=make(),strict=make("residential",{ambiguous:false,access:"yes",width:"4",oneway:"yes",lanes:"1"});
+ const rejects=[make("residential"),make("service"),make("primary",{ambiguous:true}),
+  make("primary",{ambiguous:false,access:"private"}),make("primary",{ambiguous:false,motorcar:"no"}),
+  make("primary",{ambiguous:false,oneway:"reversible"}),make("primary",{ambiguous:false,oneway:"yes"}),
+  make("primary",{ambiguous:false,lanes:"1"}),make("primary",{ambiguous:false,width:"bad"}),
+  make("primary",{ambiguous:false,bridge:"yes"}),make("primary",{ambiguous:false},{tu:1}),
+  make("primary",{ambiguous:false},{displayPath:[[1,0],[150,0]]})];
+ const D={prototype:false,r:[inferred,strict,...rejects]},snapshot=JSON.stringify(D);
+ const audit=P.trafficSimulationReview(D);
+ assert.equal(audit.entries.length,3);
+ assert.equal(audit.entries[0].road,inferred);assert.equal(audit.entries[1].road,inferred);
+ assert.equal(audit.entries[0].dir,1);assert.equal(audit.entries[1].dir,-1);near(audit.entries[0].width,8);
+ assert.equal(audit.entries[2].road,strict);
+ assert.equal(JSON.stringify(audit.assumptions),JSON.stringify({"simulated-access":1,"rendered-width":1,"simulated-two-way":1}));
+ assert.equal(Object.values(audit.rejections).reduce((a,b)=>a+b,0),rejects.length);
+ assert.equal(P.trafficRoadEntries(D).length,1);assert.equal(JSON.stringify(D),snapshot);
+ const measured=make("secondary",{ambiguous:false,access:"yes",width:"6",oneway:"no",lanes:"2"});
+ const reviewed=P.trafficSimulationReview({prototype:false,r:[measured]});
+ near(reviewed.entries[0].width,6);assert.equal(Object.keys(reviewed.assumptions).length,0);
+ assert.equal(P.trafficSimulationReview({prototype:true,r:[inferred]}).entries.length,0);
+ console.log("Simulation-only through-road policy: assumptions, restrictions, strict invariance and provenance passed");
+}
