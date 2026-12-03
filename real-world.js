@@ -646,7 +646,7 @@ PRPG.communityPortalBounds=function(story,thresholdDelta){
  const top=bottom>nominal?Math.min(story*.86,Math.max(nominalTop,bottom+2)):nominalTop;
  return {bottom,top};
 };
-// POSTECH brochure map_107.jpg and POSTECH Times 2021-05-18: pale stone,
+// POSTECH brochure map_107.jpg and POSTECH Times article 21566 (2021-05): pale stone,
  // burgundy projecting central glazing, broad side windows. The photograph's
  // compass direction and dimensions have not been surveyed.
 PRPG.memorialFrontEdge=function(ring){
@@ -695,6 +695,20 @@ PRPG.residenceFacadePlan=function(b,ring,height,frontage){
      for(let k=1;k<5;k++){const x=left+(right-left)*k/5;panel(x-.035,x+.035,bottom,top,depth+.035,frame,"metal")}
      panel(left,right,bottom+(top-bottom)*.56,bottom+(top-bottom)*.56+.075,depth+.035,frame,"metal");
      panel(left,right,top-.08,top+.10,depth+.045,frame,"metal");
+     // Times photo 21566: dark central doors beneath a substantial burgundy
+     // lintel, flanked by the lower glazed wings. Widths and sill are estimates.
+     if(j===0){
+      const mid=(left+right)/2,half=Math.min((right-left)*.25,3.6);
+      const sill=bottom+.04,head=Math.min(top-.35,bottom+2.45);
+      panel(mid-half-.13,mid+half+.13,sill,head+.24,.468,frame,"metal");
+      const leaf=2*half/3;
+      for(let n=0;n<3;n++){
+       const a=mid-half+n*leaf,b=a+leaf;
+       panel(a+.055,b-.055,sill+.06,head-.035,.484,"#202c30","glass");
+       panel(a+.055,b-.055,sill+.06,sill+.17,.493,"#4b5052","metal");
+      }
+      panel(mid-half-.13,mid+half+.13,head+.02,head+.28,.495,frame,"metal");
+     }
     }
     const bays=Math.max(1,Math.round(len/5.2)),bay=len/bays;
     for(let k=0;k<bays;k++){
