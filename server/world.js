@@ -190,7 +190,7 @@ function sanitizeLook(l) {
 const pubKey = c => JSON.stringify([c.role, c.roleName, c.rank, c.lv, c.title, c.look, c.home, c.sched, c.dept]);
 
 export class World {
-  #testParkingIds; // Only the isolated protocol fixture opts in; neither server entrypoint does.
+  #testParkingIds; // Only isolated protocol and loopback transport tests opt in.
   constructor(store, opts = {}) {
     this.store = store;
     this.conns = new Set();
