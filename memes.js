@@ -290,6 +290,15 @@ PRPG.researchFieldProgress=function(words,page8,reviewer){
  const b={need:{words:2,page8:200,reviewer:10}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Direct Gwanak rpg-life.js bundleOk threshold pattern, d6d3a5a54e8fc8cbb0406fd35c4ca8f2189d7f10.
+// Reuse discovered festival/club words and existing snack-game record; no new keys or rewards.
+PRPG.festivalFieldProgress=function(words,snack){
+ const seen=new Set(Array.isArray(words)?words:[]);
+ const counts={words:["spring","chukjun","bluepeanuts"].filter(id=>seen.has(id)).length,
+  snack:Number.isInteger(snack)&&snack>=0&&snack<=360?snack:0};
+ const b={need:{words:3,snack:250}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
@@ -389,6 +398,10 @@ PRPG.initCampusLexicon=function(w){
   syncWords();
   return PRPG.researchFieldProgress(S.w,read("postech.research.page8.best.v1"),read("postech.research.reviewer.best.v1"));
  }
+ function festivalProgress(){
+  syncWords();
+  return PRPG.festivalFieldProgress(S.w,read("postech.festival.snack.best.v1"));
+ }
  // Reuse the existing club handoff for all existing life-panel openers.
  function appendLifeAction(id,label){
   const opener=document.getElementById(id),owner=reviewGeneration;
@@ -442,12 +455,27 @@ PRPG.initCampusLexicon=function(w){
   appendLifeAction("reviewer-open","리뷰어 답장 연습 열기");
   root.append(button("사전으로",book));
  }
+ function festivalCard(){
+  reviewGeneration++;
+  const {counts,complete}=festivalProgress();
+  const source=el("a","2026 해맞이한마당 공식 안내");source.href="https://sunrise.postech.ac.kr/sunrise/index.do";source.target="_blank";source.rel="noopener noreferrer";
+  const wiki=el("a","공개 동아리 위키 참고 (비공식)");wiki.href="https://namu.moe/w/포항공과대학교/동아리";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","해맞이한마당 부스 취재 의뢰"),
+   el("p","창작 의뢰 · 지곡회관 일대의 봄 축제와 학생 공연 문화를 알아보고 친구들의 간식 부스를 준비하세요. 실제 동아리의 참가 여부, 판매 품목, 가격이나 행사 운영을 재현한 것이 아닙니다."),
+   el("p","생활 사전: 해맞이한마당, 축준위, BLUE PEANUTS "+counts.words+"/3"),
+   el("p","발견 힌트: 학생회관과 지곡회관 (게임 내 취재 장소)"),
+   el("p","간식 부스 최고 "+counts.snack+"/250점"),
+   el("p",complete?"✓ 봄 축제 취재 완료 · 축제 취재 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·연습 기록이 자동 반영됩니다."),source,wiki);
+  appendLifeAction("festival-snack-open","간식 부스 연습 열기");
+  root.append(button("사전으로",book));
+ }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
   const mission=clubProgress();root.append(button(mission.complete?"동아리 취재 의뢰 ✓":"동아리 취재 의뢰",clubCard));
   const war=scienceWarProgress();root.append(button(war.complete?"포카전 취재 의뢰 ✓":"포카전 취재 의뢰",scienceWarCard));
   const research=researchProgress();root.append(button(research.complete?"연구 생활 취재 의뢰 ✓":"연구 생활 취재 의뢰",researchCard));
+  const festival=festivalProgress();root.append(button(festival.complete?"해맞이한마당 부스 취재 의뢰 ✓":"해맞이한마당 부스 취재 의뢰",festivalCard));
   const practice=button("취재 복습 (3문제)",review);
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));
