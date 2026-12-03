@@ -39,7 +39,7 @@ const clientSource=read("net-rides.js"),originSource=read("shared-vehicle-origin
     defer(){throw Error("unexpected coasting timer")},log(){},
     bcastCh(ch,m,_except,filter){for(const c of this.members.get(ch)||[])if(!filter||filter(c))c.send(JSON.stringify(m))}
   };
-  const server=new SharedVehicles(world);
+  const server=new SharedVehicles(world,[PRPG.sharedParkedOrigin(10,10,0)]);
   function client(id,ch){
     const out=[],seatChanges=[],meshes=new Set(),P={x:10,z:10,yaw:0};
     const scene={add(mesh){mesh.parent=this;meshes.add(mesh)}};

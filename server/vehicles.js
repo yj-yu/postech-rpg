@@ -57,8 +57,37 @@ function coastPosition(c,distance){
   return {x:c.coast.x+Math.sin(c.yaw)*travel,z:c.coast.z+Math.cos(c.yaw)*travel};
 }
 
+// The server accepts only origins from its own reviewed POSTECH parking plan.
+ // An empty plan deliberately authorizes no new parked vehicles.
+function parkingCatalog(rows) {
+  if (!Array.isArray(rows) || rows.length > 15) throw new TypeError("invalid parking catalog");
+  const origins = new Map();
+  for (const row of rows) {
+    if (!row || typeof row.id !== "string" || row.source !== "parked" ||
+        !validModel(row) || !campusOrigin(row) ||
+        row.id !== "p:" + (Number(row.x.toFixed(1)) || 0).toFixed(1) + ":" +
+          (Number(row.z.toFixed(1)) || 0).toFixed(1) ||
+        row.x !== Number(row.x.toFixed(1)) || row.z !== Number(row.z.toFixed(1)) ||
+        origins.has(row.id)) throw new TypeError("invalid parking origin");
+    origins.set(row.id, Object.freeze({id:row.id,x:row.x,z:row.z,yaw:angle(row.yaw),model:row.model,kind:row.kind}));
+  }
+  return origins;
+}
+
 export class SharedVehicles {
-  constructor(world) { this.world = world; this.rooms = new Map(); }
+  #parkedOrigins;
+  constructor(world, parkedOrigins = []) {
+    this.world = world; this.rooms = new Map();
+    this.#parkedOrigins = parkingCatalog(parkedOrigins);
+  }
+  validOrigin(m, hour) {
+    if (m.source !== "parked") return campusOrigin(m, hour);
+    const row = this.#parkedOrigins.get(m.id);
+    return !!row && m.x === row.x && m.z === row.z &&
+      m.model === row.model && m.kind === row.kind &&
+      Math.abs(angle(m.yaw - row.yaw)) < 1e-6 &&
+      (m.hp == null || m.hp === 100) && m.roof !== true;
+  }
   room(ch) {
     if (!this.rooms.has(ch)) this.rooms.set(ch, { ch, cars:new Map(), ready:null, write:null });
     return this.rooms.get(ch);
@@ -369,7 +398,7 @@ export class SharedVehicles {
       const isNew=!other;
       if (isNew) {
         const o=m.otherVehicle;
-        if (!o || typeof o.id!=="string" || o.id!==m.other || !validModel(o) || !campusOrigin(o,st.fleetHour)) return;
+        if (!o || typeof o.id!=="string" || o.id!==m.other || !validModel(o) || !this.validOrigin(o,st.fleetHour)) return;
         other=vehicle({...o,hp:100});
         if (o.source==="traffic" && bounded(o.v,16)) other.v=o.v;
       }
@@ -405,7 +434,7 @@ export class SharedVehicles {
     const crime=wasNPC||m.op==="take"&&c?.driver&&c.driver!==who||(!c&&m.source==="traffic")||c?.model==="shuttle"&&c.driver!==who;
     if (!c) {
       if (m.op!=="drive" && m.op!=="summon") return ack(false,"missing");
-      if (m.model==="cybercab" || !validModel(m) || (m.source!=="owned" && !campusOrigin(m,st.fleetHour)) || dist(st,m)>(m.source==="owned"?17:RANGE)) return ack(false,"invalid");
+      if (m.model==="cybercab" || !validModel(m) || (m.source!=="owned" && !this.validOrigin(m,st.fleetHour)) || dist(st,m)>(m.source==="owned"?17:RANGE)) return ack(false,"invalid");
       if ((m.source==="owned" || m.id.startsWith("own:") || m.op==="summon") && !ownedBy(m,who)) return ack(false,"owner");
       if (m.hp!=null && (!Number.isFinite(m.hp)||m.hp<=0||m.hp>100)) return ack(false,"broken");
       if (!this.world.rate(conn,"carSpawn",500) || !this.trim(room)) return ack(false,"busy");
