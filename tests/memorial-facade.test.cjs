@@ -33,4 +33,26 @@ for(const r of [ring,[...ring].reverse()]){
 assert.equal(P.memorialPortalBottom(3.9,100),3.9*.93-2.45);
 assert.equal(P.memorialPortalBottom(3.9,-3),3.9*.04);
 assert.equal(P.memorialFrontage(ring,()=>NaN,0),null);
+// The opposite broad face has a grade-level approach; choose it only
+// for a material improvement, never for the short side or missing data.
+for(const r of [ring,[...ring].reverse()]){
+ const ground=(x,z)=>z<0?2.1:z>18?.12:1.9;
+ const f=P.memorialFrontage(r,ground,0);
+ // Reversing a rectangle changes which equal-length edge is the baseline.
+ assert.equal(f.thresholdDelta,.12);
+ assert.equal(f.samples.length,22);
+ assert.equal(f.ownFootprint,false);
+ const doors=P.residenceFacadePlan(b,r,19.5,f).filter(p=>p.colour==="#202c30"&&p.role==="glass");
+ assert.equal(doors.length,3);
+ assert(doors.every(p=>p.a[0]===r[f.edge][0]&&p.a[1]===r[f.edge][1]));
+ assert(f.thresholdDelta<=f.baselineThresholdDelta);
+}
+const alternate=P.memorialFrontage(ring,(x,z)=>z<0?2.1:z>18?.12:1.9,0);
+assert.equal(alternate.edge,2);
+assert.equal(alternate.baselineEdge,0);
+assert.equal(alternate.orientation,"schematic-dem-frontage");
+const modest=P.memorialFrontage(ring,(x,z)=>z<0?.7:.1,0);
+assert.equal(modest.edge,0);
+const shortOnly=P.memorialFrontage(ring,(x,z)=>x<0||x>28?0:2,0);
+assert.equal(shortOnly.edge,0);
 console.log("Memorial facade and full-width DEM threshold tests passed");
