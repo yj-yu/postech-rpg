@@ -134,8 +134,6 @@ async function run(){
        const plan=PRPG.communityFrontage(ring,row.height,row.floors,PRPG.heightSampler(w.D),y);
        if(plan?.edge!==row.frontage||o.fallback.userData.frontage!==row.frontage)throw Error('Frontage mismatch across runtime/export');
        if(!plan.ownFootprint&&Number.isFinite(plan.baselineClearance)&&plan.clearance<plan.baselineClearance-1e-7)throw Error('DEM frontage clearance regression');
-       if(!edge||len>edge.len)edge={i,a,b,dx,dz,len};
-       }
        if(!edge||edge.len<1||!Number.isFinite(area)||Math.abs(area)<.01)throw Error('Invalid community frontage');
        const nx=Math.sign(area)*edge.dz/edge.len,nz=-Math.sign(area)*edge.dx/edge.len;
        const x=(edge.a[0]+edge.b[0])/2,z=(edge.a[1]+edge.b[1])/2;

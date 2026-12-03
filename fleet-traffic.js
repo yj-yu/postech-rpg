@@ -45,27 +45,33 @@ P.trafficRoutes=function(roads,isMotorRoad){
 // OSM metadata boundary for the Gwanak traffic port. Fail closed rather than
 // inferring public access, direction or measured width. Never exceed the
 // rendered road width; retain raw OSM point order for one-way roads.
-P.trafficRoadEntries=function(D){
- if(D?.prototype!==false||!Array.isArray(D.r)||typeof P.roadWidth!=="function")return [];
- const entries=[];
+P.trafficRoadReview=function(D){
+ const entries=[],rejections={};
+ const reject=reason=>{rejections[reason]=(rejections[reason]||0)+1;};
+ if(D?.prototype!==false||!Array.isArray(D.r)||typeof P.roadWidth!=="function")return {entries,rejections};
  for(const road of D.r){
   const t=road?.traffic_tags;
-  if(!road||road.tu||road.displayPath||!P.isMotorRoad?.(road.t)||!t||t.ambiguous!==false)continue;
-  if(t.junction||t.service||t.area&&t.area!=="no"||t.bridge&&t.bridge!=="no"||t.tunnel&&t.tunnel!=="no")continue;
+  if(!road||!P.isMotorRoad?.(road.t)){reject("not-motor-road");continue;}
+  if(road.tu||road.displayPath){reject("modified-path-or-tunnel");continue;}
+  if(!t||t.ambiguous!==false){reject("missing-or-ambiguous-tags");continue;}
+  if(t.junction||t.service||t.area&&t.area!=="no"||t.bridge&&t.bridge!=="no"||t.tunnel&&t.tunnel!=="no"){reject("special-road");continue;}
   const access=[t.access,t.vehicle,t.motor_vehicle,t.motorcar].filter(v=>v!==undefined);
-  if(!access.length||access.some(v=>!["yes","designated","permissive"].includes(v)))continue;
+  if(!access.length){reject("missing-access");continue;}
+  if(access.some(v=>!["yes","designated","permissive"].includes(v))){reject("restricted-access");continue;}
   const m=typeof t.width==="string"&&t.width.trim().match(/^(\d+(?:\.\d+)?)\s*m?$/);
-  if(!m)continue;
+  if(!m){reject(t.width===undefined?"missing-width":"invalid-width");continue;}
   const measured=Number(m[1]),rendered=P.roadWidth(road.t);
-  if(!Number.isFinite(measured)||measured<=0||measured>30||!Number.isFinite(rendered)||rendered<=0)continue;
+  if(!Number.isFinite(measured)||measured<=0||measured>30||!Number.isFinite(rendered)||rendered<=0){reject("invalid-width");continue;}
   const width=Math.min(measured,rendered);
   const dirs=t.oneway==="yes"?[1]:t.oneway==="-1"?[-1]:t.oneway==="no"?[1,-1]:[];
-  if(!dirs.length||dirs.length===1&&t.lanes!=="1"||t.lanes!==undefined&&t.lanes!==String(dirs.length))continue;
-  if(!P.trafficRoute(road.p))continue;
+  if(!dirs.length){reject(t.oneway===undefined?"missing-direction":"invalid-direction");continue;}
+  if(dirs.length===1&&t.lanes!=="1"||t.lanes!==undefined&&t.lanes!==String(dirs.length)){reject("lane-mismatch");continue;}
+  if(!P.trafficRoute(road.p)){reject("invalid-polyline");continue;}
   for(const dir of dirs)entries.push({road,dir,width,...(dirs.length===1?{lane:0}:{})});
  }
- return entries;
+ return {entries,rejections};
 };
+P.trafficRoadEntries=function(D){return P.trafficRoadReview(D).entries;};
 
 // Preserve Gwanak yaw convention (+Z). Caller adapts to PI - yaw for a
 // POSTECH vehicle heading. Only the traffic record's arc length is changed.

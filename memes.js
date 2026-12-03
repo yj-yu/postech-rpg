@@ -247,6 +247,19 @@ PRPG.WIKI_LEXICON.push(...[["zinnia","백일홍","포스텍의 교화로, 학교
 // Gwanak rpg-life.js bundleOk pattern: derive completion from existing collected IDs.
 // No reward mutations or new storage keys; older collections can count immediately.
 const POSTECH_FIELD_NOTES=[["캠퍼스 문화 취재",["pbs","bluepeanuts","zinnia"]],["연구와 귀향 취재",["pal","pohang-station"]]];
+/* Gwanak rpg-life.js @ 0f8ea669821b1422319851343edfc4e9ccb29716:
+ * direct shuffle and quizCard unseen-first, unique-question and shuffled-option
+ * selection. POSTECH adapter uses discovered dictionary cards, not SNU facts.
+ * No XP, money, new saves, network requests or external text copies.
+ */
+PRPG.lexiconQuizRound=function(words,seen,practiced=[],rr=Math.random,n=3){
+ const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rr()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+ const pool=words.filter(f=>seen.includes(f.id));
+ if(new Set(pool.map(f=>f.a)).size<3)return [];
+ const un=shuf(pool.filter(f=>!practiced.includes(f.id))),known=shuf(pool.filter(f=>practiced.includes(f.id)));
+ const qs=[...un,...known].filter((f,i,a)=>a.findIndex(x=>x.q===f.q)===i).slice(0,n);
+ return qs.map(f=>({...f,opts:shuf([f.a,...shuf([...new Set(pool.map(x=>x.a).filter(a=>a!==f.a))]).slice(0,2)])}));
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
@@ -299,15 +312,42 @@ PRPG.initCampusLexicon=function(w){
   if(word[6]){const a=el("a",/namu\.moe\//.test(word[6])?"공개 위키 참고 (비공식)":"학교 공식 자료");a.href=word[6];a.target="_blank";a.rel="noopener noreferrer";root.append(a);}
   root.append(button("사전으로",book));
  }
- function book(){
+ // Port quizCard's guarded one-answer/one-advance flow to the native dialog.
+ // Practice only discovered facts, without granting discoveries, XP or stamps.
+ const practiced=[];let reviewGeneration=0;
+ function review(){
   syncWords();
+  const qs=PRPG.lexiconQuizRound(W.map(row=>({id:row[0],q:row[2],a:row[1],x:row[2]})),S.w,practiced);
+  if(!qs.length){book();return;}
+  const owner=++reviewGeneration;let i=0,ok=0,finished=false;
+  const current=()=>dialog.open&&owner===reviewGeneration;
+  const next=()=>{
+   if(!current()||finished)return;
+   if(i>=qs.length){finished=true;root.replaceChildren(el("h3","취재 복습 결과"),el("p",ok+"/"+qs.length+" 정답 · 창작 연습 점수 (저장하지 않음)"),button("다시 복습",()=>{if(current())review();}),button("사전으로",book));return;}
+   const f=qs[i],opts=f.opts;let answered=false;
+   root.replaceChildren(el("h3","취재 복습 "+(i+1)+"/"+qs.length),el("p",f.q));
+   opts.forEach(o=>root.append(button(o,()=>{
+    if(answered||!current())return;answered=true;const right=o===f.a;
+    if(right){ok++;if(!practiced.includes(f.id))practiced.push(f.id);}
+    i++;root.replaceChildren(el("p",(right?"정답! ":"아쉽! ")+"정답: "+f.a),el("p",f.x));
+    let advanced=false;root.append(button(i<qs.length?"다음 문제":"결과 보기",()=>{if(advanced||!current())return;advanced=true;next();}),button("사전으로",book));
+   })));
+   root.append(button("사전으로",book));
+  };
+  next();
+ }
+ function book(){
+  reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
+  const practice=button("취재 복습 (3문제)",review);
+  practice.disabled=S.w.length<3;root.append(practice);
+  if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));
   const names=new Map(w.D.poi.map(q=>[q.id,q.n]));
   W.forEach((word,i)=>{const b=button(has(word[0])?word[1]:"아직 못 들은 말",()=>wordCard(i));b.disabled=!has(word[0]);
    const row=el("p");row.append(b);if(b.disabled){const hints=word[5].filter(id=>names.has(id)).map(id=>names.get(id));row.append(el("small",hints.length?" · "+hints.join(" / "):" · 현재 지도에 해당 장소가 표시되지 않음"));}root.append(row);});
  }
  dialog.append(title,root,close);document.body.append(dialog);document.querySelector("aside").append(open);
- dialog.addEventListener("close",()=>{PRPG.keys.clear();open.focus();});
+ dialog.addEventListener("close",()=>{reviewGeneration++;PRPG.keys.clear();open.focus();});
 };
 
 // Keep existing rumor collection intact; register alongside it in the same life panel.
