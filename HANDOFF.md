@@ -163,3 +163,6 @@ Pages 47052303435 successfully deployed main 4dea15a and reports 16 matched / 8 
 
 ## 실제 지도 장소 연결 (2026-12-03)
 이름이 OSM에 따로 없던 게임 장소 5곳을 공개 OSM 태그와 이미 매핑된 건물로 이었다. 체육관은 building=gymnasium 대학체육관(way 136961863), 체육대회는 학생회관 옆 대운동장 달리기 트랙(677350312), 테니스장은 대학체육관 350 m 안에서 가장 큰 sport=tennis 코트, 생활관은 기숙사 무리 한가운데에 가장 가까운 기숙사(21동 RC 제외), 시계탑은 학생회관 옥상 시계탑의 본관 쪽 바깥 자리다. 좌표는 모두 OSM 도형에서 계산하고 `coordinate_source`에 근거를 남긴다. 이를 위해 build_campus.py가 면(area)에 `osm`, `sport`를 같이 낸다. 남은 미연결은 festival(해맞이한마당은 고정 장소 근거 없음), steel, marine(가상 구역) 3곳이고, 막혀 있던 옛 퀘스트 2개가 다시 열린다. 확인: `node tests/quests.test.cjs`, `python -m unittest tests/test_osm_artifact.py`.
+
+## 운동장과 코트 (2026-12-03)
+`sports-fields.js`가 OSM leisure=pitch, leisure=track 면(원점 700 m 안, 16곳)을 바닥 재질로 깔고 규격 치수 선을 각 발자국 안에 맞춰 그린다. 대운동장은 붉은 트랙 레인과 축구장 선, 골대, 테니스 코트는 패드 폭에 맞춰 1~2면과 네트, 농구장은 키, 3점선, 골대, 풋살장은 작은 골대. build_campus.py가 면에 `surface` 태그도 낸다(없으면 종목별 기본색). 발자국과 종목은 OSM 근거, 선 배치, 색, 골대 위치는 규격을 맞춘 도식이다. 그리기 호출은 색별 바닥 몇 개 + 선 1개 + 장비 InstancedMesh 1개. 시험 `node tests/sports-fields.test.cjs`.
