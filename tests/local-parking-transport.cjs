@@ -70,6 +70,9 @@ module.exports=async function testLocalParkingTransport(temp,candidate){
   a.ws.close();
   const released=await waitFor(()=>b.inbox.slice(disconnectStart).find(b.car('state',m=>m.car.id===id&&m.car.driver===null)));
   assert.equal(released.car.driver,null);
+  b.ws.close();
+  await waitFor(()=>b.ws.readyState===WebSocket.CLOSED);
+  await require('./local-parking-browser.cjs')(port,candidate,origin.id);
   console.log('Loopback Node real WebSockets: isolated v4 parked origin, driver/passenger, pose authority and disconnect passed');
  }finally{
   for(const ws of clients)ws.terminate();
