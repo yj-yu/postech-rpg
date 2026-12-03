@@ -452,3 +452,26 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  }
  console.log("Exact OSM vertices: query-order-independent position and directed lane tangent passed");
 }
+
+
+/* Distribute donor seeds across independent, eligible POSTECH road fragments. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const roads=[0,40,80].map(z=>({t:"primary",p:[[0,z],[300,z]]}));
+ const entries=roads.flatMap(road=>[1,-1].map(dir=>({road,dir,width:8})));
+ const bounds=[-20,-20,320,100],player={x:-15,z:-15},models=Array(6).fill("avante");
+ const snapshot=JSON.stringify(entries),audit={};
+ const plan=solids=>P.trafficSpawnPlan(entries,models,c.FleetSpecs,solids,bounds,player,6,audit);
+ const seeds=plan([]);
+ assert.equal(seeds.length,6);
+ assert.deepEqual(roads.map(road=>seeds.filter(q=>q.road===road).length),[2,2,2]);
+ for(let i=0;i<seeds.length;i++)assert.equal(seeds[i].t.dir,i%2?1:-1);
+ assert.equal(JSON.stringify(seeds),JSON.stringify(P.trafficSpawnPlan(entries,models,c.FleetSpecs,[],bounds,player)));
+ const wall={x0:-1,x1:301,z0:34,z1:46};
+ const fallback=plan([wall]);
+ assert.equal(fallback.length,6);
+ assert.deepEqual(roads.map(road=>fallback.filter(q=>q.road===road).length),[3,0,3]);
+ for(const q of fallback)assert(P.canStand(q.x,q.z,q.radius,[wall],bounds));
+ assert.equal(JSON.stringify(entries),snapshot);
+ console.log("Multi-road distribution: balanced eligible fragments, blocked-road fallback, donor directions and audit invariance passed");
+}
