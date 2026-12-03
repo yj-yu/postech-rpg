@@ -11,15 +11,16 @@ const poi=[{id:'stairs',n:'78계단',c:[0,0]},{id:'pond',n:'지곡연못',c:[100
 const key='postech.lexicon.v1',oldKey='postech.memes.v1';
 // The expanded wiki catalogue deliberately unlocks additional words at existing POIs.
 const studentWords=['storm','pokajun','saejun','chukjun','gpos','marcus','poscat','plus','cheero','atlas','starlovers','pbs','bluepeanuts','pohang-station'];
-function setup(values={},visited=[]){const data=new Map(Object.entries(values)),aside=new El('aside'),body=new El('body'),message=new El('p');let clears=0;
+function setup(values={},visited=[],withRecruit=false){const data=new Map(Object.entries(values)),aside=new El('aside'),body=new El('body'),message=new El('p');let clears=0;
  const w={avatar:{visible:true,position:{x:999,z:999}},D:{poi}};
  const PRPG={keys:{clear(){clears++}},getVisited:()=>new Set(visited)};
- const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:()=>message};
+ const recruit=new El('button');recruit.id='club-recruit-open';let launches=0;recruit.onclick=()=>{assert.equal(dialog.open,false);launches++;};
+ const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id==='club-recruit-open'?(withRecruit?recruit:null):message};
  vm.runInNewContext(code,{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
  PRPG.initMemes(w);
  const open=aside.children.find(e=>e.textContent==='포스텍 생활 사전'),dialog=body.children.find(e=>e.id==='campus-lexicon'),root=dialog.children[1];
  const walk=e=>[e,...e.children.flatMap(walk)],find=t=>walk(root).find(e=>e.textContent===t);
- return {w,data,open,dialog,root,find,message,aside,get clears(){return clears}};
+ return {w,data,open,dialog,root,find,message,aside,recruit,get launches(){return launches},get clears(){return clears}};
 }
 const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textContent==='캠퍼스 소문 듣기'));a.open.click();assert.equal(a.dialog.open,true);assert.match(a.root.children[0].textContent,/0\/29/);assert.ok(a.find(' · 현재 지도에 해당 장소가 표시되지 않음'));const locked=a.root.children.filter(r=>r.tag==='p'&&r.children[0]?.tag==='button');assert.equal(locked.length,29);assert.ok(locked.every(r=>r.children[0].disabled));assert.equal(a.find('취재 복습 (3문제)').disabled,true);assert.ok(a.find('낱말 3개 이상을 발견하면 복습할 수 있어요.'));a.dialog.close();assert.equal(a.open.focused,true);assert.equal(a.clears,2);
 a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/4\/29/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.find('취재 복습 (3문제)').disabled,false);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
@@ -60,3 +61,15 @@ e.w.activeVehicle={};rumor.click();assert.deepEqual(JSON.parse(e.data.get(oldKey
  f.data.set('postech.npc.talk.v1','{bad');f.find('사전으로').click();f.find('동아리 취재 의뢰').click();
  assert.ok(f.find('진행 중 · 기존 발견·대화·연습 기록이 자동 반영됩니다.'));
  f.dialog.close();
+
+// Native-dialog handoff uses the real existing activity opener, never a new game or score.
+const g=setup({},[],true);g.open.click();g.find('동아리 취재 의뢰').click();
+const staleRecruit=g.find('리크루팅 연습 열기');assert.ok(staleRecruit);
+g.find('사전으로').click();staleRecruit.click();assert.equal(g.launches,0);assert.equal(g.dialog.open,true);
+g.find('동아리 취재 의뢰').click();const launch=g.find('리크루팅 연습 열기');launch.click();
+assert.equal(g.dialog.open,false);assert.equal(g.launches,1);assert.equal(g.recruit.focused,true);
+launch.click();assert.equal(g.launches,1);assert.equal(g.data.size,0);
+g.open.click();g.find('동아리 취재 의뢰').click();g.recruit.disabled=true;g.find('리크루팅 연습 열기').click();
+assert.equal(g.launches,1);assert.equal(g.open.focused,true);
+assert.equal(f.find('리크루팅 연습 열기'),undefined);
+console.log('Club field assignment native-dialog handoff, stale action, absent/disabled opener and unchanged storage passed');
