@@ -657,20 +657,46 @@ PRPG.memorialFrontEdge=function(ring){
 // Sample the complete schematic door span, not just the centre. The DEM is
 // coarse and these offsets are estimates; never change the measured footprint.
 PRPG.memorialFrontage=function(ring,ground,baseY){
- const edge=PRPG.memorialFrontEdge(ring);
- if(edge<0||typeof ground!=="function"||!Number.isFinite(baseY))return null;
- const a=ring[edge],b=ring[(edge+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+ const baselineEdge=PRPG.memorialFrontEdge(ring);
+ if(baselineEdge<0||typeof ground!=="function"||!Number.isFinite(baseY))return null;
  const area=ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
- if(len<8||Math.abs(area)<.01)return null;
- const ux=dx/len,uz=dz/len,nx=Math.sign(area)*uz,nz=-Math.sign(area)*ux;
- const half=Math.min(len*.44*.25,3.6),samples=[];
- for(let k=0;k<=10;k++)for(const depth of [.5,.8]){
-  const lateral=len/2+half*(k/5-1),x=a[0]+ux*lateral+nx*depth,z=a[1]+uz*lateral+nz*depth;
-  const delta=ground(x,z)-baseY;
-  if(!Number.isFinite(delta))return null;
-  samples.push({x,z,lateral,depth,delta});
+ if(Math.abs(area)<.01)return null;
+ const inside=(x,z)=>{
+  let hit=false;
+  for(let j=0,k=ring.length-1;j<ring.length;k=j++){
+   const [ax,az]=ring[j],[bx,bz]=ring[k];
+   if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;
+  }
+  return hit;
+ };
+ function measure(edge){
+  const a=ring[edge],b=ring[(edge+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+  if(!Number.isFinite(len)||len<8)return null;
+  const ux=dx/len,uz=dz/len,nx=Math.sign(area)*uz,nz=-Math.sign(area)*ux;
+  const half=Math.min(len*.44*.25,3.6),samples=[];
+  for(let k=0;k<=10;k++)for(const depth of [.5,.8]){
+   const lateral=len/2+half*(k/5-1),x=a[0]+ux*lateral+nx*depth,z=a[1]+uz*lateral+nz*depth;
+   const delta=ground(x,z)-baseY;
+   if(!Number.isFinite(delta))return null;
+   samples.push({x,z,lateral,depth,delta});
+  }
+  return {edge,len,samples,thresholdDelta:Math.max(...samples.map(s=>s.delta)),
+   ownFootprint:samples.some(s=>inside(s.x,s.z))};
  }
- return {edge,orientation:"schematic-longest-edge",samples,thresholdDelta:Math.max(...samples.map(s=>s.delta))};
+ const baseline=measure(baselineEdge);
+ if(!baseline)return null;
+ let selected=baseline;
+ // The photographed orientation is unverified. Retain the long frontage
+ // unless its sill is substantially buried. Only consider broad facades,
+ // not narrow wings, and avoid placing doors inside a concave footprint.
+ if(baseline.thresholdDelta>.75||baseline.ownFootprint){
+  const alternatives=ring.map((_,i)=>measure(i)).filter(e=>e&&!e.ownFootprint&&e.len>=baseline.len*.75&&
+   (baseline.ownFootprint||e.thresholdDelta<=baseline.thresholdDelta-.25));
+  alternatives.sort((a,b)=>Math.abs(a.thresholdDelta)-Math.abs(b.thresholdDelta)||b.len-a.len||a.edge-b.edge);
+  if(alternatives.length&& (baseline.ownFootprint||Math.abs(alternatives[0].thresholdDelta)<Math.abs(baseline.thresholdDelta)))selected=alternatives[0];
+ }
+ return {...selected,baselineEdge,baselineThresholdDelta:baseline.thresholdDelta,
+  orientation:selected.edge===baselineEdge?"schematic-longest-edge":"schematic-dem-frontage"};
 };
 PRPG.memorialPortalBottom=function(story,thresholdDelta){
  const nominal=story*.04;
@@ -688,7 +714,7 @@ PRPG.residenceFacadePlan=function(b,ring,height,frontage){
  if(Math.abs(area)<.01)return [];
  const sign=Math.sign(area),out=[];
  // Use the same DEM-derived schematic edge in both runtime and offline Blender export.
- const front=community?(frontage??PRPG.communityFrontage(ring,height,floors))?.edge:memorial?PRPG.memorialFrontEdge(ring):-1;
+ const front=community?(frontage??PRPG.communityFrontage(ring,height,floors))?.edge:memorial?(frontage?.edge??PRPG.memorialFrontEdge(ring)):-1;
  for(let i=0;i<ring.length;i++){
   const a=ring[i],z=ring[(i+1)%ring.length],dx=z[0]-a[0],dz=z[1]-a[1],len=Math.hypot(dx,dz);
   if(!Number.isFinite(len)||len<.15)continue;
