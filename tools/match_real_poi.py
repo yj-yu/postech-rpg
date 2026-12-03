@@ -56,6 +56,42 @@ for q in old['poi']:
         a=max(ring,key=lambda p:math.dist(p,c));dx,dz=a[0]-c[0],a[1]-c[1];l=math.hypot(dx,dz) or 1
         c=[round(a[0]+dx/l*3,2),round(a[1]+dz/l*3,2)]
     matched.append(dict(q,c=c,model='osm-placeholder',coordinate_source=coordinate_source,osm=osm))
+# Second pass: gameplay places that are not uniquely *named* in OSM but are
+# identified by public OSM tags or a mapped building. Each rule cites the
+# stable OSM way it uses; nothing here invents a coordinate.
+def centroid(ring):return [round(sum(p[i] for p in ring)/len(ring),2) for i in (0,1)]
+def ring_area(ring):return abs(sum(ring[i][0]*ring[i-1][1]-ring[i-1][0]*ring[i][1] for i in range(len(ring))))/2
+def exterior(ring,toward):
+    """Point 3 m outside the footprint vertex closest to `toward`."""
+    c=centroid(ring);a=min(ring,key=lambda p:math.dist(p,toward));dx,dz=a[0]-c[0],a[1]-c[1];l=math.hypot(dx,dz) or 1
+    return [round(a[0]+dx/l*3,2),round(a[1]+dz/l*3,2)]
+by_osm={b.get('osm'):b for b in d['b'] if b.get('osm')}
+def place(qid,c,osm,source):
+    q=next(x for x in old['poi'] if x['id']==qid)
+    matched.append(dict(q,c=c,model='osm-placeholder',coordinate_source=source,osm=osm));missing.remove(qid)
+GYM=136961863          # building=gymnasium, name=대학체육관
+STADIUM_TRACK=677350312 # leisure=track sport=running around the lit soccer pitch next to 학생회관
+STUDENT_UNION,ADMIN=135973505,136189133
+if 'gym' in missing and GYM in by_osm:
+    g=by_osm[GYM];place('gym',exterior(g['p'],[0,0]),GYM,'OSM building=gymnasium (대학체육관)')
+track=next((a for a in d['a'] if a.get('osm')==STADIUM_TRACK and a.get('p')),None)
+if 'sports' in missing and track:
+    place('sports',centroid(track['p']),STADIUM_TRACK,'OSM running track of the main stadium')
+if 'tennis' in missing and GYM in by_osm:
+    gc=by_osm[GYM]['c']
+    courts=[a for a in d['a'] if a.get('sport')=='tennis' and a.get('p') and math.dist(centroid(a['p']),gc)<350]
+    if courts:
+        court=max(courts,key=lambda a:ring_area(a['p']))
+        place('tennis',centroid(court['p']),court['osm'],'OSM sport=tennis pitch, largest within 350 m of 대학체육관')
+if 'dorm' in missing:
+    dorms=[b for b in d['b'] if b.get('k')=='dorm' and b.get('in') and b.get('osm')!=136242911 and b.get('p')]
+    if dorms:
+        mid=[sum(b['c'][i] for b in dorms)/len(dorms) for i in (0,1)]
+        hub=min(dorms,key=lambda b:math.dist(b['c'],mid))
+        place('dorm',exterior(hub['p'],mid),hub['osm'],'OSM dormitory nearest the centre of the mapped residence cluster')
+if 'clock' in missing and STUDENT_UNION in by_osm and ADMIN in by_osm:
+    su=by_osm[STUDENT_UNION]
+    place('clock',exterior(su['p'],by_osm[ADMIN]['c']),STUDENT_UNION,'Student Union rooftop clock tower (POSTECH Times), walkway side')
 d['poi']=matched
 d['unmatched_gameplay_ids']=missing
 d['prototype']=False
