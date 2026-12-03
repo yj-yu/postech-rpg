@@ -311,13 +311,18 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6,au
   if(stats){if(classify)stats.spawnBlockReasons={};report.routes.push(stats);}
   return !reason?[{...e,curve,stats}]:[];
  });
- const out=[],occupied=solids.slice();
+ const out=[],occupied=solids.slice(),roadUse=new Map();
  for(let i=0;i<models.length&&out.length<Math.min(limit,6);i++){
   const id=models[i],spec=specs[id];
   if(!spec||![spec.length,spec.width].every(Number.isFinite)||spec.length<=0||spec.width<=0)continue;
   const radius=Math.hypot(spec.length/2,spec.width/2)+.1;
   const v=id==="pcx"?7:9+(i%4),donorLane=id==="pcx"?3.4:2.2,desired=i%2?1:-1;
-  const ordered=routes.filter(q=>q.dir===desired).concat(routes.filter(q=>q.dir!==desired));
+  // Adapt the donor's distributed arc seeds to independent POSTECH ways:
+  // prefer the least occupied road fragment within the donor direction group.
+  // Stable ties retain reviewed input order; blocked roads remain fallback-safe.
+  const byUse=(a,b)=>(roadUse.get(a.road)||0)-(roadUse.get(b.road)||0);
+  const ordered=routes.filter(q=>q.dir===desired).sort(byUse)
+   .concat(routes.filter(q=>q.dir!==desired).sort(byUse));
   let found=false;
   for(const {road,curve,dir,width,lane:laneOverride,stats} of ordered){
    if(stats)stats.models++;
@@ -367,6 +372,7 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6,au
     if(!safe)continue;
     if(stats){stats.placed++;report.placed++;}
     out.push({id,road,curve,radius,...p,t:{s,dir,v,lane,yaw:p.yaw}});
+    roadUse.set(road,(roadUse.get(road)||0)+1);
     occupied.push({circle:true,x:p.x,z:p.z,radius:radius+2});found=true;break;
    }
    if(found)break;
