@@ -15,12 +15,14 @@ function setup(values={},visited=[],withRecruit=false){const data=new Map(Object
  const w={avatar:{visible:true,position:{x:999,z:999}},D:{poi}};
  const PRPG={keys:{clear(){clears++}},getVisited:()=>new Set(visited)};
  const recruit=new El('button');recruit.id='club-recruit-open';let launches=0;recruit.onclick=()=>{assert.equal(dialog.open,false);launches++;};
- const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id==='club-recruit-open'?(withRecruit?recruit:null):message};
+ const science=new El('button'),penalty=new El('button');science.id='science-war-open';penalty.id='penalty-open';
+ const warLaunches=[];for(const b of [science,penalty])b.onclick=()=>{assert.equal(dialog.open,false);warLaunches.push(b.id);};
+ const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
  vm.runInNewContext(code,{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
  PRPG.initMemes(w);
  const open=aside.children.find(e=>e.textContent==='포스텍 생활 사전'),dialog=body.children.find(e=>e.id==='campus-lexicon'),root=dialog.children[1];
  const walk=e=>[e,...e.children.flatMap(walk)],find=t=>walk(root).find(e=>e.textContent===t);
- return {w,data,open,dialog,root,find,message,aside,recruit,get launches(){return launches},get clears(){return clears}};
+ return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,get launches(){return launches},get clears(){return clears}};
 }
 const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textContent==='캠퍼스 소문 듣기'));a.open.click();assert.equal(a.dialog.open,true);assert.match(a.root.children[0].textContent,/0\/29/);assert.ok(a.find(' · 현재 지도에 해당 장소가 표시되지 않음'));const locked=a.root.children.filter(r=>r.tag==='p'&&r.children[0]?.tag==='button');assert.equal(locked.length,29);assert.ok(locked.every(r=>r.children[0].disabled));assert.equal(a.find('취재 복습 (3문제)').disabled,true);assert.ok(a.find('낱말 3개 이상을 발견하면 복습할 수 있어요.'));a.dialog.close();assert.equal(a.open.focused,true);assert.equal(a.clears,2);
 a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/4\/29/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.find('취재 복습 (3문제)').disabled,false);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
@@ -73,3 +75,16 @@ g.open.click();g.find('동아리 취재 의뢰').click();g.recruit.disabled=true
 assert.equal(g.launches,1);assert.equal(g.open.focused,true);
 assert.equal(f.find('리크루팅 연습 열기'),undefined);
 console.log('Club field assignment native-dialog handoff, stale action, absent/disabled opener and unchanged storage passed');
+
+// Science War field assignment consumes no records, counts existing badges, and hands off to real openers.
+const h=setup({[key]:JSON.stringify({w:['pokawar','pokajun','cheero']}),['postech.sciencewar.best.v1']:'5',['postech.penalty.best.v1']:'4'},[],true);
+h.open.click();h.find('포카전 취재 의뢰').click();
+assert.ok(h.find('생활 사전: 포카전, 포준위, CHEERO 3/3'));assert.ok(h.find('과학퀴즈 최고 5/5'));assert.ok(h.find('승부차기 최고 4/5'));
+const oldWar=h.find('과학퀴즈 연습 열기');h.find('사전으로').click();oldWar.click();assert.deepEqual(h.warLaunches,[]);
+h.find('포카전 취재 의뢰').click();h.find('승부차기 연습 열기').click();assert.deepEqual(h.warLaunches,['penalty-open']);assert.equal(h.dialog.open,false);
+h.data.set('postech.penalty.best.v1','5');const beforeWar=[...h.data.entries()];
+h.open.click();h.find('포카전 취재 의뢰 ✓').click();assert.ok(h.find('✓ 포카전 취재 완료 · 과학과 체육 취재 배지 (기존 기록으로 판정)'));
+h.find('과학퀴즈 연습 열기').click();assert.deepEqual(h.warLaunches,['penalty-open','science-war-open']);assert.deepEqual([...h.data.entries()],beforeWar);
+h.data.set('postech.sciencewar.best.v1','6');h.open.click();h.find('포카전 취재 의뢰').click();assert.ok(h.find('과학퀴즈 최고 0/5'));
+h.science.disabled=true;h.find('과학퀴즈 연습 열기').click();assert.deepEqual(h.warLaunches,['penalty-open','science-war-open']);
+console.log('Science War assignment: original records, native handoff, stale action, invalid score and disabled opener passed');

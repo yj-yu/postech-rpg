@@ -154,8 +154,8 @@ PRPG.initScienceWar=function(w){
  const close=button("캠퍼스로 돌아가기",()=>dialog.close());
  dialog.append(title,intro,source,root,close);document.body.append(dialog);
  let round=[],index=0,score=0,answered=false;
- const open=button("포카전 과학퀴즈",()=>{if(!w.avatar.visible){document.getElementById("message").textContent="차량에서 내려 연습전에 참여하세요.";return;}PRPG.keys.clear();menu();dialog.showModal();});
- document.querySelector("aside").append(open);
+ const open=button("포카전 과학퀴즈",()=>{if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 연습전에 참여하세요.";return;}if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();});
+ open.id="science-war-open";document.querySelector("aside").append(open);
  function menu(){syncBest();root.replaceChildren(el("p","최고 기록 "+best+"/5"+(best===5?" · 과학퀴즈 대표 도장":"")),el("p","가상의 양교 대표가 준비한 다섯 문제를 풀고 서로의 풀이를 배워 봅시다."),button("연습 시작",start));}
  function start(){round=PRPG.scienceWarRound();index=0;score=0;render();}
  function render(){

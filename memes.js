@@ -274,6 +274,14 @@ PRPG.clubFieldProgress=function(words,talks,score){
  const complete=Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n);
  return {counts,complete};
 };
+// Same Gwanak bundleOk threshold check as clubFieldProgress; existing scores are read only.
+PRPG.scienceWarFieldProgress=function(words,quiz,penalty){
+ const seen=new Set(Array.isArray(words)?words:[]);
+ const valid=n=>Number.isInteger(n)&&n>=0&&n<=5?n:0;
+ const counts={words:["pokawar","pokajun","cheero"].filter(id=>seen.has(id)).length,quiz:valid(quiz),penalty:valid(penalty)};
+ const b={need:{words:3,quiz:5,penalty:5}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
@@ -353,10 +361,23 @@ PRPG.initCampusLexicon=function(w){
  }
  // A read-only bridge to actual existing NPC and minigame saves.
  // No new persistent key and no writes to multiplayer or NPC/score records.
+ const read=key=>{try{return JSON.parse(localStorage.getItem(key)||"null");}catch{return null;}};
  function clubProgress(){
   syncWords();
-  const read=key=>{try{return JSON.parse(localStorage.getItem(key)||"null");}catch{return null;}};
   return PRPG.clubFieldProgress(S.w,read("postech.npc.talk.v1"),read("postech.club.recruit.best.v1"));
+ }
+ function scienceWarProgress(){
+  syncWords();
+  return PRPG.scienceWarFieldProgress(S.w,read("postech.sciencewar.best.v1"),read("postech.penalty.best.v1"));
+ }
+ // Reuse the existing club handoff for all existing life-panel openers.
+ function appendLifeAction(id,label){
+  const opener=document.getElementById(id),owner=reviewGeneration;
+  if(opener?.id!==id||typeof opener.click!=="function")return;
+  root.append(button(label,()=>{
+   if(!dialog.open||owner!==reviewGeneration||nextLifeAction)return;
+   nextLifeAction=opener;dialog.close();
+  }));
  }
  function clubCard(){
   reviewGeneration++;
@@ -370,17 +391,28 @@ PRPG.initCampusLexicon=function(w){
    source);
   // Hand off to the existing activity opener only after the native modal closes.
   // Keep the original game, storage and driving guard authoritative.
-  const recruit=document.getElementById("club-recruit-open"),owner=reviewGeneration;
-  if(recruit?.id==="club-recruit-open"&&typeof recruit.click==="function")root.append(button("리크루팅 연습 열기",()=>{
-   if(!dialog.open||owner!==reviewGeneration||nextLifeAction)return;
-   nextLifeAction=recruit;dialog.close();
-  }));
+  appendLifeAction("club-recruit-open","리크루팅 연습 열기");
+  root.append(button("사전으로",book));
+ }
+ function scienceWarCard(){
+  reviewGeneration++;
+  const {counts,complete}=scienceWarProgress();
+  const source=el("a","2026 학생대제전 공식 일정");source.href="https://pokawar.postech.ac.kr/pokawar/index.do";source.target="_blank";source.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","포카전 취재 의뢰"),el("p","창작 의뢰 · 과학과 체육을 함께 연습해 보세요. 실제 경기 성적이나 대표 선발이 아닙니다."),
+   el("p","생활 사전: 포카전, 포준위, CHEERO "+counts.words+"/3"),
+   el("p","과학퀴즈 최고 "+counts.quiz+"/5"),
+   el("p","승부차기 최고 "+counts.penalty+"/5"),
+   el("p",complete?"✓ 포카전 취재 완료 · 과학과 체육 취재 배지 (기존 기록으로 판정)":"진행 중 · 두 기존 연습전의 최고 기록을 반영합니다."),
+   source);
+  appendLifeAction("science-war-open","과학퀴즈 연습 열기");
+  appendLifeAction("penalty-open","승부차기 연습 열기");
   root.append(button("사전으로",book));
  }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
   const mission=clubProgress();root.append(button(mission.complete?"동아리 취재 의뢰 ✓":"동아리 취재 의뢰",clubCard));
+  const war=scienceWarProgress();root.append(button(war.complete?"포카전 취재 의뢰 ✓":"포카전 취재 의뢰",scienceWarCard));
   const practice=button("취재 복습 (3문제)",review);
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));
@@ -392,7 +424,7 @@ PRPG.initCampusLexicon=function(w){
  dialog.addEventListener("close",()=>{
   reviewGeneration++;PRPG.keys.clear();
   const next=nextLifeAction;nextLifeAction=null;
-  if(!dialog.open&&next&&next===document.getElementById("club-recruit-open")&&!next.disabled){next.focus();next.click();}
+  if(!dialog.open&&next&&next===document.getElementById(next.id)&&!next.disabled){next.focus();next.click();}
   else if(!dialog.open)open.focus();
  });
 };
