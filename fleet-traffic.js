@@ -72,6 +72,41 @@ P.trafficRoadReview=function(D){
  return {entries,rejections};
 };
 P.trafficRoadEntries=function(D){return P.trafficRoadReview(D).entries;};
+// Audit-only alternative for the fictional game, not public access or measured
+// road geometry. Compare the existing strict policy against the rendered
+// primary/secondary/tertiary road ribbons. Explicit tags always win;
+// unknown access, width and direction are labelled assumptions. No mutation
+// of OSM records and no production caller until map/engine review.
+P.trafficSimulationReview=function(D){
+ const strict=P.trafficRoadReview(D),entries=[],rejections={},assumptions={};
+ const count=(o,k)=>{o[k]=(o[k]||0)+1;};
+ if(D?.prototype!==false||!Array.isArray(D.r))return {entries,rejections,assumptions};
+ const strictRoads=new Set(strict.entries.map(e=>e.road));
+ for(const road of D.r){
+  if(strictRoads.has(road)){entries.push(...strict.entries.filter(e=>e.road===road));continue;}
+  if(!road||!/^(primary|secondary|tertiary)$/.test(road.t)){
+   count(rejections,"outside-through-road-scope");continue;
+  }
+  const t=road.traffic_tags;
+  if(!t||t.ambiguous!==false){count(rejections,"missing-or-ambiguous-tags");continue;}
+  const tags={...t},inferred=[];
+  const access=[t.access,t.vehicle,t.motor_vehicle,t.motorcar].filter(v=>v!==undefined);
+  if(!access.length){tags.access="yes";inferred.push("simulated-access");}
+  if(t.width===undefined){tags.width=String(P.roadWidth(road.t));inferred.push("rendered-width");}
+  if(t.oneway===undefined){tags.oneway="no";inferred.push("simulated-two-way");}
+  // Do not invent a lane count for a tagged one-way road. The strict
+  // reviewer will reject incompatible lane counts, access and special roads.
+  const candidate={...road,traffic_tags:tags};
+  const review=P.trafficRoadReview({prototype:false,r:[candidate]});
+  if(!review.entries.length){
+   count(rejections,Object.keys(review.rejections)[0]||"invalid-road");continue;
+  }
+  for(const k of inferred)count(assumptions,k);
+  for(const e of review.entries)entries.push({...e,road,assumptions:inferred.slice()});
+ }
+ return {entries,rejections,assumptions};
+};
+
 
 // Preserve Gwanak yaw convention (+Z). Caller adapts to PI - yaw for a
 // POSTECH vehicle heading. Only the traffic record's arc length is changed.
