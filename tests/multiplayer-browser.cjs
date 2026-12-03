@@ -36,7 +36,7 @@ async function run(){
   if(process.env.POSTECH_TEST_PARKING_CATALOG==='1'){
    const candidate=JSON.parse(await fs.readFile('smoke-output/shared-parking-manifest.json','utf8'));
    assert.deepEqual(health.parkingCatalog,{schema:1,mapSha256:candidate.mapSha256,build:candidate.build,count:candidate.parkedOrigins.length});
-   if(!useWorker){stage='isolated local parked ride WebSocket transport';await require('./local-parking-transport.cjs')(temp,candidate);}
+   stage='isolated local parked ride WebSocket transport';await require('./local-parking-transport.cjs')(temp,candidate,{useWorker});
   }else assert.equal(health.parkingCatalog,null,'Default local checkout must have no catalog');
   browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
   const errors=[];

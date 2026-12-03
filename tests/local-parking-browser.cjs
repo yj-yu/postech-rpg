@@ -8,7 +8,7 @@ const scripts=['shared-vehicle-origin.js','shared-ride-bodies.js','shared-ride-s
 const before='const updateNet=PRPG.initMultiplayer(w);';
 const after='const updateNet=PRPG.initMultiplayer(w,{createRides:({send})=>PRPG.createSharedRideBridge(w,{send,parking:true,drive:(dt,d,obstacles)=>PRPG.driveSharedVehicle(w,dt,d,obstacles)})});';
 
-module.exports=async function browserRides(port,manifest,excluded){
+module.exports=async function browserRides(port,manifest,excluded,label='Node'){
  const browsers=[],errors=[];
  let stage='launch';
  try{
@@ -113,7 +113,7 @@ module.exports=async function browserRides(port,manifest,excluded){
   }
   await b.waitForFunction(()=>!__g.world.activeVehicle&&__g.world.avatar.visible);
   assert.equal(errors.length,0,'game page error');
-  console.log('Isolated Node: two actual Chromium games negotiated donor bridge, claimed mapped seats, drove by keyboard, replicated passenger, and recovered after disconnect');
+  console.log('Isolated '+label+': two actual Chromium games negotiated donor bridge, claimed mapped seats, drove by keyboard, replicated passenger, and recovered after disconnect');
  }catch(e){
   console.error('Shared ride browser gate failed at '+stage+' ('+(e instanceof assert.AssertionError?'AssertionError':e.name==='TimeoutError'?'TimeoutError':'Error')+')');
   throw Error('Shared ride browser gate failed');
