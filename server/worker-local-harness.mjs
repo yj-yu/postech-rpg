@@ -2,6 +2,8 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
+import { existsSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -15,14 +17,16 @@ export async function freePort() {
   await new Promise((resolve, reject) => listener.close(e => e ? reject(e) : resolve()));
   return port;
 }
-export function startWorker(port, storage) {
+export function startWorker(port, storage, { parkingRides = false } = {}) {
+  if (parkingRides && (!isAbsolute(storage) || existsSync(storage))) throw Error("Ride fixture requires a fresh absolute persistence directory");
   // Explicit local mode and temporary persistence; no Cloudflare credentials inherited.
   const env = { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" };
   for (const key of Object.keys(env)) {
     if (/^(CLOUDFLARE_|CF_|POSTECH_SERVER$|ADMIN_KEY$|PRESIDENT_KEY$)/i.test(key)) delete env[key];
   }
   const child = spawn(process.execPath, [cli, "dev", "--local", "--ip", "127.0.0.1",
-    "--port", String(port), "--persist-to", storage], {
+    "--port", String(port), "--persist-to", storage,
+    ...(parkingRides ? ["--config", "wrangler.parking-test.toml"] : [])], {
     cwd: dir, env, stdio: "ignore", detached: true
   });
   let failed = false;

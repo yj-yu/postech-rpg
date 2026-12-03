@@ -26,8 +26,11 @@ const STALE = 4 * 60e3;          // 새 클라이언트(v3)는 30초마다 ping.
 const GUEST_MAX = 30 * 60e3;     // 캐릭터 없이 붙어만 있는 옛 클라이언트 연결을 정리하는 시간
 
 export class Campus extends DurableObject {
-  constructor(ctx, env) {
+  constructor(ctx, env, testParkingRides = false) {
     super(ctx, env);
+    // Only the separate local test entrypoint supplies this constructor flag.
+    // The deployed Campus class never derives it from a request or environment variable.
+    if (testParkingRides && !parking.info) throw new Error("Local Worker ride fixture requires a trusted parking catalog");
     const st = ctx.storage;
     this.world = new World({
       get: k => st.get(k),
@@ -38,7 +41,7 @@ export class Campus extends DurableObject {
       put: (k, v) => st.put(k, v),
       del: k => st.delete(k),
       list: async p => [...(await st.list({ prefix: p })).entries()],
-    }, { parkedOrigins: parking.parkedOrigins, log: console.log, adminKey: env.ADMIN_KEY || "", presidentKey: env.PRESIDENT_KEY || "" });
+    }, { testParkingRides, parkedOrigins: parking.parkedOrigins, log: console.log, adminKey: testParkingRides ? "" : env.ADMIN_KEY || "", presidentKey: testParkingRides ? "" : env.PRESIDENT_KEY || "" });
     this.conns = new Map();      // WebSocket -> conn
     this.alarmReady = null;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));

@@ -1,0 +1,14 @@
+# For wrangler dev --local only. Never deploy this fixture.
+name = "postech-local-parking-test"
+main = "worker-parking-test.js"
+compatibility_date = "2025-09-01"
+workers_dev = false
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "CAMPUS"
+class_name = "ParkingTestCampus"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ParkingTestCampus"]
