@@ -10,6 +10,12 @@ for(const r of [ring,[...ring].reverse()]){
  assert(plan.some(p=>p.colour==="#71464e"&&p.role==="metal"&&p.depth>.4));
  assert(plan.some(p=>p.role==="glass"&&p.depth>.3));
  assert(plan.some(p=>p.colour==="#d4c8ba"));
+ const doors=plan.filter(p=>p.colour==="#202c30"&&p.role==="glass");
+ assert.equal(doors.length,3);
+ const front=P.memorialFrontEdge(r);
+ assert(doors.every(p=>p.a[0]===r[front][0]&&p.a[1]===r[front][1]&&p.y2<4&&p.depth===.484));
+ assert(plan.some(p=>p.role==="metal"&&p.colour==="#71464e"&&p.depth===.495));
+ assert(doors.every((p,i)=>i===0||p.x1>doors[i-1].x2));
  assert.equal(P.residenceFacadePlan({osm:999},r,19.5).length,0);
 }
 console.log("Memorial facade tests passed");

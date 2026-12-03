@@ -172,6 +172,64 @@ async function run(){
        }
       }
 
+      // Memorial photo direction is unknown. Audit the current schematic front
+      // without moving buildings, changing terrain, or hiding occluders.
+      if(row.osm===136188889){
+       const ring=row.ring,i=PRPG.memorialFrontEdge(ring),a=ring[i],b=ring[(i+1)%ring.length];
+       const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+       const area=ring.reduce((s,p,k)=>{const q=ring[(k+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
+       if(!(len>0)||Math.abs(area)<.01)throw Error('Invalid memorial frontage');
+       const nx=Math.sign(area)*dz/len,nz=-Math.sign(area)*dx/len;
+       const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
+       const target=new T.Vector3(x+nx*.50,y+1.8,z+nz*.50);
+       const shells=[];
+       w.scene.updateMatrixWorld(true);
+       w.scene.traverse(m=>{if(m.isMesh&&Number.isSafeInteger(m.userData.osmWayId)&&m.userData.osmWayId!==row.osm)shells.push(m)});
+       const inside=(x,z,r)=>{
+        let hit=false;
+        for(let j=0,k=r.length-1;j<r.length;k=j++){
+         const [ax,az]=r[j],[bx,bz]=r[k];
+         if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;
+        }
+        return hit;
+       };
+       const candidates=[];
+       for(const offset of [3,6,9,12])for(const lateral of [0,-.18,.18]){
+        const cx=x+nx*offset+dx*lateral,cz=z+nz*offset+dz*lateral;
+        const eye=w.ground(cx,cz)+1.7,origin=new T.Vector3(cx,eye,cz);
+        const vector=target.clone().sub(origin),distance=vector.length();
+        const ray=new T.Raycaster(origin,vector.normalize(),0,Math.max(0,distance-.05));
+        const hits=ray.intersectObjects(shells,false);
+        const insideWays=w.D.b.filter(b=>Array.isArray(b.p)&&b.p.length>=3&&inside(cx,cz,b.p)).map(b=>b.osm);
+        let clearance=Infinity;
+        const steps=Math.max(1,Math.ceil(distance*2));
+        for(let k=0;k<=steps;k++){
+         const p=origin.clone().lerp(target,k/steps);
+         clearance=Math.min(clearance,p.y-w.ground(p.x,p.z));
+        }
+        if(![cx,cz,eye,clearance,distance].every(Number.isFinite))throw Error('Invalid memorial ground view');
+        candidates.push({offsetM:offset,lateral,camera:origin.toArray(),minGroundClearanceM:clearance,
+         insideWays,blockerWays:[...new Set(hits.map(h=>h.object.userData.osmWayId))],
+         clear:insideWays.length===0&&hits.length===0&&clearance>0});
+       }
+       // Prefer a clear centred view near the entrance, but report obstruction
+       // even when no candidate is clear. This is a diagnostic, not an A-grade gate.
+       const ranked=candidates.slice().sort((a,b)=>Number(b.clear)-Number(a.clear)||
+        (a.insideWays.length+a.blockerWays.length)-(b.insideWays.length+b.blockerWays.length)||
+        Number(b.minGroundClearanceM>0)-Number(a.minGroundClearanceM>0)||
+        Math.abs(a.lateral)-Math.abs(b.lateral)||Math.abs(a.offsetM-9)-Math.abs(b.offsetM-9));
+       const chosen=ranked[0];
+       groundView={orientation:'schematic-longest-edge',edge:i,eyeHeightM:1.7,target:target.toArray(),chosen,candidates};
+       camera.position.fromArray(chosen.camera);camera.lookAt(target);camera.updateMatrixWorld(true);
+       for(const lod of ['near','far']){
+        o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
+        w.renderer.render(w.scene,camera);
+        const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+        if(!png.startsWith('data:image/png;base64,'))throw Error('No memorial pedestrian screenshot');
+        shots.push({osm:row.osm,side:'ground-front',lod,png:png.slice(22)});
+        samples.push({side:'ground-front',lod,calls:info.calls,triangles:info.triangles});
+       }
+      }
       results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples,groundView});
       w.updateLandmarks(0);
      }
@@ -183,7 +241,11 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,IDS.length*4+4);
+   assert.equal(report.shots.length,IDS.length*4+6);
+   assert.equal(report.shots.filter(s=>s.osm===136188889&&s.side==='ground-front').length,2);
+   const memorial=report.results.find(r=>r.osm===136188889)?.groundView;
+   assert.equal(memorial?.candidates.length,12);
+   assert.equal(memorial.chosen.clear,memorial.candidates.some(c=>c.clear));
    assert.equal(report.shots.filter(s=>s.osm===136187755&&s.side==='ground-front').length,2);
    assert(report.results.find(r=>r.osm===136187755)?.groundView,'Missing pedestrian view report');
    fs.writeFileSync(path.join(output,'blender-render-'+name+'.json'),JSON.stringify({exported,results:report.results},null,2));
