@@ -31,6 +31,12 @@ async function run(){
   }
   const endpoint='http://127.0.0.1:'+port;
   const health=await fetch(endpoint+'/health').then(r=>r.json());assert(health.ok&&health.v===4&&/^postech-v4-/.test(health.build));
+  // This catalog is generated from the exact assembled map by the earlier
+  // browser audit. Both local transports must install the same trusted release.
+  if(process.env.POSTECH_TEST_PARKING_CATALOG==='1'){
+   const candidate=JSON.parse(await fs.readFile('smoke-output/shared-parking-manifest.json','utf8'));
+   assert.deepEqual(health.parkingCatalog,{schema:1,mapSha256:candidate.mapSha256,build:candidate.build,count:candidate.parkedOrigins.length});
+  }else assert.equal(health.parkingCatalog,null,'Default local checkout must have no catalog');
   browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
   const errors=[];
   async function open(label){
