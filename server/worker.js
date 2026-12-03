@@ -16,8 +16,11 @@
    - 살아 있는지 확인하는 "ping"은 Cloudflare가 대신 "pong"으로 답한다(객체를 깨우지 않는다). */
 import { DurableObject } from "cloudflare:workers";
 import { World } from "./world.js";
+import { parkingRelease } from "./parking-release.mjs";
+import { validateParkingRelease } from "./parking-catalog.mjs";
 import { ADMIN_HTML } from "./admin.js";
 
+const parking = validateParkingRelease(parkingRelease);
 const BUILD = "postech-v4-2026-12-01";   // /health 에 나온다: 배포가 됐는지 확인용
 const STALE = 4 * 60e3;          // 새 클라이언트(v3)는 30초마다 ping. 이만큼 소식이 없으면 끊긴 것으로 본다
 const GUEST_MAX = 30 * 60e3;     // 캐릭터 없이 붙어만 있는 옛 클라이언트 연결을 정리하는 시간
@@ -35,7 +38,7 @@ export class Campus extends DurableObject {
       put: (k, v) => st.put(k, v),
       del: k => st.delete(k),
       list: async p => [...(await st.list({ prefix: p })).entries()],
-    }, { log: console.log, adminKey: env.ADMIN_KEY || "", presidentKey: env.PRESIDENT_KEY || "" });
+    }, { parkedOrigins: parking.parkedOrigins, log: console.log, adminKey: env.ADMIN_KEY || "", presidentKey: env.PRESIDENT_KEY || "" });
     this.conns = new Map();      // WebSocket -> conn
     this.alarmReady = null;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -67,7 +70,7 @@ export class Campus extends DurableObject {
     // /health 는 캐릭터를 읽지 않는다(누가 자꾸 불러도 저장소 읽기 요금이 들지 않게). ?full 을 붙이면 전체 수까지.
     if (u.pathname === "/health") {
       if (u.searchParams.has("full")) await this.world.init(); else await this.world.initEv();
-      return json({ ok: true, v: 4, build: BUILD, pstat: this.world.pstat, usage: this.world.usagePub(), online: this.world.onlineCount(), conns: this.ctx.getWebSockets().length, channels: this.world.channels().length, total: this.world.chars.size || null });
+      return json({ ok: true, v: 4, build: BUILD, parkingCatalog: parking.info, pstat: this.world.pstat, usage: this.world.usagePub(), online: this.world.onlineCount(), conns: this.ctx.getWebSockets().length, channels: this.world.channels().length, total: this.world.chars.size || null });
     }
     if (u.pathname === "/channels") return json({ ok: true, channels: this.world.channels() });
     if (u.pathname === "/suggest") {
