@@ -398,6 +398,33 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('동아리 취재 완료 · 캠퍼스 취재 배지'),'actual records did not complete assignment');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: real map club discovery, actual NPC dialogue, minigame save and assignment completion passed');
+   // Festival assignment: actual mapped discovery and existing snack game UI.
+   await page.evaluate(()=>{const w=__g.world,q=w.D.poi.find(p=>p.id==='jigok');if(!q)throw Error('Missing Jigok festival hint');w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);});
+   await openMission('해맞이한마당 부스 취재 의뢰');
+   assert((await lex.textContent()).includes('해맞이한마당, 축준위, BLUE PEANUTS 3/3'));
+   assert((await lex.textContent()).includes('간식 부스 최고 0/250점'));
+   const snack=page.locator('#festival-snack');
+   await page.evaluate(()=>{PRPG.__smokeSnackRound=PRPG.festivalSnackRound;PRPG.festivalSnackRound=()=>Array.from({length:4},()=>({n:'친구',like:'단것',cant:'초코'}));});
+   try{
+    await activate(lex.getByRole('button',{name:'간식 부스 연습 열기',exact:true}));
+    await snack.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
+    await activate(snack.getByRole('button',{name:'부스 준비 시작',exact:true}));
+    for(let i=0;i<3;i++){
+     // Original catalogue index 2 satisfies the fixed round (see festival-snack.test.cjs).
+     await activate(snack.locator('section button[aria-pressed]').nth(2));
+     assert((await snack.getByRole('status').textContent()).includes('4/4명 만족'));
+     await activate(snack.getByRole('button',{name:'계산하기',exact:true}));
+     await activate(snack.getByRole('button',{name:i===2?'최종 결과':'다음 장보기',exact:true}));
+    }
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.festival.snack.best.v1'))),345);
+    assert((await snack.textContent()).includes('축제 부스 도장 획득!'));
+   }finally{await page.evaluate(()=>{PRPG.festivalSnackRound=PRPG.__smokeSnackRound;delete PRPG.__smokeSnackRound;});}
+   await activate(snack.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+   await snack.waitFor({state:'hidden'});
+   await openMission('해맞이한마당 부스 취재 의뢰 ✓');
+   assert((await lex.textContent()).includes('봄 축제 취재 완료 · 축제 취재 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: festival field discovery, original snack UI, persisted score and badge passed');
    // Complete the Science War field assignment through real native dialogs.
    // Move to a mapped sports hint if present; the student fallback is already
    // discovered above. Do not seed or directly write any localStorage record.
