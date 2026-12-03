@@ -19,12 +19,13 @@ function setup(values={},visited=[],withRecruit=false,mapPoi=poi){const data=new
  const warLaunches=[];for(const b of [science,penalty])b.onclick=()=>{assert.equal(dialog.open,false);warLaunches.push(b.id);};
  const page8=new El('button'),reviewer=new El('button');page8.id='page8-open';reviewer.id='reviewer-open';
  const researchLaunches=[];for(const b of [page8,reviewer])b.onclick=()=>{assert.equal(dialog.open,false);researchLaunches.push(b.id);};
- const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
+ const snack=new El('button');snack.id='festival-snack-open';let snackLaunches=0;snack.onclick=()=>{assert.equal(dialog.open,false);snackLaunches++;};
+ const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===snack.id?(withRecruit?snack:null):id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
  vm.runInNewContext(code,{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
  PRPG.initMemes(w);
  const open=aside.children.find(e=>e.textContent==='포스텍 생활 사전'),dialog=body.children.find(e=>e.id==='campus-lexicon'),root=dialog.children[1];
  const walk=e=>[e,...e.children.flatMap(walk)],find=t=>walk(root).find(e=>e.textContent===t);
- return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,get launches(){return launches},get clears(){return clears}};
+ return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,snack,get snackLaunches(){return snackLaunches},get launches(){return launches},get clears(){return clears}};
 }
 const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textContent==='캠퍼스 소문 듣기'));a.open.click();assert.equal(a.dialog.open,true);assert.match(a.root.children[0].textContent,/0\/29/);assert.ok(a.find(' · 현재 지도에 해당 장소가 표시되지 않음'));const locked=a.root.children.filter(r=>r.tag==='p'&&r.children[0]?.tag==='button');assert.equal(locked.length,29);assert.ok(locked.every(r=>r.children[0].disabled));assert.equal(a.find('취재 복습 (3문제)').disabled,true);assert.ok(a.find('낱말 3개 이상을 발견하면 복습할 수 있어요.'));a.dialog.close();assert.equal(a.open.focused,true);assert.equal(a.clears,2);
 a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/4\/29/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.find('취재 복습 (3문제)').disabled,false);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
@@ -127,3 +128,23 @@ l.find('리뷰어 답장 연습 열기').click();assert.deepEqual(l.researchLaun
 l.data.set(rv,'13');l.open.click();l.find('연구 생활 취재 의뢰').click();assert.ok(l.find('리뷰어 답장 최고 0/10점'));
 l.reviewer.disabled=true;l.find('리뷰어 답장 연습 열기').click();assert.deepEqual(l.researchLaunches,['page8-open','reviewer-open']);
 console.log('Research field assignment: existing discoveries and score thresholds, stale/disabled controls, and unchanged storage passed');
+
+// Festival field assignment: use mapped discovery hints and the existing snack opener/save.
+const snackKey='postech.festival.snack.best.v1',festivalMap=[{id:'student',n:'학생회관',c:[100,0]},{id:'jigok',n:'지곡회관',c:[200,0]}];
+const festival=setup({[snackKey]:'249'},[],true,festivalMap);
+festival.w.avatar.position={x:100,z:0};festival.open.click();festival.find('해맞이한마당 부스 취재 의뢰').click();
+assert.ok(festival.find('생활 사전: 해맞이한마당, 축준위, BLUE PEANUTS 2/3'));
+festival.dialog.close();festival.w.avatar.position={x:200,z:0};festival.open.click();festival.find('해맞이한마당 부스 취재 의뢰').click();
+assert.ok(festival.find('생활 사전: 해맞이한마당, 축준위, BLUE PEANUTS 3/3'));
+assert.ok(festival.find('간식 부스 최고 249/250점'));
+const staleSnack=festival.find('간식 부스 연습 열기');festival.find('사전으로').click();staleSnack.click();assert.equal(festival.snackLaunches,0);
+festival.find('해맞이한마당 부스 취재 의뢰').click();festival.find('간식 부스 연습 열기').click();assert.equal(festival.snackLaunches,1);
+festival.data.set(snackKey,'250');const festivalSaved=[...festival.data.entries()];
+festival.open.click();festival.find('해맞이한마당 부스 취재 의뢰 ✓').click();
+assert.ok(festival.find('✓ 봄 축제 취재 완료 · 축제 취재 배지 (기존 기록으로 판정)'));
+assert.deepEqual([...festival.data.entries()],festivalSaved);
+festival.dialog.close();festival.data.set(snackKey,'361');festival.open.click();festival.find('해맞이한마당 부스 취재 의뢰').click();
+assert.ok(festival.find('간식 부스 최고 0/250점'));festival.snack.disabled=true;festival.find('간식 부스 연습 열기').click();assert.equal(festival.snackLaunches,1);
+const oldFestival=setup({[key]:'{"w":["spring","chukjun","bluepeanuts"]}',[snackKey]:'345'},[],false,[]);
+oldFestival.open.click();oldFestival.find('해맞이한마당 부스 취재 의뢰 ✓').click();assert.ok(oldFestival.find('✓ 봄 축제 취재 완료 · 축제 취재 배지 (기존 기록으로 판정)'));assert.equal(oldFestival.find('간식 부스 연습 열기'),undefined);
+console.log('Festival assignment: map discovery, score boundary, existing saves, stale and disabled opener passed');
