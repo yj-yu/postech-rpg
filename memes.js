@@ -260,6 +260,20 @@ PRPG.lexiconQuizRound=function(words,seen,practiced=[],rr=Math.random,n=3){
  const qs=[...un,...known].filter((f,i,a)=>a.findIndex(x=>x.q===f.q)===i).slice(0,n);
  return qs.map(f=>({...f,opts:shuf([f.a,...shuf([...new Set(pool.map(x=>x.a).filter(a=>a!==f.a))]).slice(0,2)])}));
 };
+/* Direct adaptation of Gwanak rpg-life.js bundleOk @ f08ebf04cb60f4c37ab1936e3b32c70d2452debb.
+ * Same-owner requested reuse. Original Object.entries(...).every threshold check;
+ * local counts replace inventory and sv(), no consumption or XP/network mutation.
+ * The 90-point practice threshold is the existing recruitGame good condition.
+ * Existing saves count retroactively; this is a fictional assignment, not actual membership.
+ */
+PRPG.clubFieldProgress=function(words,talks,score){
+ const seen=new Set(Array.isArray(words)?words:[]),met=new Set(Array.isArray(talks)?talks:[]);
+ const counts={words:["gpos","poscat","cheero"].filter(id=>seen.has(id)).length,
+  talk:met.has("club")?1:0,practice:Number.isInteger(score)&&score>=0&&score<=2200?score:0};
+ const b={need:{words:3,talk:1,practice:90}};
+ const complete=Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n);
+ return {counts,complete};
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
@@ -336,9 +350,28 @@ PRPG.initCampusLexicon=function(w){
   };
   next();
  }
+ // A read-only bridge to actual existing NPC and minigame saves.
+ // No new persistent key and no writes to multiplayer or NPC/score records.
+ function clubProgress(){
+  syncWords();
+  const read=key=>{try{return JSON.parse(localStorage.getItem(key)||"null");}catch{return null;}};
+  return PRPG.clubFieldProgress(S.w,read("postech.npc.talk.v1"),read("postech.club.recruit.best.v1"));
+ }
+ function clubCard(){
+  reviewGeneration++;
+  const {counts,complete}=clubProgress();
+  const source=el("a","학교 공식 동아리 안내");source.href="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";source.target="_blank";source.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","동아리 취재 의뢰"),el("p","창작 의뢰 · 가상 동아리 홍보왕과 만나 동아리 문화를 취재하고 전단 고르기를 연습해 보세요. 실제 가입이나 학생 정보 수집은 하지 않습니다."),
+   el("p","학생회관 생활 사전: G-POS, POSCAT, CHEERO "+counts.words+"/3"),
+   el("p","동아리 홍보왕 NPC와 대화 "+counts.talk+"/1 · 학생회관 주변의 NPC에게 가까이 다가가 대화하세요."),
+   el("p","동아리 리크루팅 최고 "+counts.practice+"/90점 · 생활 패널에서 연습할 수 있습니다."),
+   el("p",complete?"✓ 동아리 취재 완료 · 캠퍼스 취재 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·대화·연습 기록이 자동 반영됩니다."),
+   source,button("사전으로",book));
+ }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
+  const mission=clubProgress();root.append(button(mission.complete?"동아리 취재 의뢰 ✓":"동아리 취재 의뢰",clubCard));
   const practice=button("취재 복습 (3문제)",review);
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));
