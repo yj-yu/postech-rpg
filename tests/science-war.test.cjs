@@ -15,7 +15,7 @@ assert.equal(P.scienceWarAnswer([],0,0),null);assert.equal(P.scienceWarAnswer(P.
   const prpg={keys:new Set()};
   new Function("PRPG","document","window","localStorage",source)(prpg,document,{addEventListener(){}},c.localStorage);
   prpg.initScienceWar({avatar:{visible:true}});
-  return {open:aside.children[0],root:body.children[0].children[3]};
+  return {open:aside.children[0],root:body.children[0].children[3],dialog:body.children[0]};
  }
  const source=fs.readFileSync("activities.js","utf8");
  const key="postech.sciencewar.best.v1";
@@ -43,3 +43,23 @@ assert.equal(P.scienceWarAnswer([],0,0),null);assert.equal(P.scienceWarAnswer(P.
   storage.delete("record");assert.equal(P.activityBestFromStorage("record",old,record),old);
  }
  console.log("Campus activity stale-tab record and Science War dialog regression passed");
+
+// Direct port of the Gwanak quizCard guard: detached controls must not mutate
+// the next question, skip an advance, or write a score after closing.
+storage.set(key,"0");const guarded=scienceTab(source);
+guarded.open.onclick();guarded.root.children[2].onclick();
+const oldAnswer=guarded.root.children[2];oldAnswer.onclick();
+const oldNext=guarded.root.children.at(-1);oldNext.onclick();
+const nextCard=guarded.root.children;
+oldAnswer.onclick();oldNext.onclick();
+assert.equal(guarded.root.children,nextCard);
+assert.match(nextCard[0].textContent,/문제 2\/5/);
+nextCard[2].onclick();const closedNext=guarded.root.children.at(-1);
+guarded.dialog.close();closedNext.onclick();
+assert.equal(guarded.root.children.at(-1),closedNext);
+assert.equal(storage.get(key),"0");
+guarded.open.onclick();guarded.root.children[2].onclick();
+const reopened=guarded.root.children;closedNext.onclick();
+assert.equal(guarded.root.children,reopened);
+assert.match(reopened[0].textContent,/문제 1\/5/);
+console.log("Science War stale answer, duplicate advance and closed dialog guard passed");
