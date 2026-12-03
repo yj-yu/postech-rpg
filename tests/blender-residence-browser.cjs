@@ -1,6 +1,6 @@
 // Real exported assets, not a synthetic mesh test. Run after site assembly.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const IDS=[136242911,136240952,136187755],root='_site/models/blender-buildings',output='smoke-output';
+const IDS=[136242911,136240952,136187755,136188889],root='_site/models/blender-buildings',output='smoke-output';
 function validateManifest(m){
  assert.equal(m.schema,1);
  assert.match(m.generator,/^Blender \d/);
@@ -111,7 +111,13 @@ async function run(){
       // LOD was exercised above; now change only this facade's visibility.
       w.avatar.position.copy(start);w.updateLandmarks(0);
       const samples=[];let different=false;
-      for(const [angle,side] of [[Math.PI/4,'se'],[5*Math.PI/4,'nw']]){
+      const angles=[[Math.PI/4,'se'],[5*Math.PI/4,'nw']];
+      if(row.osm===136188889){
+       const ring=row.ring,i=PRPG.memorialFrontEdge(ring),a=ring[i],b=ring[(i+1)%ring.length];
+       const area=ring.reduce((s,p,k)=>{const q=ring[(k+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
+       angles.push([Math.atan2(-Math.sign(area)*(b[0]-a[0]),Math.sign(area)*(b[1]-a[1])),'schematic-front']);
+      }
+      for(const [angle,side] of angles){
        camera.position.copy(sphere.center).add(new T.Vector3(Math.cos(angle),.40,Math.sin(angle)).normalize().multiplyScalar(distance));
        camera.lookAt(sphere.center);camera.updateMatrixWorld(true);
        const pair=[];
@@ -177,7 +183,7 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,IDS.length*4+2);
+   assert.equal(report.shots.length,IDS.length*4+4);
    assert.equal(report.shots.filter(s=>s.osm===136187755&&s.side==='ground-front').length,2);
    assert(report.results.find(r=>r.osm===136187755)?.groundView,'Missing pedestrian view report');
    fs.writeFileSync(path.join(output,'blender-render-'+name+'.json'),JSON.stringify({exported,results:report.results},null,2));

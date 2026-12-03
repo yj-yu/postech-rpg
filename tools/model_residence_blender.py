@@ -31,6 +31,7 @@ def material(colour,role):
     return m
 
 def role(p):
+    if p.get("role") in ("glass","metal","ledge","wall"):return p["role"]
     if p["colour"] in ("#4c777a","#41616b"):return "glass"
     if p["depth"]>=.135:return "ledge"
     if p["depth"]>=.07:return "metal"
