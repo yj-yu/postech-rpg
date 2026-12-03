@@ -15,7 +15,7 @@ function validateManifest(m){
   assert(Array.isArray(r.center)&&r.center.length===2&&r.center.every(Number.isFinite));
   assert(Array.isArray(r.ring)&&r.ring.length>=3&&r.ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)));
   assert.equal(r.status,'reference-informed-schematic');
-  if(r.osm===136187755){
+  if(r.osm===136187755||r.osm===136188889){
    assert(Number.isInteger(r.frontage)&&r.frontage>=0&&r.frontage<r.ring.length);
    assert(Number.isFinite(r.portalBottom)&&r.portalBottom>=0);
   }
@@ -219,7 +219,15 @@ async function run(){
         Number(b.minGroundClearanceM>0)-Number(a.minGroundClearanceM>0)||
         Math.abs(a.lateral)-Math.abs(b.lateral)||Math.abs(a.offsetM-9)-Math.abs(b.offsetM-9));
        const chosen=ranked[0];
-       groundView={orientation:'schematic-longest-edge',edge:i,eyeHeightM:1.7,target:target.toArray(),chosen,candidates};
+       const frontage=PRPG.memorialFrontage(ring,w.ground,y);
+       if(!frontage||frontage.samples.length!==22)throw Error('Missing full-width memorial threshold');
+       const nominal=row.height/row.floors*.04,bottom=PRPG.memorialPortalBottom(row.height/row.floors,frontage.thresholdDelta);
+       if(Math.abs(row.portalBottom-bottom)>1e-7||Math.abs(o.fallback.userData.portalBottom-bottom)>1e-7)throw Error('Memorial portal mismatch across runtime/export');
+       const thresholdSamples=frontage.samples.map(s=>({...s,clearanceM:bottom-s.delta,nominalClearanceM:nominal-s.delta}));
+       const worst=Math.min(...thresholdSamples.map(s=>s.clearanceM)),before=Math.min(...thresholdSamples.map(s=>s.nominalClearanceM));
+       if(!Number.isFinite(worst)||worst<before-1e-7)throw Error('Memorial threshold clearance regression');
+       groundView={orientation:'schematic-longest-edge',edge:i,eyeHeightM:1.7,target:target.toArray(),chosen,candidates,
+        portalBottomM:bottom,thresholdSamples,worstThresholdClearanceM:worst,nominalWorstThresholdClearanceM:before,remainingObstructionM:Math.max(0,-worst)};
        camera.position.fromArray(chosen.camera);camera.lookAt(target);camera.updateMatrixWorld(true);
        for(const lod of ['near','far']){
         o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
@@ -245,6 +253,8 @@ async function run(){
    assert.equal(report.shots.filter(s=>s.osm===136188889&&s.side==='ground-front').length,2);
    const memorial=report.results.find(r=>r.osm===136188889)?.groundView;
    assert.equal(memorial?.candidates.length,12);
+   assert.equal(memorial.thresholdSamples.length,22);
+   assert(memorial.worstThresholdClearanceM>=memorial.nominalWorstThresholdClearanceM-1e-7);
    assert.equal(memorial.chosen.clear,memorial.candidates.some(c=>c.clear));
    assert.equal(report.shots.filter(s=>s.osm===136187755&&s.side==='ground-front').length,2);
    assert(report.results.find(r=>r.osm===136187755)?.groundView,'Missing pedestrian view report');
