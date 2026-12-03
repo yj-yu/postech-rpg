@@ -25,7 +25,12 @@ PRPG.addGymSouthWalk = function(T, scene, D, ground) {
  }
  const outer=shoulder+1.85;
  // A dark continuous bed shows through the staggered paver joints.
- quad(start,start+span,shoulder-.09,outer,.105,palette[4]);
+ for(let col=0;col<36;col++){
+   for(let row=0;row<8;row++){
+     const w=shoulder-.09+row*.24;
+     quad(start+col*.4,start+(col+1)*.4,w,w+.24,.105,palette[4]);
+   }
+ }
  for(let row=0;row<8;row++){
    const w=shoulder-.09+row*.24;
    for(let col=-1;col<36;col++){
