@@ -453,6 +453,78 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('포카전 취재 완료 · 과학과 체육 취재 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: actual Science War quiz, penalty practice, persisted scores and field assignment passed');
+   // Research field assignment: actual generated POIs, real UI, no seeded saves.
+   // The research POI is Jigok Research Building, a lore hint, not PAL's exact site.
+   for(const id of ['research','library']){
+    await page.evaluate(id=>{const w=__g.world,q=w.D.poi.find(p=>p.id===id);if(!q)throw Error('Missing research discovery hint '+id);w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);},id);
+    await openMission('연구 생활 취재 의뢰');
+    if(id==='research')await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   }
+   assert((await lex.textContent()).includes('포항가속기연구소, 박태준학술정보관 2/2'));
+   assert((await lex.textContent()).includes('8쪽 맞추기 최고 0/200점'));
+   assert((await lex.textContent()).includes('리뷰어 답장 최고 0/10점'));
+   const page8=page.locator('#page8-practice'),reviewer=page.locator('#reviewer-practice');
+   // Fix the page8 puzzle generator and observe its state for selecting legal
+   // options. Never mutate state, call scoring directly, or write localStorage.
+   await page.evaluate(()=>{
+    const old=PRPG.makePage8Game;
+    PRPG.__smokePage8Factory=old;
+    PRPG.makePage8Game=(_rng,...args)=>(PRPG.__smokePage8=old(()=>.5,...args));
+    const review=PRPG.createReviewerGame;
+    PRPG.__smokeReviewerFactory=review;
+    PRPG.createReviewerGame=()=>(PRPG.__smokeReviewer=review(()=>.5));
+   });
+   try{
+    await activate(lex.getByRole('button',{name:'8쪽 맞추기 연습 열기',exact:true}));
+    await page8.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
+    await activate(page8.getByRole('button',{name:'투고 준비 시작',exact:true}));
+    for(let i=0;i<3;i++){
+     const indices=await page.evaluate(()=>{
+      const st=PRPG.__smokePage8.state;let best=-1,chosen=[];
+      for(let mask=0;mask<(1<<st.opts.length);mask++){
+       const opts=st.opts.filter((_,j)=>mask&(1<<j));
+       if(opts.some(o=>o.cheat))continue;
+       const p=opts.reduce((p,o)=>p-o.p,st.start);
+       if(p>8.0001)continue;
+       const s=Math.max(0,Math.round(100-opts.reduce((n,o)=>n+o.cost,0)*1.5-(8-p)*40));
+       if(s>best){best=s;chosen=st.opts.map((_,j)=>j).filter(j=>mask&(1<<j));}
+      }
+      if(best<0)throw Error('No legal page8 solution');return chosen;
+     });
+     const choices=page8.getByRole('group',{name:'편집할 항목'}).getByRole('button');
+     for(const index of indices)await activate(choices.nth(index));
+     assert((await page8.getByRole('status').textContent()).includes('분량 충족'));
+     await activate(page8.getByRole('button',{name:'제출!',exact:true}));
+     await activate(page8.getByRole('button',{name:i===2?'최종 결과':'다음 논문',exact:true}));
+    }
+    const paperScore=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.page8.best.v1')));
+    assert.equal(paperScore,207);assert((await page8.textContent()).includes('편집 도장 획득!'));
+    await activate(page8.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+    await page8.waitFor({state:'hidden'});
+    await openMission('연구 생활 취재 의뢰');
+    assert((await lex.textContent()).includes('8쪽 맞추기 최고 207/200점'));
+    await activate(lex.getByRole('button',{name:'리뷰어 답장 연습 열기',exact:true}));
+    await reviewer.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
+    await activate(reviewer.getByRole('button',{name:'답장 시작',exact:true}));
+    for(let i=0;i<6;i++){
+     await page.waitForFunction(k=>{const s=PRPG.__smokeReviewer?.state;return s&&!s.over&&s.k===k&&s.msgT<=0;},i,{timeout:30000});
+     const index=await page.evaluate(()=>PRPG.__smokeReviewer.state.opts.findIndex(o=>o[1]===2));
+     assert(index>=0);
+     await activate(reviewer.getByRole('group',{name:'심사평에 대한 답변'}).getByRole('button').nth(index));
+    }
+    await reviewer.getByRole('button',{name:'다시 도전',exact:true}).waitFor({state:'visible',timeout:30000});
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.reviewer.best.v1'))),12);
+    assert((await reviewer.textContent()).includes('연구 성과 도장 획득!'));
+    await activate(reviewer.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+    await reviewer.waitFor({state:'hidden'});
+    await openMission('연구 생활 취재 의뢰 ✓');
+    assert((await lex.textContent()).includes('연구 생활 취재 완료 · 연구 소통 배지'));
+    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+    console.log('desktop: research field discovery, real page8 and reviewer UI, persisted scores and assignment passed');
+   }finally{await page.evaluate(()=>{
+    PRPG.makePage8Game=PRPG.__smokePage8Factory;PRPG.createReviewerGame=PRPG.__smokeReviewerFactory;
+    delete PRPG.__smokePage8Factory;delete PRPG.__smokeReviewerFactory;delete PRPG.__smokePage8;delete PRPG.__smokeReviewer;
+   });}
   }
  }finally{await page.evaluate(pos=>__g.world.avatar.position.fromArray(pos),originalPosition);}
  await activate('#hx-life');assert(await page.locator('#side').isHidden(),'life panel should close after the letter check');
