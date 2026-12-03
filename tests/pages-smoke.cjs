@@ -334,6 +334,15 @@ async function captureBuildingAudits(page){
   await openMission('동아리 취재 의뢰');
   assert((await lex.textContent()).includes('G-POS, POSCAT, CHEERO 3/3'),'student POI did not discover club words');
   assert((await lex.textContent()).includes('동아리 홍보왕 NPC와 대화 0/1'),'fresh NPC save unexpectedly populated');
+  // The released OSM map may lack both sports and gym; the Student Union
+  // must still unlock all event words for a new player without seeded saves.
+  if(await page.evaluate(()=>!__g.world.D.poi.some(p=>['sports','gym'].includes(p.id)))){
+   await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
+   await activate(lex.getByRole('button',{name:'포카전 취재 의뢰',exact:true}));
+   assert((await lex.textContent()).includes('포카전, 포준위, CHEERO 3/3'),'real map event lore cannot be completed');
+   await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
+   await activate(lex.getByRole('button',{name:'동아리 취재 의뢰',exact:true}));
+  }
   await activate(lex.getByRole('button',{name:'리크루팅 연습 열기',exact:true}));
   await recruit.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false,'lexicon modal still open');
   if(name==='desktop'){
