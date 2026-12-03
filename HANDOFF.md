@@ -160,3 +160,6 @@ Pages 47052303435 successfully deployed main 4dea15a and reports 16 matched / 8 
 
 ## 에타버스 공개 사진
 - P 또는 카메라 버튼으로 현재 게임 화면을 촬영한 뒤 확인 창의 올리기 버튼으로 공용 갤러리 `/photos`에 school=postech로 전송한다. 선택 닉네임과 설명을 사용하며 기존 멀티 서버와 별개다. 삭제 토큰은 `univ.myphotos`에 저장한다. 로컬 서버 정적 파일 허용 목록에 업로드 클라이언트를 추가했다. 공용 규격 검사: `node tests/etaverse-photo.test.cjs`.
+
+## 실제 지도 장소 연결 (2026-12-03)
+이름이 OSM에 따로 없던 게임 장소 5곳을 공개 OSM 태그와 이미 매핑된 건물로 이었다. 체육관은 building=gymnasium 대학체육관(way 136961863), 체육대회는 학생회관 옆 대운동장 달리기 트랙(677350312), 테니스장은 대학체육관 350 m 안에서 가장 큰 sport=tennis 코트, 생활관은 기숙사 무리 한가운데에 가장 가까운 기숙사(21동 RC 제외), 시계탑은 학생회관 옥상 시계탑의 본관 쪽 바깥 자리다. 좌표는 모두 OSM 도형에서 계산하고 `coordinate_source`에 근거를 남긴다. 이를 위해 build_campus.py가 면(area)에 `osm`, `sport`를 같이 낸다. 남은 미연결은 festival(해맞이한마당은 고정 장소 근거 없음), steel, marine(가상 구역) 3곳이고, 막혀 있던 옛 퀘스트 2개가 다시 열린다. 확인: `node tests/quests.test.cjs`, `python -m unittest tests/test_osm_artifact.py`.

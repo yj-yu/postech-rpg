@@ -173,7 +173,7 @@ for wid, (ids, tags) in ways.items():
                        'tu':1 if tags.get('tunnel') not in (None,'no','false','0') or tags.get('covered')=='yes' else 0})
     elif ids[0] == ids[-1] and 'building' not in tags and any(k in tags for k in AREA_KEYS):
         t = ('water' if tags.get('natural')=='water' or tags.get('waterway')=='riverbank' or tags.get('landuse')=='reservoir' or 'water' in tags else None) or tags.get('leisure') or tags.get('natural') or tags.get('landuse') or tags.get('amenity') or ('water' if 'water' in tags else None)
-        if t: ar.append({'t': t, 'n': tags.get('name'), 'p': [P(*c) for c in coords(ids)[:-1]]})
+        if t: ar.append({'t': t, 'n': tags.get('name'), 'osm': int(wid), 'sport': tags.get('sport'), 'p': [P(*c) for c in coords(ids)[:-1]]})
 for rid, rel in rels.items():
     t = rel[1]
     if t.get('type') == 'multipolygon' and 'building' not in t and any(k in t for k in AREA_KEYS):
