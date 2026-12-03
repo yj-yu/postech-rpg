@@ -9,7 +9,7 @@ PRPG.createSharedRideSeat=function createSharedRideSeat(w,bodies,{otherSolids=()
   const valid=car=>!!specOf(car)&&typeof car.id==="string"&&car.id.length>0&&
     [car.x,car.z,car.yaw,car.v??0,car.alt??0].every(Number.isFinite);
   const ground=(x,z)=>w.ground?.(x,z)??0,limit=()=>w.bounds||104;
-  const solids=()=>[...(w.solids||[]),...otherSolids(D?.car.id)];
+  const solids=(exclude=D?.car.id)=>[...(w.solids||[]),...otherSolids(exclude)];
   const safe=(x,z,obstacles)=>Number.isFinite(ground(x,z))&&PRPG.canStand(x,z,.65,obstacles,limit());
   function localPoint(x,z,yaw,side,forward){
     const sn=Math.sin(yaw),cs=Math.cos(yaw);
@@ -60,7 +60,9 @@ PRPG.createSharedRideSeat=function createSharedRideSeat(w,bodies,{otherSolids=()
       D.seatIndex=seatIndex;return role==="passenger"?sync(car,true):true;
     }
     if(D&&!finishExit(true))return false;
-    if(w.activeVehicle||!safe(position.x,position.z,solids()))return false;
+    // The acknowledged target can overlap the conservative walking envelope.
+    // Exclude only that vehicle; retain terrain and all other car obstacles.
+    if(w.activeVehicle||!safe(position.x,position.z,solids(car.id)))return false;
     const before={x:position.x,z:position.z};
     if(!bodies.sharedPlace(mesh,car))return false;
     D={role,car,g:mesh,seatIndex,before,visual:{spec},radius:PRPG.vehicleRadius(spec),
