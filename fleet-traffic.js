@@ -256,7 +256,16 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6){
    const lane=laneOverride===0?0:donorLane;
    if(lane+spec.width/2+.2>width/2)continue;
    const pad=Math.max(12,radius+6);
-   for(let s=pad;s<=curve.len-pad;s+=Math.max(8,radius*2+2)){
+   // Gwanak ambient seeds traffic at distributed arc lengths (route.len*i/models.length).
+   // Use directed midpoint bins on POSTECH's split ways, retaining the entire
+   // original collision-checked grid as fallback. Avoid seeding all cars at
+   // the same end, especially cars that would immediately reach an endpoint.
+   const slots=Math.min(models.length,limit,6),fraction=(i%slots+.5)/slots;
+   const preferred=pad+(curve.len-2*pad)*(dir===1?fraction:1-fraction);
+   const candidates=[];
+   for(let s=pad;s<=curve.len-pad;s+=Math.max(8,radius*2+2))candidates.push(s);
+   candidates.sort((a,b)=>Math.abs(a-preferred)-Math.abs(b-preferred));
+   for(const s of candidates){
     const laneAt=s=>{const p=curve.at(s),fx=p.dx*dir,fz=p.dz*dir;return {x:p.x-fz*lane,z:p.z+fx*lane,yaw:Math.atan2(fx,fz)};};
     const p=laneAt(s);
     if(Math.hypot(p.x-player.x,p.z-player.z)<12+radius)continue;
