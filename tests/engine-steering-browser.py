@@ -145,11 +145,13 @@ with sync_playwright() as p:
     if(!cars.every(c=>clear(c)&&c.g.parent===w.scene&&c.traffic.curve&&Number.isFinite(c.g.position.y)))throw Error('invalid traffic spawn');
     // Replay only the pure seed planner, before movement, with production inputs.
     // Audit includes route index/type, length and exclusive rejection counters.
-    const spawnAudit={},replay=P.trafficSpawnPlan(w.trafficRoads,FleetSpawn.trafficModels(8),FleetSpecs,
+    const spawnAudit={staticSolidCount:w.solids.length},replay=P.trafficSpawnPlan(w.trafficRoads,FleetSpawn.trafficModels(8),FleetSpecs,
       w.solids.concat(P.vehicleObstacles(w.vehicles)),w.bounds,w.avatar.position,6,spawnAudit);
     if(spawnAudit.placed!==replay.length||spawnAudit.routes.length!==entries.length||
        !spawnAudit.routes.every(a=>a.candidates===a.playerRejected+a.spawnBlocked+a.bendRejected+a.sweepBlocked+a.placed))
       throw Error('invalid spawn audit accounting');
+    if(!spawnAudit.routes.every(a=>Object.values(a.spawnBlockReasons).reduce((n,k)=>n+k,0)===a.spawnBlocked&&
+       !a.spawnBlockReasons.unclassified))throw Error('invalid spawn blocker attribution');
     return {roads:w.D.r.length,acceptedRoads:new Set(entries.map(e=>e.road)).size,directions:entries.length,spawnAudit,
      strictDirections:P.trafficRoadEntries(w.D).length,assumptions:review.assumptions,parked:w.vehicles.length,
      cars:cars.map(c=>({id:c.id,x:c.g.position.x,z:c.g.position.z,s:c.traffic.t.s,dir:c.traffic.t.dir}))};

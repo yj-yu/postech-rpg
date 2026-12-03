@@ -367,3 +367,29 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  for(const a of audit.routes)assert.equal(a.candidates,a.playerRejected+a.spawnBlocked+a.bendRejected+a.sweepBlocked+a.placed);
  console.log("Spawn audit: exact candidate accounting and unchanged seeds passed");
 }
+
+/* Attribution is diagnostic only and may report overlapping causes. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const road={t:"primary",p:[[0,0],[150,0]]};
+ const entries=[{road,dir:1,width:8}],models=Array(6).fill("avante");
+ const player={x:-100,z:-100},specs=c.FleetSpecs,bounds=[20,-20,130,20];
+ const poly={x0:30,x1:44,z0:-5,z1:6,ring:[[30,-5],[44,-5],[44,6],[30,6]]};
+ const other={x0:36,x1:58,z0:-5,z1:6};
+ const parked={circle:true,x:65,z:2.2,radius:6};
+ const solids=[poly,other,parked],audit={staticSolidCount:2};
+ const original=P.trafficSpawnPlan(entries,models,specs,solids,bounds,player);
+ const inspected=P.trafficSpawnPlan(entries,models,specs,solids,bounds,player,6,audit);
+ assert.equal(JSON.stringify(original),JSON.stringify(inspected));
+ const counts=audit.routes[0].spawnBlockReasons;
+ assert.equal(Object.values(counts).reduce((a,b)=>a+b,0),audit.routes[0].spawnBlocked);
+ for(const name of ["bounds","map-polygon","map-other","parked","seeded"]){
+  assert(Object.keys(counts).some(k=>k.split("+").includes(name)),name+" missing: "+JSON.stringify(counts));
+ }
+ assert(Object.keys(counts).some(k=>k.includes("map-polygon+map-other")));
+ assert.equal(counts.unclassified,undefined);
+ const invalid={staticSolidCount:4};
+ P.trafficSpawnPlan(entries,models,specs,solids,bounds,player,6,invalid);
+ assert.equal(invalid.routes[0].spawnBlockReasons,undefined);
+ console.log("Spawn blockers: bounds, polygon, other map, parked and seeded attribution passed",JSON.stringify(counts));
+}

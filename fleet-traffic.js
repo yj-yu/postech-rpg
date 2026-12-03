@@ -241,13 +241,22 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6,au
  !player||![player.x,player.z].every(Number.isFinite)||!Number.isInteger(limit)||limit<1)return [];
  const report=audit&&typeof audit==="object"?audit:null;
  if(report){report.routes=[];report.placed=0;}
+ // Diagnostic grouping only: callers supply the number of map solids before
+ // parked envelopes. The growing occupied tail contains already seeded NPCs.
+ const split=report?.staticSolidCount;
+ const classify=Number.isInteger(split)&&split>=0&&split<=solids.length;
+ const groups=classify?[
+  ["map-polygon",solids.slice(0,split).filter(b=>b.ring)],
+  ["map-other",solids.slice(0,split).filter(b=>!b.ring)],
+  ["parked",solids.slice(split)]
+ ]:null;
  const routes=entries.flatMap((e,index)=>{
   const valid=e?.road&&!e.road.tu&&(e.dir===1||e.dir===-1)&&Number.isFinite(e.width)&&e.width>0&&P.isMotorRoad?.(e.road.t);
   const curve=valid?P.trafficRoute(e.road.displayPath||e.road.p):null;
   const reason=!valid?"invalid-entry":!curve?"invalid-polyline":curve.len<30?"short-route":null;
   const stats=report?{index,type:e?.road?.t??null,dir:e?.dir??null,width:e?.width??null,length:curve?.len??null,reason,
    models:0,widthRejected:0,candidates:0,playerRejected:0,spawnBlocked:0,bendRejected:0,sweepBlocked:0,placed:0}:null;
-  if(stats)report.routes.push(stats);
+  if(stats){if(classify)stats.spawnBlockReasons={};report.routes.push(stats);}
   return !reason?[{...e,curve,stats}]:[];
  });
  const out=[],occupied=solids.slice();
@@ -279,7 +288,22 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6,au
     const p=laneAt(s);
     if(Math.hypot(p.x-player.x,p.z-player.z)<12+radius){if(stats)stats.playerRejected++;continue;}
     let safe=P.canStand(p.x,p.z,radius,occupied,bounds),last=p;
-    if(!safe){if(stats)stats.spawnBlocked++;continue;}
+    if(!safe){
+     if(stats){
+      stats.spawnBlocked++;
+      if(classify){
+       const reasons=[];
+       if(!P.canStand(p.x,p.z,radius,[],bounds))reasons.push("bounds");
+       else {
+        for(const [name,group] of groups)if(!P.canStand(p.x,p.z,radius,group,bounds))reasons.push(name);
+        if(!P.canStand(p.x,p.z,radius,occupied.slice(solids.length),bounds))reasons.push("seeded");
+       }
+       const key=reasons.join("+")||"unclassified";
+       stats.spawnBlockReasons[key]=(stats.spawnBlockReasons[key]||0)+1;
+      }
+     }
+     continue;
+    }
     for(let j=1;safe&&j<=6;j++){
      const next=laneAt(s+j*dir),dx=next.x-last.x,dz=next.z-last.z;
      if(Math.hypot(dx,dz)>1.1){safe=false;if(stats)stats.bendRejected++;break;}
