@@ -403,14 +403,7 @@ PRPG.addLibraryExterior=function(T,shell,ring,height){
  const glass=landmarkGlazing(T,['#749ea6','#467983','#295c68','#21444e'],5);
  const stone=new T.MeshStandardMaterial({color:0xd5d8d5,roughness:.82,side:T.DoubleSide});
  const soffit=new T.MeshStandardMaterial({color:0x8c9290,roughness:.76,side:T.DoubleSide});
- const nearest=(x,z)=>ring.reduce((best,p,i)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(ring[best][0]-x,ring[best][1]-z)?i:best,0);
- const winding=Math.sign(ring.reduce((sum,a,i)=>{
-  const b=ring[(i+1)%ring.length];return sum+a[0]*b[1]-a[1]*b[0];
- },0));
- const edges=ring.map((a,i)=>{
-  const b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
-  return {a,b,dx,dz,length,nx:winding*dz/length,nz:-winding*dx/length};
- });
+ const {arcs,entry}=PRPG.libraryFacadeEdges(ring);
  function strip(group,edges,material,profile){
   const vertices=[],uv=[];let offset=0;
   for(const edge of edges){
@@ -433,24 +426,12 @@ PRPG.addLibraryExterior=function(T,shell,ring,height){
  }
  // Trace the two curved glass sections of the OSM footprint, extending the roof
  // beyond the aluminum mullions while leaving the mapped masonry wings intact.
- function arcBetween(first,last){
-  const start=nearest(...first),end=nearest(...last);
-  const forward=(end-start+edges.length)%edges.length;
-  if(forward>edges.length/2)return arcBetween(last,first);
-  return Array.from({length:forward},(_,i)=>edges[(start+i)%edges.length]);
- }
- const arcs=[
-  arcBetween([198.9,278.8],[232.5,247.5]),
-  arcBetween([158.2,240.5],[166,267.6])
- ];
  for(const arc of arcs){
   if(!arc.length)continue;
   strip(rotunda,arc,glass,[[.14,1.4],[.14,height-.12]]);
   strip(rotunda,arc,soffit,[[0,height-.35],[1.65,height+.25],[1.65,height+.56],[0,height+.56]]);
  }
  shell.add(rotunda);
- const corner=nearest(232.5,247.5),far=nearest(249.9,230.7);
- const entry=edges[(corner+1)%edges.length===far?corner:far];
  if(entry.length<10||entry.length>31)return;
  const porch=new T.Group();porch.name='library-columned-entrance';
  strip(porch,[entry],glass,[[.12,.10],[.12,height-.65]]);
