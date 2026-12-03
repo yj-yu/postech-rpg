@@ -235,13 +235,20 @@ P.trafficContinue=function(q,entries,spec,radius,solids,bounds){
 // Gwanak assets.js @ 474cec6bf2ba263a7f415f3ec35d6e37c0e66c10:
 // reuse the model catalogue, alternating directions, speeds and lane offsets.
 // POSTECH requires reviewed {road,dir,width} entries, not just a road class.
-P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6){
+// Optional test-only audit; no extra collision checks or changes to seed ordering.
+P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6,audit=null){
  if(!Array.isArray(entries)||!Array.isArray(models)||!specs||!Array.isArray(solids)||
  !player||![player.x,player.z].every(Number.isFinite)||!Number.isInteger(limit)||limit<1)return [];
- const routes=entries.flatMap(e=>{
-  if(!e?.road||e.road.tu||!(e.dir===1||e.dir===-1)||!Number.isFinite(e.width)||e.width<=0||!P.isMotorRoad?.(e.road.t))return [];
-  const curve=P.trafficRoute(e.road.displayPath||e.road.p);
-  return curve&&curve.len>=30?[{...e,curve}]:[];
+ const report=audit&&typeof audit==="object"?audit:null;
+ if(report){report.routes=[];report.placed=0;}
+ const routes=entries.flatMap((e,index)=>{
+  const valid=e?.road&&!e.road.tu&&(e.dir===1||e.dir===-1)&&Number.isFinite(e.width)&&e.width>0&&P.isMotorRoad?.(e.road.t);
+  const curve=valid?P.trafficRoute(e.road.displayPath||e.road.p):null;
+  const reason=!valid?"invalid-entry":!curve?"invalid-polyline":curve.len<30?"short-route":null;
+  const stats=report?{index,type:e?.road?.t??null,dir:e?.dir??null,width:e?.width??null,length:curve?.len??null,reason,
+   models:0,widthRejected:0,candidates:0,playerRejected:0,spawnBlocked:0,bendRejected:0,sweepBlocked:0,placed:0}:null;
+  if(stats)report.routes.push(stats);
+  return !reason?[{...e,curve,stats}]:[];
  });
  const out=[],occupied=solids.slice();
  for(let i=0;i<models.length&&out.length<Math.min(limit,6);i++){
@@ -251,10 +258,11 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6){
   const v=id==="pcx"?7:9+(i%4),donorLane=id==="pcx"?3.4:2.2,desired=i%2?1:-1;
   const ordered=routes.filter(q=>q.dir===desired).concat(routes.filter(q=>q.dir!==desired));
   let found=false;
-  for(const {road,curve,dir,width,lane:laneOverride} of ordered){
+  for(const {road,curve,dir,width,lane:laneOverride,stats} of ordered){
+   if(stats)stats.models++;
    // Reviewed single-lane roads use their center; two-way roads retain donor offsets.
    const lane=laneOverride===0?0:donorLane;
-   if(lane+spec.width/2+.2>width/2)continue;
+   if(lane+spec.width/2+.2>width/2){if(stats)stats.widthRejected++;continue;}
    const pad=Math.max(12,radius+6);
    // Gwanak ambient seeds traffic at distributed arc lengths (route.len*i/models.length).
    // Use directed midpoint bins on POSTECH's split ways, retaining the entire
@@ -266,18 +274,22 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6){
    for(let s=pad;s<=curve.len-pad;s+=Math.max(8,radius*2+2))candidates.push(s);
    candidates.sort((a,b)=>Math.abs(a-preferred)-Math.abs(b-preferred));
    for(const s of candidates){
+    if(stats)stats.candidates++;
     const laneAt=s=>{const p=curve.at(s),fx=p.dx*dir,fz=p.dz*dir;return {x:p.x-fz*lane,z:p.z+fx*lane,yaw:Math.atan2(fx,fz)};};
     const p=laneAt(s);
-    if(Math.hypot(p.x-player.x,p.z-player.z)<12+radius)continue;
+    if(Math.hypot(p.x-player.x,p.z-player.z)<12+radius){if(stats)stats.playerRejected++;continue;}
     let safe=P.canStand(p.x,p.z,radius,occupied,bounds),last=p;
+    if(!safe){if(stats)stats.spawnBlocked++;continue;}
     for(let j=1;safe&&j<=6;j++){
      const next=laneAt(s+j*dir),dx=next.x-last.x,dz=next.z-last.z;
-     if(Math.hypot(dx,dz)>1.1){safe=false;break;}
+     if(Math.hypot(dx,dz)>1.1){safe=false;if(stats)stats.bendRejected++;break;}
      const q=P.slideMove(last.x,last.z,dx,dz,radius,occupied,bounds);
      safe=P.canStand(next.x,next.z,radius,occupied,bounds)&&Math.hypot(q.x-next.x,q.z-next.z)<1e-7;
+     if(!safe&&stats)stats.sweepBlocked++;
      last=next;
     }
     if(!safe)continue;
+    if(stats){stats.placed++;report.placed++;}
     out.push({id,road,curve,radius,...p,t:{s,dir,v,lane,yaw:p.yaw}});
     occupied.push({circle:true,x:p.x,z:p.z,radius:radius+2});found=true;break;
    }
