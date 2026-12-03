@@ -299,6 +299,15 @@ PRPG.festivalFieldProgress=function(words,snack){
  const b={need:{words:3,snack:250}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Gwanak rpg-life.js bundleOk @ d6d3a5a54e8fc8cbb0406fd35c4ca8f2189d7f10.
+// Adapt the existing threshold check to a lower-is-better relay record; no new save key.
+PRPG.teamFieldProgress=function(words,relay){
+ const seen=new Set(Array.isArray(words)?words:[]);
+ const time=typeof relay==="number"&&Number.isFinite(relay)&&relay>=47.2&&relay<=55?relay:null;
+ const counts={words:["stadium-life","gym-life"].filter(id=>seen.has(id)).length,relay:time!==null&&time<=48?1:0};
+ const b={need:{words:2,relay:1}};
+ return {counts,time,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
@@ -314,6 +323,10 @@ PRPG.initCampusLexicon=function(w){
  // https://pokawar.postech.ac.kr/pokawar/index.do
  const warHints=["sports","gym"];
  if(!w.D.poi.some(q=>warHints.includes(q.id)))warHints.push("student","library");
+ // Facility facts are from the official campus/facility guides, cross-checked with campus wiki.
+ // Hints use mapped POIs, falling back to the student union only when a facility is absent.
+ const stadiumHints=w.D.poi.some(q=>q.id==="sports")?["sports"]:["student"];
+ const gymHints=w.D.poi.some(q=>q.id==="gym")?["gym"]:["student"];
  const W=[
   ["stairs","78계단","학교 공식 지도에 등재된 캠퍼스 명소.","친구: 오늘의 유산소 과제 제출 완료!",()=>places.has("stairs"),["stairs"],MAP],
   ["notice","78공고","78계단의 계단 면을 활용한 홍보 문화로 알려져 있다.","친구: 픽셀 해상도는 계단 수에 맞춰 주세요.",()=>places.has("stairs"),["stairs"],WIKI],
@@ -329,6 +342,9 @@ PRPG.initCampusLexicon=function(w){
  // Reuse Gwanak lexicon's existing conditional discovery and save loop.
  for(const [id,word,definition,joke,hints,source] of PRPG.WIKI_LEXICON)
   W.push([id,word,definition,joke,()=>hints.some(h=>places.has(h)),hints,source]);
+ W.push(
+  ["stadium-life","대운동장","학생회관 뒤편에 축구장과 육상트랙이 있는 야외 체육시설.","친구: 오늘의 팀플은 바통 전달이다.",()=>stadiumHints.some(id=>places.has(id)),stadiumHints,"https://www.postech.ac.kr/kor/college-life/stadium.do"],
+  ["gym-life","대학체육관","농구·배구와 배드민턴 등을 즐길 수 있는 다목적 체육시설.","친구: 운동도 연구도 꾸준함이 중요해.",()=>gymHints.some(id=>places.has(id)),gymHints,"https://postech.ac.kr/kor/college-life/gym.do"]);
  const S={w:[]};
  // Merge discoveries from another tab before rendering or saving; keep the upstream
  // learn/save loop and the original {w: [...]} format. This is not an atomic cross-tab lock.
@@ -402,6 +418,10 @@ PRPG.initCampusLexicon=function(w){
   syncWords();
   return PRPG.festivalFieldProgress(S.w,read("postech.festival.snack.best.v1"));
  }
+ function teamProgress(){
+  syncWords();
+  return PRPG.teamFieldProgress(S.w,read("postech.relay.best.v1"));
+ }
  // Reuse the existing club handoff for all existing life-panel openers.
  function appendLifeAction(id,label){
   const opener=document.getElementById(id),owner=reviewGeneration;
@@ -469,6 +489,21 @@ PRPG.initCampusLexicon=function(w){
   appendLifeAction("festival-snack-open","간식 부스 연습 열기");
   root.append(button("사전으로",book));
  }
+ function teamCard(){
+  reviewGeneration++;
+  const {counts,time,complete}=teamProgress();
+  const source=el("a","학교 공식 대운동장 안내");source.href="https://www.postech.ac.kr/kor/college-life/stadium.do";source.target="_blank";source.rel="noopener noreferrer";
+  const wiki=el("a","공개 캠퍼스 위키 참고 (비공식)");wiki.href="https://namu.moe/w/포항공과대학교/캠퍼스";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  const hints=[...new Set([...stadiumHints,...gymHints])].map(id=>w.D.poi.find(p=>p.id===id)?.n).filter(Boolean);
+  root.replaceChildren(el("h3","친구들과 단합대회 취재 의뢰"),
+   el("p","창작 의뢰 · 캠퍼스 체육시설을 알아보고 네 친구와 바통 전달을 연습하세요. 실제 대회나 포카전 종목, 기록 또는 시설 이용 허가가 아닙니다."),
+   el("p","생활 사전: 대운동장, 대학체육관 "+counts.words+"/2"),
+   el("p","게임 내 발견 힌트: "+(hints.join(" / ")||"현재 지도에 표시되지 않음")),
+   el("p","계주 최고 "+(time===null?"기록 없음":time.toFixed(2)+"초")+" · 목표 48초 이내"),
+   el("p",complete?"✓ 단합대회 취재 완료 · 팀워크 취재 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·연습 기록이 자동 반영됩니다."),source,wiki);
+  appendLifeAction("relay-practice-open","계주 연습 열기");
+  root.append(button("사전으로",book));
+ }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
@@ -476,6 +511,7 @@ PRPG.initCampusLexicon=function(w){
   const war=scienceWarProgress();root.append(button(war.complete?"포카전 취재 의뢰 ✓":"포카전 취재 의뢰",scienceWarCard));
   const research=researchProgress();root.append(button(research.complete?"연구 생활 취재 의뢰 ✓":"연구 생활 취재 의뢰",researchCard));
   const festival=festivalProgress();root.append(button(festival.complete?"해맞이한마당 부스 취재 의뢰 ✓":"해맞이한마당 부스 취재 의뢰",festivalCard));
+  const team=teamProgress();root.append(button(team.complete?"친구들과 단합대회 취재 의뢰 ✓":"친구들과 단합대회 취재 의뢰",teamCard));
   const practice=button("취재 복습 (3문제)",review);
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));
