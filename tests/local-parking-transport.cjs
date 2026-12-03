@@ -14,6 +14,7 @@ module.exports=async function testLocalParkingTransport(temp,candidate){
  const env={...process.env,PORT:'0',DATA:path.join(temp,'ride-transport.json'),STATIC:'',ADMIN_KEY:'',PRESIDENT_KEY:''};
  const child=spawn(process.execPath,[path.join(__dirname,'../server/node.js'),'--local-test-parking-rides'],{env,stdio:['ignore','pipe','ignore']});
  const clients=[];
+ let stage='start isolated server';
  async function waitFor(predicate){
   const deadline=Date.now()+12000;
   while(Date.now()<deadline){const result=predicate();if(result)return result;await delay(25);}
@@ -29,7 +30,11 @@ module.exports=async function testLocalParkingTransport(temp,candidate){
   ws.on('error',()=>{});
   await waitFor(()=>ws.readyState===WebSocket.OPEN);
   const send=message=>ws.send(JSON.stringify(message));
-  const request=async(message,predicate)=>{const start=inbox.length;send(message);return waitFor(()=>inbox.slice(start).find(predicate));};
+  const request=async(message,predicate)=>{const start=inbox.length;send(message);return waitFor(()=>{
+   const fresh=inbox.slice(start);
+   if(fresh.some(m=>m.t==='err'))throw Error('server rejected test request');
+   return fresh.find(predicate);
+  });};
   const car=(op,predicate=()=>true)=>m=>m.t==='car'&&m.op===op&&predicate(m);
   return {ws,inbox,send,request,car};
  }
@@ -38,42 +43,63 @@ module.exports=async function testLocalParkingTransport(temp,candidate){
    if(spawnFailed||child.exitCode!==null||child.signalCode!==null)throw Error('isolated Node startup failed');
    return output.match(/postech world on :(\d+) /)?.[1];
   }));
+  stage='catalog health';
   const health=await fetch('http://127.0.0.1:'+port+'/health',{signal:AbortSignal.timeout(5000)}).then(r=>r.json());
   assert.deepEqual(health.parkingCatalog,{schema:1,mapSha256:candidate.mapSha256,build:candidate.build,count:candidate.parkedOrigins.length});
+  stage='open WebSockets';
   const a=await connect(port),b=await connect(port);
   async function create(c,name){
+   stage='v4 welcome';
    const welcome=await c.request({t:'hello',v:4,ch:1},m=>m.t==='welcome');
    assert.equal(welcome.cars,0);
+   stage='create isolated character';
    const created=await c.request({t:'create',name,pin:'2468',x:origin.x,z:origin.z},m=>m.t==='created');
    assert.equal(created.cars,1);
+   stage='sync empty parking room';
    assert.deepEqual((await c.request({t:'car',op:'sync'},c.car('sync'))).cars,[]);
    return created.you.id;
   }
   const driver=await create(a,'승차검사 가'),passenger=await create(b,'승차검사 나');
   const id=origin.id,ack=c=>c.car('ack',m=>m.id===id);
+  stage='driver claim';
   assert.equal((await a.request({t:'car',op:'drive',...origin},ack(a))).ok,1);
+  stage='passenger claim';
   assert.equal((await b.request({t:'car',op:'ride',id},ack(b))).ok,1);
+  stage='seat broadcast';
   await waitFor(()=>a.inbox.find(a.car('state',m=>m.car.id===id&&m.car.driver===driver&&m.car.passengers.includes(passenger))));
   // Passenger updates are ignored. A following valid leave acknowledges processing.
+  stage='passenger pose rejection and leave';
   const before=a.inbox.length;
   b.send({t:'car',op:'pose',id,x:origin.x+0.5,z:origin.z,yaw:origin.yaw,v:1});
   assert.equal((await b.request({t:'car',op:'leave',id},ack(b))).ok,1);
   const left=await waitFor(()=>a.inbox.slice(before).find(a.car('state',m=>m.car.id===id&&m.car.passengers.length===0)));
   assert.equal(left.car.x,origin.x);
   // Wait out the donor's per-command rate limit before reboarding.
+  stage='passenger reboard';
   await delay(250);
   assert.equal((await b.request({t:'car',op:'ride',id},ack(b))).ok,1);
+  stage='driver pose replication';
   const start=b.inbox.length;
   a.send({t:'car',op:'pose',id,x:origin.x+0.5,z:origin.z,yaw:origin.yaw,v:1});
   await waitFor(()=>b.inbox.slice(start).find(b.car('state',m=>m.car.id===id&&m.car.x===origin.x+0.5)));
+  stage='driver disconnect';
   const disconnectStart=b.inbox.length;
   a.ws.close();
   const released=await waitFor(()=>b.inbox.slice(disconnectStart).find(b.car('state',m=>m.car.id===id&&m.car.driver===null)));
   assert.equal(released.car.driver,null);
-  b.ws.close();
-  await waitFor(()=>b.ws.readyState===WebSocket.CLOSED);
+  stage='close raw test sockets';
+  // The raw transport and actual-game gates use separate characters and origins.
+  // Terminate the last raw socket rather than waiting for a graceful handshake
+  // before launching Chromium; driver release has already been asserted.
+  b.ws.terminate();
+  console.log('Isolated Node raw WebSocket ride assertions passed');
+  stage='actual-game browser gate';
   await require('./local-parking-browser.cjs')(port,candidate,origin.id);
   console.log('Loopback Node real WebSockets: isolated v4 parked origin, driver/passenger, pose authority and disconnect passed');
+ }catch(e){
+  // Fixed stages only, no server responses, tokens, names, PINs or call arguments.
+  console.error('Isolated Node ride gate failed at '+stage+' ('+(e instanceof assert.AssertionError?'AssertionError':'Error')+')');
+  throw e;
  }finally{
   for(const ws of clients)ws.terminate();
   if(child.pid&&child.exitCode===null&&child.signalCode===null){

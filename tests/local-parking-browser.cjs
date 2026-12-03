@@ -47,7 +47,7 @@ module.exports=async function browserRides(port,manifest,excluded){
    await page.locator('#mp-connect').click();
    await page.waitForFunction(()=>!document.getElementById('mp-create').disabled);
    await page.locator('#mp-name').fill(label);
-   await page.locator('#mp-pin').fill(String(randomInt(10000,99999)));
+   await page.locator('#mp-pin').fill('2'+String(randomInt(100,1000))+'7');
    await page.locator('#mp-create').click();
    await page.waitForFunction(()=>!!__g.world.multiplayer.you&&__g.world.multiplayer.rides.enabled(),null,{polling:250});
    await page.locator('#multiplayer form[method=dialog] button').click();
@@ -109,6 +109,9 @@ module.exports=async function browserRides(port,manifest,excluded){
   await b.waitForFunction(()=>!__g.world.activeVehicle&&__g.world.avatar.visible);
   assert.equal(errors.length,0,'game page error');
   console.log('Isolated Node: two actual Chromium games negotiated donor bridge, claimed mapped seats, drove by keyboard, replicated passenger, and recovered after disconnect');
- }catch(e){throw Error('Shared ride browser gate failed at '+stage+' ('+e.name+')');}
+ }catch(e){
+  console.error('Shared ride browser gate failed at '+stage+' ('+(e instanceof assert.AssertionError?'AssertionError':e.name==='TimeoutError'?'TimeoutError':'Error')+')');
+  throw Error('Shared ride browser gate failed');
+ }
  finally{await Promise.allSettled(browsers.map(b=>b.close()));}
 };
