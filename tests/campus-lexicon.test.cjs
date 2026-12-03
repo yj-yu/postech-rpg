@@ -47,3 +47,16 @@ e.w.avatar.position={x:200,z:0};e.data.set(oldKey,'["m1","m8","legacy-id"]');rum
 assert.deepEqual(JSON.parse(e.data.get(oldKey)),['m1','legacy-id','m8','gpos-debug']);
 e.data.set(oldKey,'{broken');e.w.avatar.position={x:0,z:0};rumor.click();assert.deepEqual(JSON.parse(e.data.get(oldKey)),['m1','legacy-id','m8','gpos-debug','m2']);
 e.w.activeVehicle={};rumor.click();assert.deepEqual(JSON.parse(e.data.get(oldKey)),['m1','legacy-id','m8','gpos-debug','m2']);
+
+ // Existing discovered words, NPC conversation and recruit score jointly unlock the fictional field assignment.
+ const f=setup({[key]:JSON.stringify({w:['gpos','poscat','cheero']}),['postech.npc.talk.v1']:'["club"]',['postech.club.recruit.best.v1']:'89'});
+ f.open.click();f.find('동아리 취재 의뢰').click();
+ assert.ok(f.find('진행 중 · 기존 발견·대화·연습 기록이 자동 반영됩니다.'));
+ assert.ok(f.find('학생회관 생활 사전: G-POS, POSCAT, CHEERO 3/3'));
+ const oldValues=[...f.data.entries()];
+ f.data.set('postech.club.recruit.best.v1','90');f.find('사전으로').click();f.find('동아리 취재 의뢰 ✓').click();
+ assert.ok(f.find('✓ 동아리 취재 완료 · 캠퍼스 취재 배지 (기존 기록으로 판정)'));
+ assert.deepEqual([...f.data.entries()],oldValues.map(([k,v])=>[k,k==='postech.club.recruit.best.v1'?'90':v]));
+ f.data.set('postech.npc.talk.v1','{bad');f.find('사전으로').click();f.find('동아리 취재 의뢰').click();
+ assert.ok(f.find('진행 중 · 기존 발견·대화·연습 기록이 자동 반영됩니다.'));
+ f.dialog.close();
