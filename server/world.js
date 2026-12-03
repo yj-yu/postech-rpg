@@ -190,6 +190,7 @@ function sanitizeLook(l) {
 const pubKey = c => JSON.stringify([c.role, c.roleName, c.rank, c.lv, c.title, c.look, c.home, c.sched, c.dept]);
 
 export class World {
+  #testParkingIds; // Only the isolated protocol fixture opts in; neither server entrypoint does.
   constructor(store, opts = {}) {
     this.store = store;
     this.conns = new Set();
@@ -232,6 +233,8 @@ export class World {
     this.defer = opts.defer || ((f, ms) => setTimeout(f, ms));
     this.pstat = { in: 0, out: 0, fl: 0, ms: 0, since: now() };   // 깨어난 뒤 위치 메시지 통계(/health)
     this.vehicles = new SharedVehicles(this, opts.parkedOrigins);
+    if (opts.testParkingRides === true && !opts.parkedOrigins?.length) throw new TypeError("Test rides require a nonempty trusted parking catalog");
+    this.#testParkingIds = opts.testParkingRides === true ? new Set(opts.parkedOrigins.map(row => row.id)) : null;
     this.ranks = new Ranks(this);  // 랭킹: 순위, 점수 메시지가 처음 올 때만 "r:"를 읽는다
     this.cup = new Cup(this);      // 단과대 대항전, 동아리 리그, 월드 이벤트 기여(cup.js). 점수 메시지가 처음 올 때만 읽는다
     this.siege = new Siege(this);  // 캠퍼스 거점 쟁탈전(siege.js). 쟁탈전 메시지가 처음 올 때만 읽는다
@@ -486,7 +489,14 @@ export class World {
     if (++st.wn > 300) return this.drop(conn, "메시지가 너무 많아요.");
     let m; try { m = typeof raw === "string" ? JSON.parse(raw) : raw; } catch (e) { return; }
     if (!m || typeof m.t !== "string") return;
-    if (!["hello","create","login","names","chans","ping","p","chat","emote","save","block","report","who","delete","diaryAck"].includes(m.t)) return;
+    if (m.t === "car") {
+      // Restrict the staged donor route to the parked fleet and supported seat
+      // operations. No traffic, owned cars, police, damage or repair yet.
+      if (!this.#testParkingIds || st.v < 4 || !st.id ||
+          !["sync","drive","ride","pose","leave"].includes(m.op) ||
+          (m.op !== "sync" && (!this.#testParkingIds.has(m.id) ||
+            (m.source !== undefined && m.source !== "parked")))) return;
+    } else if (!["hello","create","login","names","chans","ping","p","chat","emote","save","block","report","who","delete","diaryAck"].includes(m.t)) return;
     if (m.t==="create") { delete m.sid; m.role="student"; }
     if (m.t==="save") { delete m.force; if(m.pub) { delete m.pub.role; delete m.pub.sched; } }
     if (++st.n > 400 && !st.id) return this.drop(conn);
@@ -787,8 +797,8 @@ export class World {
     return out;
   }
   channelChat(ch, c) { return (this.chatLogs.get(ch) || []).filter(x => !c || !this.blocked(c.id, x.id)).slice(-15); }
-  welcome(ch, c, chars = this.listFor(c), chans = this.channels()) {
-    return { t: "welcome", v: VERSION, cars:0, now: now(), clock: { ms: CLOCK_MS }, goal: this.goalPub(c && c.id), marks: this.marksFor(c), ch, chans, chars, online: this.onlineCount(), total: this.chars.size, boss: this.bossPub(ch),
+  welcome(ch, c, chars = this.listFor(c), chans = this.channels(), version = 0) {
+    return { t: "welcome", v: VERSION, cars: c && version >= 4 && this.#testParkingIds ? 1 : 0, now: now(), clock: { ms: CLOCK_MS }, goal: this.goalPub(c && c.id), marks: this.marksFor(c), ch, chans, chars, online: this.onlineCount(), total: this.chars.size, boss: this.bossPub(ch),
       meetup: this.meetup && { ...this.meetup, at: undefined }, lb: 0, pal: 0, chat: this.channelChat(ch, c), top: this.board(), notice: this.noticePub() };
   }
 
@@ -822,7 +832,7 @@ export class World {
         // 같은 캐릭터로 서버 세이브를 다시 읽을 때는 위치, 접속 명단, 채널을 그대로 둔다.
         if (c !== current || !this.conns.has(conn) || st.id !== old || this.chars.get(old) !== c) return;
         this.keep(conn);
-        send({ ...this.welcome(st.ch, c), view: st.view ? 1 : undefined, you: this.mine(c, sv), diary: null });
+        send({ ...this.welcome(st.ch, c, undefined, undefined, st.v), view: st.view ? 1 : undefined, you: this.mine(c, sv), diary: null });
         if (st.view) this.syncView(conn);
         return;
       }
@@ -850,7 +860,7 @@ export class World {
         if (st.v < 3) { c.meets = []; c.notes = []; c.since = 0; }          // 옛 클라이언트는 확인을 보내지 않으니 바로 지운다
         c.lastSeen = now();
       } else this.keep(conn);
-      const base = this.welcome(st.ch, c);
+      const base = this.welcome(st.ch, c, undefined, undefined, st.v);
       if (st.view) base.view = 1;
       if (!c) return send({ ...base, you: null });
       send({ ...base, you: this.mine(c, sv), diary });
@@ -916,7 +926,7 @@ export class World {
       const chars = this.listFor(c), chans = this.channels(), reassigned = st.ch !== offered;
       // 예전 클라이언트는 welcome에서만 자기 채널을 갱신한다.
       if (reassigned && m.channelAck !== 1) send({ ...this.welcome(st.ch, null, chars, chans), view: st.view ? 1 : undefined, you: null });
-      send({ t: "created", cars:0, tok, you: this.mine(c), ch: st.ch, chans, boss: this.bossPub(st.ch), chars,
+      send({ t: "created", cars: st.v >= 4 && this.#testParkingIds ? 1 : 0, tok, you: this.mine(c), ch: st.ch, chans, boss: this.bossPub(st.ch), chars,
         chat: reassigned ? this.channelChat(st.ch, c) : undefined, online: this.onlineCount(), total: this.chars.size });
       this.bcast({ t: "join", char: this.pub(c, true), fresh: true, chans }, conn);
       this.joinedView(conn);
