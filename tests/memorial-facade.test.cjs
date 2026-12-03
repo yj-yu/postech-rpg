@@ -18,4 +18,19 @@ for(const r of [ring,[...ring].reverse()]){
  assert(doors.every((p,i)=>i===0||p.x1>doors[i-1].x2));
  assert.equal(P.residenceFacadePlan({osm:999},r,19.5).length,0);
 }
-console.log("Memorial facade tests passed");
+for(const r of [ring,[...ring].reverse()]){
+ const f=P.memorialFrontage(r,(x,z)=>.35+x*.025,0);
+ assert.equal(f.samples.length,22);
+ assert.equal(f.thresholdDelta,Math.max(...f.samples.map(s=>s.delta)));
+ assert(f.thresholdDelta>f.samples[10].delta||f.thresholdDelta>f.samples[11].delta);
+ const bottom=P.memorialPortalBottom(3.9,f.thresholdDelta);
+ assert(bottom>3.9*.04&&bottom<=3.9*.93-2.45+1e-9);
+ const plan=P.residenceFacadePlan(b,r,19.5,f);
+ const doors=plan.filter(p=>p.colour==="#202c30"&&p.role==="glass");
+ assert.equal(doors.length,3);
+ assert(doors.every(p=>Math.abs(p.y1-(bottom+.10))<1e-9&&p.y2>p.y1+1.8));
+}
+assert.equal(P.memorialPortalBottom(3.9,100),3.9*.93-2.45);
+assert.equal(P.memorialPortalBottom(3.9,-3),3.9*.04);
+assert.equal(P.memorialFrontage(ring,()=>NaN,0),null);
+console.log("Memorial facade and full-width DEM threshold tests passed");
