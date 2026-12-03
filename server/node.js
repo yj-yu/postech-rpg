@@ -14,6 +14,13 @@ import { staticHandler } from "./static-files.mjs";
 const PORT = +(process.env.PORT || 8787);
 const DATA = process.env.DATA || "./postech-data.json";
 const STATIC = process.env.STATIC ? path.resolve(process.env.STATIC) : "";
+const parking = validateParkingRelease(parkingRelease);
+// Explicit isolated test entry only; never enable through a request or server variable.
+const testParkingRides = process.argv.includes("--local-test-parking-rides");
+if (testParkingRides && (PORT !== 0 || STATIC || process.env.ADMIN_KEY || process.env.PRESIDENT_KEY ||
+    !process.env.DATA || !path.isAbsolute(DATA) || fs.existsSync(DATA) || fs.existsSync(DATA + ".tmp") || !parking.info)) {
+  throw new Error("Local parking test requires an ephemeral port, fresh absolute save path, no static/admin access, and a trusted catalog");
+}
 
 // 변경을 2초간 모아 기존 JSON 형식으로 저장한다. 디스크 I/O 중에도 위치 메시지를 처리한다.
 let db = {}; try { db = JSON.parse(fs.readFileSync(DATA, "utf8")); } catch (e) {}
@@ -102,8 +109,7 @@ const store = {
   },
   async del(k) { if (k.startsWith("s:")) saveFields.delete(k); else delete db[k]; markDirty(); },
 };
-const parking = validateParkingRelease(parkingRelease);
-const world = new World(store, { parkedOrigins: parking.parkedOrigins, log: console.log, adminKey: process.env.ADMIN_KEY || "", presidentKey: process.env.PRESIDENT_KEY || "" });
+const world = new World(store, { testParkingRides, parkedOrigins: parking.parkedOrigins, log: console.log, adminKey: process.env.ADMIN_KEY || "", presidentKey: process.env.PRESIDENT_KEY || "" });
 setInterval(() => { try { world.tick(); } catch (e) { console.warn(e); } }, 5000);
 
 const serveStatic = staticHandler(STATIC, DATA);
@@ -152,4 +158,8 @@ wss.on("connection", ws => {
 setInterval(() => world.maintain().catch(e => console.warn(e)), 600e3);
 // 끊긴 연결 정리(30초마다 확인)
 setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; try { ws.ping(); } catch (e) {} } }, 30000);
-world.init().then(() => server.listen(PORT, () => console.log(`postech world on :${server.address().port} (ws /ws)`)));
+world.init().then(() => {
+  const ready = () => console.log(`postech world on :${server.address().port} (ws /ws)`);
+  if (testParkingRides) server.listen(PORT, "127.0.0.1", ready);
+  else server.listen(PORT, ready);
+});
