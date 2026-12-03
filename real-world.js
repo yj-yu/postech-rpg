@@ -705,6 +705,68 @@ PRPG.memorialPortalBottom=function(story,thresholdDelta){
  // possible. Unresolved slope is reported, not hidden by changing the DEM.
  return Math.max(nominal,Math.min(thresholdDelta+.08,story*.93-2.45));
 };
+// Schematic landing, not a surveyed entrance or an accessible route.
+// Upper campus square paving: https://times.postech.ac.kr/news/articleView.html?idxno=4423
+// Reuse RC21's terrain-draped surface renderer without changing OSM/DEM.
+PRPG.memorialApronPlan=function(D,ring,frontage,ground){
+ if(!frontage||frontage.ownFootprint||!Number.isInteger(frontage.edge)||!Array.isArray(ring)||ring.length<3||typeof ground!=="function")return null;
+ const a=ring[frontage.edge],b=ring[(frontage.edge+1)%ring.length];
+ if(!a||!b)return null;
+ const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+ const area=ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
+ if(!Number.isFinite(len)||len<8||Math.abs(area)<.01)return null;
+ const ux=dx/len,uz=dz/len,nx=Math.sign(area)*uz,nz=-Math.sign(area)*ux;
+ const cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2,half=Math.min(len*.11,3.6)+.20,near=.50;
+ const world=(u,v)=>[cx+ux*u+nx*v,cz+uz*u+nz*v];
+ const local=p=>[(p[0]-cx)*ux+(p[1]-cz)*uz,(p[0]-cx)*nx+(p[1]-cz)*nz];
+ // Segment/rectangle clipping catches crossing edges even with no vertex inside.
+ function intersects(p,q,lo,hi){
+  let t0=0,t1=1;
+  for(let i=0;i<2;i++){
+   const d=q[i]-p[i];
+   if(Math.abs(d)<1e-9){if(p[i]<lo[i]||p[i]>hi[i])return false;continue;}
+   let u=(lo[i]-p[i])/d,v=(hi[i]-p[i])/d;if(u>v)[u,v]=[v,u];
+   t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)return false;
+  }return true;
+ }
+ function contains(p,poly){
+  let hit=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+   const a=poly[i],b=poly[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])hit=!hit;
+  }return hit;
+ }
+ const polygons=[ring,...(D.b||[]).filter(b=>Array.isArray(b.p)&&b.p.length>=3).map(b=>b.p),
+  ...(D.a||[]).filter(a=>["water","pond","lake"].includes(a.t)&&Array.isArray(a.p)&&a.p.length>=3).map(a=>a.p)].map(p=>p.map(local));
+ const roads=(D.r||[]).filter(r=>Array.isArray(r.displayPath||r.p)).map(r=>({points:(r.displayPath||r.p).map(local),margin:PRPG.roadWidth(r.t)/2+.20}));
+ for(const far of [5,4,3,2,1.5]){
+  const outline=[world(-half,near),world(half,near),world(half,far),world(-half,far)];
+  if(!Array.isArray(D.bounds)||D.bounds.length!==4||outline.some(([x,z])=>x<D.bounds[0]||x>D.bounds[2]||z<D.bounds[1]||z>D.bounds[3]))continue;
+  const lo=[-half,near],hi=[half,far];
+  if(polygons.some(p=>contains([0,(near+far)/2],p)||p.some((a,i)=>intersects(a,p[(i+1)%p.length],lo,hi))))continue;
+  // Conservative inflated rectangle for road margins.
+  if(roads.some(r=>r.points.some((p,i)=>i>0&&intersects(r.points[i-1],p,[-half-r.margin,near-r.margin],[half+r.margin,far+r.margin]))))continue;
+  const samples=[];for(let i=0;i<=4;i++)for(let j=0;j<=4;j++){
+   samples.push(ground(...world(-half+2*half*i/4,near+(far-near)*j/4)));
+  }
+  if(samples.some(y=>!Number.isFinite(y)))continue;
+  // Coarse grade screen only, not a certified accessibility calculation.
+  let maxGrade=0;for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+   const k=i*5+j;
+   if(i<4)maxGrade=Math.max(maxGrade,Math.abs(samples[k+5]-samples[k])/(half/2));
+   if(j<4)maxGrade=Math.max(maxGrade,Math.abs(samples[k+1]-samples[k])/((far-near)/4));
+  }
+  if(maxGrade>.25)continue;
+  return {outline,edge:frontage.edge,width:half*2,depth:far-near,maxGrade,source:"schematic-dem-landing"};
+ }
+ return null;
+};
+function addMemorialApron(T,scene,D,ring,ground,floor){
+ const plan=PRPG.memorialApronPlan(D,ring,PRPG.memorialFrontage(ring,ground,floor),ground);
+ if(!plan)return;
+ const group=new T.Group();group.name="mueunjae-schematic-apron";group.userData={...plan,sourceUrl:"https://times.postech.ac.kr/news/articleView.html?idxno=4423",surveyed:false};
+ const mat=new T.MeshStandardMaterial({color:0xaaa49b,map:PRPG.groundTexture(T,"gwanak-pavers"),roughness:.96,side:T.DoubleSide});
+ PRPG.addLandmarkSurface(T,group,D,ground,plan.outline,"mueunjae-apron-paving",mat,.055);
+ if(group.children.length)scene.add(group);
+}
 PRPG.residenceFacadePlan=function(b,ring,height,frontage){
  const id=Number(b.osm),rc=id===136242911,community=id===136187755,memorial=id===136188889;
  if(!rc&&!community&&!memorial&&id!==136240952)return [];
@@ -1098,6 +1160,7 @@ PRPG.buildRealWorld=function(D,canvas){
   const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
   if(roof)mesh.userData.housingRoofReference=roof;
   addResidenceFacade(T,mesh,b,ring,height,facadeCache,ground,floor);
+  if(Number(b.osm)===136188889)addMemorialApron(T,scene,D,ring,ground,floor);
   if (Number(b.osm)===136182168 && b.c) {
    addLibraryTerrace(mesh,b.c,height);
    PRPG.addLibraryExterior(T,mesh,ring,height);
