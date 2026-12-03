@@ -432,3 +432,23 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  }
  console.log("Playable clipping: original identity, split fragments, bidirectional safe envelopes and six seeds passed");
 }
+
+/* Exact OSM bend positions must not depend on previous lane queries.
+ * The donor's forward cursor chooses the incoming segment at a vertex. */
+{
+ const points=[[0,0],[10,0],[10,20],[30,20]],curve=P.trafficRoute(points);
+ for(const [s,expected] of [[10,{x:10,z:0,dx:1,dz:0}],[30,{x:10,z:20,dx:0,dz:1}]]){
+  for(const prior of [0,s-.01,s,s+.01,curve.len]){
+   curve.at(prior);
+   const p=curve.at(s);
+   for(const k of Object.keys(expected))near(p[k],expected[k]);
+   for(const dir of [-1,1]){
+    const lane=cruising(dir,s,curve);
+    curve.at(curve.len);
+    const repeat=cruising(dir,s,curve);
+    near(lane.x,repeat.x);near(lane.z,repeat.z);near(lane.yaw,repeat.yaw);
+   }
+  }
+ }
+ console.log("Exact OSM vertices: query-order-independent position and directed lane tangent passed");
+}
