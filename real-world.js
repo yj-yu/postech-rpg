@@ -280,7 +280,10 @@ function addRc21Arrival(T,scene,D,ground){
  if(depth<edge+2||depth>15)return;
  const point=(s,d)=>[cx+ux*s+uz*d,cz+uz*s-ux*d];
  const mat=color=>new T.MeshStandardMaterial({color,roughness:.93,side:T.DoubleSide});
- const apron=[point(-2.45,edge),point(2.45,edge),point(2.1,depth-.45),point(-2.1,depth-.45)];
+ // The ribbon is only 0.16 m above the DEM while this apron sits at 0.215 m.
+ // Lap the surfaces at the mouth to hide terrain visible under the edge at eye level.
+ const apronMouth=edge-.55;
+ const apron=[point(-2.45,apronMouth),point(2.45,apronMouth),point(2.1,depth-.45),point(-2.1,depth-.45)];
  PRPG.addLandmarkSurface(T,scene,D,ground,apron,'rc21-entrance-apron',mat(0x888d90),.215);
  const curve=[[8,edge],[3.1,edge]];
  for(let i=1;i<=8;i++){
