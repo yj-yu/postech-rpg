@@ -646,23 +646,68 @@ PRPG.communityPortalBounds=function(story,thresholdDelta){
  const top=bottom>nominal?Math.min(story*.86,Math.max(nominalTop,bottom+2)):nominalTop;
  return {bottom,top};
 };
+// POSTECH brochure map_107.jpg and POSTECH Times 2021-05-18: pale stone,
+ // burgundy projecting central glazing, broad side windows. The photograph's
+ // compass direction and dimensions have not been surveyed.
+PRPG.memorialFrontEdge=function(ring){
+ let index=-1,length=0;
+ for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d>length){index=i;length=d}}
+ return index;
+};
 PRPG.residenceFacadePlan=function(b,ring,height,frontage){
- const id=Number(b.osm),rc=id===136242911,community=id===136187755;
- if(!rc&&!community&&id!==136240952)return [];
+ const id=Number(b.osm),rc=id===136242911,community=id===136187755,memorial=id===136188889;
+ if(!rc&&!community&&!memorial&&id!==136240952)return [];
  if(!Number.isFinite(height)||height<3||!Array.isArray(ring)||ring.length<3)return [];
  const floors=Math.max(1,Math.min(16,Math.round(Number(b.fl)|| (rc?13:4))));
  const story=height/floors,area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
  if(Math.abs(area)<.01)return [];
  const sign=Math.sign(area),out=[];
  // Use the same DEM-derived schematic edge in both runtime and offline Blender export.
- const front=community?(frontage??PRPG.communityFrontage(ring,height,floors))?.edge:-1;
+ const front=community?(frontage??PRPG.communityFrontage(ring,height,floors))?.edge:memorial?PRPG.memorialFrontEdge(ring):-1;
  for(let i=0;i<ring.length;i++){
   const a=ring[i],z=ring[(i+1)%ring.length],dx=z[0]-a[0],dz=z[1]-a[1],len=Math.hypot(dx,dz);
   if(!Number.isFinite(len)||len<.15)continue;
   const ux=dx/len,uz=dz/len,nx=sign*uz,nz=-sign*ux;
-  function panel(x1,x2,y1,y2,depth,colour){
+  function panel(x1,x2,y1,y2,depth,colour,role){
    if(x2-x1<.025||y2-y1<.025)return;
-   out.push({a:[a[0],a[1]],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour});
+   out.push({a:[a[0],a[1]],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour,...(role?{role}:{})});
+  }
+  if(memorial){
+   // Independently model the visible stone courses and glazed entrance.
+   // The shared OSM shell and height stay unchanged. Glazed projections are
+   // shallow approximations; actual setbacks, tower and stair geometry remain open.
+   const stone=["#d4c8ba","#ded2c4","#cfc2b5"],frame="#71464e",glass="#41616b";
+   const frontFace=i===front&&len>=8;
+   for(let j=0;j<floors;j++){
+    const y=j*story,Y=(j+1)*story;
+    panel(0,len,y,Y,.032,"#b6a99b");
+    const blocks=Math.max(1,Math.ceil(len/2.1)),w=len/blocks;
+    for(let course=0;course<3;course++)for(let k=0;k<blocks;k++){
+     panel(k*w+.018,(k+1)*w-.018,y+course*story/3+.018,y+(course+1)*story/3-.018,.052,stone[(k+course+j)%3]);
+    }
+    if(len<1.7)continue;
+    const portalWidth=len*(j===0?.44:j===1?.36:j===2?.27:.20);
+    const left=(len-portalWidth)/2,right=(len+portalWidth)/2;
+    if(frontFace&&j<floors-1){
+     const bottom=y+story*(j===0?.04:.07),top=Y-story*.07,depth=[.42,.35,.26,.17][Math.min(j,3)];
+     panel(left,right,bottom,top,depth-.05,frame,"metal");
+     panel(left+.12,right-.12,bottom+.12,top-.12,depth,glass,"glass");
+     for(let k=1;k<5;k++){const x=left+(right-left)*k/5;panel(x-.035,x+.035,bottom,top,depth+.035,frame,"metal")}
+     panel(left,right,bottom+(top-bottom)*.56,bottom+(top-bottom)*.56+.075,depth+.035,frame,"metal");
+     panel(left,right,top-.08,top+.10,depth+.045,frame,"metal");
+    }
+    const bays=Math.max(1,Math.round(len/5.2)),bay=len/bays;
+    for(let k=0;k<bays;k++){
+     const x=(k+.5)*bay,half=bay*(frontFace&&j===floors-1?.17:.38);
+     if(frontFace&&j<floors-1&&x+half>left-.25&&x-half<right+.25)continue;
+     const bottom=y+story*.29,top=Y-story*.24;
+     panel(x-half-.06,x+half+.06,bottom-.06,top+.06,.09,"#4b5052","metal");
+     panel(x-half,x+half,bottom,top,.12,glass,"glass");
+     for(let n=1;n<3;n++){const q=x-half+2*half*n/3;panel(q-.025,q+.025,bottom,top,.15,"#535c60","metal")}
+     panel(x-half,x+half,bottom-.065,bottom-.02,.18,"#c2b7a9","ledge");
+    }
+   }
+   continue;
   }
   if(community){
    // POSTECH Times 2022-03-27: red brick, charcoal entrance surround,
@@ -723,8 +768,8 @@ PRPG.residenceFacadePlan=function(b,ring,height,frontage){
  }
  return out.length<=10000?out:[];
 };
-PRPG.residenceFacadeName=id=>Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":null;
-PRPG.residenceFacadeReference=id=>Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:{url:RC_GUIDE,page:2};
+PRPG.residenceFacadeName=id=>Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
+PRPG.residenceFacadeReference=id=>Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
 function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor){
  const frontage=Number(b.osm)===136187755?PRPG.communityFrontage(ring,height,b.fl,ground,floor):null;
  const plan=PRPG.residenceFacadePlan(b,ring,height,frontage);if(!plan.length)return;
