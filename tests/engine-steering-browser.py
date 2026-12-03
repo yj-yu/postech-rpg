@@ -127,6 +127,53 @@ with sync_playwright() as p:
   print('touch' if mobile else 'keyboard','off-centre parked spin',first,end)
   page.close()
 
+
+ # Native driver input -> actual local traffic collision -> donor skid/rejoin.
+ # Deterministic flat road and render stubs isolate the engine from live OSM
+ # variability. No direct detach(), teleport, or injected game keys.
+ for mobile in (False, True):
+  page=browser.new_page(viewport={'width':390,'height':844},is_mobile=mobile,has_touch=mobile)
+  page.set_content(html);page.add_script_tag(content=stub)
+  for name in ['collision.js','camera.js','player.js','fleet-specs.js','fleet-adapter.js','fleet-traffic.js','vehicles.js']:
+   page.add_script_tag(path=ROOT/name)
+  page.evaluate("window.FleetSpawn={trafficModels:()=>['avante']};PRPG.isMotorRoad=t=>t==='primary'")
+  fixture=setup.replace('new Pos(0,1.1,0)','new Pos(-2.2,1.1,50)').replace('roadPoints:[[0,10]],solids:[],bounds:104',"D:{prototype:false},trafficRoads:[{road:{t:'primary',p:[[0,-150],[0,150]]},dir:1,width:8}],roadPoints:[[-2.2,60]],solids:[],bounds:[-50,-170,50,170]").replace('w.avatar.position.set(0,1.1,6)','w.avatar.position.set(-2.2,1.1,56)')
+  page.add_script_tag(content=fixture)
+  session=page.context.new_cdp_session(page)
+  assert page.evaluate('w.vehicles.length===1 && w.trafficVehicles.length===1')
+  if mobile:
+   page.locator('#action').tap()
+   box=page.locator('[data-key="KeyW"]').bounding_box()
+   session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':box['x']+box['width']/2,'y':box['y']+box['height']/2,'id':1}]})
+  else:
+   page.keyboard.press('e');page.keyboard.down('ArrowUp')
+  assert page.evaluate('w.activeVehicle===w.vehicles[0] && !w.avatar.visible')
+  hit=page.evaluate("""()=>{const a=w.activeVehicle,b=w.trafficVehicles[0],q=b.traffic;
+   for(let i=0;i<500;i++){tick(1);if(q.t.skidding&&q.kick)return {
+    frame:i,s:q.t.s,z:q.z,kick:q.kick.vz,driverZ:a.g.position.z,
+    clear:PRPG.canStand(q.x,q.z,b.radius,PRPG.vehicleObstacles([a]),w.bounds)};}return null;}""")
+  if mobile:session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  else:page.keyboard.up('ArrowUp')
+  assert hit and hit['clear'] and hit['kick']<0,hit
+  assert page.evaluate('PRPG.keys.size')==0
+  recovery=page.evaluate("""()=>{const a=w.activeVehicle,b=w.trafficVehicles[0],q=b.traffic,arc=q.t.s;
+   for(let i=0;i<1500;i++){tick(1);
+    if(!PRPG.canStand(q.x,q.z,b.radius,PRPG.vehicleObstacles([a]),w.bounds))throw Error('NPC overlapped driver');
+    if(!q.t.skidding)return {frame:i,x:q.x,z:q.z,s:q.t.s,dir:q.t.dir,kick:!!q.kick,rejoin:!!q.rejoin};
+    if(q.t.s!==arc)throw Error('route committed before rejoin');}return null;}""")
+  assert recovery and recovery['dir']==1 and not recovery['kick'] and not recovery['rejoin'],recovery
+  assert abs(recovery['x']+2.2)<1e-7 and abs(recovery['z']-(recovery['s']-150))<1e-7,recovery
+  # Advance a further 60 simulation seconds; the recovered NPC must cruise,
+  # then hold safely behind the stationary driver without passing through it.
+  end=page.evaluate("""()=>{const a=w.activeVehicle,b=w.trafficVehicles[0],q=b.traffic;
+   for(let i=0;i<3000;i++){tick(1);
+    if(!PRPG.canStand(q.x,q.z,b.radius,PRPG.vehicleObstacles([a]),w.bounds))throw Error('NPC overlap during long run');
+    if(![q.x,q.z,q.yaw,q.t.s,q.vx,q.vz].every(Number.isFinite)||q.t.skidding)throw Error('invalid recovered traffic');}
+   return {x:q.x,z:q.z,s:q.t.s,speed:b.speed,driverZ:a.g.position.z};}""")
+  assert end['s']>recovery['s'] and abs(end['x']+2.2)<1e-7 and abs(end['speed'])<1e-7,end
+  print('touch' if mobile else 'keyboard','driver-to-NPC collision, lane recovery and 60s safe hold',hit,recovery,end)
+  page.close()
+
  # Exercise the actual published loader, not an intercepted HTML response.
  # The same real OSM/DEM and donor traffic models must work on both viewports.
  if (ROOT/'_site/campus.json').is_file():
