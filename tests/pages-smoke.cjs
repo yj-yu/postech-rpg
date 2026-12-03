@@ -425,6 +425,49 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('봄 축제 취재 완료 · 축제 취재 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: festival field discovery, original snack UI, persisted score and badge passed');
+   // Team assignment: both real mapped hints, original relay clock and scoring.
+   // Direct test position moves and a timed DOM click are test-only inputs;
+   // do not seed saves, alter speed/clock, or invoke relayPass directly.
+   for(const id of ['sports','gym']){
+    await page.evaluate(id=>{const w=__g.world,q=w.D.poi.find(p=>p.id===id);if(!q)throw Error('Missing team discovery hint '+id);w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);},id);
+    await openMission('친구들과 단합대회 취재 의뢰');
+    if(id==='sports')await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   }
+   assert((await lex.textContent()).includes('생활 사전: 대운동장, 대학체육관 2/2'));
+   assert((await lex.textContent()).includes('계주 최고 기록 없음'));
+   const relay=page.locator('#relay-practice');
+   await activate(lex.getByRole('button',{name:'계주 연습 열기',exact:true}));
+   await relay.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
+   await activate(relay.getByRole('button',{name:'계주 시작',exact:true}));
+   for(let leg=0;leg<4;leg++){
+    await activate(relay.getByRole('button',{name:'주자 출발',exact:true}));
+    // Observe the rendered runner and click in the same frame, eliminating
+    // remote-driver latency without changing the native game timer or rules.
+    const pos=await relay.evaluate(d=>new Promise((resolve,reject)=>{
+     const runner=d.querySelector('section div[aria-hidden="true"] span');
+     const pass=[...d.querySelectorAll('section button')].find(b=>b.textContent==='바통 넘기기');
+     if(!runner||!pass){reject(Error('Missing relay controls'));return;}
+     const deadline=performance.now()+45000;
+     function watch(){
+      if(!d.open||!runner.isConnected||!pass.isConnected||performance.now()>deadline){reject(Error('Relay timing expired'));return;}
+      const p=parseFloat(runner.style.left);
+      if(p>=75.5){if(p>80.5){reject(Error('Missed perfect zone '+p));return;}pass.click();resolve(p);return;}
+      requestAnimationFrame(watch);
+     }
+     watch();
+    }));
+    assert(pos>=75.5&&pos<=80.5);
+    assert((await relay.locator('section').textContent()).includes('완벽한 바통!'));
+    await activate(relay.getByRole('button',{name:leg===3?'최종 결과':'다음 주자',exact:true}));
+   }
+   assert((await relay.textContent()).includes('계주 완주 · 47.20초'));
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.relay.best.v1'))),47.2);
+   await activate(relay.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+   await relay.waitFor({state:'hidden'});
+   await openMission('친구들과 단합대회 취재 의뢰 ✓');
+   assert((await lex.textContent()).includes('단합대회 취재 완료 · 팀워크 취재 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: team field discovery, actual relay timer, 47.20s save and assignment completion passed');
    // Complete the Science War field assignment through real native dialogs.
    // Move to a mapped sports hint if present; the student fallback is already
    // discovered above. Do not seed or directly write any localStorage record.

@@ -767,7 +767,71 @@ function addMemorialApron(T,scene,D,ring,ground,floor,pavers){
  PRPG.addLandmarkSurface(T,group,D,ground,plan.outline,"mueunjae-apron-paving",mat,.055);
  if(group.children.length)scene.add(group);
 }
+// POSTECH official library photographs show blue-green curtain wall grids,
+// pale stone wings and the tall columned canopy. Dimensions and unseen faces
+// remain schematic. Reuse the existing mapped arc/entry selection in both LODs.
+PRPG.libraryFacadeEdges=function(ring){
+ const nearest=(x,z)=>ring.reduce((best,p,i)=>Math.hypot(p[0]-x,p[1]-z)<Math.hypot(ring[best][0]-x,ring[best][1]-z)?i:best,0);
+ const winding=Math.sign(ring.reduce((sum,a,i)=>{
+  const b=ring[(i+1)%ring.length];return sum+a[0]*b[1]-a[1]*b[0];
+ },0));
+ const edges=ring.map((a,i)=>{
+  const b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+  return {a,b,dx,dz,length,nx:length?winding*dz/length:0,nz:length?-winding*dx/length:0};
+ });
+ function arcBetween(first,last){
+  const start=nearest(...first),end=nearest(...last);
+  const forward=(end-start+edges.length)%edges.length;
+  if(forward>edges.length/2)return arcBetween(last,first);
+  return Array.from({length:forward},(_,i)=>edges[(start+i)%edges.length]);
+ }
+ const arcs=[arcBetween([198.9,278.8],[232.5,247.5]),arcBetween([158.2,240.5],[166,267.6])];
+ const corner=nearest(232.5,247.5),far=nearest(249.9,230.7);
+ const entry=edges[(corner+1)%edges.length===far?corner:far];
+ return {edges,arcs,entry};
+};
+// Independently modeled solid facade overlay; retain the existing shell,
+// terrace, curved canopy and columns. The same panels drive Blender and fallback.
+PRPG.libraryFacadePlan=function(ring,height){
+ if(!Array.isArray(ring)||ring.length<3||ring.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))||!Number.isFinite(height)||height<6)return [];
+ const {edges,arcs,entry}=PRPG.libraryFacadeEdges(ring);
+ const glazed=new Set(arcs.flat());if(entry.length>=10&&entry.length<=31)glazed.add(entry);
+ if(!arcs.every(a=>a.length)||!glazed.size)return [];
+ const out=[],story=height/6;
+ for(const e of edges){
+  const {a,dx,dz,length:len,nx,nz}=e;
+  if(len<.15||!Number.isFinite(len)||Math.abs(Math.hypot(nx,nz)-1)>.001)continue;
+  const ux=dx/len,uz=dz/len;
+  function panel(x1,x2,y1,y2,depth,colour,role){
+   if(x2-x1<.025||y2-y1<.025)return;
+   out.push({a:[...a],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour,role});
+  }
+  panel(0,len,0,height,.032,"#c9cdca","wall");
+  if(glazed.has(e)){
+   const low=e===entry?.10:1.4,high=e===entry?height-.65:height-.12;
+   if(high<=low)continue;
+   const bays=Math.max(1,Math.ceil(len/1.65)),rows=Math.max(2,Math.ceil((high-low)/1.15)),w=len/bays,h=(high-low)/rows;
+   for(let k=0;k<bays;k++)for(let j=0;j<rows;j++){
+    panel(k*w+.018,(k+1)*w-.018,low+j*h+.018,low+(j+1)*h-.018,.19,(j%3===0?"#749ea6":"#467983"),"glass");
+   }
+   for(let k=0;k<=bays;k++){const x=k*w;panel(Math.max(0,x-.035),Math.min(len,x+.035),low,high,.235,"#384f54","metal")}
+   for(let j=0;j<=rows;j++){const y=low+j*h;panel(0,len,Math.max(low,y-.04),Math.min(high,y+.04),.245,"#384f54","metal")}
+  }else{
+   const bays=Math.max(1,Math.round(len/4.4)),w=len/bays;
+   for(let j=0;j<6;j++){
+    const y=j*story;panel(0,len,y+.04,y+.09,.058,"#a9afad","ledge");
+    for(let k=0;k<bays;k++){
+     const x=(k+.5)*w,half=w*.31;
+     panel(x-half,x+half,y+story*.38,y+story*.65,.085,"#384f54","metal");
+     panel(x-half+.07,x+half-.07,y+story*.38+.07,y+story*.65-.07,.115,"#467983","glass");
+    }
+   }
+  }
+ }
+ return out.length<=10000?out:[];
+};
 PRPG.residenceFacadePlan=function(b,ring,height,frontage){
+ if(Number(b.osm)===136182168)return PRPG.libraryFacadePlan(ring,height);
  const id=Number(b.osm),rc=id===136242911,community=id===136187755,memorial=id===136188889;
  if(!rc&&!community&&!memorial&&id!==136240952)return [];
  if(!Number.isFinite(height)||height<3||!Array.isArray(ring)||ring.length<3)return [];
@@ -958,8 +1022,8 @@ function addMemorialClock(T,detail,beams,cache){
  group.userData={schematicDimensions:true,source:"https://postech-brochure.com/img/map_107.jpg",beamCount:beams.length};
  detail.add(group);
 }
-PRPG.residenceFacadeName=id=>Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
-PRPG.residenceFacadeReference=id=>Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
+PRPG.residenceFacadeName=id=>Number(id)===136182168?"library-reference-facade":Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
+PRPG.residenceFacadeReference=id=>Number(id)===136182168?{url:"https://www.postech.ac.kr/kor/college-life/digital_library.do",page:null}:Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
 function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor){
  const frontage=Number(b.osm)===136187755?PRPG.communityFrontage(ring,height,b.fl,ground,floor):Number(b.osm)===136188889?PRPG.memorialFrontage(ring,ground,floor):null;
  const plan=PRPG.residenceFacadePlan(b,ring,height,frontage);if(!plan.length)return;
@@ -1007,7 +1071,7 @@ PRPG.initBlenderResidences=async function(w){
   const fallback=shell?.getObjectByName(PRPG.residenceFacadeName(id));
   // A cached GLB can retain the same footprint and height while the floor
   // count or facade plan changes. Do not hide the current procedural facade.
-  if(!fallback||!Number.isInteger(row.floors)||row.floors!==b.fl||!Number.isInteger(row.panels)||row.panels<=0||row.panels!==fallback.userData?.panelCount)continue;
+  if(!fallback||!Number.isInteger(row.floors)||row.floors!==(id===136182168?6:b.fl)||!Number.isInteger(row.panels)||row.panels<=0||row.panels!==fallback.userData?.panelCount)continue;
   if((id===136187755||id===136188889)&&(row.frontage!==fallback.userData?.frontage||
    !Number.isFinite(row.portalBottom)||Math.abs(row.portalBottom-fallback.userData.portalBottom)>1e-7))continue;
   if(id===136188889&&(!Number.isInteger(row.towerBeams)||row.towerBeams!==fallback.userData.towerBeams))continue;
