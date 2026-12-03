@@ -158,7 +158,7 @@ P.trafficRejoinStep=function(q,curve,dt,radius,solids,bounds){
 // Direct lane position, 70% pedestrian-near speed, terrain speed multiplier
 // and yaw smoothing. POSTECH adapters: per-road curve, swept collision,
 // bounded movement at a sharp bend, and no automatic opposite-lane teleport.
-// Endpoint is an explicit stop until a mapped, collision-safe turn is available.
+// Stop at endpoints unless the OSM continuation adapter accepts a connected lane.
 // q coordinates/yaw use Gwanak +Z convention; distance is for wheel animation.
 P.trafficCruiseStep=function(q,curve,dt,radius,solids,bounds,options={}){
  const t=q?.t, result=(state,distance=0)=>({state,distance});
@@ -197,6 +197,41 @@ P.trafficCruiseStep=function(q,curve,dt,radius,solids,bounds,options={}){
  return result("driving",moved);
 };
 
+// Gwanak ambient() advances arc length along a continuous donor route.
+// POSTECH OSM ways split that route at shared endpoints. Only continue
+// across an exactly connected, aligned, width-compatible lane. No invented
+// junctions or U-turns; normal cruise sweeps any remaining lane gap.
+P.trafficContinue=function(q,entries,spec,radius,solids,bounds){
+ const t=q?.t,curve=q?.curve;
+ if(!q?.road||!curve||!t||t.taken||t.skidding||q.rejoin||q.cruiseTarget||
+    !(t.dir===1||t.dir===-1)||t.s!==(t.dir===1?curve.len:0)||
+    !Array.isArray(entries)||!Array.isArray(solids)||
+    ![q.x,q.z,t.lane,spec?.width,radius].every(Number.isFinite)||
+    t.lane<0||spec.width<=0||radius<=0||!P.canStand(q.x,q.z,radius,solids,bounds))return false;
+ const end=curve.at(t.s),fx=end.dx*t.dir,fz=end.dz*t.dir;
+ for(const e of entries){
+  if(!e?.road||e.road===q.road||e.road.tu||e.road.displayPath||
+     !(e.dir===1||e.dir===-1)||!Number.isFinite(e.width)||!P.isMotorRoad?.(e.road.t))continue;
+  const next=P.trafficRoute(e.road.p),lane=e.lane===0?0:(q.id==="pcx"?3.4:2.2);
+  if(!next||next.len<6||lane+spec.width/2+.2>e.width/2)continue;
+  const s=e.dir===1?0:next.len,p=next.at(s),nx=p.dx*e.dir,nz=p.dz*e.dir;
+  if(Math.hypot(p.x-end.x,p.z-end.z)>1e-6||fx*nx+fz*nz<.98)continue;
+  const at=d=>{const a=next.at(s+d*e.dir);return {x:a.x-a.dz*e.dir*lane,z:a.z+a.dx*e.dir*lane};};
+  let last={x:q.x,z:q.z},safe=true;
+  for(let d=0;d<=6;d++){
+   const a=at(d),dx=a.x-last.x,dz=a.z-last.z;
+   if(Math.hypot(dx,dz)>(d===0?.25:1.1)){safe=false;break;}
+   const b=P.slideMove(last.x,last.z,dx,dz,radius,solids,bounds);
+   if(!P.canStand(a.x,a.z,radius,solids,bounds)||Math.hypot(b.x-a.x,b.z-a.z)>1e-7){safe=false;break;}
+   last=a;
+  }
+  if(!safe)continue;
+  q.road=e.road;q.curve=next;t.s=s;t.dir=e.dir;t.lane=lane;
+  return true;
+ }
+ return false;
+};
+
 // Gwanak assets.js @ 474cec6bf2ba263a7f415f3ec35d6e37c0e66c10:
 // reuse the model catalogue, alternating directions, speeds and lane offsets.
 // POSTECH requires reviewed {road,dir,width} entries, not just a road class.
@@ -216,7 +251,7 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6){
   const v=id==="pcx"?7:9+(i%4),donorLane=id==="pcx"?3.4:2.2,desired=i%2?1:-1;
   const ordered=routes.filter(q=>q.dir===desired).concat(routes.filter(q=>q.dir!==desired));
   let found=false;
-  for(const {curve,dir,width,lane:laneOverride} of ordered){
+  for(const {road,curve,dir,width,lane:laneOverride} of ordered){
    // Reviewed single-lane roads use their center; two-way roads retain donor offsets.
    const lane=laneOverride===0?0:donorLane;
    if(lane+spec.width/2+.2>width/2)continue;
@@ -234,7 +269,7 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6){
      last=next;
     }
     if(!safe)continue;
-    out.push({id,curve,radius,...p,t:{s,dir,v,lane,yaw:p.yaw}});
+    out.push({id,road,curve,radius,...p,t:{s,dir,v,lane,yaw:p.yaw}});
     occupied.push({circle:true,x:p.x,z:p.z,radius:radius+2});found=true;break;
    }
    if(found)break;
@@ -280,9 +315,12 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
     if(!stopped)q.yaw+=k.dyaw;
     if(stopped||k.done)delete q.kick;
    }else if(q.t.skidding)P.trafficRejoinStep(q,q.curve,dt,c.radius,solids,w.bounds);
-   else P.trafficCruiseStep(q,q.curve,dt,c.radius,solids,w.bounds,{
-    nearPlayer:!w.activeVehicle&&Math.hypot(q.x-p.x,q.z-p.z)<7,slope:pose.mul?.(c.g)??1
-   });
+   else {
+    const result=P.trafficCruiseStep(q,q.curve,dt,c.radius,solids,w.bounds,{
+     nearPlayer:!w.activeVehicle&&Math.hypot(q.x-p.x,q.z-p.z)<7,slope:pose.mul?.(c.g)??1
+    });
+    if(result.state==="endpoint")P.trafficContinue(q,w.trafficRoads,c.visual.spec,c.radius,solids,w.bounds);
+   }
    // Actual world velocity, not desired route speed: blocked cars are stationary.
    q.vx=(q.x-x)/dt;q.vz=(q.z-z)/dt;
    place(c,dt,Math.hypot(q.x-x,q.z-z));
