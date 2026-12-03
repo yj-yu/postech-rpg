@@ -174,3 +174,6 @@ build_campus.py가 `fx`(OSM 노드: crossing, traffic_signals, bus_stop, gate, l
 - `tools/campus_facts.py`의 `_REPORTED`: OSM 길 번호와 지금 이름이 둘 다 맞을 때만 지상 층수를 넣는다. 근거는 포항공대신문 건립 기사(철강대학원 5, 포항금속소재산업진흥원 3, 바이오오픈이노베이션센터 3, 한국로봇융합연구원 4, 포스코국제관 5)와 나무위키 캠퍼스 문서(화학관 4, 생명과학관 3, `community_wiki`로 표시).
 - OSM에 `height`나 `building:levels`가 있으면 그쪽이 먼저다(체인지업그라운드는 OSM 6층, 기사에는 지상 7층).
 - 학교 캠퍼스맵(postech.ac.kr) 건물 창에는 사진과 위치만 있고 층수가 없다. 포항공대신문은 한꺼번에 많이 읽으면 403을 준다. 남은 기본값 건물은 약 70곳(제1~5공학관, 수리과학관, 대학본관, 학생회관, 지곡회관 등).
+
+## 잔디, 공원, 광장, 놀이터 (2026-12-03)
+- `landuse-surfaces.js`: OSM `grass`, `park`(노벨동산 등), `square`, `playground` 면을 지형에 붙여 그린다(지도 중심 900 m 안). 공학관 언덕 잔디는 real-world.js가 따로 그리므로 뺀다. 40 m² 넘는 놀이터에는 그네 틀과 미끄럼틀 자리 표시를 둔다(실측 아님). 확인: `node tests/landuse-surfaces.test.cjs`.
