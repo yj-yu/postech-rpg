@@ -72,17 +72,35 @@ PRPG.QUESTS=[
   }
 ];
 PRPG.questProgress=function(visited,quests=PRPG.QUESTS){return quests.map(q=>{const count=q.places.filter(id=>visited.has(id)).length;return {...q,count,complete:count===q.places.length}})};
+// Real-map routes use only named landmarks already matched by the map builder.
+// Do not modify original quest IDs, saved visit IDs, or award a legacy quest
+// merely because a missing destination was removed from the map.
+PRPG.REAL_MAP_QUESTS=[
+ {id:"jigok-evening",name:"지곡의 저녁",places:["pond","cabin","jigok"],reward:30,story:"연못에서 통집을 지나 지곡회관까지 산책하자."},
+ {id:"rc-homecoming",name:"새내기의 귀갓길",places:["stairs","jigok","rc"],reward:30,story:"78계단과 지곡회관을 거쳐 기숙대학으로 돌아가자."},
+ {id:"campus-exchange",name:"캠퍼스 교류 산책",places:["student","library","international"],reward:30,story:"학생회관, 학술정보관, 국제관을 둘러보자."}
+];
+PRPG.questPlaceNames={festival:"해맞이한마당",sports:"체육대회",dorm:"생활관",clock:"시계탑",gym:"체육관",tennis:"테니스장",fountain:"중앙분수대",pond:"지곡연못",cabin:"통나무집",student:"학생회관",library:"박태준학술정보관",jigok:"지곡회관",rc:"생활관 21동 (RC)",stairs:"78계단",international:"포스코국제관",admin:"대학본부",nobel:"노벨동산",eng2:"제2공학관",eng3:"제3공학관",eng4:"제4공학관",eng5:"제5공학관",research:"지곡연구동"};
+PRPG.worldQuestProgress=function(w,visited){
+ const D=w.D,available=new Set((D.poi||[]).filter(p=>typeof p.id==="string"&&Array.isArray(p.c)&&p.c.length===2&&p.c.every(Number.isFinite)).map(p=>p.id));
+ const catalog=D.prototype?PRPG.QUESTS:[...PRPG.QUESTS,...PRPG.REAL_MAP_QUESTS];
+ return PRPG.questProgress(visited,catalog).map(q=>{
+  const missing=q.places.filter(id=>!available.has(id)&&!visited.has(id));
+  return {...q,missing,blocked:missing.length>0};
+ });
+};
 PRPG.initQuestBook=function(w,getVisited){
  const root=document.getElementById("quest-list"),summary=document.getElementById("quest-summary"),button=document.getElementById("quest-open"),dialog=document.getElementById("quest-book"),names=new Map(w.D.poi.map(p=>[p.id,p.n]));
  const firstWalk=document.createElement("p");
  firstWalk.textContent="첫 산책 · 탐험 수첩에 첫 장소를 남겨 보세요. 미니맵의 금빛 장소 표지를 찾아가세요. 금빛 표지 가까이에서 ‘E 상호작용’을 누르세요.";
  summary.after(firstWalk);
  let last="";
- function update(){const visited=getVisited(),rows=PRPG.questProgress(visited),signature=rows.map(q=>q.count).join(",")+":"+[...visited].sort().join(",");
+ function update(){const visited=getVisited(),rows=PRPG.worldQuestProgress(w,visited),signature=rows.map(q=>q.id+":"+q.count+":"+q.missing.join("/")).join(",")+":"+[...visited].sort().join(",");
  if(signature===last)return;last=signature;
  firstWalk.hidden=visited.size>0;
- summary.textContent="탐험 퀘스트 "+rows.filter(q=>q.complete).length+"/"+rows.length;
- root.replaceChildren();for(const q of rows){const section=document.createElement("section"),title=document.createElement("h3"),text=document.createElement("p"),list=document.createElement("ul");title.textContent=(q.complete?"✓ ":"")+q.name+" ("+q.count+"/"+q.places.length+")";text.textContent=q.story+" · 완료 보너스 "+q.reward+" XP";for(const id of q.places){const li=document.createElement("li");li.textContent=(visited.has(id)?"✓ ":"○ ")+(names.get(id)||id);list.append(li)}section.append(title,text,list);root.append(section)}}
+ const active=rows.filter(q=>!q.blocked),blocked=rows.length-active.length;
+ summary.textContent="탐험 퀘스트 "+active.filter(q=>q.complete).length+"/"+active.length+(blocked?" · 준비 중 "+blocked:"");
+ root.replaceChildren();for(const q of [...active,...rows.filter(q=>q.blocked)]){const section=document.createElement("section"),title=document.createElement("h3"),text=document.createElement("p"),list=document.createElement("ul");title.textContent=(q.complete?"✓ ":"")+q.name+" ("+q.count+"/"+q.places.length+")";text.textContent=q.story+(q.blocked?" · 일부 장소 지도 연결 준비 중":" · 완료 보너스 "+q.reward+" XP");for(const id of q.places){const li=document.createElement("li");li.textContent=(visited.has(id)?"✓ ":q.missing.includes(id)?"— ":"○ ")+(names.get(id)||PRPG.questPlaceNames[id]||id)+(q.missing.includes(id)?" (지도 연결 준비 중)":"");list.append(li)}section.append(title,text,list);root.append(section)}}
  button.addEventListener("click",()=>{PRPG.keys.clear();update();dialog.showModal()});
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();e.stopImmediatePropagation()}},true);
  dialog.addEventListener("close",()=>{PRPG.keys.clear();button.focus()});update();return update;
