@@ -17,12 +17,14 @@ function setup(values={},visited=[],withRecruit=false,mapPoi=poi){const data=new
  const recruit=new El('button');recruit.id='club-recruit-open';let launches=0;recruit.onclick=()=>{assert.equal(dialog.open,false);launches++;};
  const science=new El('button'),penalty=new El('button');science.id='science-war-open';penalty.id='penalty-open';
  const warLaunches=[];for(const b of [science,penalty])b.onclick=()=>{assert.equal(dialog.open,false);warLaunches.push(b.id);};
- const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
+ const page8=new El('button'),reviewer=new El('button');page8.id='page8-open';reviewer.id='reviewer-open';
+ const researchLaunches=[];for(const b of [page8,reviewer])b.onclick=()=>{assert.equal(dialog.open,false);researchLaunches.push(b.id);};
+ const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
  vm.runInNewContext(code,{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
  PRPG.initMemes(w);
  const open=aside.children.find(e=>e.textContent==='포스텍 생활 사전'),dialog=body.children.find(e=>e.id==='campus-lexicon'),root=dialog.children[1];
  const walk=e=>[e,...e.children.flatMap(walk)],find=t=>walk(root).find(e=>e.textContent===t);
- return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,get launches(){return launches},get clears(){return clears}};
+ return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,get launches(){return launches},get clears(){return clears}};
 }
 const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textContent==='캠퍼스 소문 듣기'));a.open.click();assert.equal(a.dialog.open,true);assert.match(a.root.children[0].textContent,/0\/29/);assert.ok(a.find(' · 현재 지도에 해당 장소가 표시되지 않음'));const locked=a.root.children.filter(r=>r.tag==='p'&&r.children[0]?.tag==='button');assert.equal(locked.length,29);assert.ok(locked.every(r=>r.children[0].disabled));assert.equal(a.find('취재 복습 (3문제)').disabled,true);assert.ok(a.find('낱말 3개 이상을 발견하면 복습할 수 있어요.'));a.dialog.close();assert.equal(a.open.focused,true);assert.equal(a.clears,2);
 a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/4\/29/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.find('취재 복습 (3문제)').disabled,false);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
@@ -108,3 +110,20 @@ console.log('Science War assignment: original records, native handoff, stale act
  const j=setup({},['library'],false,realPoi);j.open.click();assert.ok(j.find('포카전'));
  const k=setup({},['student']);k.open.click();assert.equal(k.find('포카전'),undefined);
  console.log('Real map festival and Science War discovery fallback, old map behavior, and fresh-save reachability passed');
+
+// Research field assignment: direct handoff to the original games; no score or save writes.
+const researchMap=[{id:'research',n:'연구동',c:[100,0]},{id:'library',n:'박태준학술정보관',c:[200,0]}];
+const p8='postech.research.page8.best.v1',rv='postech.research.reviewer.best.v1';
+const l=setup({[p8]:'199',[rv]:'10'},['research','library'],true,researchMap);
+l.open.click();l.find('연구 생활 취재 의뢰').click();
+assert.ok(l.find('생활 사전: 포항가속기연구소, 박태준학술정보관 2/2'));
+assert.ok(l.find('8쪽 맞추기 최고 199/200점'));
+assert.ok(l.find('진행 중 · 기존 발견·연습 기록이 자동 반영됩니다.'));
+const stale=l.find('8쪽 맞추기 연습 열기');l.find('사전으로').click();stale.click();assert.deepEqual(l.researchLaunches,[]);
+l.find('연구 생활 취재 의뢰').click();l.find('8쪽 맞추기 연습 열기').click();assert.deepEqual(l.researchLaunches,['page8-open']);
+l.data.set(p8,'200');const savedResearch=[...l.data.entries()];l.open.click();l.find('연구 생활 취재 의뢰 ✓').click();
+assert.ok(l.find('✓ 연구 생활 취재 완료 · 연구 소통 배지 (기존 기록으로 판정)'));
+l.find('리뷰어 답장 연습 열기').click();assert.deepEqual(l.researchLaunches,['page8-open','reviewer-open']);assert.deepEqual([...l.data.entries()],savedResearch);
+l.data.set(rv,'13');l.open.click();l.find('연구 생활 취재 의뢰').click();assert.ok(l.find('리뷰어 답장 최고 0/10점'));
+l.reviewer.disabled=true;l.find('리뷰어 답장 연습 열기').click();assert.deepEqual(l.researchLaunches,['page8-open','reviewer-open']);
+console.log('Research field assignment: existing discoveries and score thresholds, stale/disabled controls, and unchanged storage passed');
