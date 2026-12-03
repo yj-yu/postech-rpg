@@ -166,3 +166,6 @@ Pages 47052303435 successfully deployed main 4dea15a and reports 16 matched / 8 
 
 ## 운동장과 코트 (2026-12-03)
 `sports-fields.js`가 OSM leisure=pitch, leisure=track 면(원점 700 m 안, 16곳)을 바닥 재질로 깔고 규격 치수 선을 각 발자국 안에 맞춰 그린다. 대운동장은 붉은 트랙 레인과 축구장 선, 골대, 테니스 코트는 패드 폭에 맞춰 1~2면과 네트, 농구장은 키, 3점선, 골대, 풋살장은 작은 골대. build_campus.py가 면에 `surface` 태그도 낸다(없으면 종목별 기본색). 발자국과 종목은 OSM 근거, 선 배치, 색, 골대 위치는 규격을 맞춘 도식이다. 그리기 호출은 색별 바닥 몇 개 + 선 1개 + 장비 InstancedMesh 1개. 시험 `node tests/sports-fields.test.cjs`.
+
+## 거리 시설과 가로수 줄 (2026-12-03)
+build_campus.py가 `fx`(OSM 노드: crossing, traffic_signals, bus_stop, gate, lift_gate, bollard와 crossing, bench, shelter, name 태그)와 `tr`(natural=tree_row 선)을 낸다. `street-features.js`가 표시된 횡단보도(unmarked 제외)를 가까운 차도 방향에 맞춘 줄무늬로, 신호등, 버스 정류장 표지와 벤치(bench=yes), 지붕(shelter=yes일 때만), 차단기(올라간 상태), 문기둥, 볼라드를 InstancedMesh 하나로 그린다. graphics-shared.js addNature는 가로수 줄을 7 m 간격 나무로 심는다. 위치와 태그는 OSM, 모양은 일반 도식. 시험 `node tests/street-features.test.cjs`.

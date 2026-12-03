@@ -186,8 +186,24 @@ for nid, (lon, lat, tags) in nodes.items():
     if not t or not (W < lon < E and S < lat < N): continue
     po.append({'t': t, 'n': tags.get('name'), 'en': tags.get('name:en'), 'c': P(lon, lat)})
 po.sort(key=lambda p: (p['t'], p['c']))
+# Street furniture nodes and tree rows from public OSM tags (rendered by street-features.js).
+fx = []
+for nid, (lon, lat, tags) in nodes.items():
+    if not tags or not (W < lon < E and S < lat < N): continue
+    k = None
+    if tags.get('highway') in ('crossing', 'traffic_signals', 'bus_stop', 'street_lamp'): k = tags['highway']
+    elif tags.get('barrier') in ('gate', 'lift_gate', 'bollard'): k = tags['barrier']
+    if not k: continue
+    f = {'k': k, 'osm': int(nid), 'c': P(lon, lat)}
+    for key in ('crossing', 'crossing:markings', 'name', 'shelter', 'bench'):
+        if tags.get(key): f[key.replace(':', '_')] = tags[key]
+    fx.append(f)
+fx.sort(key=lambda f: f['osm'])
+tr = [{'osm': int(wid), 'p': [P(*c) for c in coords(ids)]} for wid, (ids, tags) in ways.items()
+      if tags.get('natural') == 'tree_row' and len(coords(ids)) >= 2]
+tr.sort(key=lambda t: t['osm'])
 out = {'site': CFG['name'], 'site_en': CFG.get('name_en'), 'origin': [LON0, LAT0], 'bounds': [x0, z0, x1, z1],
-       'hm': {'n': G + 1, 'v': hm}, 'b': out_b, 'r': rs, 'a': ar, 'poi': po, 'campus': cb,
+       'hm': {'n': G + 1, 'v': hm}, 'b': out_b, 'r': rs, 'a': ar, 'poi': po, 'fx': fx, 'tr': tr, 'campus': cb,
        'attr': 'Map data © OpenStreetMap contributors (ODbL 1.0). Elevation: Mapzen Terrain Tiles on AWS (SRTM/NASA and others).'}
 def compact(v):
     if isinstance(v, float) and v != 0 and v.is_integer(): return int(v)

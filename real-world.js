@@ -974,6 +974,7 @@ PRPG.buildRealWorld=function(D,canvas){
   PRPG.addLandmarkSurfaces(T,scene,D,ground,lot.lines,'campus-parking-markings',parkingPaint,.114);
  }
  PRPG.addSportsFields?.(T,scene,D,ground);
+ PRPG.addStreetFeatures?.(T,scene,D,ground);
  const facadeCache=new Map(),mats=new Map();function mat(color){if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));return mats.get(color);}
  // The library tour confirms a sixth-floor roof terrace; exact dimensions and location on roof are schematic.
  function addLibraryTerrace(shell,center,roofHeight){
