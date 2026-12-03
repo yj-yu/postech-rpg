@@ -149,8 +149,51 @@ PRPG.addAcademicWalk=function(T,scene,D,ground,solids) {
  };
 };
 
+// Naver JXNf91vPDp1ne382siEc6g (128 degrees): paired stone beds and clipped
+// hedges beside the NW doors. Bed dimensions are estimates; the walkway endpoints are mapped.
+function addStudentForecourt(T,scene,D,ground,building){
+ const path=D.r.find(r=>r.osm===723355327)?.p;
+ if(!path||path.length!==2)return;
+ const connected=p=>building.p?.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.5);
+ const entrance=path.find(connected),street=path.find(p=>!connected(p));
+ if(!entrance||!street)return;
+ const dx=street[0]-entrance[0],dz=street[1]-entrance[1],length=Math.hypot(dx,dz);
+ if(length<10)return;
+ const ux=dx/length,uz=dz/length;
+ const forecourt=new T.Group();forecourt.name="student-union-forecourt";
+ const levels=[[0,.48,0xa59286],[.48,.56,0xbca99d],[.56,1.04,0x43503b]];
+ const vertices=[],colors=[];
+ function point(side,along,rise){
+  const x=entrance[0]+along*ux+side*uz,z=entrance[1]+along*uz-side*ux;
+  return [x,ground(x,z)+rise,z];
+ }
+ function quad(a,b,c,d,color){
+  for(const p of [a,b,c,a,c,d]){vertices.push(...p);colors.push(color.r,color.g,color.b);}
+ }
+ for(const side of [-1,1]){
+  for(const [bottom,top,tint] of levels){
+   const inset=bottom>.5?.13:bottom===0?.045:0;
+   const lo=side*3.9-.94+inset,hi=side*3.9+.94-inset;
+   const start=length*.22+inset,end=length*.75-inset;
+   const corners=[[lo,start],[hi,start],[hi,end],[lo,end]];
+   const color=new T.Color(tint);
+   const base=corners.map(([s,a])=>point(s,a,bottom));
+   const rim=corners.map(([s,a])=>point(s,a,top));
+   quad(rim[0],rim[1],rim[2],rim[3],color);
+   for(let i=0;i<4;i++)quad(base[i],base[(i+1)%4],rim[(i+1)%4],rim[i],color);
+  }
+ }
+ const geometry=new T.BufferGeometry();
+ geometry.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
+ geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();
+ forecourt.add(new T.Mesh(geometry,new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.94})));
+ scene.add(forecourt);
+}
+
 PRPG.addStudentUnionPlaza=function(T,scene,D,ground,solids){
- if(!D.b.some(b=>b.osm===135973505))return;
+ const building=D.b.find(b=>b.osm===135973505);
+ if(!building)return;
+ addStudentForecourt(T,scene,D,ground,building);
  const center=[-195,252],radius=5;
  if(!PRPG.canStand(...center,radius,solids,D.bounds))return;
  const circle=r=>Array.from({length:48},(_,i)=>{
