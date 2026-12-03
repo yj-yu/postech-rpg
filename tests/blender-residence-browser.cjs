@@ -15,7 +15,10 @@ function validateManifest(m){
   assert(Array.isArray(r.center)&&r.center.length===2&&r.center.every(Number.isFinite));
   assert(Array.isArray(r.ring)&&r.ring.length>=3&&r.ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)));
   assert.equal(r.status,'reference-informed-schematic');
-  if(r.osm===136187755)assert(Number.isInteger(r.frontage)&&r.frontage>=0&&r.frontage<r.ring.length);
+  if(r.osm===136187755){
+   assert(Number.isInteger(r.frontage)&&r.frontage>=0&&r.frontage<r.ring.length);
+   assert(Number.isFinite(r.portalBottom)&&r.portalBottom>=0);
+  }
  }
 }
 function validateGLB(buf,row){
@@ -148,7 +151,11 @@ async function run(){
        }
        if(!Number.isFinite(minGroundClearance))throw Error('Invalid pedestrian sightline terrain');
        camera.position.set(cx,eye,cz);camera.lookAt(x,targetY,z);camera.updateMatrixWorld(true);
-       groundView={edge:edge.i,orientation:plan.orientation,baselineEdge:plan.baselineEdge,baselineClearanceM:plan.baselineClearance,thresholdDeltaM:plan.thresholdDelta,eyeHeightM:1.7,offsetM:9,camera:[cx,eye,cz],target:[x,targetY,z],minGroundClearanceM:minGroundClearance,terrainObstructed:minGroundClearance<=0};
+       const portal=PRPG.communityPortalBounds(row.height/row.floors,plan.thresholdDelta);
+       if(Math.abs(portal.bottom-row.portalBottom)>1e-7||Math.abs(portal.bottom-o.fallback.userData.portalBottom)>1e-7)throw Error('Portal sill mismatch across runtime/export');
+       const portalClearance=portal.bottom-plan.thresholdDelta,nominalClearance=row.height/row.floors*.03-plan.thresholdDelta;
+       if(!Number.isFinite(portalClearance)||portalClearance<nominalClearance-1e-7)throw Error('Portal sill clearance regression');
+       groundView={portalBottomM:portal.bottom,portalFrameHeightM:portal.top-portal.bottom,portalClearanceM:portalClearance,nominalPortalClearanceM:nominalClearance,edge:edge.i,orientation:plan.orientation,baselineEdge:plan.baselineEdge,baselineClearanceM:plan.baselineClearance,thresholdDeltaM:plan.thresholdDelta,eyeHeightM:1.7,offsetM:9,camera:[cx,eye,cz],target:[x,targetY,z],minGroundClearanceM:minGroundClearance,terrainObstructed:minGroundClearance<=0};
        for(const lod of ['near','far']){
         o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
         w.renderer.render(w.scene,camera);

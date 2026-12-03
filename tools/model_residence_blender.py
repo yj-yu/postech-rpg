@@ -86,6 +86,6 @@ for plan in plans:
     tris=sum(gltf["accessors"][p["indices"]]["count"]//3 for m in gltf["meshes"] for p in m["primitives"] if "indices" in p)
     assert 0<tris<=300000 and len(raw)<12000000,(name,tris,len(raw))
     assert len(gltf.get("materials",[]))>=4
-    manifest["models"].append({"osm":plan["id"],"name":plan["name"],"file":name+".glb","center":plan["center"],"ring":plan["ring"],"height":plan["height"],"floors":plan["floors"],"panels":len(plan["panels"]),"frontage":plan.get("frontage"),"triangles":tris,"bytes":len(raw),"reference":plan["reference"],"page":plan.get("page"),"status":"reference-informed-schematic"})
+    manifest["models"].append({"osm":plan["id"],"name":plan["name"],"file":name+".glb","center":plan["center"],"ring":plan["ring"],"height":plan["height"],"floors":plan["floors"],"panels":len(plan["panels"]),"frontage":plan.get("frontage"),"portalBottom":plan.get("portalBottom"),"triangles":tris,"bytes":len(raw),"reference":plan["reference"],"page":plan.get("page"),"status":"reference-informed-schematic"})
     print("BLENDER_MODEL",name,tris,len(raw),flush=True)
 (target/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

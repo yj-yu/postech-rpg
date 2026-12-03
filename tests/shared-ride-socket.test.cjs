@@ -1,0 +1,40 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+const source=fs.readFileSync(path.join(__dirname,"..","multiplayer.js"),"utf8");
+function scenario(source,assert,load,URL,URLSearchParams){
+ const PRPG={getVisited:()=>[],keys:new Set()},nodes=new Map(),sockets=[],events=[];
+ const element=()=>({textContent:"",value:"1",children:[],replaceChildren(){this.children=[]},append(c){this.children.push(c)}});
+ const document={getElementById(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)},createElement:element,hidden:false};
+ class WS{
+   static OPEN=1;
+   constructor(){this.readyState=0;this.sent=[];sockets.push(this)}
+   open(){this.readyState=1;this.onopen()}
+   send(s){this.sent.push(JSON.parse(s))}
+   receive(m){this.onmessage({data:JSON.stringify(m)})}
+   close(){this.readyState=3;this.onclose?.()}
+ }
+ const ctx={PRPG,document,THREE:{},URL,URLSearchParams,location:{search:""},window:{},WebSocket:WS,localStorage:{getItem(){return null},setItem(){},removeItem(){}},clearTimeout(){},setTimeout(){return 1}};
+ load(source,ctx);
+ const w={D:{},avatar:{position:{x:0,z:0}},setMultiplayerVisits(){},clock:{enterOnline(){},leaveOnline(){}}};
+ let sendRide,allow=true;
+ const bridge={connect(cap,id,ch){events.push(["connect",cap,id,ch]);if(!allow)return false;assert.equal(sendRide({t:"car",op:"sync"}),true);return true},receive(m){events.push(["receive",m.op])},reset(){events.push(["reset"]);assert.equal(sendRide({t:"car",op:"sync"}),false)},seatOf(){return null}};
+ PRPG.initMultiplayer(w,{createRides({send}){sendRide=send;return bridge}});
+ const net=w.multiplayer,open=()=>{net.connect("ws://localhost:8788",1);const s=sockets.at(-1);s.open();return s};
+ const you={id:"fictional-test",sid:"test",name:"fixture",blocks:[]};
+ const welcome=(s,cars,auth=true,ch=1)=>s.receive({t:"welcome",cars,ch,...(auth?{you}:{})});
+ const car=s=>s.receive({t:"car",op:"sync",cars:[]});
+ let a=open();assert.equal(a.sent[0].t,"hello");assert.equal(sendRide({t:"car",op:"sync"}),false);
+ car(a);welcome(a,1,false);car(a);assert.equal(events.length,0);
+ welcome(a,"1");car(a);assert.equal(events.length,0);
+ a.receive({t:"created",cars:1,ch:1,you});assert.deepEqual(events,[["connect",true,you.id,1]]);assert.equal(a.sent.at(-1).op,"sync");
+ car(a);assert.equal(events.at(-1)[0],"receive");
+ welcome(a,0);assert.equal(events.at(-1)[0],"reset");const n=events.length;car(a);assert.equal(events.length,n);
+ welcome(a,1);const b=open();assert.equal(events.at(-1)[0],"reset");const n2=events.length;car(a);a.onclose();assert.equal(events.length,n2);
+ welcome(b,1,true,2);assert.deepEqual(events.at(-1),["connect",true,you.id,2]);car(b);assert.equal(events.at(-1)[0],"receive");
+ b.receive({t:"kicked"});assert.equal(events.at(-1)[0],"reset");assert.equal(net.you,null);
+ const c=open();allow=false;welcome(c,1);assert.deepEqual(events.slice(-2),[["connect",true,you.id,1],["reset"]]);const n3=events.length;car(c);assert.equal(events.length,n3);
+ allow=true;welcome(c,1);c.close();assert.equal(events.at(-1)[0],"reset");assert.equal(net.you,null);
+ const e=open();welcome(e,1);net.disconnect();assert.equal(events.at(-1)[0],"reset");assert.equal(net.you,null);assert.equal(sendRide({t:"car",op:"sync"}),false);
+ PRPG.initMultiplayer(w);w.multiplayer.connect("ws://localhost:8788",1);const f=sockets.at(-1);f.open();welcome(f,1);car(f);assert.equal(f.sent.length,1);assert.equal(w.multiplayer.rides,undefined);
+}
+scenario(source,assert,(s,c)=>vm.runInNewContext(s,c,{filename:"multiplayer.js"}),URL,URLSearchParams);
+console.log("Staged multiplayer socket ride capability, auth, stale socket and cleanup contract passed");

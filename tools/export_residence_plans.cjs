@@ -10,6 +10,6 @@ for(const id of [136242911,136240952,136187755]){
  const frontage=id===136187755?ctx.PRPG.communityFrontage(b.p,height,b.fl,ground,floor):null;
  const panels=ctx.PRPG.residenceFacadePlan(b,b.p,height,frontage);
  assert(panels.length>0&&panels.length<=10000);
- out.push({id,name:b.n,center:b.c,ring:b.p,height,floors:b.fl,frontage:frontage?.edge??null,panels,reference:ctx.PRPG.residenceFacadeReference(id).url,page:ctx.PRPG.residenceFacadeReference(id).page});
+ out.push({id,name:b.n,center:b.c,ring:b.p,height,floors:b.fl,frontage:frontage?.edge??null,portalBottom:frontage?ctx.PRPG.communityPortalBounds(height/Math.max(1,Math.min(16,Math.round(Number(b.fl)||4))),frontage.thresholdDelta).bottom:null,panels,reference:ctx.PRPG.residenceFacadeReference(id).url,page:ctx.PRPG.residenceFacadeReference(id).page});
 }
 fs.writeFileSync(process.argv[3]||"smoke-output/residence-plans.json",JSON.stringify(out));

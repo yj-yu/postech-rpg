@@ -149,3 +149,7 @@ Integrated #80 Blender export budget correction and independent rendered GLB aud
 Integrated #73 kickboard model/standing rider and steering/speed changes into latest engine, retaining recoil and other regression coverage. Earlier server allowlist issue addressed separately; combined CI pending.
 
 Integrated #78 route/collision rejoin core and optional engine hooks while preserving kickboard. Runtime module intentionally not loaded until current browser/traffic collision checks and performance verification pass; it is staged, not live traffic.
+
+## 거리뷰 도로 모델링 인수인계
+
+현재 우선순위는 캠퍼스 도로·골목 전체의 거리뷰 대조와 3D 모델 갱신이다. 실제 게임에 배포된 `campus.json`으로 `python tools/streetview_review_map.py campus.json review.geojson`을 실행하면 OSM way별 대조 목록이 나온다. `docs/streetview-road-observations.json`에 파노라마 ID, 방향, 확인한 부분, 대응하는 도로 ID와 좌표를 남긴다. 한 촬영지에서 본 건물 앞부분은 부분 확인으로 기록한다. 다음 회차는 직전 관찰 범위의 끝에서 인접 교차로까지 이어 가거나 아직 기록이 없는 골목으로 옮긴다. 영상이 없는 구간은 사유를 명시하고 다른 구간으로 진행한다. 확인한 형태를 자체 모델로 구현한 뒤 보행 눈높이에서 검증하고 main에 푸시한다.
