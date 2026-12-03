@@ -62,7 +62,7 @@ function endBouncePose(){
    try{return orig(sc,cam);}finally{if(bumped)endBouncePose();}
   };
  }
- return {bumpBody,stepBounce,isAirborne:mesh=>(bounces.get(mesh)?.height||0)>.01};
+ return {bumpBody,stepBounce,clear:()=>bounces.clear(),isAirborne:mesh=>(bounces.get(mesh)?.height||0)>.01};
 };
 // Shared driver step extracted from the existing POSTECH/Gwanak-derived engine.
 // Authority stays with the caller: only the offline caller supplies parked-car impulses.
@@ -102,6 +102,38 @@ PRPG.driveSharedVehicle=function(w,dt,c,otherSolids=[]){
  FleetModels.poseWheels?.(c.g,travel,-c.steer*angle/(1+Math.abs(c.speed)/22));
  w.avatar.position.copy(p);return true;
 };
+// Adapt Gwanak vehicles.js enterSharedWorld/dropPark/stopSkids to POSTECH's
+// retained offline fleet. Suspension owns both the render and collision lists.
+// Do not teleport the walking avatar or reintroduce a body around it on reset.
+PRPG.createOfflineFleetGate=function(w,{mounted=()=>false,stopMotion=()=>{}}={}){
+ let saved=null;
+ return {
+  suspended:()=>!!saved,
+  suspend(){
+   if(saved)return true;
+   if(mounted()||w.activeVehicle||w.avatar.visible===false||
+      !Array.isArray(w.vehicles)||!Array.isArray(w.trafficVehicles))return false;
+   const vehicles=w.vehicles,traffic=w.trafficVehicles,visibility=new Map();
+   for(const c of [...vehicles,...traffic]){if(!c.g)return false;visibility.set(c.g,c.g.visible);}
+   stopMotion();
+   saved={vehicles,traffic,visibility};
+   for(const mesh of visibility.keys())mesh.visible=false;
+   w.vehicles=[];w.trafficVehicles=[];PRPG.keys?.clear();
+   return true;
+  },
+  resume(){
+   if(!saved)return true;
+   if(mounted()||w.activeVehicle||w.avatar.visible===false||
+      w.vehicles?.length||w.trafficVehicles?.length)return false;
+   const p=w.avatar.position;
+   const solids=[...w.solids,...PRPG.vehicleObstacles([...saved.vehicles,...saved.traffic])];
+   if(!PRPG.canStand(p.x,p.z,.65,solids,w.bounds||104))return false;
+   w.vehicles=saved.vehicles;w.trafficVehicles=saved.traffic;
+   for(const [mesh,visible] of saved.visibility)mesh.visible=visible;
+   saved=null;PRPG.keys?.clear();return true;
+  }
+ };
+};
 PRPG.initVehicles=function(w){
  const bounce=PRPG.vehicleBounce(w);
  function localPoint(x,z,yaw,side,forward){
@@ -127,6 +159,7 @@ PRPG.initVehicles=function(w){
  // Local fleet only. Shared vehicle authority remains disabled; a future
  // server adapter must replace this local impulse path, not duplicate it.
  const skids=new Map();
+ const fleetGate=w.offlineFleetGate=PRPG.createOfflineFleetGate(w,{mounted:()=>!!active,stopMotion(){skids.clear();bounce.clear();}});
  function stepSkids(dt){
   for(const [c,q] of skids){
    if(c===active){skids.delete(c);continue;}
@@ -158,9 +191,9 @@ PRPG.initVehicles=function(w){
    }
   }return best;
  }
- PRPG.interact=()=>{if(active){const p=active.g.position,otherSolids=w.solids.concat(PRPG.vehicleObstacles(allCars(),active));const q=PRPG.exitSpot(p.x,p.z,active.heading,w.solids.concat(PRPG.vehicleObstacles(allCars())),w.bounds||104,active.radius,q=>PRPG.vehicleDoorPath(w,p.x,p.z,q.x,q.z,otherSolids));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.sideV=0;active.spin=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.sideV=0;c.spin=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
+ PRPG.interact=()=>{if(fleetGate.suspended()){if(!w.activeVehicle)old();return;}if(active){const p=active.g.position,otherSolids=w.solids.concat(PRPG.vehicleObstacles(allCars(),active));const q=PRPG.exitSpot(p.x,p.z,active.heading,w.solids.concat(PRPG.vehicleObstacles(allCars())),w.bounds||104,active.radius,q=>PRPG.vehicleDoorPath(w,p.x,p.z,q.x,q.z,otherSolids));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.sideV=0;active.spin=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.sideV=0;c.spin=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
  document.getElementById("action").onclick=()=>PRPG.interact();
- return dt=>{const dialogOpen=Boolean(document.querySelector('dialog[open]'));if(!dialogOpen){bounce.stepBounce(dt);stepSkids(dt);traffic?.step(dt);}if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
+ return dt=>{if(fleetGate.suspended()){hint.textContent="";return !!w.activeVehicle;}const dialogOpen=Boolean(document.querySelector('dialog[open]'));if(!dialogOpen){bounce.stepBounce(dt);stepSkids(dt);traffic?.step(dt);}if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
  const c=active,p=c.g.position;
  if(dialogOpen){key.clear();c.speed=0;c.steer=0;c.sideV=0;c.spin=0;}
  const stick=dialogOpen?null:PRPG.touchStick;
