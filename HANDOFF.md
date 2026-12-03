@@ -157,3 +157,6 @@ Integrated #78 route/collision rejoin core and optional engine hooks while prese
 
 ## Real-map exploration objectives
 Pages 47052303435 successfully deployed main 4dea15a and reports 16 matched / 8 unmatched gameplay locations. Keep all six legacy quest IDs and visit saves unchanged; mark incomplete quests with absent destinations as preparation-only, exclude them from HUD active goals, and add three independently completable routes using existing mapped sites (Jigok evening, RC homecoming, campus exchange). XP remains based on actually visited objectives, including already completed legacy quests. Prototype catalogue unchanged. Current full browser/Pages verification pending.
+
+## 에타버스 공개 사진
+- P 또는 카메라 버튼으로 현재 게임 화면을 촬영한 뒤 확인 창의 올리기 버튼으로 공용 갤러리 `/photos`에 school=postech로 전송한다. 선택 닉네임과 설명을 사용하며 기존 멀티 서버와 별개다. 삭제 토큰은 `univ.myphotos`에 저장한다. 로컬 서버 정적 파일 허용 목록에 업로드 클라이언트를 추가했다. 공용 규격 검사: `node tests/etaverse-photo.test.cjs`.
