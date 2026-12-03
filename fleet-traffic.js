@@ -244,7 +244,7 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6){
 };
 // Local NPCs are not shared parked rides. No network IDs or storage changes.
 // Without eligible simulation road metadata, no traffic is created.
-P.initTrafficFleet=function(w,parked,models,pose){
+P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
  const cars=[];
  if(!w||w.D?.prototype||!Array.isArray(parked)||!Array.isArray(w.trafficRoads)||
  !models||typeof models.create!=="function"||typeof pose?.pose!=="function")
@@ -273,10 +273,12 @@ P.initTrafficFleet=function(w,parked,models,pose){
    if(!w.activeVehicle)solids.push({circle:true,x:p.x,z:p.z,radius:.65});
    const x=q.x,z=q.z;
    if(q.kick){
-    const k=P.vehicleSkidStep(q.kick,dt,false),next=P.slideMove(q.x,q.z,k.dx,k.dz,c.radius,solids,w.bounds);
+    // Donor moveSkids uses rendered bounce state for airborne friction.
+    const k=P.vehicleSkidStep(q.kick,dt,isAirborne(c.g)),next=P.slideMove(q.x,q.z,k.dx,k.dz,c.radius,solids,w.bounds);
+    const stopped=Math.hypot(next.x-q.x-k.dx,next.z-q.z-k.dz)>1e-6;
     q.x=next.x;q.z=next.z;
-    if(!next.blocked)q.yaw+=k.dyaw;
-    if(next.blocked||k.done)delete q.kick;
+    if(!stopped)q.yaw+=k.dyaw;
+    if(stopped||k.done)delete q.kick;
    }else if(q.t.skidding)P.trafficRejoinStep(q,q.curve,dt,c.radius,solids,w.bounds);
    else P.trafficCruiseStep(q,q.curve,dt,c.radius,solids,w.bounds,{
     nearPlayer:!w.activeVehicle&&Math.hypot(q.x-p.x,q.z-p.z)<7,slope:pose.mul?.(c.g)??1
