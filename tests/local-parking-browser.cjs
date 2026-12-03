@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const {randomInt}=require('node:crypto');
 const site='http://localhost:8765/postech-rpg/?title=1&server=off';
-const scripts=['shared-ride-bodies.js','shared-ride-seat.js','net-rides.js','shared-ride-bridge.js'];
+const scripts=['shared-vehicle-origin.js','shared-ride-bodies.js','shared-ride-seat.js','net-rides.js','shared-ride-bridge.js'];
 const before='const updateNet=PRPG.initMultiplayer(w);';
 const after='const updateNet=PRPG.initMultiplayer(w,{createRides:({send})=>PRPG.createSharedRideBridge(w,{send,parking:true,drive:(dt,d,obstacles)=>PRPG.driveSharedVehicle(w,dt,d,obstacles)})});';
 
@@ -33,7 +33,11 @@ module.exports=async function browserRides(port,manifest,excluded){
     await route.fulfill({response,body:source.replace(before,after)});
    });
    await page.goto(site,{waitUntil:'load'});
+   stage='staged ride dependencies';
+   assert(await page.evaluate(()=>typeof PRPG?.sharedParkingPlan==='function'&&typeof PRPG?.sharedParkedOrigin==='function'&&typeof PRPG?.createSharedRideBridge==='function'&&typeof window.createNetworkRides==='function'),'staged ride dependencies missing');
+   stage='first rendered game frame';
    await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,null,{polling:250,timeout:90000});
+   stage='enter rendered game';
    await page.locator('#gm-title [data-a="play"]').click();
    await page.waitForFunction(()=>!__g.world.uiPaused&&!document.hidden&&!!__g.world.multiplayer.rides);
    return page;
@@ -55,6 +59,7 @@ module.exports=async function browserRides(port,manifest,excluded){
   }
   stage='first actual game';
   const a=await open();
+  stage='mapped collision-clear parking selection';
   const candidates=manifest.parkedOrigins.filter(c=>c.id!==excluded&&c.kind==='car'&&c.model!=='cybercab');
   // Choose a real mapped parking origin with an adjacent clear walking point
   // and room for a short straight drive; never remove world collision solids.
