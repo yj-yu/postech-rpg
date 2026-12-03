@@ -20,4 +20,8 @@ assert(stop.find(p=>p.z>0).z>2&&stop.find(p=>p.z<0).z<-2,'stop poles stand on th
 assert.equal(plan.props.filter(p=>p.color===0x9aa3a8).length,2,'only the tagged shelter gets roof and wall');
 assert.equal(P.nearestRoad(D,3,7,true).road.t,'residential');assert.equal(P.nearestRoad(D,3,7,false).road.t,'footway');
 assert.equal(P.streetFeaturePlan({r:[],fx:[]}).placed.length,0);
+const B={r:[],b:[{osm:9,c:[0,0],p:[[-5,-5],[5,-5],[5,5],[-5,5]]},{osm:135973505,c:[100,0],p:[[95,-5],[105,-5],[105,5],[95,5]]}],
+ fx:[{k:'entrance',osm:1,c:[0,5]},{k:'entrance',osm:2,c:[100,5]},{k:'entrance',osm:3,c:[0,9]}]};
+const doors=P.streetFeaturePlan(B);assert.equal(doors.placed.join(),'1','custom-modelled and off-wall entrances skipped');
+assert(doors.props.every(p=>p.z>5),'door and canopy sit outside the wall');
 console.log('street features plan passed');

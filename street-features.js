@@ -4,6 +4,8 @@
    generic low-poly stand-ins oriented to the nearest mapped road. */
 (function(){
  const NEAR=900;
+ // Buildings whose entrances already have dedicated models elsewhere.
+ const CUSTOM_ENTRY=new Set([135973505,136173360,136242911,136182168,136240952]);
  const C={pole:0x5d6266,dark:0x25292b,sign:0x2f6db3,bench:0x8a6a4c,roof:0x9aa3a8,red:0xc83a32,white:0xf1f0ea,stone:0xa7a39b};
  PRPG.nearestRoad=function(D,x,z,motorOnly){
   let best=null;
@@ -32,6 +34,21 @@
      const v0=start+i,v1=v0+.5,P=(u,vv)=>[cx+r.ux*u+vx*vv,cz+r.uz*u+vz*vv];
      stripes.push([P(-1.5,v0),P(1.5,v0),P(1.5,v1),P(-1.5,v1)]);
     }
+    placed.push(f.osm);continue;
+   }
+   if(f.k==='entrance'){
+    // Door on the nearest mapped building wall, facing away from the footprint centre.
+    let best=null;
+    for(const b of D.b||[]){const p=b.p||[];if(p.length<3||Math.hypot(b.c[0]-x,b.c[1]-z)>120)continue;
+     for(let i=0;i<p.length;i++){const a=p[i],q=p[(i+1)%p.length],dx=q[0]-a[0],dz=q[1]-a[1],l2=dx*dx+dz*dz;if(l2<1)continue;
+      const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l2)),d=Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t);
+      if(!best||d<best.d){const l=Math.sqrt(l2);best={d,ux:dx/l,uz:dz/l,q:[a[0]+dx*t,a[1]+dz*t],c:b.c,osm:b.osm};}}}
+    if(!best||best.d>1.5||CUSTOM_ENTRY.has(best.osm))continue;
+    let nx=-best.uz,nz=best.ux;if((best.q[0]-best.c[0])*nx+(best.q[1]-best.c[1])*nz<0){nx=-nx;nz=-nz;}
+    const main=f.entrance==='main',wide=main?2.6:1.7,[qx,qz]=best.q;
+    prop(qx+nx*.06,qz+nz*.06,best.ux,best.uz,2.35,wide,.1,0,C.dark);
+    prop(qx+nx*.11,qz+nz*.11,best.ux,best.uz,2.2,.06,.04,.05,C.pole);
+    prop(qx+nx*.75,qz+nz*.75,best.ux,best.uz,.12,wide+.9,1.4,2.6,C.roof);
     placed.push(f.osm);continue;
    }
    const r=PRPG.nearestRoad(D,x,z,f.k!=='gate'&&f.k!=='bollard');

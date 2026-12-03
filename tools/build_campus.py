@@ -193,9 +193,10 @@ for nid, (lon, lat, tags) in nodes.items():
     k = None
     if tags.get('highway') in ('crossing', 'traffic_signals', 'bus_stop', 'street_lamp'): k = tags['highway']
     elif tags.get('barrier') in ('gate', 'lift_gate', 'bollard'): k = tags['barrier']
+    elif tags.get('entrance') and tags.get('entrance') != 'no': k = 'entrance'
     if not k: continue
     f = {'k': k, 'osm': int(nid), 'c': P(lon, lat)}
-    for key in ('crossing', 'crossing:markings', 'name', 'shelter', 'bench'):
+    for key in ('crossing', 'crossing:markings', 'name', 'shelter', 'bench', 'entrance', 'door'):
         if tags.get(key): f[key.replace(':', '_')] = tags[key]
     fx.append(f)
 fx.sort(key=lambda f: f['osm'])
