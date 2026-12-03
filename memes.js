@@ -308,6 +308,17 @@ PRPG.teamFieldProgress=function(words,relay){
  const b={need:{words:2,relay:1}};
  return {counts,time,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Gwanak rpg-life.js bundleOk pattern, reused with existing lexicon and photo record.
+// 2026-12-03 was POSTECH's 40th anniversary; the following assignment is fictional.
+// https://40th.postech.ac.kr/postech40/index.do
+// https://ko.wikipedia.org/wiki/포항공과대학교
+PRPG.anniversaryFieldProgress=function(words,photo){
+ const seen=new Set(Array.isArray(words)?words:[]);
+ const counts={words:["stairs","pond","nobel"].filter(id=>seen.has(id)).length,
+  photo:Number.isInteger(photo)&&photo>=0&&photo<=300?photo:0};
+ const b={need:{words:3,photo:300}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
@@ -422,6 +433,10 @@ PRPG.initCampusLexicon=function(w){
   syncWords();
   return PRPG.teamFieldProgress(S.w,read("postech.relay.best.v1"));
  }
+ function anniversaryProgress(){
+  syncWords();
+  return PRPG.anniversaryFieldProgress(S.w,read("postech.group.photo.best.v1"));
+ }
  // Reuse the existing club handoff for all existing life-panel openers.
  function appendLifeAction(id,label){
   const opener=document.getElementById(id),owner=reviewGeneration;
@@ -504,6 +519,21 @@ PRPG.initCampusLexicon=function(w){
   appendLifeAction("relay-practice-open","계주 연습 열기");
   root.append(button("사전으로",book));
  }
+ function anniversaryCard(){
+  reviewGeneration++;
+  const {counts,complete}=anniversaryProgress();
+  const source=el("a","학교 공식 개교 40주년 안내");source.href="https://40th.postech.ac.kr/postech40/index.do";source.target="_blank";source.rel="noopener noreferrer";
+  const wiki=el("a","공개 위키 학교 연혁 (비공식)");wiki.href="https://ko.wikipedia.org/wiki/포항공과대학교";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  const map=el("a","학교 공식 캠퍼스 지도");map.href=MAP;map.target="_blank";map.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","개교 40주년 추억 취재 의뢰"),
+   el("p","포스텍은 1986년 12월 3일 개교하여 2026년 40주년을 맞았습니다. 아래는 창작 의뢰이며 공식 기념행사, 사진 공모전 또는 실제 촬영이 아닙니다."),
+   el("p","생활 사전: 78계단, 지곡연못, 노벨동산 "+counts.words+"/3"),
+   el("p","게임 내 발견 힌트: "+["stairs","pond","nobel"].map(id=>w.D.poi.find(p=>p.id===id)?.n||"현재 지도에 없음").join(" / ")),
+   el("p","단체 사진 최고 "+counts.photo+"/300점 · 가상 친구들과 눈 뜬 사진 세 장"),
+   el("p",complete?"✓ 40주년 추억 취재 완료 · 캠퍼스 추억 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·연습 기록이 자동 반영됩니다."),source,wiki,map);
+  appendLifeAction("group-photo-open","단체 사진 연습 열기");
+  root.append(button("사전으로",book));
+ }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
@@ -512,6 +542,7 @@ PRPG.initCampusLexicon=function(w){
   const research=researchProgress();root.append(button(research.complete?"연구 생활 취재 의뢰 ✓":"연구 생활 취재 의뢰",researchCard));
   const festival=festivalProgress();root.append(button(festival.complete?"해맞이한마당 부스 취재 의뢰 ✓":"해맞이한마당 부스 취재 의뢰",festivalCard));
   const team=teamProgress();root.append(button(team.complete?"친구들과 단합대회 취재 의뢰 ✓":"친구들과 단합대회 취재 의뢰",teamCard));
+  const anniversary=anniversaryProgress();root.append(button(anniversary.complete?"개교 40주년 추억 취재 의뢰 ✓":"개교 40주년 추억 취재 의뢰",anniversaryCard));
   const practice=button("취재 복습 (3문제)",review);
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));
