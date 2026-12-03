@@ -6,6 +6,21 @@ DORM_SOURCE = "https://postech.ac.kr/kor/college-life/dormitory.do"
 C5_SOURCE = "https://www.postech.ac.kr/kor/newscenter/university-news.do?articleNo=4680&mode=view"
 RC_SOURCE = "https://freshman.postech.ac.kr/freshman/rc-program/about_rc.do"
 MUEUNJAE_SOURCE = "https://tjpark.postech.ac.kr/news/press-items/669.html"
+TIMES = "https://times.postech.ac.kr/news/articleView.html?idxno="
+NAMU_CAMPUS = "https://namu.wiki/w/%ED%8F%AC%ED%95%AD%EA%B3%B5%EA%B3%BC%EB%8C%80%ED%95%99%EA%B5%90/%EC%BA%A0%ED%8D%BC%EC%8A%A4"
+
+# Above-ground floor counts from university newspaper construction reports
+# (and one community wiki line), keyed by OSM way and its current name so a
+# re-tagged or renamed way falls back to the default instead of inheriting.
+_REPORTED = {
+    "137110020": ({"포스텍철강대학원", "graduateinstituteofferroustechnology"}, 5, "published_report", TIMES + "4395"),
+    "353251166": ({"포항금속소재산업진흥원", "pomia"}, 3, "published_report", TIMES + "4602"),
+    "136186601": ({"바이오오픈이노베이션센터", "bioopeninnovationcenter"}, 3, "published_report", TIMES + "20776"),
+    "137109713": ({"한국로봇융합연구원", "koreainstituteofrobotandconvergence"}, 4, "published_report", TIMES + "3524"),
+    "135973462": ({"포스코국제관", "poscointernationalcenter"}, 5, "published_report", TIMES + "1647"),
+    "631011000": ({"화학관"}, 4, "community_wiki", NAMU_CAMPUS),
+    "631011001": ({"생명과학관"}, 3, "community_wiki", NAMU_CAMPUS),
+}
 
 
 def normalize(name):
@@ -80,6 +95,10 @@ def fallback_floors(name, english, tags, default, osm_id=None):
         if source == "estimated_official_range":
             provenance["floor_range"] = [3, 5]
         return floors, provenance
+    reported = _REPORTED.get(str(osm_id))
+    if reported and (names - {""}) and (names - {""}) <= reported[0]:
+        _, floors, source, url = reported
+        return floors, {"floor_source": source, "floor_source_url": url}
     documented = documented_dorm(name, english, osm_id)
     if documented is not None:
         return documented

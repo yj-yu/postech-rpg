@@ -833,6 +833,69 @@ PRPG.residenceFacadePlan=function(b,ring,height,frontage){
  }
  return out.length<=10000?out:[];
 };
+// Official brochure map_107.jpg: open burgundy radial clock faces in a pale
+// square frame. Roof location, scale, unseen faces and hand pose are schematic.
+PRPG.memorialClockPlan=function(ring,height){
+ if(!Array.isArray(ring)||ring.length<3||!Number.isFinite(height)||height<3||
+    ring.some(p=>!Array.isArray(p)||!Number.isFinite(p[0])||!Number.isFinite(p[1])))return [];
+ const half=1.6,clearance=Math.SQRT2*half+.35;
+ const edges=ring.map((a,i)=>{const b=ring[(i+1)%ring.length];return {a,b,len:Math.hypot(b[0]-a[0],b[1]-a[1])}}).filter(e=>e.len>.01);
+ const area=edges.reduce((s,e)=>s+e.a[0]*e.b[1]-e.b[0]*e.a[1],0);
+ if(Math.abs(area)<.01||!edges.length)return [];
+ const edge=edges.reduce((a,b)=>b.len>a.len?b:a);
+ const ux=(edge.b[0]-edge.a[0])/edge.len,uz=(edge.b[1]-edge.a[1])/edge.len,nx=-uz,nz=ux;
+ function fits(x,z){
+  let inside=false;
+  for(const {a,b,len} of edges){
+   const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(len*len)));
+   if(Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<clearance)return false;
+   if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+  }
+  return inside;
+ }
+ const target=[(edge.a[0]+edge.b[0])/2+Math.sign(area)*nx*(clearance+.6),(edge.a[1]+edge.b[1])/2+Math.sign(area)*nz*(clearance+.6)];
+ const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),loX=Math.min(...xs),hiX=Math.max(...xs),loZ=Math.min(...zs),hiZ=Math.max(...zs);
+ const candidates=[target];for(let i=1;i<12;i++)for(let j=1;j<12;j++)candidates.push([loX+(hiX-loX)*i/12,loZ+(hiZ-loZ)*j/12]);
+ const center=candidates.filter(p=>fits(...p)).sort((a,b)=>Math.hypot(a[0]-target[0],a[1]-target[1])-Math.hypot(b[0]-target[0],b[1]-target[1]))[0];
+ if(!center)return [];
+ const point=(x,y,z)=>[center[0]+ux*x+nx*z,height+y,center[1]+uz*x+nz*z];
+ const out=[],stone="#c9bfb0",red="#743746",gold="#b59b64";
+ const beam=(a,b,w,colour)=>out.push({a:point(...a),b:point(...b),width:w,colour});
+ const bottom=1.15,top=4.35,cy=(bottom+top)/2;
+ for(const x of [-half,half])for(const z of [-half,half])beam([x,0,z],[x,top,z],.19,stone);
+ for(const y of [bottom,top])for(const s of [-half,half]){
+  beam([-half,y,s],[half,y,s],.19,stone);beam([s,y,-half],[s,y,half],.19,stone);
+ }
+ for(let face=0;face<4;face++){
+  const q=(u,y)=>face===0?[u,y,half-.04]:face===1?[half-.04,y,-u]:face===2?[-u,y,-half+.04]:[-half+.04,y,u];
+  for(let i=0;i<12;i++){
+   const angle=i*Math.PI/6,dx=Math.sin(angle),dy=Math.cos(angle);
+   const d=(half-.20)/Math.max(Math.abs(dx),Math.abs(dy));
+   beam(q(0,cy),q(dx*d,cy+dy*d),.075,red);
+  }
+  beam(q(0,cy),q(-.56,cy+.55),.11,gold);beam(q(0,cy),q(.85,cy+.42),.085,gold);
+ }
+ return out;
+};
+function addMemorialClock(T,detail,beams,cache){
+ if(!beams.length)return;
+ const group=new T.Group();group.name="mueunjae-open-clock-tower";
+ const byColor=new Map();
+ for(const b of beams){if(!byColor.has(b.colour))byColor.set(b.colour,[]);byColor.get(b.colour).push(b)}
+ const axis=new T.Vector3(0,1,0),obj=new T.Object3D();
+ for(const [colour,items] of byColor){
+  const key="memorial-clock:"+colour;
+  if(!cache.has(key))cache.set(key,new T.MeshStandardMaterial({color:colour,roughness:.7}));
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),cache.get(key),items.length);
+  items.forEach((b,i)=>{
+   const a=new T.Vector3(...b.a),z=new T.Vector3(...b.b),d=z.clone().sub(a);
+   obj.position.copy(a).add(z).multiplyScalar(.5);obj.scale.set(b.width,d.length(),b.width);
+   obj.quaternion.setFromUnitVectors(axis,d.normalize());obj.updateMatrix();mesh.setMatrixAt(i,obj.matrix);
+  });mesh.instanceMatrix.needsUpdate=true;group.add(mesh);
+ }
+ group.userData={schematicDimensions:true,source:"https://postech-brochure.com/img/map_107.jpg",beamCount:beams.length};
+ detail.add(group);
+}
 PRPG.residenceFacadeName=id=>Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
 PRPG.residenceFacadeReference=id=>Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
 function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor){
@@ -856,6 +919,9 @@ function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor){
   detail.userData.frontage=frontage.edge;
   const story=height/Math.max(1,Math.min(16,Math.round(Number(b.fl)||4)));
   detail.userData.portalBottom=Number(b.osm)===136188889?PRPG.memorialPortalBottom(story,frontage.thresholdDelta):PRPG.communityPortalBounds(story,frontage.thresholdDelta).bottom;
+ }
+ if(Number(b.osm)===136188889){
+  const beams=PRPG.memorialClockPlan(ring,height);detail.userData.towerBeams=beams.length;addMemorialClock(T,detail,beams,cache);
  }
  mesh.add(detail);
 }
@@ -882,6 +948,7 @@ PRPG.initBlenderResidences=async function(w){
   if(!fallback||!Number.isInteger(row.floors)||row.floors!==b.fl||!Number.isInteger(row.panels)||row.panels<=0||row.panels!==fallback.userData?.panelCount)continue;
   if((id===136187755||id===136188889)&&(row.frontage!==fallback.userData?.frontage||
    !Number.isFinite(row.portalBottom)||Math.abs(row.portalBottom-fallback.userData.portalBottom)>1e-7))continue;
+  if(id===136188889&&(!Number.isInteger(row.towerBeams)||row.towerBeams!==fallback.userData.towerBeams))continue;
   seen.add(id);
   try{
    loader ||= new T.GLTFLoader();
@@ -974,6 +1041,7 @@ PRPG.buildRealWorld=function(D,canvas){
   PRPG.addLandmarkSurfaces(T,scene,D,ground,lot.lines,'campus-parking-markings',parkingPaint,.114);
  }
  PRPG.addSportsFields?.(T,scene,D,ground);
+ PRPG.addStreetFeatures?.(T,scene,D,ground);
  const facadeCache=new Map(),mats=new Map();function mat(color){if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color}));return mats.get(color);}
  // The library tour confirms a sixth-floor roof terrace; exact dimensions and location on roof are schematic.
  function addLibraryTerrace(shell,center,roofHeight){

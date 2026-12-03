@@ -123,6 +123,21 @@ PRPG.addNature=async function(w){
   }
  }
  if(!D.prototype){
+  // OSM natural=tree_row lines: one tree every ~7 m along the mapped row.
+  const onRoad=(x,z)=>(D.r||[]).some(r=>{if(r.tu||r.t==='waterway')return false;const p=r.displayPath||r.p||[];for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));if(Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<PRPG.roadWidth(r.t)/2+.8)return true}return false});
+  for(const row of D.tr||[]){
+   let carry=3.5;
+   for(let i=1;i<row.p.length;i++){
+    const a=row.p[i-1],b=row.p[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    for(let s=carry;s<len;s+=7){
+     const x=a[0]+(b[0]-a[0])*s/len,z=a[1]+(b[1]-a[1])*s/len;
+     if(Math.hypot(x,z)<900&&!onRoad(x,z)&&PRPG.canStand(x,z,1.5,w.solids,D.bounds)&&!points.some(p=>Math.hypot(x-p[0],z-p[1])<4))points.push([x,z,6+(points.length%5)*.6,s]);
+    }
+    carry=(carry-len)%7;if(carry<0)carry+=7;
+   }
+  }
+ }
+ if(!D.prototype){
   // Taller pines frame the library. Use the existing CC0 Nature Kit model
   // with irregular heights, rotations and crown spread from the reference.
   const library=D.b.find(b=>b.osm===136182168);
