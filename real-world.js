@@ -654,6 +654,31 @@ PRPG.memorialFrontEdge=function(ring){
  for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d>length){index=i;length=d}}
  return index;
 };
+// Sample the complete schematic door span, not just the centre. The DEM is
+// coarse and these offsets are estimates; never change the measured footprint.
+PRPG.memorialFrontage=function(ring,ground,baseY){
+ const edge=PRPG.memorialFrontEdge(ring);
+ if(edge<0||typeof ground!=="function"||!Number.isFinite(baseY))return null;
+ const a=ring[edge],b=ring[(edge+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+ const area=ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
+ if(len<8||Math.abs(area)<.01)return null;
+ const ux=dx/len,uz=dz/len,nx=Math.sign(area)*uz,nz=-Math.sign(area)*ux;
+ const half=Math.min(len*.44*.25,3.6),samples=[];
+ for(let k=0;k<=10;k++)for(const depth of [.5,.8]){
+  const lateral=len/2+half*(k/5-1),x=a[0]+ux*lateral+nx*depth,z=a[1]+uz*lateral+nz*depth;
+  const delta=ground(x,z)-baseY;
+  if(!Number.isFinite(delta))return null;
+  samples.push({x,z,lateral,depth,delta});
+ }
+ return {edge,orientation:"schematic-longest-edge",samples,thresholdDelta:Math.max(...samples.map(s=>s.delta))};
+};
+PRPG.memorialPortalBottom=function(story,thresholdDelta){
+ const nominal=story*.04;
+ if(!Number.isFinite(thresholdDelta))return nominal;
+ // Reserve the existing head clearance and a two-metre door opening wherever
+ // possible. Unresolved slope is reported, not hidden by changing the DEM.
+ return Math.max(nominal,Math.min(thresholdDelta+.08,story*.93-2.45));
+};
 PRPG.residenceFacadePlan=function(b,ring,height,frontage){
  const id=Number(b.osm),rc=id===136242911,community=id===136187755,memorial=id===136188889;
  if(!rc&&!community&&!memorial&&id!==136240952)return [];
@@ -689,7 +714,7 @@ PRPG.residenceFacadePlan=function(b,ring,height,frontage){
     const portalWidth=len*(j===0?.44:j===1?.36:j===2?.27:.20);
     const left=(len-portalWidth)/2,right=(len+portalWidth)/2;
     if(frontFace&&j<floors-1){
-     const bottom=y+story*(j===0?.04:.07),top=Y-story*.07,depth=[.42,.35,.26,.17][Math.min(j,3)];
+     const bottom=j===0?PRPG.memorialPortalBottom(story,frontage?.thresholdDelta):y+story*.07,top=Y-story*.07,depth=[.42,.35,.26,.17][Math.min(j,3)];
      panel(left,right,bottom,top,depth-.05,frame,"metal");
      panel(left+.12,right-.12,bottom+.12,top-.12,depth,glass,"glass");
      for(let k=1;k<5;k++){const x=left+(right-left)*k/5;panel(x-.035,x+.035,bottom,top,depth+.035,frame,"metal")}
@@ -785,7 +810,7 @@ PRPG.residenceFacadePlan=function(b,ring,height,frontage){
 PRPG.residenceFacadeName=id=>Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
 PRPG.residenceFacadeReference=id=>Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
 function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor){
- const frontage=Number(b.osm)===136187755?PRPG.communityFrontage(ring,height,b.fl,ground,floor):null;
+ const frontage=Number(b.osm)===136187755?PRPG.communityFrontage(ring,height,b.fl,ground,floor):Number(b.osm)===136188889?PRPG.memorialFrontage(ring,ground,floor):null;
  const plan=PRPG.residenceFacadePlan(b,ring,height,frontage);if(!plan.length)return;
  const out=BuildingGeometry.acc(true),colors=new Map();
  for(const p of plan){
@@ -803,7 +828,8 @@ function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor){
  detail.userData={source:PRPG.residenceFacadeReference(b.osm).url,page:PRPG.residenceFacadeReference(b.osm).page,schematicDimensions:true,panelCount:plan.length};
  if(frontage){
   detail.userData.frontage=frontage.edge;
-  detail.userData.portalBottom=PRPG.communityPortalBounds(height/Math.max(1,Math.min(16,Math.round(Number(b.fl)||4))),frontage.thresholdDelta).bottom;
+  const story=height/Math.max(1,Math.min(16,Math.round(Number(b.fl)||4)));
+  detail.userData.portalBottom=Number(b.osm)===136188889?PRPG.memorialPortalBottom(story,frontage.thresholdDelta):PRPG.communityPortalBounds(story,frontage.thresholdDelta).bottom;
  }
  mesh.add(detail);
 }
@@ -828,7 +854,7 @@ PRPG.initBlenderResidences=async function(w){
   // A cached GLB can retain the same footprint and height while the floor
   // count or facade plan changes. Do not hide the current procedural facade.
   if(!fallback||!Number.isInteger(row.floors)||row.floors!==b.fl||!Number.isInteger(row.panels)||row.panels<=0||row.panels!==fallback.userData?.panelCount)continue;
-  if(id===136187755&&(row.frontage!==fallback.userData?.frontage||
+  if((id===136187755||id===136188889)&&(row.frontage!==fallback.userData?.frontage||
    !Number.isFinite(row.portalBottom)||Math.abs(row.portalBottom-fallback.userData.portalBottom)>1e-7))continue;
   seen.add(id);
   try{

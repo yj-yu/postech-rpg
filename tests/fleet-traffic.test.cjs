@@ -326,3 +326,23 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  }
  console.log("Connected OSM ways: both travel directions, reversed way order, blocked and disconnected continuation passed");
 }
+
+/* Donor distributed arc seeds, constrained to POSTECH's reviewed lane grid. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const road={t:"primary",p:[[0,0],[300,0]]},bounds=[-20,-20,320,20];
+ const specs=c.FleetSpecs,models=Array(6).fill("avante"),player={x:-15,z:0};
+ for(const dir of [-1,1]){
+  const entries=[{road,dir,width:8}];
+  const seeds=P.trafficSpawnPlan(entries,models,specs,[],bounds,player);
+  assert.equal(seeds.length,6);
+  assert(seeds[0].t.s>240=== (dir===-1));
+  assert((seeds[5].t.s-seeds[0].t.s)*dir>180);
+  for(const q of seeds)assert(P.canStand(q.x,q.z,q.radius,[],bounds));
+  const blocked={circle:true,x:seeds[0].x,z:seeds[0].z,radius:8};
+  const fallback=P.trafficSpawnPlan(entries,models,specs,[blocked],bounds,player);
+  assert.equal(fallback.length,6);
+  assert(fallback.every(q=>P.canStand(q.x,q.z,q.radius,[blocked],bounds)));
+ }
+ console.log("Distributed directed traffic spawn and blocked preferred-slot fallback passed");
+}

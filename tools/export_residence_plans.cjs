@@ -7,9 +7,9 @@ for(const id of [136242911,136240952,136187755,136188889]){
  const height=Math.max(2,Math.min(80,Number(b.h)||8)),ground=ctx.PRPG.heightSampler(D);
  const base=Math.min(...b.p.map(p=>ground(...p)));
  const floor=ctx.PRPG.dormPlinthPlan(b,b.p,ground,height,base)?.baseY??base;
- const frontage=id===136187755?ctx.PRPG.communityFrontage(b.p,height,b.fl,ground,floor):null;
+ const frontage=id===136187755?ctx.PRPG.communityFrontage(b.p,height,b.fl,ground,floor):id===136188889?ctx.PRPG.memorialFrontage(b.p,ground,floor):null;
  const panels=ctx.PRPG.residenceFacadePlan(b,b.p,height,frontage);
  assert(panels.length>0&&panels.length<=10000);
- out.push({id,name:b.n,center:b.c,ring:b.p,height,floors:b.fl,frontage:frontage?.edge??null,portalBottom:frontage?ctx.PRPG.communityPortalBounds(height/Math.max(1,Math.min(16,Math.round(Number(b.fl)||4))),frontage.thresholdDelta).bottom:null,panels,reference:ctx.PRPG.residenceFacadeReference(id).url,page:ctx.PRPG.residenceFacadeReference(id).page});
+ out.push({id,name:b.n,center:b.c,ring:b.p,height,floors:b.fl,frontage:frontage?.edge??null,portalBottom:frontage?(id===136188889?ctx.PRPG.memorialPortalBottom(height/Math.max(1,Math.min(16,Math.round(Number(b.fl)||4))),frontage.thresholdDelta):ctx.PRPG.communityPortalBounds(height/Math.max(1,Math.min(16,Math.round(Number(b.fl)||4))),frontage.thresholdDelta).bottom):null,panels,reference:ctx.PRPG.residenceFacadeReference(id).url,page:ctx.PRPG.residenceFacadeReference(id).page});
 }
 fs.writeFileSync(process.argv[3]||"smoke-output/residence-plans.json",JSON.stringify(out));
