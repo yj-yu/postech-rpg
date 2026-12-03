@@ -157,6 +157,31 @@
         "굽이를 따라가는 가느다란 흰 가장자리선"
       ],
       "placement_note": "북동쪽을 보는 거리뷰와 21동 표지, 서쪽 서비스도로 및 건물 꺾임을 대조했다. 커브 반경, 포장 폭과 현관 위치는 근사값이다."
+    },
+    {
+      "place": "대학체육관 남측 지곡로127번길 보도",
+      "building_osm": 136961863,
+      "road_osm": 135513592,
+      "provider": "네이버 거리뷰",
+      "panorama": "DIqQp3JYlfNnrwwiPh4MNg",
+      "imagery_month": "2025-11",
+      "heading_degrees": 33,
+      "road_type": "residential",
+      "road_reference_points": [
+        [
+          -41.8,
+          -384.1
+        ],
+        [
+          -1.5,
+          -365
+        ]
+      ],
+      "features": [
+        "회갈색·적갈색 블록 보도",
+        "낮은 연석",
+        "건물 쪽의 둥글게 다듬은 관목"
+      ]
     }
   ]
 }

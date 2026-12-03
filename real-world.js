@@ -941,6 +941,7 @@ PRPG.buildRealWorld=function(D,canvas){
  const walkingGround=(x,z)=>PRPG.stairWalkingHeight(treads,ground,x,z);
  PRPG.addStudentUnionPlaza(T,scene,D,ground,solids);
  PRPG.addCampusMainGate(T,scene,D,ground,solids);
+ PRPG.addGymSouthWalk?.(T,scene,D,ground);
  PRPG.addLibraryParkingDrain?.(T,scene,D,ground);
  PRPG.addAdminArrival?.(T,scene,D,ground);
  const updateLandmarks=PRPG.addAcademicWalk(T,scene,D,ground,solids);
