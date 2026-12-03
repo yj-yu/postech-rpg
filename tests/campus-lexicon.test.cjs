@@ -11,8 +11,8 @@ const poi=[{id:'stairs',n:'78계단',c:[0,0]},{id:'pond',n:'지곡연못',c:[100
 const key='postech.lexicon.v1',oldKey='postech.memes.v1';
 // The expanded wiki catalogue deliberately unlocks additional words at existing POIs.
 const studentWords=['storm','pokajun','saejun','chukjun','gpos','marcus','poscat','plus','cheero','atlas','starlovers','pbs','bluepeanuts','pohang-station'];
-function setup(values={},visited=[],withRecruit=false){const data=new Map(Object.entries(values)),aside=new El('aside'),body=new El('body'),message=new El('p');let clears=0;
- const w={avatar:{visible:true,position:{x:999,z:999}},D:{poi}};
+function setup(values={},visited=[],withRecruit=false,mapPoi=poi){const data=new Map(Object.entries(values)),aside=new El('aside'),body=new El('body'),message=new El('p');let clears=0;
+ const w={avatar:{visible:true,position:{x:999,z:999}},D:{poi:mapPoi}};
  const PRPG={keys:{clear(){clears++}},getVisited:()=>new Set(visited)};
  const recruit=new El('button');recruit.id='club-recruit-open';let launches=0;recruit.onclick=()=>{assert.equal(dialog.open,false);launches++;};
  const science=new El('button'),penalty=new El('button');science.id='science-war-open';penalty.id='penalty-open';
@@ -88,3 +88,23 @@ h.find('과학퀴즈 연습 열기').click();assert.deepEqual(h.warLaunches,['pe
 h.data.set('postech.sciencewar.best.v1','6');h.open.click();h.find('포카전 취재 의뢰').click();assert.ok(h.find('과학퀴즈 최고 0/5'));
 h.science.disabled=true;h.find('과학퀴즈 연습 열기').click();assert.deepEqual(h.warLaunches,['penalty-open','science-war-open']);
 console.log('Science War assignment: original records, native handoff, stale action, invalid score and disabled opener passed');
+
+ // Real-map regression: neither synthetic sports nor gym markers exist.
+ // A fresh save can discover all three event words at the Student Union.
+ const realPoi=[{id:'student',n:'학생회관',c:[200,0]},{id:'jigok',n:'지곡회관',c:[400,0]},{id:'library',n:'박태준학술정보관',c:[500,0]}];
+ const i=setup({},[],true,realPoi);
+ i.open.click();
+ assert.ok(i.find(' · 학생회관 / 박태준학술정보관'));
+ assert.equal(i.find('포카전'),undefined);
+ i.dialog.close();
+ i.w.avatar.position={x:200,z:0};i.open.click();
+ i.find('포카전 취재 의뢰').click();
+ assert.ok(i.find('생활 사전: 포카전, 포준위, CHEERO 3/3'));
+ assert.ok(i.find('과학퀴즈 연습 열기'));
+ i.dialog.close();
+ i.w.avatar.position={x:400,z:0};i.open.click();
+ assert.ok(i.find('해맞이한마당'));assert.ok(JSON.parse(i.data.get(key)).w.includes('spring'));
+ i.dialog.close();
+ const j=setup({},['library'],false,realPoi);j.open.click();assert.ok(j.find('포카전'));
+ const k=setup({},['student']);k.open.click();assert.equal(k.find('포카전'),undefined);
+ console.log('Real map festival and Science War discovery fallback, old map behavior, and fresh-save reachability passed');
