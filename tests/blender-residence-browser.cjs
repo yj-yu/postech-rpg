@@ -15,6 +15,7 @@ function validateManifest(m){
   assert(Array.isArray(r.center)&&r.center.length===2&&r.center.every(Number.isFinite));
   assert(Array.isArray(r.ring)&&r.ring.length>=3&&r.ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)));
   assert.equal(r.status,'reference-informed-schematic');
+  if(r.osm===136187755)assert(Number.isInteger(r.frontage)&&r.frontage>=0&&r.frontage<r.ring.length);
  }
 }
 function validateGLB(buf,row){
@@ -124,15 +125,15 @@ async function run(){
       }
       if(!different)throw Error('Identical near/far WebGL frames '+row.osm);
       // The community centre's photographed entrance orientation is not established.
-      // Match the existing longest-edge schematic frontage, not a claimed surveyed entrance.
+      // Match the DEM-selected schematic frontage, not a claimed surveyed entrance.
       let groundView=null;
       if(row.osm===136187755){
        const ring=row.ring,area=ring.reduce((sum,a,i)=>{const b=ring[(i+1)%ring.length];return sum+a[0]*b[1]-b[0]*a[1]},0);
-       let edge=null;
-       for(let i=0;i<ring.length;i++){
-        const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
-        if(!edge||len>edge.len)edge={i,a,b,dx,dz,len};
-       }
+       const a=ring[row.frontage],b=ring[(row.frontage+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1];
+       const edge={i:row.frontage,a,b,dx,dz,len:Math.hypot(dx,dz)};
+       const plan=PRPG.communityFrontage(ring,row.height,row.floors,PRPG.heightSampler(w.D),y);
+       if(plan?.edge!==row.frontage||o.fallback.userData.frontage!==row.frontage)throw Error('Frontage mismatch across runtime/export');
+       if(!plan.ownFootprint&&Number.isFinite(plan.baselineClearance)&&plan.clearance<plan.baselineClearance-1e-7)throw Error('DEM frontage clearance regression');
        if(!edge||edge.len<1||!Number.isFinite(area)||Math.abs(area)<.01)throw Error('Invalid community frontage');
        const nx=Math.sign(area)*edge.dz/edge.len,nz=-Math.sign(area)*edge.dx/edge.len;
        const x=(edge.a[0]+edge.b[0])/2,z=(edge.a[1]+edge.b[1])/2;
@@ -147,7 +148,7 @@ async function run(){
        }
        if(!Number.isFinite(minGroundClearance))throw Error('Invalid pedestrian sightline terrain');
        camera.position.set(cx,eye,cz);camera.lookAt(x,targetY,z);camera.updateMatrixWorld(true);
-       groundView={edge:edge.i,orientation:'schematic-longest-edge',eyeHeightM:1.7,offsetM:9,camera:[cx,eye,cz],target:[x,targetY,z],minGroundClearanceM:minGroundClearance,terrainObstructed:minGroundClearance<=0};
+       groundView={edge:edge.i,orientation:plan.orientation,baselineEdge:plan.baselineEdge,baselineClearanceM:plan.baselineClearance,thresholdDeltaM:plan.thresholdDelta,eyeHeightM:1.7,offsetM:9,camera:[cx,eye,cz],target:[x,targetY,z],minGroundClearanceM:minGroundClearance,terrainObstructed:minGroundClearance<=0};
        for(const lod of ['near','far']){
         o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
         w.renderer.render(w.scene,camera);

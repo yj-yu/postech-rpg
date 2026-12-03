@@ -550,7 +550,56 @@ PRPG.housingRoofProfile=function(b){
 // Exterior-only interpretation of the two photographs on page 2 of the
 // university RC introduction. Window placement, exact colours, and unseen
 // sides are approximate. Use the existing SNU shell and indexed quad builder.
-PRPG.residenceFacadePlan=function(b,ring,height){
+// DEM-only entrance candidate selection; the actual photograph orientation remains unknown.
+PRPG.communityFrontage=function communityFrontage(ring, height, floors, ground, baseY){
+ const area=ring.reduce((s,a,i)=>{const b=ring[(i+1)%ring.length];return s+a[0]*b[1]-b[0]*a[1]},0);
+ if(!Number.isFinite(area)||Math.abs(area)<.01||!Number.isFinite(height)||!(floors>0))return null;
+ const edges=ring.map((a,i)=>{
+  const b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+  if(!(len>.15))return null;
+  return {i,len,x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,nx:Math.sign(area)*dz/len,nz:-Math.sign(area)*dx/len};
+ }).filter(Boolean).sort((a,b)=>b.len-a.len||a.i-b.i);
+ if(!edges.length)return null;
+ const longest=edges[0];
+ if(typeof ground!=="function"||!Number.isFinite(baseY))return {edge:longest.i,baselineEdge:longest.i,orientation:"schematic-longest-edge"};
+ function inside(x,z){
+  let hit=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+   const a=ring[i],b=ring[j];
+   if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])hit=!hit;
+  }
+  return hit;
+ }
+ function measure(e){
+  const cx=e.x+e.nx*9,cz=e.z+e.nz*9,eye=ground(cx,cz)+1.7,targetY=baseY+height/floors*.5;
+  let clearance=Infinity,ownFootprint=false;
+  for(let k=0;k<18;k++){
+   const t=k/18,x=cx+(e.x-cx)*t,z=cz+(e.z-cz)*t;
+   ownFootprint ||= inside(x,z);
+   clearance=Math.min(clearance,eye+(targetY-eye)*t-ground(x,z));
+  }
+  // Use the same pedestrian sightline as the browser audit. Also record
+  // the threshold mismatch separately; this does not certify accessibility.
+  const thresholdDelta=ground(e.x+e.nx*.5,e.z+e.nz*.5)-baseY;
+  return {...e,clearance,thresholdDelta,ownFootprint};
+ }
+ const baseline=measure(longest);
+ const candidates=edges.filter(e=>e.len>=Math.max(6,longest.len*.4)||e.i===longest.i).map(measure)
+   .filter(e=>!e.ownFootprint&&Number.isFinite(e.clearance)&&Number.isFinite(e.thresholdDelta));
+ // Keep the reference frontage when it already has a clear sightline and
+ // a plausible threshold; otherwise prioritize clear sightlines, then the
+ // smallest threshold mismatch, then stable geometric tie breakers.
+ let selected=baseline;
+ if(baseline.ownFootprint||!Number.isFinite(baseline.clearance)||baseline.clearance<=.2||Math.abs(baseline.thresholdDelta)>.75){
+  const eligible=candidates.filter(e=>baseline.ownFootprint||!Number.isFinite(baseline.clearance)||e.clearance>=baseline.clearance-1e-8);
+  eligible.sort((a,b)=>Number(b.clearance>.2)-Number(a.clearance>.2)||
+   (a.clearance>.2&&b.clearance>.2?Math.abs(a.thresholdDelta)-Math.abs(b.thresholdDelta):b.clearance-a.clearance)||
+   b.len-a.len||a.i-b.i);
+  if(eligible.length)selected=eligible[0];
+ }
+ return {edge:selected.i,baselineEdge:baseline.i,orientation:"schematic-dem-frontage",clearance:selected.clearance,baselineClearance:baseline.clearance,thresholdDelta:selected.thresholdDelta,ownFootprint:selected.ownFootprint};
+};
+PRPG.residenceFacadePlan=function(b,ring,height,frontage){
  const id=Number(b.osm),rc=id===136242911,community=id===136187755;
  if(!rc&&!community&&id!==136240952)return [];
  if(!Number.isFinite(height)||height<3||!Array.isArray(ring)||ring.length<3)return [];
@@ -558,8 +607,8 @@ PRPG.residenceFacadePlan=function(b,ring,height){
  const story=height/floors,area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
  if(Math.abs(area)<.01)return [];
  const sign=Math.sign(area),out=[];
- // The photographed entrance orientation is unknown; use the longest OSM edge as a schematic frontage.
- const front=community?ring.reduce((best,a,i)=>{const q=ring[(i+1)%ring.length],v=ring[best],w=ring[(best+1)%ring.length];return Math.hypot(q[0]-a[0],q[1]-a[1])>Math.hypot(w[0]-v[0],w[1]-v[1])?i:best},0):-1;
+ // Use the same DEM-derived schematic edge in both runtime and offline Blender export.
+ const front=community?(frontage??PRPG.communityFrontage(ring,height,floors))?.edge:-1;
  for(let i=0;i<ring.length;i++){
   const a=ring[i],z=ring[(i+1)%ring.length],dx=z[0]-a[0],dz=z[1]-a[1],len=Math.hypot(dx,dz);
   if(!Number.isFinite(len)||len<.15)continue;
@@ -625,8 +674,9 @@ PRPG.residenceFacadePlan=function(b,ring,height){
 };
 PRPG.residenceFacadeName=id=>Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":null;
 PRPG.residenceFacadeReference=id=>Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:{url:RC_GUIDE,page:2};
-function addResidenceFacade(T,mesh,b,ring,height,cache){
- const plan=PRPG.residenceFacadePlan(b,ring,height);if(!plan.length)return;
+function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor){
+ const frontage=Number(b.osm)===136187755?PRPG.communityFrontage(ring,height,b.fl,ground,floor):null;
+ const plan=PRPG.residenceFacadePlan(b,ring,height,frontage);if(!plan.length)return;
  const out=BuildingGeometry.acc(true),colors=new Map();
  for(const p of plan){
   if(!colors.has(p.colour))colors.set(p.colour,new T.Color(p.colour));
@@ -641,6 +691,7 @@ function addResidenceFacade(T,mesh,b,ring,height,cache){
  if(!cache.has(key))cache.set(key,new T.MeshStandardMaterial({vertexColors:true,roughness:.75}));
  const detail=new T.Mesh(geo,cache.get(key));detail.name=PRPG.residenceFacadeName(b.osm);
  detail.userData={source:PRPG.residenceFacadeReference(b.osm).url,page:PRPG.residenceFacadeReference(b.osm).page,schematicDimensions:true,panelCount:plan.length};
+ if(frontage)detail.userData.frontage=frontage.edge;
  mesh.add(detail);
 }
 
@@ -664,6 +715,7 @@ PRPG.initBlenderResidences=async function(w){
   // A cached GLB can retain the same footprint and height while the floor
   // count or facade plan changes. Do not hide the current procedural facade.
   if(!fallback||!Number.isInteger(row.floors)||row.floors!==b.fl||!Number.isInteger(row.panels)||row.panels<=0||row.panels!==fallback.userData?.panelCount)continue;
+  if(id===136187755&&row.frontage!==fallback.userData?.frontage)continue;
   seen.add(id);
   try{
    loader ||= new T.GLTFLoader();
@@ -809,7 +861,7 @@ PRPG.buildRealWorld=function(D,canvas){
   if(roof&&!/^#[0-9a-f]{6}$/i.test(String(b.rcol||"")))facade={...facade,rcol:roof.colour};
   const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
   if(roof)mesh.userData.housingRoofReference=roof;
-  addResidenceFacade(T,mesh,b,ring,height,facadeCache);
+  addResidenceFacade(T,mesh,b,ring,height,facadeCache,ground,floor);
   if (Number(b.osm)===136182168 && b.c) {
    addLibraryTerrace(mesh,b.c,height);
    PRPG.addLibraryExterior(T,mesh,ring,height);
