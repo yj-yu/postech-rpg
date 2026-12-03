@@ -1,7 +1,7 @@
 /* First-party Gwanak route/rejoin core, pinned at 474cec6bf2ba263a7f415f3ec35d6e37c0e66c10.
  * assets.js:314–316; vehicles.js:889–903. Same-owner port requested for POSTECH.
  * No upstream models, photos, Seoul coordinates, endpoints or save data included.
- * Staged only: world integration and traffic collision ownership remain separate. */
+ * Local fictional traffic; shared network vehicle authority remains separate. */
 (function(P){
 "use strict";
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -72,11 +72,11 @@ P.trafficRoadReview=function(D){
  return {entries,rejections};
 };
 P.trafficRoadEntries=function(D){return P.trafficRoadReview(D).entries;};
-// Audit-only alternative for the fictional game, not public access or measured
+// Through-road simulation policy for the fictional game, not public access or measured
 // road geometry. Compare the existing strict policy against the rendered
 // primary/secondary/tertiary road ribbons. Explicit tags always win;
 // unknown access, width and direction are labelled assumptions. No mutation
-// of OSM records and no production caller until map/engine review.
+// of OSM records. Strict road review remains available independently.
 P.trafficSimulationReview=function(D){
  const strict=P.trafficRoadReview(D),entries=[],rejections={},assumptions={};
  const count=(o,k)=>{o[k]=(o[k]||0)+1;};
@@ -243,7 +243,7 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6){
  return out;
 };
 // Local NPCs are not shared parked rides. No network IDs or storage changes.
-// Without reviewed road metadata, no traffic is created.
+// Without eligible simulation road metadata, no traffic is created.
 P.initTrafficFleet=function(w,parked,models,pose){
  const cars=[];
  if(!w||w.D?.prototype||!Array.isArray(parked)||!Array.isArray(w.trafficRoads)||
