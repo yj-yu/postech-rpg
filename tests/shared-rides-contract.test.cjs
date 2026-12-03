@@ -21,6 +21,12 @@ const clientSource=read("net-rides.js"),originSource=read("shared-vehicle-origin
   assert.equal(PRPG.sharedParkingPlan(planWorld,2).length,2);
   assert.equal(PRPG.sharedParkingPlan({...planWorld,D:{prototype:true}}).length,0);
   assert.equal(PRPG.sharedParkingPlan({...planWorld,bounds:[50,-50,-50,50]}).length,0);
+  const mappedWorld={...planWorld,parkingPoints:[[0,20,0.5],[20.01,0,1],[20.04,0,2],[10,0,0],[30,0,NaN]]};
+  const mapped=PRPG.sharedParkingPlan(mappedWorld);
+  assert.equal(mapped.map(p=>p.id).join(","),"p:0.0:20.0,p:20.0:0.0");
+  assert.equal(mapped[0].yaw,Math.PI-.5);assert.equal(mapped[1].yaw,Math.PI-2);
+  assert.equal(JSON.stringify(mapped),JSON.stringify(PRPG.sharedParkingPlan({...mappedWorld,parkingPoints:[...mappedWorld.parkingPoints].reverse()})));
+  assert.equal(PRPG.sharedParkingPlan({...mappedWorld,parkingPoints:[]}).length,0);
   const origin=PRPG.sharedParkedOrigin(20,0),radius=PRPG.vehicleRadius(FleetSpecs[origin.model]);
   const roundedWorld={...planWorld,roadPoints:[[20.04,0]],solids:[{circle:true,x:20-radius-.98,z:0,radius:1}]};
   assert.equal(PRPG.canStand(20.04,0,radius,roundedWorld.solids,roundedWorld.bounds),true);
