@@ -169,3 +169,8 @@ Pages 47052303435 successfully deployed main 4dea15a and reports 16 matched / 8 
 
 ## 거리 시설과 가로수 줄 (2026-12-03)
 build_campus.py가 `fx`(OSM 노드: crossing, traffic_signals, bus_stop, gate, lift_gate, bollard, entrance와 crossing, bench, shelter, name 태그)와 `tr`(natural=tree_row 선)을 낸다. `street-features.js`가 표시된 횡단보도(unmarked 제외)를 가까운 차도 방향에 맞춘 줄무늬로, 신호등, 버스 정류장 표지와 벤치(bench=yes), 지붕(shelter=yes일 때만), 차단기(올라간 상태), 문기둥, 볼라드, 건물 출입구(가장 가까운 벽에 문과 차양, 전용 입구 모델이 있는 건물은 뺌)를 InstancedMesh 하나로 그린다. graphics-shared.js addNature는 가로수 줄을 7 m 간격 나무로 심는다. 위치와 태그는 OSM, 모양은 일반 도식. 시험 `node tests/street-features.test.cjs`.
+
+## 건물 층수 근거 더하기 (2026-12-03)
+- `tools/campus_facts.py`의 `_REPORTED`: OSM 길 번호와 지금 이름이 둘 다 맞을 때만 지상 층수를 넣는다. 근거는 포항공대신문 건립 기사(철강대학원 5, 포항금속소재산업진흥원 3, 바이오오픈이노베이션센터 3, 한국로봇융합연구원 4, 포스코국제관 5)와 나무위키 캠퍼스 문서(화학관 4, 생명과학관 3, `community_wiki`로 표시).
+- OSM에 `height`나 `building:levels`가 있으면 그쪽이 먼저다(체인지업그라운드는 OSM 6층, 기사에는 지상 7층).
+- 학교 캠퍼스맵(postech.ac.kr) 건물 창에는 사진과 위치만 있고 층수가 없다. 포항공대신문은 한꺼번에 많이 읽으면 403을 준다. 남은 기본값 건물은 약 70곳(제1~5공학관, 수리과학관, 대학본관, 학생회관, 지곡회관 등).

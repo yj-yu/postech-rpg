@@ -13,6 +13,12 @@ class CampusFactsTests(unittest.TestCase):
     def test_c5_above_ground_floors_only(self):
         self.assertEqual(fallback_floors('C5', 'C5', {}, 4, '397201294'), (7, {'floor_source': 'official', 'floor_source_url': C5_SOURCE}))
         self.assertEqual(fallback_floors('융합연구동 C5', '', {}, 4, 397201294)[0], 7)
+    def test_reported_floors_need_way_and_name(self):
+        self.assertEqual(fallback_floors('포스텍 철강대학원', 'Graduate Institute of Ferrous Technology', {}, 4, 137110020)[0], 5)
+        self.assertEqual(fallback_floors('바이오오픈이노베이션센터', '', {}, 4, '136186601')[1]['floor_source'], 'published_report')
+        self.assertEqual(fallback_floors('화학관', '', {}, 4, 631011000), (4, {'floor_source': 'community_wiki', 'floor_source_url': fallback_floors('화학관', '', {}, 4, 631011000)[1]['floor_source_url']}))
+        self.assertEqual(fallback_floors('생명과학관', '', {}, 4, 1), (4, {}))
+        self.assertEqual(fallback_floors('다른 건물', '', {}, 4, 631011001), (4, {}))
     def test_c5_requires_matching_way_and_name(self):
         for name, way in [('C5', None), ('C5', 1), ('C5 별관', 397201294), ('다른 건물', 397201294)]:
             self.assertEqual(fallback_floors(name, '', {}, 4, way), (4, {}))
