@@ -266,6 +266,39 @@ function addJigokCurb(T,scene,roads,ring,ground){
  group.add(new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.9})));
  scene.add(group);
 }
+// RC21, Naver EnO6sfgu8i_17vHgkg0baw, November 2025, facing 61°.
+// The mapped frontage and service road constrain the schematic apron and right-hand curb.
+function addRc21Arrival(T,scene,D,ground){
+ const building=D.b.find(b=>b.osm===136242911),road=D.r.find(r=>r.osm===136240935);
+ const near=(x,z)=>p=>Math.hypot(p[0]-x,p[1]-z)<.5;
+ const door=building?.p.find(near(-214,-232.2));
+ const a=road?.p.find(near(-230.9,-253.2)),b=road?.p.find(near(-211.1,-199.2));
+ if(!door||!a||!b)return;
+ const len=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len;
+ const t=(door[0]-a[0])*ux+(door[1]-a[1])*uz,cx=a[0]+t*ux,cz=a[1]+t*uz;
+ const depth=(door[0]-cx)*uz-(door[1]-cz)*ux,edge=PRPG.roadWidth(road.t)/2;
+ if(depth<edge+2||depth>15)return;
+ const point=(s,d)=>[cx+ux*s+uz*d,cz+uz*s-ux*d];
+ const mat=color=>new T.MeshStandardMaterial({color,roughness:.93,side:T.DoubleSide});
+ const apron=[point(-2.45,edge),point(2.45,edge),point(2.1,depth-.45),point(-2.1,depth-.45)];
+ PRPG.addLandmarkSurface(T,scene,D,ground,apron,'rc21-entrance-apron',mat(0x888d90),.215);
+ const curve=[[8,edge],[3.1,edge]];
+ for(let i=1;i<=8;i++){
+  const angle=i*Math.PI/16;
+  curve.push([3.1-.7*Math.sin(angle),edge+.7*(1-Math.cos(angle))]);
+ }
+ curve.push([2.4,depth-.55]);
+ function ribbon(inner,outer){
+  const rows=curve.map(([s,d],i)=>{
+   const prev=curve[Math.max(0,i-1)],next=curve[Math.min(curve.length-1,i+1)];
+   const x=next[0]-prev[0],z=next[1]-prev[1],n=Math.hypot(x,z);
+   return [inner,outer].map(k=>point(s+z*k/n,d-x*k/n));
+  });
+  return rows.slice(1).map(([a,b],i)=>[rows[i][0],a,b,rows[i][1]]);
+ }
+ PRPG.addLandmarkSurfaces(T,scene,D,ground,ribbon(0,.2),'rc21-entrance-curb',mat(0xc2bdb3),.29);
+ PRPG.addLandmarkSurfaces(T,scene,D,ground,ribbon(-.29,-.19),'rc21-entrance-edge-line',mat(0xe4dfcd),.195);
+}
 function addJigokRoadEntrance(T, mesh, ring, ground, floor) {
  const target = [-24, -88];
  const side = ring.map((a, i) => {
@@ -903,6 +936,7 @@ PRPG.buildRealWorld=function(D,canvas){
   recordRoofEdges(facade,ring,floor+height);
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
  addRoofEdges();
+ addRc21Arrival(T,scene,D,ground);
  const treads=addDocumented78Stairs(T,scene,D,ground);
  const walkingGround=(x,z)=>PRPG.stairWalkingHeight(treads,ground,x,z);
  PRPG.addStudentUnionPlaza(T,scene,D,ground,solids);
