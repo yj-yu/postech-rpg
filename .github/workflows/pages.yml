@@ -99,6 +99,9 @@ jobs:
           result=0
           node tests/shared-ride-body-browser.cjs || result=1
           node tests/pages-smoke.cjs || result=1
+          # Install only the exact browser-verified build/map candidate into local servers.
+          # The checked-in catalog stays empty; do not package or deploy this server module.
+          node tools/prepare_parking_release.mjs smoke-output/shared-parking-manifest.json _site/campus.json server/parking-release.mjs || result=1
           node tests/blender-residence-browser.cjs || result=1
           python tests/engine-steering-browser.py || result=1
           node tests/multiplayer-browser.cjs || result=1
