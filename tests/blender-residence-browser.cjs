@@ -289,6 +289,33 @@ async function run(){
         samples.push({side:'ground-front',lod,calls:info.calls,triangles:info.triangles});
        }
       }
+      if(row.osm===136182168){
+       const porch=w.scene.getObjectByName("library-columned-entrance"),entry=PRPG.libraryFacadeEdges(row.ring).entry;
+       const plan=PRPG.libraryColumnPlan(entry,row.height,w.ground,y);
+       const columns=porch?.children.filter(c=>c.name==="library-dem-column")||[];
+       if(!porch||!plan.length||columns.length!==plan.length||porch.userData.schematic!==true)throw Error("Missing library DEM columns");
+       w.scene.updateMatrixWorld(true);
+       const contacts=columns.map((col,i)=>{
+        const bounds=new T.Box3().setFromObject(col),p=plan[i];
+        if(Math.abs(bounds.min.y-y-p.bottom)>.005||Math.abs(bounds.max.y-y-p.top)>.005)throw Error("Library column ground/canopy mismatch");
+        return {x:p.x,z:p.z,baseY:bounds.min.y,topY:bounds.max.y,minimumGroundY:y+p.terrainMin,maximumGroundY:y+p.terrainMax};
+       });
+       const x=(entry.a[0]+entry.b[0])/2,z=(entry.a[1]+entry.b[1])/2,cx=x+entry.nx*10,cz=z+entry.nz*10;
+       const eye=w.ground(cx,cz)+1.7,targetY=y+Math.min(row.height*.5,4);
+       let clearance=Infinity;
+       for(let k=0;k<=20;k++){const t=k/20;clearance=Math.min(clearance,eye+(targetY-eye)*t-w.ground(cx+(x-cx)*t,cz+(z-cz)*t))}
+       if(!Number.isFinite(clearance))throw Error("Invalid library pedestrian sightline");
+       groundView={schematic:true,bridgeEntranceModeled:false,contacts,eyeHeightM:1.7,camera:[cx,eye,cz],target:[x,targetY,z],minGroundClearanceM:clearance,terrainObstructed:clearance<=0};
+       camera.position.set(cx,eye,cz);camera.lookAt(x,targetY,z);camera.updateMatrixWorld(true);
+       for(const lod of ['near','far']){
+        o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
+        w.renderer.render(w.scene,camera);
+        const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+        if(!png.startsWith('data:image/png;base64,'))throw Error('No library pedestrian WebGL screenshot');
+        shots.push({osm:row.osm,side:'ground-front',lod,png:png.slice(22)});
+        samples.push({side:'ground-front',lod,calls:info.calls,triangles:info.triangles});
+       }
+      }
       results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples,groundView,clockAudit});
       w.updateLandmarks(0);
      }
@@ -300,7 +327,9 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,IDS.length*4+8);
+   assert.equal(report.shots.length,IDS.length*4+10);
+   assert.equal(report.shots.filter(s=>s.osm===136182168&&s.side==='ground-front').length,2);
+   assert(report.results.find(r=>r.osm===136182168)?.groundView?.contacts.length,'Missing library column contacts');
    assert.equal(report.shots.filter(s=>s.osm===136188889&&s.side==='clock-roof').length,2);
    assert.equal(report.results.find(r=>r.osm===136188889)?.clockAudit?.triangles,816);
    assert.equal(report.shots.filter(s=>s.osm===136188889&&s.side==='ground-front').length,2);
