@@ -765,6 +765,17 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('미션투어 취재 완료 · 새내기 길잡이 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: orientation tour real NPC dialogue and existing discovery badge passed');
+   // RC community: use the mapped public gameplay POI and real rumor button.
+   await page.evaluate(()=>{const w=__g.world,q=w.D.poi.find(p=>p.id==='rc');if(!q)throw Error('RC POI missing');w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);});
+   await openMission('RC 공동생활 취재 의뢰');
+   assert((await lex.textContent()).includes('RC(생활관 21동), 소셜키친 2/2'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   await activate(page.locator('#side').getByRole('button',{name:'캠퍼스 소문 듣기',exact:true}));
+   assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.memes.v1')||'[]').includes('rc-laundry')));
+   await openMission('RC 공동생활 취재 의뢰 ✓');
+   assert((await lex.textContent()).includes('RC 공동생활 취재 완료 · 공동생활 취재 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: RC discovery, fictional rumor and community badge passed');
    console.log('desktop: newsroom actual quiz, persisted score and assignment passed');
   }
  }finally{await page.evaluate(pos=>__g.world.avatar.position.fromArray(pos),originalPosition);}
