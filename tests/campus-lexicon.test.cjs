@@ -31,22 +31,22 @@ function setup(values={},visited=[],withRecruit=false,mapPoi=poi){const data=new
  const walk=e=>[e,...e.children.flatMap(walk)],find=t=>walk(root).find(e=>e.textContent===t);
  return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,snack,relay,photo,umbrella,gpu,get gpuLaunches(){return gpuLaunches},get umbrellaLaunches(){return umbrellaLaunches},get photoLaunches(){return photoLaunches},get relayLaunches(){return relayLaunches},get snackLaunches(){return snackLaunches},get launches(){return launches},get clears(){return clears}};
 }
-const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textContent==='캠퍼스 소문 듣기'));a.open.click();assert.equal(a.dialog.open,true);assert.match(a.root.children[0].textContent,/0\/31/);assert.ok(a.find(' · 현재 지도에 해당 장소가 표시되지 않음'));const locked=a.root.children.filter(r=>r.tag==='p'&&r.children[0]?.tag==='button');assert.equal(locked.length,31);assert.ok(locked.every(r=>r.children[0].disabled));assert.equal(a.find('취재 복습 (3문제)').disabled,true);assert.ok(a.find('낱말 3개 이상을 발견하면 복습할 수 있어요.'));a.dialog.close();assert.equal(a.open.focused,true);assert.equal(a.clears,2);
-a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/4\/31/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.find('취재 복습 (3문제)').disabled,false);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
-const b=setup({[key]:'{"w":["stairs","stairs","invalid",3]}'},['pond','student','gym']);b.open.click();assert.match(b.root.children[0].textContent,/22\/31/);assert.deepEqual(JSON.parse(b.data.get(key)).w,['stairs','pond','spring','pokawar','bobyak','gwajam',...studentWords,'stadium-life','gym-life']);b.find('포카전').click();const link=b.find('학교 공식 자료');assert.match(link.href,/festival\.do$/);assert.equal(link.rel,'noopener noreferrer');b.dialog.close();
-const c=setup({[key]:'malformed'},['library','cabin','nobel','stairs','pond','student','sports','research','gym']);c.open.click();assert.match(c.root.children[0].textContent,/31\/31/);assert.equal(new Set(JSON.parse(c.data.get(key)).w).size,31);assert.match(c.root.children[0].textContent,/✓ 캠퍼스 문화 취재 3\/3 · ✓ 연구와 귀향 취재 2\/2/);c.find('포항가속기연구소').click();assert.match(c.find('학교 공식 자료').href,/research_infrastructure\.do$/);c.dialog.close();c.w.activeVehicle={};c.open.click();assert.equal(c.dialog.open,false);
+const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textContent==='캠퍼스 소문 듣기'));a.open.click();assert.equal(a.dialog.open,true);assert.match(a.root.children[0].textContent,/0\/33/);assert.ok(a.find(' · 현재 지도에 해당 장소가 표시되지 않음'));const locked=a.root.children.filter(r=>r.tag==='p'&&r.children[0]?.tag==='button');assert.equal(locked.length,33);assert.ok(locked.every(r=>r.children[0].disabled));assert.equal(a.find('취재 복습 (3문제)').disabled,true);assert.ok(a.find('낱말 3개 이상을 발견하면 복습할 수 있어요.'));a.dialog.close();assert.equal(a.open.focused,true);assert.equal(a.clears,2);
+a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/4\/33/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.find('취재 복습 (3문제)').disabled,false);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
+const b=setup({[key]:'{"w":["stairs","stairs","invalid",3]}'},['pond','student','gym']);b.open.click();assert.match(b.root.children[0].textContent,/22\/33/);assert.deepEqual(JSON.parse(b.data.get(key)).w,['stairs','pond','spring','pokawar','bobyak','gwajam',...studentWords,'stadium-life','gym-life']);b.find('포카전').click();const link=b.find('학교 공식 자료');assert.match(link.href,/festival\.do$/);assert.equal(link.rel,'noopener noreferrer');b.dialog.close();
+const c=setup({[key]:'malformed'},['library','cabin','nobel','stairs','pond','student','sports','research','gym','rc']);c.open.click();assert.match(c.root.children[0].textContent,/33\/33/);assert.equal(new Set(JSON.parse(c.data.get(key)).w).size,33);assert.match(c.root.children[0].textContent,/✓ 캠퍼스 문화 취재 3\/3 · ✓ 연구와 귀향 취재 2\/2/);c.find('포항가속기연구소').click();assert.match(c.find('학교 공식 자료').href,/research_infrastructure\.do$/);c.dialog.close();c.w.activeVehicle={};c.open.click();assert.equal(c.dialog.open,false);
 // A second tab discovers words after this adapter was initialized. Opening away
 // from landmarks must still show them, and the next local discovery must not erase them.
 const d=setup({[key]:'{"w":["stairs"]}',[oldKey]:'["m1"]'});
 d.data.set(key,'{"w":["stairs","pond","spring","pond","invalid",3]}');
-d.open.click();assert.match(d.root.children[0].textContent,/3\/31/);assert.ok(d.find('지곡연못'));d.dialog.close();
+d.open.click();assert.match(d.root.children[0].textContent,/3\/33/);assert.ok(d.find('지곡연못'));d.dialog.close();
 d.w.avatar.position.x=200;d.w.avatar.position.z=0;d.open.click();
-assert.match(d.root.children[0].textContent,/20\/31/);
+assert.match(d.root.children[0].textContent,/20\/33/);
 assert.deepEqual(JSON.parse(d.data.get(key)).w,['stairs','pond','spring','bobyak','gwajam',...studentWords,'stadium-life']);
 d.find('밥약').click();d.data.set(key,'{"w":["stairs","pond","spring","bobyak","gwajam","pokawar"]}');
-d.find('사전으로').click();assert.match(d.root.children[0].textContent,/21\/31/);assert.ok(d.find('포카전'));d.dialog.close();
+d.find('사전으로').click();assert.match(d.root.children[0].textContent,/21\/33/);assert.ok(d.find('포카전'));d.dialog.close();
 d.data.set(key,'malformed');d.w.avatar.position.x=0;d.open.click();
-assert.match(d.root.children[0].textContent,/23\/31/);
+assert.match(d.root.children[0].textContent,/23\/33/);
 assert.deepEqual(JSON.parse(d.data.get(key)).w,['stairs','pond','spring','bobyak','gwajam',...studentWords,'stadium-life','pokawar','notice','teletubby']);
 assert.equal(d.data.get(oldKey),'["m1"]');d.dialog.close();
 console.log('Campus lexicon: discovery, record validation, sources, dialog, old storage and driving guard passed');
@@ -277,3 +277,25 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
   z.dialog.close();
   console.log('Orientation tour: existing records, both NPC routes, missing words, corrupt record, no writes passed');
  }
+
+// RC culture: use the actual location-based rumor interaction and lexicon discovery.
+{
+ const rcPoi={id:'rc',n:'RC',c:[400,0]};
+ const u=setup({[oldKey]:'["m1"]'},[],false,[...poi,rcPoi]);
+ u.open.click();u.find('RC 공동생활 취재 의뢰').click();
+ assert.ok(u.find('생활 사전: RC(생활관 21동), 소셜키친 0/2'));
+ u.dialog.close();u.w.avatar.position={x:400,z:0};u.open.click();
+ u.find('RC 공동생활 취재 의뢰').click();
+ assert.ok(u.find('생활 사전: RC(생활관 21동), 소셜키친 2/2'));
+ assert.match(u.find('무은재학부 공식 RC 안내').href,/freshman\.postech\.ac\.kr/);
+ u.dialog.close();u.aside.children.find(e=>e.textContent==='캠퍼스 소문 듣기').click();
+ assert.deepEqual(JSON.parse(u.data.get(oldKey)),['m1','rc-laundry']);
+ const before=[...u.data.entries()];u.open.click();u.find('RC 공동생활 취재 의뢰 ✓').click();
+ assert.ok(u.find('✓ RC 공동생활 취재 완료 · 공동생활 취재 배지 (기존 기록으로 판정)'));
+ assert.deepEqual([...u.data.entries()],before);u.dialog.close();
+ const old=setup({[key]:'{"w":["rc-life","rc-kitchen"]}',[oldKey]:'["rc-laundry","rc-laundry"]'});
+ old.open.click();old.find('RC 공동생활 취재 의뢰 ✓').click();
+ old.data.set(oldKey,'{bad');old.find('사전으로').click();old.find('RC 공동생활 취재 의뢰').click();
+ assert.ok(old.find('진행 중 · 발견과 창작 소문 기록이 자동 반영됩니다.'));
+ console.log('RC community assignment: real discovery and rumor callback, retroactive completion, corrupt record and no extra writes passed');
+}

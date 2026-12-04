@@ -348,6 +348,14 @@ PRPG.orientationFieldProgress=function(words,talks){
  const b={need:{words:3,talk:1}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Gwanak rpg-life.js bundleOk threshold adapter, same as clubFieldProgress.
+ // RC facts and existing fictional rumor; no new storage, rewards or real resident data.
+PRPG.rcFieldProgress=function(words,rumors){
+ const seen=new Set(Array.isArray(words)?words:[]),heard=new Set(Array.isArray(rumors)?rumors:[]);
+ const counts={words:["rc-life","rc-kitchen"].filter(id=>seen.has(id)).length,rumor:heard.has("rc-laundry")?1:0};
+ const b={need:{words:2,rumor:1}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const BROADCAST_KEY="postech.lexicon.broadcast.best.v1", broadcastIds=["pbs","bluepeanuts","zinnia"];
@@ -386,6 +394,12 @@ PRPG.initCampusLexicon=function(w){
  W.push(
   ["stadium-life","대운동장","학생회관 뒤편에 축구장과 육상트랙이 있는 야외 체육시설.","친구: 오늘의 팀플은 바통 전달이다.",()=>stadiumHints.some(id=>places.has(id)),stadiumHints,"https://www.postech.ac.kr/kor/college-life/stadium.do"],
   ["gym-life","대학체육관","농구·배구와 배드민턴 등을 즐길 수 있는 다목적 체육시설.","친구: 운동도 연구도 꾸준함이 중요해.",()=>gymHints.some(id=>places.has(id)),gymHints,"https://postech.ac.kr/kor/college-life/gym.do"]);
+ // Gwanak lexicon.js dorm discovery pattern, adapted to the mapped RC POI.
+ // Official RC introduction; campus wiki section 5.1 cross-checked, not copied.
+ const RC="https://freshman.postech.ac.kr/freshman/rc-program/about_rc.do";
+ W.push(
+  ["rc-life","RC(생활관 21동)","포스텍의 기숙대학으로 공동체 교육 프로그램을 운영한다.","가상 룸메이트: 짐 정리도 협동 퀘스트야.",()=>places.has("rc"),["rc"],RC],
+  ["rc-kitchen","소셜키친","RC의 공용공간 중 함께 요리하며 교류할 수 있는 공간.","가상 친구: 요리도 재현 가능한 레시피부터!",()=>places.has("rc"),["rc"],RC]);
  const S={w:[]};
  // Merge discoveries from another tab before rendering or saving; keep the upstream
  // learn/save loop and the original {w: [...]} format. This is not an atomic cross-tab lock.
@@ -480,6 +494,10 @@ PRPG.initCampusLexicon=function(w){
  function orientationProgress(){
   syncWords();
   return PRPG.orientationFieldProgress(S.w,read("postech.npc.talk.v1"));
+ }
+ function rcProgress(){
+  syncWords();
+  return PRPG.rcFieldProgress(S.w,read("postech.memes.v1"));
  }
  // Reuse the existing club handoff for all existing life-panel openers.
  function appendLifeAction(id,label){
@@ -657,6 +675,19 @@ PRPG.initCampusLexicon=function(w){
    el("p",complete?"✓ 미션투어 취재 완료 · 새내기 길잡이 배지 (기존 기록으로 판정)":"진행 중 · 두 NPC 중 한 명에게 가까이 가서 생활 패널의 대화 버튼을 누르세요."),
    official,wiki,map,button("사전으로",book));
  }
+ // Fictional RC community field assignment; the rumor uses the existing
+ // location-based interaction and save, not an invented new minigame.
+ function rcCard(){
+  reviewGeneration++;
+  const {counts,complete}=rcProgress();
+  const official=el("a","무은재학부 공식 RC 안내");official.href=RC;official.target="_blank";official.rel="noopener noreferrer";
+  const wiki=el("a","공개 캠퍼스 위키 참고 (비공식)");wiki.href=WIKI;wiki.target="_blank";wiki.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","RC 공동생활 취재 의뢰"),
+   el("p","창작 의뢰 · 기숙대학의 공동생활 문화를 알아보고 가상 룸메이트의 세탁 이야기를 수집하세요. 실제 학생의 일화나 생활관 출입 허가가 아닙니다."),
+   el("p","생활 사전: RC(생활관 21동), 소셜키친 "+counts.words+"/2"),
+   el("p","RC 세탁 실험 소문 "+counts.rumor+"/1 · 게임의 RC 장소 근처에서 생활 패널의 캠퍼스 소문 듣기를 누르세요."),
+   el("p",complete?"✓ RC 공동생활 취재 완료 · 공동생활 취재 배지 (기존 기록으로 판정)":"진행 중 · 발견과 창작 소문 기록이 자동 반영됩니다."),official,wiki,button("사전으로",book));
+ }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
@@ -670,6 +701,7 @@ PRPG.initCampusLexicon=function(w){
   const computing=computingProgress();root.append(button(computing.complete?"연구 컴퓨팅 취재 의뢰 ✓":"연구 컴퓨팅 취재 의뢰",computingCard));
   const broadcast=broadcastProgress();root.append(button(broadcast.complete?"캠퍼스 방송 취재 의뢰 ✓":"캠퍼스 방송 취재 의뢰",broadcastCard));
   const orientation=orientationProgress();root.append(button(orientation.complete?"새내기 미션투어 취재 의뢰 ✓":"새내기 미션투어 취재 의뢰",orientationCard));
+  const rc=rcProgress();root.append(button(rc.complete?"RC 공동생활 취재 의뢰 ✓":"RC 공동생활 취재 의뢰",rcCard));
   const practice=button("취재 복습 (3문제)",()=>review());
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));
