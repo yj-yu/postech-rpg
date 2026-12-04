@@ -62,53 +62,85 @@ module.exports=async function auditTrafficTransitions(page,name){
 
 // Serialized by Playwright; browser globals are intentionally resolved in the page.
 function observeNaturalTraffic(){
- const w=__g.world, cars=w.trafficVehicles.slice(), start=performance.now();
+ const P=PRPG,w=__g.world,cars=w.trafficVehicles.slice(),start=performance.now();
  if(w.uiPaused||document.querySelector('dialog[open]')||!cars.length)throw Error('natural traffic audit requires active play and live NPCs');
- const read=c=>{
-  const q=c.traffic;
-  if(!q||![q.x,q.z,q.yaw,q.t.s].every(Number.isFinite))throw Error('invalid live NPC traffic state');
-  return {x:q.x,z:q.z,road:q.road,target:q.cruiseTarget,s:q.t.s,detached:!!(q.kick||q.rejoin||q.t.skidding||q.t.taken)};
- };
- const rows=cars.map((c,index)=>({index,id:c.id,distance:0,roadChanges:0,completedTransitions:0,seamlessChanges:0,unconfirmedTransitions:0}));
- const prior=cars.map(read), pending=cars.map(()=>null);
- let lastFrame=w.renderer.info.render.frame,frames=0,raf=0,timer=0;
+ const originalCruise=P.trafficCruiseStep,originalContinue=P.trafficContinue;
+ const remaining=q=>Math.max(0,q.t.dir===1?q.curve.len-q.t.s:q.t.s);
+ const routeId=q=>q.road?.osm??null;
+ const rows=cars.map((c,index)=>{
+  const q=c.traffic,s=q.t.dir===1?q.curve.len:0,p=q.curve.at(s);
+  const fx=p.dx*q.t.dir,fz=p.dz*q.t.dir;
+  // Static endpoint probe uses a separate record, not the live position.
+  const clone={id:q.id,road:q.road,curve:q.curve,x:p.x-fz*q.t.lane,z:p.z+fx*q.t.lane,
+   yaw:Math.atan2(fx,fz),t:{...q.t,s}};
+  const reasons={},eligible=originalContinue(clone,w.trafficRoads,c.visual.spec,c.radius,w.solids,w.bounds,reasons);
+  return {index,id:c.id,initialRoad:routeId(q),initialRemaining:remaining(q),
+   staticEndpoint:{eligible,to:eligible?routeId(clone):null,reasons},
+   simulatedSeconds:0,steps:0,distance:0,states:{},endpointAttempts:0,endpointReasons:{},
+   roadChanges:0,completedTransitions:0,seamlessChanges:0,unconfirmedTransitions:0};
+ });
+ const tracked=new Map(cars.map((c,i)=>[c.traffic,{row:rows[i],pending:null}]));
+ let failure=null,lastFrame=w.renderer.info.render.frame,frames=0,raf=0,timer=0,done=false;
+ // Wrap only for this browser test. Forward every original argument and return
+ // value; never advance the simulation or modify an NPC's state ourselves.
+ function cruise(q,curve,dt,radius,solids,bounds,options){
+  const entry=tracked.get(q),x=q.x,z=q.z;
+  const result=originalCruise.apply(this,arguments);
+  if(entry){
+   const {row,pending}=entry,moved=Math.hypot(q.x-x,q.z-z);
+   row.steps++;row.simulatedSeconds+=Math.min(dt,.1);row.distance+=moved;
+   row.states[result.state]=(row.states[result.state]||0)+1;
+   const budget=q.t.v*Math.min(dt,.1)*(options?.nearPlayer?.70:1)*(options?.slope??1);
+   if(!Number.isFinite(moved)||!Number.isFinite(budget)||moved>budget+1e-7||
+      Math.abs(result.distance-moved)>1e-7)failure=Error('live traffic step displacement exceeded actual cruise budget');
+   if(pending&&q.cruiseTarget!==pending){
+    if(q.t.s===pending.s&&Math.hypot(q.x-pending.x,q.z-pending.z)<1e-7)row.completedTransitions++;
+    else row.unconfirmedTransitions++;
+    entry.pending=null;
+   }
+  }
+  return result;
+ }
+ function continueRoute(q,entries,spec,radius,solids,bounds,audit){
+  const entry=tracked.get(q);
+  if(!entry)return originalContinue.apply(this,arguments);
+  const {row}=entry,road=q.road,x=q.x,z=q.z,yaw=q.yaw,reasons=audit??{};
+  const accepted=originalContinue.call(this,q,entries,spec,radius,solids,bounds,reasons);
+  row.endpointAttempts++;
+  for(const [key,count] of Object.entries(reasons))row.endpointReasons[key]=(row.endpointReasons[key]||0)+count;
+  if(q.x!==x||q.z!==z||q.yaw!==yaw)failure=Error('live NPC continuation moved body');
+  if(accepted){
+   if(q.road===road)failure=Error('live NPC accepted continuation without road change');
+   row.roadChanges++;
+   if(entry.pending)row.unconfirmedTransitions++;
+   entry.pending=q.cruiseTarget??null;
+   if(!entry.pending)row.seamlessChanges++;
+  }
+  return accepted;
+ }
  return new Promise((resolve,reject)=>{
   function finish(error){
+   if(done)return;done=true;
    cancelAnimationFrame(raf);clearTimeout(timer);
-   if(error){reject(error);return;}
-   if(frames<2){reject(Error('natural traffic audit observed fewer than two rendered frames'));return;}
-   resolve({frames,elapsedMs:Math.round(performance.now()-start),cars:rows.map((row,i)=>({...row,transitionPending:!!pending[i]}))});
+   P.trafficCruiseStep=originalCruise;P.trafficContinue=originalContinue;
+   if(error||failure){reject(error||failure);return;}
+   if(frames<2||rows.some(row=>!row.steps)){reject(Error('natural traffic audit observed insufficient live cruise steps'));return;}
+   resolve({frames,elapsedMs:Math.round(performance.now()-start),targetSimulatedSeconds:4,
+    reachedTarget:rows.every(row=>row.simulatedSeconds>=4),
+    cars:rows.map((row,i)=>({...row,finalRoad:routeId(cars[i].traffic),
+     finalRemaining:remaining(cars[i].traffic),transitionPending:!!tracked.get(cars[i].traffic).pending}))});
   }
   function sample(){
    try{
+    if(failure)throw failure;
     if(w.uiPaused||document.querySelector('dialog[open]')||w.trafficVehicles.length!==cars.length||cars.some((c,i)=>w.trafficVehicles[i]!==c))throw Error('live traffic audit interrupted');
-    const frame=w.renderer.info.render.frame,delta=frame-lastFrame;
-    if(delta>0){
-     for(let i=0;i<cars.length;i++){
-      const a=prior[i],b=read(cars[i]),row=rows[i],moved=Math.hypot(b.x-a.x,b.z-a.z);
-      // main.js caps dt at .05s; trafficCruiseStep permits v<=20 and slope<=2.
-      // Only normal cruise is checked; skid/rejoin has a different bound.
-      if(!a.detached&&!b.detached&&moved>2*delta+1e-5)throw Error('live traffic frame displacement exceeded cruise bound');
-      row.distance+=moved;
-      if(a.road!==b.road){
-       row.roadChanges++;
-       if(pending[i])row.unconfirmedTransitions++;
-       pending[i]=b.target?{target:b.target}:null;
-       if(!b.target)row.seamlessChanges++;
-      }else if(pending[i]&&b.target!==pending[i].target){
-       const {target}=pending[i];
-       if(b.s===target.s&&Math.hypot(b.x-target.x,b.z-target.z)<1e-6)row.completedTransitions++;
-       else row.unconfirmedTransitions++;
-       pending[i]=null;
-      }
-      prior[i]=b;
-     }
-     frames+=delta;lastFrame=frame;
-    }
-    if(frames>=120||performance.now()-start>=12000)finish();
+    const frame=w.renderer.info.render.frame;
+    frames+=Math.max(0,frame-lastFrame);lastFrame=frame;
+    if(rows.every(row=>row.simulatedSeconds>=4)||performance.now()-start>=12000)finish();
     else raf=requestAnimationFrame(sample);
    }catch(error){finish(error);}
   }
+  P.trafficCruiseStep=cruise;P.trafficContinue=continueRoute;
   timer=setTimeout(()=>finish(),12500);
   raf=requestAnimationFrame(sample);
  });
