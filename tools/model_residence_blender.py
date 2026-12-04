@@ -42,7 +42,8 @@ def panel_box(p,center):
     # window glass/frame/sills have real depth and chamfered edges.
     depth=p["depth"];r=role(p)
     thickness={"wall":.024,"glass":.045,"metal":.045,"ledge":.11}[r]
-    back=max(.008,depth-thickness)
+    back=p.get("back",max(.008,depth-thickness))
+    assert math.isfinite(back) and math.isfinite(depth) and back<depth
     def v(x,y,d):
         return (p["a"][0]-center[0]+p["ux"]*x+p["nx"]*d,
                 -(p["a"][1]-center[1]+p["uz"]*x+p["nz"]*d),y)
@@ -108,6 +109,6 @@ for plan in plans:
     tris=sum(gltf["accessors"][p["indices"]]["count"]//3 for m in gltf["meshes"] for p in m["primitives"] if "indices" in p)
     assert 0<tris<=300000 and len(raw)<12000000,(name,tris,len(raw))
     assert len(gltf.get("materials",[]))>=4
-    manifest["models"].append({"osm":plan["id"],"name":plan["name"],"file":name+".glb","center":plan["center"],"ring":plan["ring"],"height":plan["height"],"floors":plan["floors"],"panels":len(plan["panels"]),"towerBeams":len(plan.get("tower",[])),"frontage":plan.get("frontage"),"portalBottom":plan.get("portalBottom"),"triangles":tris,"bytes":len(raw),"reference":plan["reference"],"page":plan.get("page"),"status":"reference-informed-schematic"})
+    manifest["models"].append({"osm":plan["id"],"name":plan["name"],"file":name+".glb","center":plan["center"],"ring":plan["ring"],"height":plan["height"],"floors":plan["floors"],"panels":len(plan["panels"]),"planVersion":plan.get("planVersion"),"towerBeams":len(plan.get("tower",[])),"frontage":plan.get("frontage"),"portalBottom":plan.get("portalBottom"),"triangles":tris,"bytes":len(raw),"reference":plan["reference"],"page":plan.get("page"),"status":"reference-informed-schematic"})
     print("BLENDER_MODEL",name,tris,len(raw),flush=True)
 (target/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

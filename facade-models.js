@@ -373,6 +373,39 @@ PRPG.changeupMassingPlan=function(length,width,height){
  return out;
 };
 
+// The near Blender solids reuse every far massing part; only the facade
+// mullions are new geometry (same approximate 1.72m/3.6m texture rhythm).
+// Public brochure shows glazing, not surveyed window spacing. No image pixels.
+PRPG.changeupDetailVersion="changeup-massing-pbr-v1";
+PRPG.changeupDetailPlan=function(ring,height){
+ if(!Array.isArray(ring)||ring.length!==4||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))return [];
+ const [a,b,c,d]=ring,dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),width=Math.hypot(d[0]-a[0],d[1]-a[1]);
+ const mass=PRPG.changeupMassingPlan(length,width,height);if(!mass.length)return [];
+ const origin=[(a[0]+c[0])/2,(a[1]+c[1])/2],ux=dx/length,uz=dz/length,nx=-uz,nz=ux;
+ const out=[],colours={stone:"#d5dada",concrete:"#aab2b7",glass:"#397e81"};
+ function box(x,y,z,w,h,d,colour,role,part){
+  // Explicit back plane permits full solid volumes, not just thin facade skins.
+  out.push({a:origin,ux,uz,nx,nz,x1:x-w/2,x2:x+w/2,y1:y,y2:y+h,back:z-d/2,depth:z+d/2,colour,role,part});
+ }
+ for(const p of mass){
+  box(p.x,p.y,p.z,p.w,p.h,p.d,colours[p.material],p.material==="glass"?"glass":p.role.endsWith("slab")?"ledge":"wall",p.role);
+  if(p.material!=="glass")continue;
+  const frame="#31545c",bar=.045,projection=.065;
+  const cols=Math.max(1,Math.round(p.w/1.72)),ends=Math.max(1,Math.round(p.d/1.72)),rows=Math.max(1,Math.round(p.h/3.6));
+  for(const side of [-1,1]){
+   const z=p.z+side*p.d/2,x=p.x+side*p.w/2;
+   for(let i=1;i<cols;i++)box(p.x-p.w/2+i*p.w/cols,p.y,z,bar,p.h,projection,frame,"metal","mullion");
+   for(let i=1;i<ends;i++)box(x,p.y,p.z-p.d/2+i*p.d/ends,projection,p.h,bar,frame,"metal","mullion");
+   for(let j=1;j<rows;j++){
+    const y=p.y+j*p.h/rows-bar/2;
+    box(p.x,y,z,p.w,bar,projection,frame,"metal","transom");
+    box(x,y,p.z,projection,bar,p.d,frame,"metal","transom");
+   }
+  }
+ }
+ return out.length<=10000?out:[];
+};
+
 function changeupLandmark(T, ring, height) {
  const [a,b,c,d]=ring;
  const length=Math.hypot(b[0]-a[0],b[1]-a[1]),width=Math.hypot(d[0]-a[0],d[1]-a[1]);
@@ -394,9 +427,11 @@ function changeupLandmark(T, ring, height) {
   const mesh=new T.Mesh(geometry,material);mesh.position.set(x,y+h/2,z);parent.add(mesh);
   return mesh;
  }
- const groups={base:landmark};
+ const facade=new T.Group();facade.name="changeup-reference-facade";
+ facade.userData={panelCount:PRPG.changeupDetailPlan(ring,height).length,planVersion:PRPG.changeupDetailVersion,schematicDimensions:true};landmark.add(facade);
+ const groups={base:facade};
  for(const [key,name] of [["lower","changeup-lower-ribbon-glazing"],["upper","changeup-wraparound-glazing"],["roof","changeup-stepped-roof"]]){
-  const group=new T.Group();group.name=name;landmark.add(group);groups[key]=group;
+  const group=new T.Group();group.name=name;facade.add(group);groups[key]=group;
  }
  const materials={stone,concrete,glass:panes};
  for(const part of PRPG.changeupMassingPlan(length,width,height)){

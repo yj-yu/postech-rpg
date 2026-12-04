@@ -22,3 +22,21 @@ assert.equal(plan(NaN,20,12).length,0);
 assert.equal(plan(0,20,12).length,0);
 assert.equal(plan(20,20,0).length,0);
 console.log("CHANGeUP GROUND massing: 33 assertions passed");
+
+const detail=ctx.PRPG.changeupDetailPlan;
+assert.equal(ctx.PRPG.changeupDetailVersion,"changeup-massing-pbr-v1");
+for(const angle of [0,.63,-1.1]){
+ const l=65,w=45,h=24,c=Math.cos(angle),s=Math.sin(angle);
+ const ring=[[-l/2,-w/2],[l/2,-w/2],[l/2,w/2],[-l/2,w/2]].map(([x,z])=>[120+x*c-z*s,-75+x*s+z*c]);
+ const p=detail(ring,h),mass=plan(l,w,h);
+ assert(p.length>mass.length&&p.length<=10000);
+ assert.equal(p.filter(x=>x.part!=="mullion"&&x.part!=="transom").length,mass.length);
+ assert(p.some(x=>x.part==="mullion")&&p.some(x=>x.part==="transom"));
+ assert(p.every(x=>[x.back,x.depth,x.x1,x.x2,x.y1,x.y2,x.ux,x.uz,x.nx,x.nz].every(Number.isFinite)&&x.back<x.depth&&x.x1<x.x2&&x.y1<x.y2));
+ assert(p.every(x=>Math.abs(x.a[0]-120)<1e-8&&Math.abs(x.a[1]+75)<1e-8&&Math.abs(x.ux-c)<1e-8&&Math.abs(x.uz-s)<1e-8&&Math.abs(x.nx+s)<1e-8&&Math.abs(x.nz-c)<1e-8));
+ assert(p.every(x=>x.x1>=-l/2-.05&&x.x2<=l/2+.05&&x.back>=-w/2-.05&&x.depth<=w/2+.05&&x.y1>=-.15-1e-8&&x.y2<=h+1e-8));
+ assert(new Set(p.map(x=>x.colour)).size>=4);
+}
+assert.equal(detail([[0,0],[0,0],[1,1],[0,1]],12).length,0);
+assert.equal(detail([[0,0],[8,0],[8,9]],12).length,0);
+console.log("CHANGeUP shared solid and mullion plan: 24 assertions passed");
