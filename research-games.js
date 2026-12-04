@@ -280,8 +280,11 @@ PRPG.initReviewerGame=function(w){
   function tick(now){
    frame=null;if(!live())return;
    if(document.hidden){last=null;}else{
-    const dt=last===null?0:Math.min(.05,Math.max(0,(now-last)/1000));last=now;
-    if(dt>0)game.step(dt);if(game.state.over){finish();return;}refresh();
+    // Same visible elapsed-time adapter as GPU practice; keep donor steps small.
+    const dt=last===null?0:Math.min(1,Math.max(0,(now-last)/1000));last=now;
+    const steps=Math.ceil(dt/.05);
+    for(let i=0;i<steps&&!game.state.over;i++)game.step(dt/steps);
+    if(game.state.over){finish();return;}refresh();
    }
    frame=requestAnimationFrame(tick);
   }
