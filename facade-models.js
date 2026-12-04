@@ -21,6 +21,13 @@ PRPG.facadeProfile=function(b,reviewed){
   Object.assign(base,{frontage:"lab-panels",wall:"#a5aeb6",window:"#426168",roof:"#a4adb4",
    bay:3.2,windowWidth:.94,windowHeight:.39});
  }
+ // AURUM building record 58: coated steel panels, coated aluminium frames,
+ // reflective double glazing and steel pipe trusses. No photo-derived colours
+ // or measured panel/window spacing; reuse the existing panel atlas treatment.
+ if(Number(b.osm)===136961863){
+  Object.assign(base,{material:"metal",frontage:"gym-panels",wall:"#b6bfc1",roof:"#8d989d",
+   window:"#47636e",bay:4.8,windowWidth:.76,windowHeight:.34});
+ }
  // Official POSTECH facility page lists five above-ground floors; window spacing remains schematic.
  if(Number(b.osm)===135973462)base.floors=5;
  const color=x=>typeof x==="string"&&/^#[0-9a-f]{6}$/i.test(x);
@@ -37,7 +44,7 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
   for(let y=0;y<256;y+=43){c.beginPath();c.moveTo(0,y);c.lineTo(256,y);c.stroke();}
   for(let y=0;y<256;y+=43)c.strokeRect(y%86?86:172,y,1,43);
  }
- if(profile.frontage==="lab-panels"){
+ if(profile.frontage==="lab-panels"||profile.frontage==="gym-panels"){
   c.strokeStyle="#63758055";c.lineWidth=1;
   for(let y=0;y<256;y+=32){c.beginPath();c.moveTo(0,y);c.lineTo(256,y);c.stroke();}
   for(let x=64;x<256;x+=64){c.beginPath();c.moveTo(x,0);c.lineTo(x,256);c.stroke();}
@@ -88,7 +95,7 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
      paint.fillRect(x+W*.25,y,2,H);
      paint.fillRect(x+W*.75,y,2,H);
    }
-   if(profile.frontage==="lab-panels"){
+   if(profile.frontage==="lab-panels"||profile.frontage==="gym-panels"){
      paint.fillStyle="#e2e6e6";paint.fillRect(0,0,bay%2===0?9:3,256);
      paint.fillRect(0,0,256,9);paint.fillRect(0,y-4,256,4);paint.fillRect(0,y+H,256,4);
      for(let i=1;i<4;i++)paint.fillRect(x+i*W/4-2,y,4,H);
@@ -102,7 +109,7 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
    paint.restore();
  }
  const map=new T.CanvasTexture(atlas);map.repeat.x=.25;map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
- const m=new T.MeshStandardMaterial({map,roughness:.83});cache.set(key,m);return m;
+ const m=new T.MeshStandardMaterial({map,roughness:profile.material==="metal"?.65:.83,metalness:profile.material==="metal"?.22:0});cache.set(key,m);return m;
 };
 // Ordinary dormitory window sills: generic architectural detail, NOT a photo or
 // measured facade. Existing OSM footprint, collision, floor count and shell UVs
@@ -199,7 +206,12 @@ PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
  const ordered=[...store].sort((a,b)=>a-b);for(let i=0;i<ordered.length;i+=4){const a=ordered[i],b=ordered[i+1],c=ordered[i+2],d=ordered[i+3];if(d===undefined)break;const len=Math.hypot(pos.getX(b)-pos.getX(a),pos.getZ(b)-pos.getZ(a));const bays=Math.max(1,Math.round(len/profile.bay));uv.setXY(a,0,0);uv.setXY(b,bays,0);uv.setXY(c,bays,profile.floors);uv.setXY(d,0,profile.floors)}
  uv.needsUpdate=true;const rk="roof:"+profile.roof;if(!cache.has(rk))cache.set(rk,new T.MeshStandardMaterial({color:profile.roof,roughness:.96}));const mesh=new T.Mesh(g,[cache.get(rk),PRPG.makeFacadeMaterial(T,profile,cache)]);
  if(dormSillWays.has(Number(b.osm))&&profile.frontage==="residential"&&profile.material!=="glass")addDormSills(T,mesh,profile,cache);
- if(b.osm===136961863)mesh.add(gymTruss(T,ring,height));
+ if(Number(b.osm)===136961863){
+  mesh.add(gymTruss(T,ring,height));
+  mesh.userData.architectureReference={url:"https://www.aurum.re.kr/Bits/BuildingDoc.aspx?num=58&page=1",
+   documented:["coated steel wall panels","aluminium window frames","reflective double glazing","steel pipe truss"],
+   schematic:["colours","panel spacing","window placement","truss dimensions"]};
+ }
  if (b.c && (b.osm === 135973505 || b.osm === 136189133)) {
    const name = b.osm === 135973505 ? "student-union-clock-tower" : "admin-clock-tower";
    mesh.add(walkwayClockTower(T, b.c, height, name));
