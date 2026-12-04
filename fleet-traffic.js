@@ -78,17 +78,24 @@ P.trafficRoadEntries=function(D){return P.trafficRoadReview(D).entries;};
 // unknown access, width and direction are labelled assumptions. No mutation
 // of OSM records. Strict road review remains available independently.
 P.trafficSimulationReview=function(D){
- const strict=P.trafficRoadReview(D),entries=[],rejections={},assumptions={};
+ const strict=P.trafficRoadReview(D),entries=[],rejections={},assumptions={},byType=Object.create(null);
  const count=(o,k)=>{o[k]=(o[k]||0)+1;};
- if(D?.prototype!==false||!Array.isArray(D.r))return {entries,rejections,assumptions};
+ if(D?.prototype!==false||!Array.isArray(D.r))return {entries,rejections,assumptions,byType};
  const strictRoads=new Set(strict.entries.map(e=>e.road));
  for(const road of D.r){
-  if(strictRoads.has(road)){entries.push(...strict.entries.filter(e=>e.road===road));continue;}
+  const type=typeof road?.t==="string"&&road.t?road.t:"(missing)";
+  const bucket=byType[type]??(byType[type]={roads:0,strictRoads:0,simulatedRoads:0,directions:0,rejections:{},assumptions:{}});
+  bucket.roads++;
+  const reject=k=>{count(rejections,k);count(bucket.rejections,k);};
+  if(strictRoads.has(road)){
+   const accepted=strict.entries.filter(e=>e.road===road);
+   entries.push(...accepted);bucket.strictRoads++;bucket.directions+=accepted.length;continue;
+  }
   if(!road||!/^(primary|secondary|tertiary)$/.test(road.t)){
-   count(rejections,"outside-through-road-scope");continue;
+   reject("outside-through-road-scope");continue;
   }
   const t=road.traffic_tags;
-  if(!t||t.ambiguous!==false){count(rejections,"missing-or-ambiguous-tags");continue;}
+  if(!t||t.ambiguous!==false){reject("missing-or-ambiguous-tags");continue;}
   const tags={...t},inferred=[];
   const access=[t.access,t.vehicle,t.motor_vehicle,t.motorcar].filter(v=>v!==undefined);
   if(!access.length){tags.access="yes";inferred.push("simulated-access");}
@@ -99,12 +106,13 @@ P.trafficSimulationReview=function(D){
   const candidate={...road,traffic_tags:tags};
   const review=P.trafficRoadReview({prototype:false,r:[candidate]});
   if(!review.entries.length){
-   count(rejections,Object.keys(review.rejections)[0]||"invalid-road");continue;
+   reject(Object.keys(review.rejections)[0]||"invalid-road");continue;
   }
-  for(const k of inferred)count(assumptions,k);
+  bucket.simulatedRoads++;bucket.directions+=review.entries.length;
+  for(const k of inferred){count(assumptions,k);count(bucket.assumptions,k);}
   for(const e of review.entries)entries.push({...e,road,assumptions:inferred.slice()});
  }
- return {entries,rejections,assumptions};
+ return {entries,rejections,assumptions,byType};
 };
 
 
