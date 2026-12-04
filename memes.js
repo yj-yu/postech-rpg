@@ -328,6 +328,16 @@ PRPG.rainyFieldProgress=function(words,umbrella){
  const b={need:{words:3,umbrella:220}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Reuse Gwanak rpg-life.js bundleOk and the already directly ported GPU game.
+// The 40-point goal and 288-point record bound are from research-games.js.
+// Separate optional assignment: never revoke the existing research badge.
+PRPG.computingFieldProgress=function(words,gpu){
+ const seen=new Set(Array.isArray(words)?words:[]);
+ const counts={words:["poscat","pal"].filter(id=>seen.has(id)).length,
+  gpu:Number.isInteger(gpu)&&gpu>=0&&gpu<=288?gpu:0};
+ const b={need:{words:2,gpu:40}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
@@ -446,6 +456,10 @@ PRPG.initCampusLexicon=function(w){
   syncWords();
   return PRPG.anniversaryFieldProgress(S.w,read("postech.group.photo.best.v1"));
  }
+ function computingProgress(){
+  syncWords();
+  return PRPG.computingFieldProgress(S.w,read("postech.research.gpu.queue.best.v1"));
+ }
  function rainyProgress(){
   syncWords();
   return PRPG.rainyFieldProgress(S.w,read("postech.umbrella.best.v1"));
@@ -562,6 +576,22 @@ PRPG.initCampusLexicon=function(w){
   appendLifeAction("umbrella-open","우산 찾기 연습 열기");
   root.append(button("사전으로",book));
  }
+ function computingCard(){
+  reviewGeneration++;
+  const {counts,complete}=computingProgress();
+  const source=el("a","포스텍 PSAL GPU 컴퓨팅 연구 소개");source.href="https://www.psal.postech.ac.kr/research";source.target="_blank";source.rel="noopener noreferrer";
+  const clubs=el("a","학교 공식 동아리 안내");clubs.href="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";clubs.target="_blank";clubs.rel="noopener noreferrer";
+  const wiki=el("a","포항가속기연구소 공개 위키 (비공식)");wiki.href="https://ko.wikipedia.org/wiki/포항가속기연구소";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  const hints=["student","eng3","research"].map(id=>w.D.poi.find(p=>p.id===id)?.n).filter(Boolean);
+  root.replaceChildren(el("h3","연구 컴퓨팅 취재 의뢰"),
+   el("p","창작 의뢰 · 알고리즘 동아리와 연구기관을 알아보고 가상 연구실에서 GPU 작업을 배정해 보세요. POSCAT·포항가속기연구소·PSAL의 실제 공동 프로젝트, GPU 수량이나 예약 규칙을 뜻하지 않습니다."),
+   el("p","생활 사전: POSCAT, 포항가속기연구소 "+counts.words+"/2"),
+   el("p","게임 내 발견 힌트: "+(hints.join(" / ")||"현재 지도에 표시되지 않음")),
+   el("p","GPU 줄서기 최고 "+counts.gpu+"/40점"),
+   el("p",complete?"✓ 연구 컴퓨팅 취재 완료 · GPU 스케줄링 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·연습 기록이 자동 반영됩니다."),source,clubs,wiki);
+  appendLifeAction("gpu-queue-open","GPU 줄서기 연습 열기");
+  root.append(button("사전으로",book));
+ }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
@@ -572,6 +602,7 @@ PRPG.initCampusLexicon=function(w){
   const team=teamProgress();root.append(button(team.complete?"친구들과 단합대회 취재 의뢰 ✓":"친구들과 단합대회 취재 의뢰",teamCard));
   const anniversary=anniversaryProgress();root.append(button(anniversary.complete?"개교 40주년 추억 취재 의뢰 ✓":"개교 40주년 추억 취재 의뢰",anniversaryCard));
   const rainy=rainyProgress();root.append(button(rainy.complete?"비 오는 날 도서관 취재 의뢰 ✓":"비 오는 날 도서관 취재 의뢰",rainyCard));
+  const computing=computingProgress();root.append(button(computing.complete?"연구 컴퓨팅 취재 의뢰 ✓":"연구 컴퓨팅 취재 의뢰",computingCard));
   const practice=button("취재 복습 (3문제)",review);
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));
