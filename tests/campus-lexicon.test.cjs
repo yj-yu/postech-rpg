@@ -22,12 +22,13 @@ function setup(values={},visited=[],withRecruit=false,mapPoi=poi){const data=new
  const snack=new El('button');snack.id='festival-snack-open';let snackLaunches=0;snack.onclick=()=>{assert.equal(dialog.open,false);snackLaunches++;};
  const relay=new El('button');relay.id='relay-practice-open';let relayLaunches=0;relay.onclick=()=>{assert.equal(dialog.open,false);relayLaunches++;};
  const photo=new El('button');photo.id='group-photo-open';let photoLaunches=0;photo.onclick=()=>{assert.equal(dialog.open,false);photoLaunches++;};
- const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===photo.id?(withRecruit?photo:null):id===relay.id?(withRecruit?relay:null):id===snack.id?(withRecruit?snack:null):id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
+ const umbrella=new El('button');umbrella.id='umbrella-open';let umbrellaLaunches=0;umbrella.onclick=()=>{assert.equal(dialog.open,false);umbrellaLaunches++;};
+ const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===umbrella.id?(withRecruit?umbrella:null):id===photo.id?(withRecruit?photo:null):id===relay.id?(withRecruit?relay:null):id===snack.id?(withRecruit?snack:null):id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
  vm.runInNewContext(code,{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
  PRPG.initMemes(w);
  const open=aside.children.find(e=>e.textContent==='포스텍 생활 사전'),dialog=body.children.find(e=>e.id==='campus-lexicon'),root=dialog.children[1];
  const walk=e=>[e,...e.children.flatMap(walk)],find=t=>walk(root).find(e=>e.textContent===t);
- return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,snack,relay,photo,get photoLaunches(){return photoLaunches},get relayLaunches(){return relayLaunches},get snackLaunches(){return snackLaunches},get launches(){return launches},get clears(){return clears}};
+ return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,snack,relay,photo,umbrella,get umbrellaLaunches(){return umbrellaLaunches},get photoLaunches(){return photoLaunches},get relayLaunches(){return relayLaunches},get snackLaunches(){return snackLaunches},get launches(){return launches},get clears(){return clears}};
 }
 const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textContent==='캠퍼스 소문 듣기'));a.open.click();assert.equal(a.dialog.open,true);assert.match(a.root.children[0].textContent,/0\/31/);assert.ok(a.find(' · 현재 지도에 해당 장소가 표시되지 않음'));const locked=a.root.children.filter(r=>r.tag==='p'&&r.children[0]?.tag==='button');assert.equal(locked.length,31);assert.ok(locked.every(r=>r.children[0].disabled));assert.equal(a.find('취재 복습 (3문제)').disabled,true);assert.ok(a.find('낱말 3개 이상을 발견하면 복습할 수 있어요.'));a.dialog.close();assert.equal(a.open.focused,true);assert.equal(a.clears,2);
 a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/4\/31/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.find('취재 복습 (3문제)').disabled,false);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
@@ -186,3 +187,21 @@ memory.photo.disabled=true;memory.find('단체 사진 연습 열기').click();as
 const oldMemory=setup({[key]:'{"w":["stairs","pond","nobel"]}',[photoKey]:'300'},[],false,[]);
 oldMemory.open.click();oldMemory.find('개교 40주년 추억 취재 의뢰 ✓').click();assert.ok(oldMemory.find('✓ 40주년 추억 취재 완료 · 캠퍼스 추억 배지 (기존 기록으로 판정)'));assert.equal(oldMemory.find('단체 사진 연습 열기'),undefined);
 console.log('Anniversary assignment: discovery, exact photo score, stale/disabled opener, old saves and no new keys passed');
+
+// Rainy library assignment reuses the existing four-round umbrella game and local score.
+const umbrellaKey='postech.umbrella.best.v1',rainMap=[{id:'stairs',n:'78계단',c:[100,0]},{id:'library',n:'박태준학술정보관',c:[200,0]}];
+const rain=setup({[umbrellaKey]:'219'},[],true,rainMap);
+rain.w.avatar.position={x:100,z:0};rain.open.click();rain.find('비 오는 날 도서관 취재 의뢰').click();
+assert.ok(rain.find('생활 사전: 폭풍의 언덕, 138계단, 박태준학술정보관 1/3'));
+rain.dialog.close();rain.w.avatar.position={x:200,z:0};rain.open.click();rain.find('비 오는 날 도서관 취재 의뢰').click();
+assert.ok(rain.find('생활 사전: 폭풍의 언덕, 138계단, 박태준학술정보관 3/3'));
+assert.ok(rain.find('우산 찾기 최고 219/220점'));
+const staleUmbrella=rain.find('우산 찾기 연습 열기');rain.find('사전으로').click();staleUmbrella.click();assert.equal(rain.umbrellaLaunches,0);
+rain.find('비 오는 날 도서관 취재 의뢰').click();rain.find('우산 찾기 연습 열기').click();assert.equal(rain.umbrellaLaunches,1);
+rain.data.set(umbrellaKey,'220');const rainSaved=[...rain.data.entries()];rain.open.click();rain.find('비 오는 날 도서관 취재 의뢰 ✓').click();
+assert.ok(rain.find('✓ 비 오는 날 취재 완료 · 우산 탐정 배지 (기존 기록으로 판정)'));assert.deepEqual([...rain.data.entries()],rainSaved);
+for(const bad of ['401','-1','219.5','"220"','null','{}']){rain.dialog.close();rain.data.set(umbrellaKey,bad);rain.open.click();rain.find('비 오는 날 도서관 취재 의뢰').click();assert.ok(rain.find('우산 찾기 최고 0/220점'));}
+rain.umbrella.disabled=true;rain.find('우산 찾기 연습 열기').click();assert.equal(rain.umbrellaLaunches,1);
+const oldRain=setup({[key]:'{"w":["storm","steps138","library"]}',[umbrellaKey]:'400'},[],false,[]);
+oldRain.open.click();oldRain.find('비 오는 날 도서관 취재 의뢰 ✓').click();assert.ok(oldRain.find('✓ 비 오는 날 취재 완료 · 우산 탐정 배지 (기존 기록으로 판정)'));assert.equal(oldRain.find('우산 찾기 연습 열기'),undefined);
+console.log('Rainy library assignment: discovery, thresholds, existing scores, stale/disabled controls and unchanged storage passed');
