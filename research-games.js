@@ -176,8 +176,12 @@ PRPG.initGpuGame=function(w){
   function tick(now){
    frame=null;if(!live())return;
    if(document.hidden){last=null;}else{
-    const dt=last===null?0:Math.min(.05,Math.max(0,(now-last)/1000),40-game.state.clock);last=now;
-    if(dt>0)game.step(dt);if(game.state.over){finish();return;}refresh();
+    // Keep donor simulation steps small without tying the 40-second round to GPU FPS.
+    // A visible long stall consumes at most one second; hidden time never catches up.
+    const dt=last===null?0:Math.min(1,Math.max(0,(now-last)/1000),40-game.state.clock);last=now;
+    const steps=Math.ceil(dt/.05);
+    for(let i=0;i<steps&&!game.state.over;i++)game.step(Math.min(dt/steps,40-game.state.clock));
+    if(game.state.over){finish();return;}refresh();
    }
    frame=requestAnimationFrame(tick);
   }

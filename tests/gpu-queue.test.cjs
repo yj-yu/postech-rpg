@@ -51,7 +51,8 @@ function key(k,repeat){const e={key:k,repeat,preventDefault(){},stopImmediatePro
 key("2",false);check(grid.children[1].textContent.includes("1개"),"numeric key");
 key("2",true);check(grid.children[1].textContent.includes("1개"),"repeat ignored");
 saved.set("postech.research.gpu.queue.best.v1","80"); // Another tab completed while this game was running.
-for(let i=0;i<805;i++)tick(50);
+tick(5000);check(root.children[0].textContent.startsWith("39초"),"visible stall limited to one second");
+for(let i=0;i<157;i++)tick(250); // 4 FPS: elapsed time, not frame count, drives the round.
 check(frames.size===0,"finish stops frame");
 check(root.children[0].textContent.startsWith("배정 결과"),"finish renders");
 check(saved.get("postech.research.gpu.queue.best.v1")==="80","other-tab best must survive");
