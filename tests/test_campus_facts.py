@@ -1,5 +1,5 @@
 import unittest
-from tools.campus_facts import fallback_floors, C5_SOURCE, RC_SOURCE, MUEUNJAE_SOURCE
+from tools.campus_facts import fallback_floors, C5_SOURCE, RC_SOURCE, MUEUNJAE_SOURCE, GYM_SOURCE
 
 class CampusFactsTests(unittest.TestCase):
     def test_library(self):
@@ -10,6 +10,15 @@ class CampusFactsTests(unittest.TestCase):
         self.assertEqual(floors, 4)
         self.assertEqual(provenance['floor_range'], [3,5])
         self.assertEqual(provenance['floor_source'], 'estimated_official_range')
+    def test_gym_official_floors_require_identity(self):
+        tags = {'building': 'gymnasium'}
+        expected = (3, {'floor_source': 'official', 'floor_source_url': GYM_SOURCE})
+        self.assertEqual(fallback_floors('대학체육관', 'Gymnasium', tags, 4, 136961863), expected)
+        self.assertEqual(fallback_floors('체육관', '', tags, 4, '136961863'), expected)
+        for name, english, kind, way in [('체육관', '', tags, 1),
+                ('체육관', 'Annex', tags, 136961863), ('체육관', '', {}, 136961863),
+                ('별관', '', tags, 136961863)]:
+            self.assertEqual(fallback_floors(name, english, kind, 4, way), (4, {}))
     def test_c5_above_ground_floors_only(self):
         self.assertEqual(fallback_floors('C5', 'C5', {}, 4, '397201294'), (7, {'floor_source': 'official', 'floor_source_url': C5_SOURCE}))
         self.assertEqual(fallback_floors('융합연구동 C5', '', {}, 4, 397201294)[0], 7)
