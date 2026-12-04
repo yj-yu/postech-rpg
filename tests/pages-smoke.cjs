@@ -685,6 +685,38 @@ async function captureBuildingAudits(page){
     PRPG.makePage8Game=PRPG.__smokePage8Factory;PRPG.createReviewerGame=PRPG.__smokeReviewerFactory;
     delete PRPG.__smokePage8Factory;delete PRPG.__smokeReviewerFactory;delete PRPG.__smokePage8;delete PRPG.__smokeReviewer;
    });}
+   // Computing field assignment: both discoveries were earned during earlier
+   // student/research visits. Use actual visible queue loads and no RNG override.
+   await openMission('연구 컴퓨팅 취재 의뢰');
+   assert((await lex.textContent()).includes('생활 사전: POSCAT, 포항가속기연구소 2/2'));
+   assert((await lex.textContent()).includes('GPU 줄서기 최고 0/40점'));
+   const gpu=page.locator('#gpu-queue-practice');
+   await activate(lex.getByRole('button',{name:'GPU 줄서기 연습 열기',exact:true}));
+   await gpu.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
+   await activate(gpu.getByRole('button',{name:'배정 시작',exact:true}));
+   await gpu.evaluate(d=>new Promise((resolve,reject)=>{
+    const deadline=performance.now()+240000;
+    function watch(){
+     if(!d.open||performance.now()>deadline){reject(Error('GPU queue timed out'));return;}
+     if(d.querySelector('section h3')?.textContent.startsWith('배정 결과 ')){resolve();return;}
+     const queues=[...d.querySelectorAll('section button')].map(b=>{
+      const m=b.textContent.match(/^GPU [1-4] · ([0-9.]+)\/12/);
+      return m&&!b.textContent.includes('용량 초과')?{b,load:Number(m[1])}:null;
+     }).filter(x=>x&&x.load<=6).sort((a,b)=>a.load-b.load);
+     if(queues.length)queues[0].b.click();
+     requestAnimationFrame(watch);
+    }
+    watch();
+   }));
+   const gpuScore=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.gpu.queue.best.v1')));
+   assert(Number.isInteger(gpuScore)&&gpuScore>=40&&gpuScore<=288,'GPU score not saved: '+gpuScore);
+   assert((await gpu.textContent()).includes('최고 '+gpuScore+'점'));
+   await activate(gpu.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+   await gpu.waitFor({state:'hidden'});
+   await openMission('연구 컴퓨팅 취재 의뢰 ✓');
+   assert((await lex.textContent()).includes('연구 컴퓨팅 취재 완료 · GPU 스케줄링 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: actual GPU queue UI, '+gpuScore+'-point save and computing field assignment passed');
   }
  }finally{await page.evaluate(pos=>__g.world.avatar.position.fromArray(pos),originalPosition);}
  await activate('#hx-life');assert(await page.locator('#side').isHidden(),'life panel should close after the letter check');
