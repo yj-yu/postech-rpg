@@ -692,3 +692,48 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  assert.equal(report2["safe-transition"],1);
  console.log("Optional junction audit preserves route decisions and attributes rejected candidates");
 }
+
+/* Shared shallow OSM bend: rotate the same donor offset without a jump. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const bounds=[-200,-200,200,200];
+ for(const id of ["avante","pcx"])for(const dir of [1,-1])for(const sign of [-1,1]){
+  const spec=c.FleetSpecs[id],radius=Math.hypot(spec.length/2,spec.width/2)+.1;
+  const lane=id==="pcx"?3.4:2.2,angle=sign*8*Math.PI/180,nx=Math.cos(angle),nz=Math.sin(angle);
+  const from={t:"primary",p:[[-60,0],[0,0]]},to={t:"primary",p:[[0,0],[60*nx,60*nz]]};
+  if(dir===-1){from.p.reverse();to.p.reverse();}
+  const curve=P.trafficRoute(from.p),s=dir===1?curve.len:0;
+  const make=()=>({id,road:from,curve,x:0,z:lane,yaw:Math.PI/2,t:{s,dir,lane,v:10}});
+  const e={road:to,dir,width:12},target={x:6*nx-nz*lane,z:6*nz+nx*lane};
+  const q=make(),pos=[q.x,q.z,q.yaw],report={};
+  assert(P.trafficContinue(q,[e],spec,radius,[],bounds,report),"shallow same-lane bend must continue");
+  assert.equal(q.road,to);assert.deepEqual([q.x,q.z,q.yaw],pos);
+  assert.equal(report["safe-transition"],1);assert(q.cruiseTarget);
+  const blocker={circle:true,x:target.x,z:target.z,radius:.1};
+  const blocked=make(),audit={};
+  assert.equal(P.trafficContinue(blocked,[e],spec,radius,[blocker],bounds,audit),false);
+  assert.equal(blocked.road,from);assert.equal(audit["blocked-transition"],1);
+  const orient=p=>dir===1?p:p.reverse();
+  for(const bad of [
+   {...e,road:{t:"primary",p:orient([[0,0],[3*nx,3*nz]])}},
+   {...e,lane:0},{...e,width:3},
+   {...e,road:{t:"primary",p:orient([[0,0],[3*nx,3*nz],[30,15]])}},
+   {...e,road:{t:"primary",p:orient([[0,0],[30,30]])}}
+  ])assert.equal(P.trafficContinue(make(),[bad],spec,radius,[],bounds),false);
+  const k=(radius+.5)/Math.hypot(target.x,target.z-lane);
+  const movingBlock={circle:true,x:target.x*k,z:lane+(target.z-lane)*k,radius:.1};
+  assert.equal(P.trafficCruiseStep(q,q.curve,.1,radius,[movingBlock],bounds).state,"blocked");
+  assert.deepEqual([q.x,q.z,q.yaw],pos);
+  for(let i=0;i<30&&q.cruiseTarget;i++){
+   const x=q.x,z=q.z;
+   assert.equal(P.trafficCruiseStep(q,q.curve,.1,radius,[],bounds).state,"driving");
+   assert(Math.hypot(q.x-x,q.z-z)<=1+1e-7);
+   assert((q.x-x)*nx+(q.z-z)*nz>=-1e-8);
+   assert(P.canStand(q.x,q.z,radius,[],bounds));
+  }
+  assert.equal(q.cruiseTarget,undefined);near(q.x,target.x);near(q.z,target.z);
+  near(q.t.s,dir===1?6:q.curve.len-6);
+  assert.equal(P.trafficCruiseStep(q,q.curve,.1,radius,[],bounds).state,"driving");
+ }
+ console.log("Shallow same-lane seam: Avante/PCX, both way orientations and bend signs, swept blockers and bounded travel passed");
+}
