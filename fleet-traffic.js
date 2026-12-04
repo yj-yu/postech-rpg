@@ -135,7 +135,8 @@ P.trafficPlayableEntries=function(entries,bounds,models,specs){
    if(pts.every(inside))roads=[e.road];
    else {
     const pieces=[];let piece=null;
-    const finish=()=>{if(piece&&P.trafficRoute(piece)?.len>=6)pieces.push(piece);piece=null;};
+    // Continuation accepts >=1m; only the spawn planner requires >=30m.
+    const finish=()=>{if(piece&&P.trafficRoute(piece)?.len>=1)pieces.push(piece);piece=null;};
     for(let i=1;i<pts.length;i++){
      const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[1]-a[1];
      if(!dx&&!dz){if(!inside(a))finish();continue;}
