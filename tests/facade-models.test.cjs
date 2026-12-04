@@ -21,3 +21,13 @@ assertPlan(P.dormSillPlan({...shell,index:{array:[0,1,3,1,4,3]}},prof),0);
 assertPlan(P.dormSillPlan({...shell,index:{array:[0,1,3,1,1,3]}},prof),0);
 assertPlan(P.dormSillPlan({...shell,groups:[]},prof),0);
 console.log("Dorm schematic sill plan tests passed");
+
+const gym=P.facadeProfile({osm:136961863,fl:3,k:"lecture"});
+assert.equal(gym.material,"metal");assert.equal(gym.frontage,"gym-panels");assert.equal(gym.floors,3);
+assert.equal(P.facadeProfile({osm:136961863,fl:4,col:"#111111"}).floors,4);
+assert.equal(P.facadeProfile({osm:136961863,col:"#111111",rcol:"#222222"}).wall,"#111111");
+assert.equal(P.facadeProfile({osm:136961863,rcol:"#222222"}).roof,"#222222");
+assert.equal(P.facadeProfile({osm:136961864}).material,"concrete");
+assert.equal(P.facadeProfile({osm:136961863},{review:"approved",sources:[],profile:{wall:"#111111"}}).wall,gym.wall);
+assert.equal(P.facadeProfile({osm:136961863},{review:"approved",sources:[{id:"1",creator:"test",license:"CC BY-SA",url:"https://www.mapillary.com/app/?pKey=1"}],profile:{wall:"#111111"}}).wall,"#111111");
+console.log("Gym documented material and OSM/review precedence passed");
