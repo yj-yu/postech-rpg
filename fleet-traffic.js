@@ -299,8 +299,14 @@ P.trafficContinue=function(q,entries,spec,radius,solids,bounds,audit=null){
   // Gwanak advances continuously; POSTECH splits routes at OSM nodes.
   // Blend a center/offset lane change over six straight metres using the
   // existing bounded cruise target. Both offsets must fit the new ribbon.
-  if(lane!==t.lane){
-   if(next.len<6||fx*nx+fz*nz<.999999||
+  const seam=at(0),gap=Math.hypot(q.x-seam.x,q.z-seam.z);
+  // A shallow shared-endpoint bend can rotate the donor lateral offset
+  // by >25cm even when both ways use the same lane. Reuse the swept
+  // six-metre transition without relaxing the .98 heading gate or
+  // permitting a simultaneous lane change and bend.
+  const laneChange=lane!==t.lane;
+  if(laneChange||gap>.25){
+   if(next.len<6||(laneChange&&fx*nx+fz*nz<.999999)||(!laneChange&&gap>.7)||
       Math.max(lane,t.lane)+spec.width/2+.2>e.width/2||
       Math.hypot(q.x-(end.x-fz*t.lane),q.z-(end.z+fx*t.lane))>.01){note("lane-transition-geometry");continue;}
    const a=next.at(s+6*e.dir),target=at(6);
