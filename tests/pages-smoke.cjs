@@ -303,7 +303,7 @@ async function captureBuildingAudits(page){
 
  assert(await page.evaluate(()=>[135973462,136182168,136961863,136173360].every(id=>__g.world.D.b.some(b=>b.osm===id))),"target OSM building footprints must exist");
  assert(await page.evaluate(()=>Boolean(__g.world.student?.userData?.hips?.length===2&&__g.world.avatar.isGroup&&__g.world.student.parent===__g.world.avatar)),'KAIST student rig not installed');
- const activate=async selector=>{const b=typeof selector==='string'?page.locator(selector):selector;if(name==='mobile')await b.tap();else await b.click()};
+ const activate=async selector=>{if(typeof selector==='string'&&selector.startsWith('#hx-')){/* 갈래 줄(campus-dock.js): 더보기는 줄에서 숨고, 다른 기능 단추는 갈래 판 안에 있다 */if(selector==='#hx-more'){await page.evaluate(()=>document.getElementById('hx-more').click());return;}await page.evaluate(id=>window.CampusDock?.reveal(id),selector.slice(1));}const b=typeof selector==='string'?page.locator(selector):selector;if(name==='mobile')await b.tap();else await b.click()};
  assert(await page.locator('#gm-title').isVisible(),'real title screen absent');
  await activate('#gm-title [data-a="play"]');await page.waitForFunction(()=>!document.getElementById('gm-title')&&!__g.world.uiPaused);
  for(const id of ['hud','pn-mini','qn-tracker','hx-bar']) assert(await page.locator('#'+id).isVisible(),id+' hidden');
