@@ -15,7 +15,7 @@ function validateManifest(m){
   assert(Array.isArray(r.center)&&r.center.length===2&&r.center.every(Number.isFinite));
   assert(Array.isArray(r.ring)&&r.ring.length>=3&&r.ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)));
   assert.equal(r.status,'reference-informed-schematic');
-  if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v1');
+  if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
   assert.equal(r.towerBeams,r.osm===136188889?68:0,'clock beam manifest mismatch');
   if(r.osm===136187755||r.osm===136188889||r.osm===136179047){
    assert(Number.isInteger(r.frontage)&&r.frontage>=0&&r.frontage<r.ring.length);
@@ -139,7 +139,17 @@ async function run(){
       }
       if(row.osm===942763731){
        const plan=PRPG.changeupDetailPlan(row.ring,row.height);
-       if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!plan.some(p=>p.part==='mullion')||!plan.some(p=>p.part==='transom'))throw Error('CHANGeUP plan/export mismatch');
+       if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!plan.some(p=>p.part==='mullion')||!plan.some(p=>p.part==='transom')||!plan.some(p=>p.part==='terrace-top-rail'&&p.role==='metal'))throw Error('CHANGeUP plan/export mismatch');
+       for(const role of ['terrace-top-rail','terrace-rail-post']){
+        const mesh=o.fallback.getObjectByName(role), members=plan.filter(p=>p.part===role);
+        if(!mesh?.isInstancedMesh||mesh.count!==members.length||!mesh.boundingBox||!mesh.boundingSphere)throw Error('CHANGeUP terrace batch mismatch '+role);
+        const actual=new T.Matrix4(), pos=new T.Vector3(), size=new T.Vector3(), q=new T.Quaternion();
+        for(let i=0;i<members.length;i++){
+         const p=members[i];mesh.getMatrixAt(i,actual);actual.decompose(pos,q,size);
+         const expected=[(p.x1+p.x2)/2,(p.y1+p.y2)/2,(p.back+p.depth)/2,p.x2-p.x1,p.y2-p.y1,p.depth-p.back];
+         if([...pos.toArray(),...size.toArray()].some((v,j)=>Math.abs(v-expected[j])>1e-4))throw Error('CHANGeUP terrace instance transform '+role);
+        }
+       }
        o.fallback.updateWorldMatrix(true,true);
        const farBox=new T.Box3().setFromObject(o.fallback);
        for(const axis of ['x','y','z'])if(Math.abs(box.min[axis]-farBox.min[axis])>.15||Math.abs(box.max[axis]-farBox.max[axis])>.15)throw Error('CHANGeUP near/far massing mismatch '+axis);
@@ -382,22 +392,23 @@ async function run(){
        }
       }
       if(row.osm===942763731){
-       const ring=row.ring,a=ring[0],b=ring[1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
-       const area=ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
-       if(!(len>0)||Math.abs(area)<.01)throw Error('Invalid CHANGeUP schematic frontage');
-       const nx=Math.sign(area)*dz/len,nz=-Math.sign(area)*dx/len,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2,cx=x+nx*12,cz=z+nz*12,eye=w.ground(cx,cz)+1.7,targetY=y+Math.min(4,row.height*.2);
-       let clearance=Infinity;
-       for(let k=0;k<=20;k++){const t=k/20;clearance=Math.min(clearance,eye+(targetY-eye)*t-w.ground(cx+(x-cx)*t,cz+(z-cz)*t))}
-       if(![cx,cz,eye,targetY,clearance].every(Number.isFinite))throw Error('Invalid CHANGeUP pedestrian view');
-       groundView={schematic:true,eyeHeightM:1.7,camera:[cx,eye,cz],target:[x,targetY,z],minGroundClearanceM:clearance,terrainObstructed:clearance<=0};
-       camera.position.set(cx,eye,cz);camera.lookAt(x,targetY,z);camera.updateMatrixWorld(true);
-       for(const lod of ['near','far']){
-        o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
-        w.renderer.render(w.scene,camera);
-        const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
-        if(!png.startsWith('data:image/png;base64,'))throw Error('No CHANGeUP pedestrian screenshot');
-        shots.push({osm:row.osm,side:'ground-front',lod,png:png.slice(22)});
-        samples.push({side:'ground-front',lod,calls:info.calls,triangles:info.triangles});
+       const sides=PRPG.changeupGroundAudit(row.ring,row.height,y,w.ground);
+       if(sides.length!==4||!sides.every(s=>s.candidates.length===3))throw Error('Invalid CHANGeUP ground audit');
+       // Keep the original edge-0 screenshot and expose all other edges, even
+       // when blocked. These are schematic views, not surveyed entrances.
+       const baseline=sides[0].candidates[1];
+       groundView={schematic:true,eyeHeightM:1.7,camera:baseline.camera,target:baseline.target,minGroundClearanceM:baseline.minGroundClearanceM,terrainObstructed:baseline.terrainObstructed,sides};
+       for(const s of sides){
+        const view=s.candidates[1],side=s.edge===0?'ground-front':'ground-edge-'+s.edge;
+        camera.position.set(...view.camera);camera.lookAt(...view.target);camera.updateMatrixWorld(true);
+        for(const lod of ['near','far']){
+         o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
+         w.renderer.render(w.scene,camera);
+         const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+         if(!png.startsWith('data:image/png;base64,'))throw Error('No CHANGeUP pedestrian screenshot');
+         shots.push({osm:row.osm,side,lod,png:png.slice(22)});
+         samples.push({side,lod,calls:info.calls,triangles:info.triangles});
+        }
        }
       }
       results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples,groundView,clockAudit});
@@ -411,9 +422,16 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,IDS.length*4+16);
+   assert.equal(report.shots.length,IDS.length*4+22);
    assert.equal(report.shots.filter(s=>s.osm===942763731&&s.side==='ground-front').length,2);
-   assert(report.results.find(r=>r.osm===942763731)?.groundView,'Missing CHANGeUP pedestrian report');
+   const changeup=report.results.find(r=>r.osm===942763731)?.groundView;
+   assert.equal(changeup?.sides.length,4,'Missing CHANGeUP four-side report');
+   for(const side of changeup.sides) {
+    assert.equal(side.candidates.length,3);
+    assert(side.edgeSamples.length>=2);
+    const name=side.edge===0?'ground-front':'ground-edge-'+side.edge;
+    assert.equal(report.shots.filter(s=>s.osm===942763731&&s.side===name).length,2);
+   }
    assert.equal(report.shots.filter(s=>s.osm===136179047&&s.side==='ground-front').length,2);
    assert.equal(report.shots.filter(s=>s.osm===136961863&&s.side==='ground-front').length,2);
    assert(report.results.find(r=>r.osm===136961863)?.groundView?.trussInstances>=8,'Missing gym pedestrian/truss report');

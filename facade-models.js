@@ -366,6 +366,16 @@ PRPG.changeupMassingPlan=function(length,width,height){
  add("base","lower-slab",0,height*.48,0,length,height*.047,width,"stone");
  add("upper","upper-glazing",0,height*.527,0,length*.988,height*.31,width*.982,"glass");
  add("base","upper-slab",0,height*.837,0,length,height*.045,width,"stone");
+ // The official brochure photo shows thin roof-terrace edge rails.
+ // Spacing and heights are schematic; keep all rails inside the mapped roof.
+ const railY=height*.882,railH=Math.min(.9,height*.045),railWidth=.09;
+ const inset=Math.min(.55,length*.08,width*.08),rx=length/2-inset,rz=width/2-inset;
+ for(const side of [-1,1]){
+  add("roof","terrace-top-rail",0,railY+railH-railWidth,side*rz,2*rx,railWidth,railWidth,"metal");
+  add("roof","terrace-top-rail",side*rx,railY+railH-railWidth,0,railWidth,railWidth,2*rz,"metal");
+  for(let j=0,n=Math.ceil(2*rx/2.4);j<=n;j++)add("roof","terrace-rail-post",-rx+2*rx*j/n,railY,side*rz,railWidth,railH,railWidth,"metal");
+  for(let j=1,n=Math.ceil(2*rz/2.4);j<n;j++)add("roof","terrace-rail-post",side*rx,railY,-rz+2*rz*j/n,railWidth,railH,railWidth,"metal");
+ }
  for(const [x,span,rise,z] of [[-.32,.20,.065,-.04],[-.05,.32,.118,.02],[.27,.25,.085,.06]]){
   add("roof","roof-mass",length*x,height*.882,width*z,length*span,height*rise,width*.56,"stone");
   for(const side of [-1,1])add("roof","roof-glazing",length*x,height*.896,width*(z+side*.281),length*span*.73,height*rise*.53,.12,"glass");
@@ -376,19 +386,19 @@ PRPG.changeupMassingPlan=function(length,width,height){
 // The near Blender solids reuse every far massing part; only the facade
 // mullions are new geometry (same approximate 1.72m/3.6m texture rhythm).
 // Public brochure shows glazing, not surveyed window spacing. No image pixels.
-PRPG.changeupDetailVersion="changeup-massing-pbr-v1";
+PRPG.changeupDetailVersion="changeup-massing-pbr-v2";
 PRPG.changeupDetailPlan=function(ring,height){
  if(!Array.isArray(ring)||ring.length!==4||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))return [];
  const [a,b,c,d]=ring,dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),width=Math.hypot(d[0]-a[0],d[1]-a[1]);
  const mass=PRPG.changeupMassingPlan(length,width,height);if(!mass.length)return [];
  const origin=[(a[0]+c[0])/2,(a[1]+c[1])/2],ux=dx/length,uz=dz/length,nx=-uz,nz=ux;
- const out=[],colours={stone:"#d5dada",concrete:"#aab2b7",glass:"#397e81"};
+ const out=[],colours={stone:"#d5dada",concrete:"#aab2b7",glass:"#397e81",metal:"#aebcc0"};
  function box(x,y,z,w,h,d,colour,role,part){
   // Explicit back plane permits full solid volumes, not just thin facade skins.
   out.push({a:origin,ux,uz,nx,nz,x1:x-w/2,x2:x+w/2,y1:y,y2:y+h,back:z-d/2,depth:z+d/2,colour,role,part});
  }
  for(const p of mass){
-  box(p.x,p.y,p.z,p.w,p.h,p.d,colours[p.material],p.material==="glass"?"glass":p.role.endsWith("slab")?"ledge":"wall",p.role);
+  box(p.x,p.y,p.z,p.w,p.h,p.d,colours[p.material],p.material==="glass"?"glass":p.material==="metal"?"metal":p.role.endsWith("slab")?"ledge":"wall",p.role);
   if(p.material!=="glass")continue;
   const frame="#31545c",bar=.045,projection=.065;
   const cols=Math.max(1,Math.round(p.w/1.72)),ends=Math.max(1,Math.round(p.d/1.72)),rows=Math.max(1,Math.round(p.h/3.6));
@@ -404,6 +414,38 @@ PRPG.changeupDetailPlan=function(ring,height){
   }
  }
  return out.length<=10000?out:[];
+};
+
+// Schematic pedestrian viewpoints only. Do not alter DEM or infer actual door direction.
+PRPG.changeupGroundAudit=function changeupGroundAudit(ring,height,baseY,ground){
+ if(!Array.isArray(ring)||ring.length!==4||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3||!Number.isFinite(baseY)||typeof ground!=="function")return [];
+ const area=ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
+ if(Math.abs(area)<.01)return [];
+ const sides=[];
+ for(let i=0;i<ring.length;i++){
+  const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+  if(len<.01)return [];
+  const nx=Math.sign(area)*dz/len,nz=-Math.sign(area)*dx/len,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2,targetY=baseY+Math.min(4,height*.2);
+  const edgeSamples=[];
+  for(let j=0,n=Math.ceil(len/2);j<=n;j++){
+   const t=j/n,px=a[0]+dx*t,pz=a[1]+dz*t,y=ground(px,pz);
+   if(!Number.isFinite(y))return [];
+   edgeSamples.push({point:[px,pz],groundY:y,aboveBaseM:y-baseY});
+  }
+  const candidates=[];
+  for(const offset of [8,12,18]){
+   const cx=x+nx*offset,cz=z+nz*offset,eye=ground(cx,cz)+1.7;
+   let clearance=Infinity;
+   for(let k=0,n=Math.ceil(offset*2);k<=n;k++){
+    const t=k/n,g=ground(cx+(x-cx)*t,cz+(z-cz)*t);
+    if(!Number.isFinite(g)||!Number.isFinite(eye))return [];
+    clearance=Math.min(clearance,eye+(targetY-eye)*t-g);
+   }
+   candidates.push({edge:i,offsetM:offset,camera:[cx,eye,cz],target:[x,targetY,z],minGroundClearanceM:clearance,terrainObstructed:clearance<=0});
+  }
+  sides.push({edge:i,edgeSamples,maxGroundAboveBaseM:Math.max(...edgeSamples.map(p=>p.aboveBaseM)),candidates});
+ }
+ return sides;
 };
 
 function changeupLandmark(T, ring, height) {
@@ -433,10 +475,28 @@ function changeupLandmark(T, ring, height) {
  for(const [key,name] of [["lower","changeup-lower-ribbon-glazing"],["upper","changeup-wraparound-glazing"],["roof","changeup-stepped-roof"]]){
   const group=new T.Group();group.name=name;facade.add(group);groups[key]=group;
  }
- const materials={stone,concrete,glass:panes};
- for(const part of PRPG.changeupMassingPlan(length,width,height)){
+ const materials={stone,concrete,glass:panes,metal:new T.MeshStandardMaterial({color:0xaebcc0,roughness:.38,metalness:.42})};
+ const parts=PRPG.changeupMassingPlan(length,width,height);
+ // Keep the shared near/far geometry, but batch repeated terrace members:
+ // the prior fallback drew each post and rail separately (~145 extra calls).
+ for(const part of parts){
+  if(part.role==="terrace-top-rail"||part.role==="terrace-rail-post")continue;
   const mesh=volume(groups[part.group],part.x,part.y,part.z,part.w,part.h,part.d,materials[part.material]);
   mesh.name=part.role;
+ }
+ for(const role of ["terrace-top-rail","terrace-rail-post"]){
+  const members=parts.filter(p=>p.role===role);
+  if(!members.length)continue;
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),materials.metal,members.length);
+  const matrix=new T.Matrix4();
+  members.forEach((p,i)=>{
+   matrix.makeScale(p.w,p.h,p.d);
+   matrix.setPosition(p.x,p.y+p.h/2,p.z);
+   mesh.setMatrixAt(i,matrix);
+  });
+  mesh.instanceMatrix.needsUpdate=true;
+  mesh.computeBoundingBox();mesh.computeBoundingSphere();
+  mesh.name=role;groups.roof.add(mesh);
  }
  const sign=document.createElement('canvas');sign.width=512;sign.height=64;
  const ctx=sign.getContext('2d');
