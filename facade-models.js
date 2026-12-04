@@ -476,9 +476,27 @@ function changeupLandmark(T, ring, height) {
   const group=new T.Group();group.name=name;facade.add(group);groups[key]=group;
  }
  const materials={stone,concrete,glass:panes,metal:new T.MeshStandardMaterial({color:0xaebcc0,roughness:.38,metalness:.42})};
- for(const part of PRPG.changeupMassingPlan(length,width,height)){
+ const parts=PRPG.changeupMassingPlan(length,width,height);
+ // Keep the shared near/far geometry, but batch repeated terrace members:
+ // the prior fallback drew each post and rail separately (~145 extra calls).
+ for(const part of parts){
+  if(part.role==="terrace-top-rail"||part.role==="terrace-rail-post")continue;
   const mesh=volume(groups[part.group],part.x,part.y,part.z,part.w,part.h,part.d,materials[part.material]);
   mesh.name=part.role;
+ }
+ for(const role of ["terrace-top-rail","terrace-rail-post"]){
+  const members=parts.filter(p=>p.role===role);
+  if(!members.length)continue;
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),materials.metal,members.length);
+  const matrix=new T.Matrix4();
+  members.forEach((p,i)=>{
+   matrix.makeScale(p.w,p.h,p.d);
+   matrix.setPosition(p.x,p.y+p.h/2,p.z);
+   mesh.setMatrixAt(i,matrix);
+  });
+  mesh.instanceMatrix.needsUpdate=true;
+  mesh.computeBoundingBox();mesh.computeBoundingSphere();
+  mesh.name=role;groups.roof.add(mesh);
  }
  const sign=document.createElement('canvas');sign.width=512;sign.height=64;
  const ctx=sign.getContext('2d');

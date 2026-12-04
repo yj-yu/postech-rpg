@@ -140,6 +140,16 @@ async function run(){
       if(row.osm===942763731){
        const plan=PRPG.changeupDetailPlan(row.ring,row.height);
        if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!plan.some(p=>p.part==='mullion')||!plan.some(p=>p.part==='transom')||!plan.some(p=>p.part==='terrace-top-rail'&&p.role==='metal'))throw Error('CHANGeUP plan/export mismatch');
+       for(const role of ['terrace-top-rail','terrace-rail-post']){
+        const mesh=o.fallback.getObjectByName(role), members=plan.filter(p=>p.part===role);
+        if(!mesh?.isInstancedMesh||mesh.count!==members.length||!mesh.boundingBox||!mesh.boundingSphere)throw Error('CHANGeUP terrace batch mismatch '+role);
+        const actual=new T.Matrix4(), pos=new T.Vector3(), size=new T.Vector3(), q=new T.Quaternion();
+        for(let i=0;i<members.length;i++){
+         const p=members[i];mesh.getMatrixAt(i,actual);actual.decompose(pos,q,size);
+         const expected=[(p.x1+p.x2)/2,(p.y1+p.y2)/2,(p.back+p.depth)/2,p.x2-p.x1,p.y2-p.y1,p.depth-p.back];
+         if([...pos.toArray(),...size.toArray()].some((v,j)=>Math.abs(v-expected[j])>1e-4))throw Error('CHANGeUP terrace instance transform '+role);
+        }
+       }
        o.fallback.updateWorldMatrix(true,true);
        const farBox=new T.Box3().setFromObject(o.fallback);
        for(const axis of ['x','y','z'])if(Math.abs(box.min[axis]-farBox.min[axis])>.15||Math.abs(box.max[axis]-farBox.max[axis])>.15)throw Error('CHANGeUP near/far massing mismatch '+axis);
