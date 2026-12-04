@@ -708,7 +708,7 @@ PRPG.memorialPortalBottom=function(story,thresholdDelta){
 // Schematic landing, not a surveyed entrance or an accessible route.
 // Upper campus square paving: https://times.postech.ac.kr/news/articleView.html?idxno=4423
 // Reuse RC21's terrain-draped surface renderer without changing OSM/DEM.
-PRPG.memorialApronPlan=function(D,ring,frontage,ground){
+PRPG.memorialApronPlan=function(D,ring,frontage,ground,options={}){
  if(!frontage||frontage.ownFootprint||!Number.isInteger(frontage.edge)||!Array.isArray(ring)||ring.length<3||typeof ground!=="function")return null;
  const a=ring[frontage.edge],b=ring[(frontage.edge+1)%ring.length];
  if(!a||!b)return null;
@@ -716,7 +716,7 @@ PRPG.memorialApronPlan=function(D,ring,frontage,ground){
  const area=ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
  if(!Number.isFinite(len)||len<8||Math.abs(area)<.01)return null;
  const ux=dx/len,uz=dz/len,nx=Math.sign(area)*uz,nz=-Math.sign(area)*ux;
- const cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2,half=Math.min(len*.11,3.6)+.20,near=.50;
+ const cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2,half=options.half??(Math.min(len*.11,3.6)+.20),near=options.near??.50;
  const world=(u,v)=>[cx+ux*u+nx*v,cz+uz*u+nz*v];
  const local=p=>[(p[0]-cx)*ux+(p[1]-cz)*uz,(p[0]-cx)*nx+(p[1]-cz)*nz];
  // Segment/rectangle clipping catches crossing edges even with no vertex inside.
@@ -737,7 +737,7 @@ PRPG.memorialApronPlan=function(D,ring,frontage,ground){
  const polygons=[ring,...(D.b||[]).filter(b=>Array.isArray(b.p)&&b.p.length>=3).map(b=>b.p),
   ...(D.a||[]).filter(a=>["water","pond","lake"].includes(a.t)&&Array.isArray(a.p)&&a.p.length>=3).map(a=>a.p)].map(p=>p.map(local));
  const roads=(D.r||[]).filter(r=>Array.isArray(r.displayPath||r.p)).map(r=>({points:(r.displayPath||r.p).map(local),margin:PRPG.roadWidth(r.t)/2+.20}));
- for(const far of [5,4,3,2,1.5]){
+ for(const far of (options.far??[5,4,3,2,1.5])){
   const outline=[world(-half,near),world(half,near),world(half,far),world(-half,far)];
   if(!Array.isArray(D.bounds)||D.bounds.length!==4||outline.some(([x,z])=>x<D.bounds[0]||x>D.bounds[2]||z<D.bounds[1]||z>D.bounds[3]))continue;
   const lo=[-half,near],hi=[half,far];
@@ -980,6 +980,77 @@ PRPG.gymFacadePlan=function(b,ring,height){
  }
  return out.length<=10000?out:[];
 };
+// Official POSPLEX image shows a broad stair, pale steps and side rails.
+ // Source: https://www.postech.ac.kr/kor/college-life/popsplex.do
+ // Front remains the same schematic longest edge used in the facade/Blender plan.
+ // Reuse the existing apron obstruction screen; never change OSM or DEM.
+ PRPG.posplexEntryTreads=function(D,ring,height,ground,floor){
+  if(!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||
+   !Number.isFinite(height)||height<3||!Number.isFinite(floor)||typeof ground!=="function")return [];
+  const lengths=ring.map((a,i)=>Math.hypot(ring[(i+1)%ring.length][0]-a[0],ring[(i+1)%ring.length][1]-a[1]));
+  const edge=lengths.indexOf(Math.max(...lengths)),len=lengths[edge];
+  if(len<8)return [];
+  const a=ring[edge],b=ring[(edge+1)%ring.length],ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len;
+  const area=ring.reduce((sum,p,i)=>{const q=ring[(i+1)%ring.length];return sum+p[0]*q[1]-q[0]*p[1]},0);
+  if(Math.abs(area)<.01)return [];
+  const nx=Math.sign(area)*uz,nz=-Math.sign(area)*ux,cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2;
+  const half=Math.min(len*.13,4.5),near=.28;
+  const world=(u,v)=>[cx+ux*u+nx*v,cz+uz*u+nz*v];
+  // The top landing matches the existing modeled glass doorway's bottom (10% of height).
+  const threshold=floor+height*.10;
+  for(const far of [9,8,7,6,5]){
+   const safe=PRPG.memorialApronPlan(D,ring,{edge},ground,{half,near,far:[far]});
+   if(!safe)continue;
+   const toe=Math.max(...[-half,0,half].map(u=>ground(...world(u,far))))+.055;
+   const rise=threshold-toe,n=Math.max(3,Math.ceil(rise/.17));
+   const landing=1.2,depth=(far-near-landing)/n;
+   if(!Number.isFinite(rise)||rise<.42||rise>3||depth<.26)continue;
+   const treads=[];
+   for(let i=0;i<=n;i++){
+    const v0=i===0?near:near+landing+(i-1)*depth,v1=i===0?near+landing:near+landing+i*depth;
+    const top=threshold-rise*i/n;
+    // Sample corners and midpoint; refuse a buried stair rather than alter terrain.
+    const ys=[-half,0,half].flatMap(u=>[v0,(v0+v1)/2,v1].map(v=>ground(...world(u,v))));
+    if(ys.some(y=>!Number.isFinite(y))||Math.max(...ys)>top-.025)break;
+    const [x,z]=world(0,(v0+v1)/2);
+    treads.push({x,z,ux:nx,uz:nz,width:half*2,depth:v1-v0,top,bottom:Math.min(...ys)-.08});
+   }
+   if(treads.length===n+1)return treads;
+  }
+  return [];
+ };
+ function addPosplexEntry(T,scene,D,ring,height,ground,floor){
+  const treads=PRPG.posplexEntryTreads(D,ring,height,ground,floor);
+  if(!treads.length)return treads;
+  const steps=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({color:0xbab9b2,roughness:.94}),treads.length);
+  steps.name="posplex-schematic-entry-stairs";
+  steps.userData={source:"https://www.postech.ac.kr/kor/college-life/popsplex.do",schematicDimensions:true,treadCount:treads.length};
+  const pose=new T.Object3D();
+  treads.forEach(({x,z,ux,uz,width,depth,top,bottom},i)=>{
+   pose.position.set(x,(top+bottom)/2,z);pose.rotation.y=Math.atan2(ux,uz);
+   pose.scale.set(width,top-bottom,depth*1.015);pose.updateMatrix();steps.setMatrixAt(i,pose.matrix);
+  });
+  scene.add(steps);
+  const rails=new T.Group();rails.name="posplex-schematic-entry-rails";
+  const steel=new T.MeshStandardMaterial({color:0x92999b,metalness:.52,roughness:.35}),vertical=new T.Vector3(0,1,0);
+  function bar(a,b,radius){
+   const delta=b.clone().sub(a),length=delta.length();if(length<.001)return;
+   const m=new T.Mesh(new T.CylinderGeometry(radius,radius,length,8),steel);
+   m.position.copy(a).lerp(b,.5);m.quaternion.setFromUnitVectors(vertical,delta.normalize());rails.add(m);
+  }
+  for(const side of [-1,1]){
+   let previous;
+   for(const [i,t] of treads.entries()){
+    if(i%3&&i!==treads.length-1)continue;
+    const offset=side*(t.width/2-.10),post=new T.Vector3(t.x+t.uz*offset,t.top,t.z-t.ux*offset);
+    const cap=post.clone().add(new T.Vector3(0,.95,0));
+    bar(post,cap,.028);if(previous)bar(previous,cap,.035);previous=cap;
+   }
+  }
+  scene.add(rails);
+  return treads;
+ }
+
 // Official POSPLEX photograph: turquoise glazing, blue-grey tall entrance frame,
 // pale portal and red sign zone. Front edge and dimensions remain schematic.
 // Use the same indexed panels for runtime LOD and Blender; do not copy photo pixels.
@@ -1424,6 +1495,7 @@ PRPG.buildRealWorld=function(D,canvas){
   scene.add(rims);
   roofEdges.length=0;
  }
+ const posplexTreads=[];
  for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),originalFloor=Math.min(...ys);
   const plinth=PRPG.dormPlinthPlan(b,ring,ground,height,originalFloor),floor=plinth?.baseY??originalFloor;
   const isJigok = b.osm === 136173360;
@@ -1435,6 +1507,7 @@ PRPG.buildRealWorld=function(D,canvas){
   if(roof)mesh.userData.housingRoofReference=roof;
   addResidenceFacade(T,mesh,b,ring,height,facadeCache,ground,floor,Number(b.osm)===397201294?D.b.find(q=>q.osm===136182168)?.c:null);
   if(Number(b.osm)===136188889)addMemorialApron(T,scene,D,ring,ground,floor,pavers);
+  if(Number(b.osm)===136179047)posplexTreads.push(...addPosplexEntry(T,scene,D,ring,height,ground,floor));
   if (Number(b.osm)===136182168 && b.c) {
    addLibraryTerrace(mesh,ring,b.c,height);
    PRPG.addLibraryExterior(T,mesh,ring,height,ground,floor);
@@ -1458,7 +1531,7 @@ PRPG.buildRealWorld=function(D,canvas){
   mesh.position.y=floor;scene.add(mesh);solids.push({x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1])),ring});}
  addRoofEdges();
  addRc21Arrival(T,scene,D,ground);
- const treads=addDocumented78Stairs(T,scene,D,ground);
+ const treads=addDocumented78Stairs(T,scene,D,ground).concat(posplexTreads);
  const walkingGround=(x,z)=>PRPG.stairWalkingHeight(treads,ground,x,z);
  PRPG.addStudentUnionPlaza(T,scene,D,ground,solids);
  PRPG.addCampusMainGate(T,scene,D,ground,solids);
