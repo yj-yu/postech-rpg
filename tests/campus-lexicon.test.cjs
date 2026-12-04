@@ -23,12 +23,13 @@ function setup(values={},visited=[],withRecruit=false,mapPoi=poi){const data=new
  const relay=new El('button');relay.id='relay-practice-open';let relayLaunches=0;relay.onclick=()=>{assert.equal(dialog.open,false);relayLaunches++;};
  const photo=new El('button');photo.id='group-photo-open';let photoLaunches=0;photo.onclick=()=>{assert.equal(dialog.open,false);photoLaunches++;};
  const umbrella=new El('button');umbrella.id='umbrella-open';let umbrellaLaunches=0;umbrella.onclick=()=>{assert.equal(dialog.open,false);umbrellaLaunches++;};
- const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===umbrella.id?(withRecruit?umbrella:null):id===photo.id?(withRecruit?photo:null):id===relay.id?(withRecruit?relay:null):id===snack.id?(withRecruit?snack:null):id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
+ const gpu=new El('button');gpu.id='gpu-queue-open';let gpuLaunches=0;gpu.onclick=()=>{assert.equal(dialog.open,false);gpuLaunches++;};
+ const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===gpu.id?(withRecruit?gpu:null):id===umbrella.id?(withRecruit?umbrella:null):id===photo.id?(withRecruit?photo:null):id===relay.id?(withRecruit?relay:null):id===snack.id?(withRecruit?snack:null):id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
  vm.runInNewContext(code,{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
  PRPG.initMemes(w);
  const open=aside.children.find(e=>e.textContent==='포스텍 생활 사전'),dialog=body.children.find(e=>e.id==='campus-lexicon'),root=dialog.children[1];
  const walk=e=>[e,...e.children.flatMap(walk)],find=t=>walk(root).find(e=>e.textContent===t);
- return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,snack,relay,photo,umbrella,get umbrellaLaunches(){return umbrellaLaunches},get photoLaunches(){return photoLaunches},get relayLaunches(){return relayLaunches},get snackLaunches(){return snackLaunches},get launches(){return launches},get clears(){return clears}};
+ return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,snack,relay,photo,umbrella,gpu,get gpuLaunches(){return gpuLaunches},get umbrellaLaunches(){return umbrellaLaunches},get photoLaunches(){return photoLaunches},get relayLaunches(){return relayLaunches},get snackLaunches(){return snackLaunches},get launches(){return launches},get clears(){return clears}};
 }
 const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textContent==='캠퍼스 소문 듣기'));a.open.click();assert.equal(a.dialog.open,true);assert.match(a.root.children[0].textContent,/0\/31/);assert.ok(a.find(' · 현재 지도에 해당 장소가 표시되지 않음'));const locked=a.root.children.filter(r=>r.tag==='p'&&r.children[0]?.tag==='button');assert.equal(locked.length,31);assert.ok(locked.every(r=>r.children[0].disabled));assert.equal(a.find('취재 복습 (3문제)').disabled,true);assert.ok(a.find('낱말 3개 이상을 발견하면 복습할 수 있어요.'));a.dialog.close();assert.equal(a.open.focused,true);assert.equal(a.clears,2);
 a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/4\/31/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.find('취재 복습 (3문제)').disabled,false);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
@@ -205,3 +206,21 @@ rain.umbrella.disabled=true;rain.find('우산 찾기 연습 열기').click();ass
 const oldRain=setup({[key]:'{"w":["storm","steps138","library"]}',[umbrellaKey]:'400'},[],false,[]);
 oldRain.open.click();oldRain.find('비 오는 날 도서관 취재 의뢰 ✓').click();assert.ok(oldRain.find('✓ 비 오는 날 취재 완료 · 우산 탐정 배지 (기존 기록으로 판정)'));assert.equal(oldRain.find('우산 찾기 연습 열기'),undefined);
 console.log('Rainy library assignment: discovery, thresholds, existing scores, stale/disabled controls and unchanged storage passed');
+
+ // Optional computing assignment: existing GPU records, discovery and modal handoff.
+ const gpuKey='postech.research.gpu.queue.best.v1',computeMap=[{id:'student',n:'학생회관',c:[100,0]},{id:'research',n:'연구동',c:[200,0]}];
+ const compute=setup({[gpuKey]:'39'},[],true,computeMap);
+ compute.w.avatar.position={x:100,z:0};compute.open.click();compute.find('연구 컴퓨팅 취재 의뢰').click();
+ assert.ok(compute.find('생활 사전: POSCAT, 포항가속기연구소 1/2'));
+ compute.dialog.close();compute.w.avatar.position={x:200,z:0};compute.open.click();compute.find('연구 컴퓨팅 취재 의뢰').click();
+ assert.ok(compute.find('생활 사전: POSCAT, 포항가속기연구소 2/2'));
+ assert.ok(compute.find('GPU 줄서기 최고 39/40점'));
+ const staleGpu=compute.find('GPU 줄서기 연습 열기');compute.find('사전으로').click();staleGpu.click();assert.equal(compute.gpuLaunches,0);
+ compute.find('연구 컴퓨팅 취재 의뢰').click();compute.find('GPU 줄서기 연습 열기').click();assert.equal(compute.gpuLaunches,1);
+ compute.data.set(gpuKey,'40');const computeSaved=[...compute.data.entries()];compute.open.click();compute.find('연구 컴퓨팅 취재 의뢰 ✓').click();
+ assert.ok(compute.find('✓ 연구 컴퓨팅 취재 완료 · GPU 스케줄링 배지 (기존 기록으로 판정)'));assert.deepEqual([...compute.data.entries()],computeSaved);
+ for(const bad of ['289','-1','40.5','"40"','null','{}']){compute.dialog.close();compute.data.set(gpuKey,bad);compute.open.click();compute.find('연구 컴퓨팅 취재 의뢰').click();assert.ok(compute.find('GPU 줄서기 최고 0/40점'));}
+ compute.gpu.disabled=true;compute.find('GPU 줄서기 연습 열기').click();assert.equal(compute.gpuLaunches,1);
+ const oldCompute=setup({[key]:'{"w":["poscat","pal"]}',[gpuKey]:'288'},[],false,[]);
+ oldCompute.open.click();oldCompute.find('연구 컴퓨팅 취재 의뢰 ✓').click();assert.ok(oldCompute.find('✓ 연구 컴퓨팅 취재 완료 · GPU 스케줄링 배지 (기존 기록으로 판정)'));assert.equal(oldCompute.find('GPU 줄서기 연습 열기'),undefined);
+ console.log('Computing assignment: discoveries, GPU bounds, stale/disabled controls and unchanged saves passed');
