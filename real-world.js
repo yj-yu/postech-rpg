@@ -1278,7 +1278,7 @@ PRPG.buildRealWorld=function(D,canvas){
   if(Number(b.osm)===136188889)addMemorialApron(T,scene,D,ring,ground,floor,pavers);
   if (Number(b.osm)===136182168 && b.c) {
    addLibraryTerrace(mesh,ring,b.c,height);
-   PRPG.addLibraryExterior(T,mesh,ring,height);
+   PRPG.addLibraryExterior(T,mesh,ring,height,ground,floor);
   }
   if (Number(b.osm)===135973462 && b.c) {
    addPoscoCurvedRoof(T,mesh,ring,b.c,height);
