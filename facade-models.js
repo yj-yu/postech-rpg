@@ -218,10 +218,17 @@ PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
    if(b.osm===135973505)mesh.add(studentUnionEntry(T,ring,height));
  }
 
- // POSTECH university blog, article 42786. Setbacks and heights are approximate.
+ // Keep the original mapped landmark; source-informed massing, not a survey.
  if (b.osm === 942763731 && ring.length === 4) {
    g.setDrawRange(0,0);
    mesh.add(changeupLandmark(T, ring, height));
+   mesh.userData.architectureReference={
+    url:"https://postech-brochure.com/img/map_112.jpg",
+    design:"https://www.poscoenc.co.kr/ko/business_areas/project.aspx?brpt=275",
+    documented:["floating upper volume","seven above-ground floors (contractor)","continuous green-blue glazing","recessed lower facade with ribbon windows","stepped rooftop masses"],
+    schematic:["dimensions","orientation","window spacing","roof block positions","colours"],
+    note:"OSM height and floor metadata retained; no photo pixels used"
+   };
  }
  // Stable public OSM identity for renderer diagnostics; no save or gameplay state.
  if(Number.isSafeInteger(b.osm)&&b.osm>0)mesh.userData.osmWayId=b.osm;
@@ -336,6 +343,36 @@ function walkwayClockTower(T, center, roofHeight, name) {
  return tower;
 }
 
+// Shared, renderer-independent massing plan derived from the existing landmark.
+// POSTECH brochure map_112.jpg shows a continuous green-blue upper band, lower
+// punched/ribbon windows and stepped rooftop masses. All dimensions are schematic.
+// Keep the original mapped centroid, orientation and OSM height.
+PRPG.changeupMassingPlan=function(length,width,height){
+ if(![length,width,height].every(v=>Number.isFinite(v)&&v>0)||Math.min(length,width)<4||height<3)return [];
+ const out=[];
+ function add(group,role,x,y,z,w,h,d,material){
+  out.push({group,role,x,y,z,w,h,d,material});
+ }
+ add("base","recessed-core",0,-.15,0,length*.72,height*.50,width*.64,"concrete");
+ for(const side of [-1,1]){
+  add("base","lower-wing",side*length*.31,height*.21,0,length*.29,height*.24,width*.81,"stone");
+  for(const x of [-.34,.28])add("base","changeup-entrance-pier",length*x,0,side*width*.36,2.4,height*.49,2.5,"stone");
+  add("base","lower-entry-glazing",0,.1,side*width*.35,length*.32,height*.48,width*.20,"glass");
+  for(const x of [-.31,.31]){
+   // Narrow bands on the outer face of the lower wings, not the recessed core.
+   add("lower","changeup-lower-ribbon-window",length*x,height*.32,side*(width*.405+.06),length*.18,height*.09,.12,"glass");
+  }
+ }
+ add("base","lower-slab",0,height*.48,0,length,height*.047,width,"stone");
+ add("upper","upper-glazing",0,height*.527,0,length*.988,height*.31,width*.982,"glass");
+ add("base","upper-slab",0,height*.837,0,length,height*.045,width,"stone");
+ for(const [x,span,rise,z] of [[-.32,.20,.065,-.04],[-.05,.32,.118,.02],[.27,.25,.085,.06]]){
+  add("roof","roof-mass",length*x,height*.882,width*z,length*span,height*rise,width*.56,"stone");
+  for(const side of [-1,1])add("roof","roof-glazing",length*x,height*.896,width*(z+side*.281),length*span*.73,height*rise*.53,.12,"glass");
+ }
+ return out;
+};
+
 function changeupLandmark(T, ring, height) {
  const [a,b,c,d]=ring;
  const length=Math.hypot(b[0]-a[0],b[1]-a[1]),width=Math.hypot(d[0]-a[0],d[1]-a[1]);
@@ -344,7 +381,7 @@ function changeupLandmark(T, ring, height) {
  landmark.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);
  const stone=new T.MeshStandardMaterial({color:0xd5dada,roughness:.83});
  const concrete=new T.MeshStandardMaterial({color:0xaab2b7,roughness:.81});
- const panes=landmarkGlazing(T,['#83a9bf','#507c97','#315c74','#243f50'],1);
+ const panes=landmarkGlazing(T,['#73a6a3','#397e81','#24626a','#173f4a'],1);
  function volume(parent,x,y,z,w,h,d,material){
   const geometry=new T.BoxGeometry(w,h,d);
   if(material===panes){
@@ -357,25 +394,14 @@ function changeupLandmark(T, ring, height) {
   const mesh=new T.Mesh(geometry,material);mesh.position.set(x,y+h/2,z);parent.add(mesh);
   return mesh;
  }
- // Published exterior and photographer's front elevations show a recessed
- // entrance, large piers, and a full-width glazed volume between two slab bands.
- volume(landmark,0,-.15,0,length*.72,height*.50,width*.64,concrete);
- for(const side of [-1,1]){
-  volume(landmark,side*length*.31,height*.21,0,length*.29,height*.24,width*.81,stone);
-  for(const x of [-.34,.28]){
-   const pier=volume(landmark,length*x,0,side*width*.36,2.4,height*.49,2.5,stone);
-   pier.name="changeup-entrance-pier";
-  }
-  volume(landmark,0,.1,side*width*.35,length*.32,height*.48,width*.20,panes);
+ const groups={base:landmark};
+ for(const [key,name] of [["lower","changeup-lower-ribbon-glazing"],["upper","changeup-wraparound-glazing"],["roof","changeup-stepped-roof"]]){
+  const group=new T.Group();group.name=name;landmark.add(group);groups[key]=group;
  }
- volume(landmark,0,height*.48,0,length,height*.047,width,stone);
- const upper=new T.Group();upper.name="changeup-wraparound-glazing";landmark.add(upper);
- volume(upper,0,height*.527,0,length*.988,height*.31,width*.982,panes);
- volume(landmark,0,height*.837,0,length,height*.045,width,stone);
- const crown=new T.Group();crown.name="changeup-stepped-roof";landmark.add(crown);
- for(const [x,span,rise,z] of [[-.24,.32,.15,-.04],[.15,.38,.19,.06]]){
-  volume(crown,length*x,height*.882,width*z,length*span,height*rise,width*.56,stone);
-  for(const side of [-1,1])volume(crown,length*x,height*.896,width*(z+side*.281),length*span*.73,height*rise*.53,.12,panes);
+ const materials={stone,concrete,glass:panes};
+ for(const part of PRPG.changeupMassingPlan(length,width,height)){
+  const mesh=volume(groups[part.group],part.x,part.y,part.z,part.w,part.h,part.d,materials[part.material]);
+  mesh.name=part.role;
  }
  const sign=document.createElement('canvas');sign.width=512;sign.height=64;
  const ctx=sign.getContext('2d');
