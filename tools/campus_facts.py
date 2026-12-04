@@ -14,7 +14,10 @@ NAMU_CAMPUS = "https://namu.wiki/w/%ED%8F%AC%ED%95%AD%EA%B3%B5%EA%B3%BC%EB%8C%80
 # Above-ground floor counts from university newspaper construction reports
 # (and one community wiki line), keyed by OSM way and its current name so a
 # re-tagged or renamed way falls back to the default instead of inheriting.
+BUILDING_REGISTER_2025 = "https://postech.ac.kr/kor/newscenter/notice.do?articleNo=15699&attachNo=8823&mode=download#page=177"
 _REPORTED = {
+    "136189135": ({"제1공학관", "sciencebuilding1", "sciencebuildingi"}, 4, "official", BUILDING_REGISTER_2025),
+    "136961597": ({"인공지능연구원", "postechinstituteofartificialintelligence"}, 4, "official", BUILDING_REGISTER_2025),
     "137110020": ({"포스텍철강대학원", "graduateinstituteofferroustechnology"}, 5, "published_report", TIMES + "4395"),
     "353251166": ({"포항금속소재산업진흥원", "pomia"}, 3, "published_report", TIMES + "4602"),
     "136186601": ({"바이오오픈이노베이션센터", "bioopeninnovationcenter"}, 3, "published_report", TIMES + "20776"),
