@@ -515,3 +515,41 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  }
  console.log("Short split-way continuation: fractional endpoints, obstacle rejection, both directions, longer tie passed");
 }
+
+/* Clipped short ways must remain available for continuation, never for seeds. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const specs=c.FleetSpecs,models=["avante"],spec=specs.avante,bounds=[0,0,120,100];
+ const full={t:"primary",p:[[-20,50],[100,50]]};
+ const edge=P.trafficPlayableEntries([{road:full,dir:1,width:8}],bounds,models,specs)[0].road.p[0][0];
+ const join=edge+3.5,short={t:"primary",p:[[-20,50],[join,50]]};
+ const long={t:"primary",p:[[join,50],[100,50]]};
+ const tiny={t:"primary",p:[[-20,70],[edge+.5,70]]};
+ const inputs=[short,long,tiny].flatMap(road=>[1,-1].map(dir=>({road,dir,width:8})));
+ const snapshot=JSON.stringify(inputs),entries=P.trafficPlayableEntries(inputs,bounds,models,specs);
+ const split=entries.filter(e=>e.sourceRoad===short);
+ assert.equal(split.length,2);assert.equal(split[0].road,split[1].road);
+ near(P.trafficRoute(split[0].road.p).len,3.5);
+ assert(!entries.some(e=>e.sourceRoad===tiny));
+ assert.equal(P.trafficSpawnPlan(split,models,specs,[],bounds,{x:100,z:90}).length,0);
+ const radius=Math.hypot(spec.length/2,spec.width/2)+.1;
+ for(const dir of [1,-1]){
+  const from=dir===1?split[0].road:long,to=dir===1?long:split[0].road;
+  const curve=P.trafficRoute(from.p),q=cruising(dir,dir===1?curve.len:0,curve);
+  q.road=from;q.curve=curve;q.id="avante";
+  const pos=[q.x,q.z,q.yaw];
+  assert(P.trafficContinue(q,entries,spec,radius,[],bounds));
+  assert.equal(q.road,to);assert.deepEqual([q.x,q.z,q.yaw],pos);
+  let result;
+  for(let i=0;i<200;i++){
+   const x=q.x,z=q.z;
+   result=P.trafficCruiseStep(q,q.curve,.1,radius,[],bounds);
+   assert(Math.hypot(q.x-x,q.z-z)<=1+1e-7);
+   assert(P.canStand(q.x,q.z,radius,[],bounds));
+   if(result.state==="endpoint")break;
+  }
+  assert.equal(result.state,"endpoint");near(q.x,dir===1?100:edge);
+ }
+ assert.equal(JSON.stringify(inputs),snapshot);
+ console.log("Short clipped fragments: preserved connectivity, no short seeds, sub-metre rejection and safe bidirectional cruise passed");
+}
