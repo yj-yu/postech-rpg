@@ -40,3 +40,18 @@ for(const angle of [0,.63,-1.1]){
 assert.equal(detail([[0,0],[0,0],[1,1],[0,1]],12).length,0);
 assert.equal(detail([[0,0],[8,0],[8,9]],12).length,0);
 console.log("CHANGeUP shared solid and mullion plan: 24 assertions passed");
+
+// Ground visibility is distinct from Blender asset validation.
+const audit=ctx.PRPG.changeupGroundAudit, ring=[[0,0],[20,0],[20,16],[0,16]];
+const flat=audit(ring,24,0,()=>0), slope=audit(ring,24,0,(x,z)=>z<0?6:Math.max(0,6-z));
+assert.equal(flat.length,4);
+assert(flat.every(s=>s.candidates.length===3));
+assert(flat.every(s=>s.candidates.every(c=>!c.terrainObstructed)));
+assert.equal(flat[0].candidates[1].camera[2],-12);
+assert.equal(flat[2].candidates[1].camera[2],28);
+assert(slope[0].candidates.every(c=>c.terrainObstructed));
+assert.equal(slope[0].maxGroundAboveBaseM,6);
+assert(audit([...ring].reverse(),24,0,()=>0).every(s=>s.candidates.every(c=>!c.terrainObstructed)));
+assert.equal(audit(ring,24,0,()=>NaN).length,0);
+assert.equal(audit([[0,0],[0,0],[0,0],[0,0]],24,0,()=>0).length,0);
+console.log("CHANGeUP ground audit: 10 assertions passed");

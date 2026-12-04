@@ -406,6 +406,38 @@ PRPG.changeupDetailPlan=function(ring,height){
  return out.length<=10000?out:[];
 };
 
+// Schematic pedestrian viewpoints only. Do not alter DEM or infer actual door direction.
+PRPG.changeupGroundAudit=function changeupGroundAudit(ring,height,baseY,ground){
+ if(!Array.isArray(ring)||ring.length!==4||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3||!Number.isFinite(baseY)||typeof ground!=="function")return [];
+ const area=ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
+ if(Math.abs(area)<.01)return [];
+ const sides=[];
+ for(let i=0;i<ring.length;i++){
+  const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+  if(len<.01)return [];
+  const nx=Math.sign(area)*dz/len,nz=-Math.sign(area)*dx/len,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2,targetY=baseY+Math.min(4,height*.2);
+  const edgeSamples=[];
+  for(let j=0,n=Math.ceil(len/2);j<=n;j++){
+   const t=j/n,px=a[0]+dx*t,pz=a[1]+dz*t,y=ground(px,pz);
+   if(!Number.isFinite(y))return [];
+   edgeSamples.push({point:[px,pz],groundY:y,aboveBaseM:y-baseY});
+  }
+  const candidates=[];
+  for(const offset of [8,12,18]){
+   const cx=x+nx*offset,cz=z+nz*offset,eye=ground(cx,cz)+1.7;
+   let clearance=Infinity;
+   for(let k=0,n=Math.ceil(offset*2);k<=n;k++){
+    const t=k/n,g=ground(cx+(x-cx)*t,cz+(z-cz)*t);
+    if(!Number.isFinite(g)||!Number.isFinite(eye))return [];
+    clearance=Math.min(clearance,eye+(targetY-eye)*t-g);
+   }
+   candidates.push({edge:i,offsetM:offset,camera:[cx,eye,cz],target:[x,targetY,z],minGroundClearanceM:clearance,terrainObstructed:clearance<=0});
+  }
+  sides.push({edge:i,edgeSamples,maxGroundAboveBaseM:Math.max(...edgeSamples.map(p=>p.aboveBaseM)),candidates});
+ }
+ return sides;
+};
+
 function changeupLandmark(T, ring, height) {
  const [a,b,c,d]=ring;
  const length=Math.hypot(b[0]-a[0],b[1]-a[1]),width=Math.hypot(d[0]-a[0],d[1]-a[1]);
