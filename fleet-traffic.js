@@ -101,8 +101,14 @@ P.trafficSimulationReview=function(D){
   if(!access.length){tags.access="yes";inferred.push("simulated-access");}
   if(t.width===undefined){tags.width=String(P.roadWidth(road.t));inferred.push("rendered-width");}
   if(t.oneway===undefined){tags.oneway="no";inferred.push("simulated-two-way");}
-  // Do not invent a lane count for a tagged one-way road. The strict
-  // reviewer will reject incompatible lane counts, access and special roads.
+  // Gwanak drives one modeled lane per direction with a fixed offset.
+  // On simplified POSTECH through-road ribbons model a subset of numbered
+  // multi-lane roads; retain raw tags and strict road review independently.
+  // Odd two-way counts and missing one-way counts remain unresolved.
+  const n=/^[2-8]$/.test(t.lanes||"")?Number(t.lanes):0;
+  const subset=n>1&&((tags.oneway==="no"&&n>=4&&n%2===0)||
+    t.oneway==="yes"||t.oneway==="-1");
+  if(subset){tags.lanes=tags.oneway==="no"?"2":"1";inferred.push("simulated-lane-subset");}
   const candidate={...road,traffic_tags:tags};
   const review=P.trafficRoadReview({prototype:false,r:[candidate]});
   if(!review.entries.length){
@@ -110,7 +116,13 @@ P.trafficSimulationReview=function(D){
   }
   bucket.simulatedRoads++;bucket.directions+=review.entries.length;
   for(const k of inferred){count(assumptions,k);count(bucket.assumptions,k);}
-  for(const e of review.entries)entries.push({...e,road,assumptions:inferred.slice()});
+  for(const e of review.entries){
+   const entry={...e,road,assumptions:inferred.slice()};
+   // A multi-lane one-way ribbon uses the donor offset, not its center.
+   // The same width, bounds and collision gates still apply.
+   if(subset&&tags.oneway!=="no")delete entry.lane;
+   entries.push(entry);
+  }
  }
  return {entries,rejections,assumptions,byType};
 };
