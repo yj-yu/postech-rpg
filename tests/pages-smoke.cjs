@@ -329,6 +329,7 @@ async function captureBuildingAudits(page){
  await page.locator('#building-labels').check();await activate('#game-options form button');
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
  await auditRoadGraphics(page,name);
+ await require('./fleet-traffic-browser.cjs')(page,name);
  const oldMode=await page.evaluate(()=>__g.world.view.mode);
  async function changeView(expected){if(name==='desktop')await page.keyboard.press('v');else{await activate('#hx-cat-play');await activate('#dk-view');}
  assert.equal(await page.evaluate(()=>__g.world.view.mode),expected,'camera preset failed');
