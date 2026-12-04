@@ -861,9 +861,24 @@ async function captureBuildingAudits(page){
  assert(await page.locator('#mp-chat-send').isDisabled(),'solo chat must not send');
  assert.equal(await page.locator('#mp-chat-form').count(),1,'chat sheet must use the original form');
  if(name==='mobile'){
-  const sheet=await page.locator('#net-box').evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,bottom:r.bottom,w:innerWidth,h:innerHeight};});
+  const chatBounds=()=>page.locator('#net-box').evaluate(el=>{
+   const r=el.getBoundingClientRect(),cs=getComputedStyle(el);
+   return {left:r.left,right:r.right,bottom:r.bottom,w:innerWidth,h:innerHeight,classes:el.className,inline:el.style.cssText,
+    coarse:matchMedia('(pointer:coarse)').matches,narrow:matchMedia('(max-width:760px)').matches,device:window.Panels?.device(),
+    position:cs.position,cssLeft:cs.left,cssRight:cs.right,cssBottom:cs.bottom,cssWidth:cs.width};
+  });
+  let sheet=await chatBounds();
   assert(Math.abs(sheet.left)<3&&Math.abs(sheet.right-sheet.w)<3&&Math.abs(sheet.bottom-sheet.h)<3,'portrait chat must be a bottom sheet '+JSON.stringify(sheet));
   await page.screenshot({path:'smoke-output/mobile-chat-sheet.png'});
+  await page.setViewportSize({width:844,height:390});
+  await page.waitForFunction(()=>matchMedia('(orientation:landscape) and (pointer:coarse)').matches);
+  sheet=await chatBounds();
+  assert(sheet.left>sheet.w*.35&&sheet.right<=sheet.w&&sheet.w-sheet.right<=20&&Math.abs(sheet.bottom-sheet.h)<3,'landscape chat must be a right sheet '+JSON.stringify(sheet));
+  await page.screenshot({path:'smoke-output/mobile-landscape-chat-sheet.png'});
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>matchMedia('(orientation:portrait)').matches);
+  sheet=await chatBounds();
+  assert(Math.abs(sheet.left)<3&&Math.abs(sheet.right-sheet.w)<3&&Math.abs(sheet.bottom-sheet.h)<3,'portrait chat must recover after rotation '+JSON.stringify(sheet));
  }
 
  await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');await activate('#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
