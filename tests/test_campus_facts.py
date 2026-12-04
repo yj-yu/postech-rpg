@@ -1,5 +1,5 @@
 import unittest
-from tools.campus_facts import fallback_floors, C5_SOURCE, RC_SOURCE, MUEUNJAE_SOURCE, GYM_SOURCE
+from tools.campus_facts import fallback_floors, C5_SOURCE, RC_SOURCE, MUEUNJAE_SOURCE, GYM_SOURCE, POSPLEX_SOURCE
 
 class CampusFactsTests(unittest.TestCase):
     def test_library(self):
@@ -19,6 +19,12 @@ class CampusFactsTests(unittest.TestCase):
                 ('체육관', 'Annex', tags, 136961863), ('체육관', '', {}, 136961863),
                 ('별관', '', tags, 136961863)]:
             self.assertEqual(fallback_floors(name, english, kind, 4, way), (4, {}))
+    def test_posplex_official_floors_require_identity(self):
+        expected = (3, {'floor_source': 'official', 'floor_source_url': POSPLEX_SOURCE})
+        self.assertEqual(fallback_floors('POSPLEX', '', {}, 4, 136179047), expected)
+        self.assertEqual(fallback_floors('포스플렉스', 'POSPLEX', {}, 4, 136179047), expected)
+        self.assertEqual(fallback_floors('POSPLEX', 'Annex', {}, 4, 136179047), (4, {}))
+        self.assertEqual(fallback_floors('POSPLEX', '', {}, 4, 1), (4, {}))
     def test_c5_above_ground_floors_only(self):
         self.assertEqual(fallback_floors('C5', 'C5', {}, 4, '397201294'), (7, {'floor_source': 'official', 'floor_source_url': C5_SOURCE}))
         self.assertEqual(fallback_floors('융합연구동 C5', '', {}, 4, 397201294)[0], 7)

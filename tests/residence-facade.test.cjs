@@ -61,3 +61,18 @@ console.log("Residence reference facade and roof plans passed");
  assert.equal(P.residenceFacadeName(136961863),"gym-reference-facade");
  console.log("Gym facade: glass grid, trim, material roles, OSM color and bounds passed",panels.length);
  }
+
+{
+ const shape=[[0,0],[60,0],[60,22],[0,22]],h=15,b={osm:136179047,fl:3};
+ const panels=P.residenceFacadePlan(b,shape,h);
+ assert(panels.length>100&&panels.length<=10000);
+ assert.equal(new Set(panels.map(p=>p.role)).size,4);
+ assert(panels.some(p=>p.colour==="#599e98"&&p.role==="glass"));
+ assert(panels.some(p=>p.colour==="#a94a54"&&p.y1>h*.8));
+ assert(panels.some(p=>p.colour==="#d6d2c5"&&p.role==="ledge"));
+ assert(panels.every(p=>[p.x1,p.x2,p.y1,p.y2,p.nx,p.nz,p.depth].every(Number.isFinite)&&p.x1>=0&&p.x2>p.x1&&p.y1>=0&&p.y2<=h&&p.y2>p.y1));
+ assert.equal(P.posplexFacadePlan(b,[[0,0],[1,0],[2,0]],h).length,0);
+ assert.equal(P.posplexFacadePlan(b,shape,NaN).length,0);
+ assert.equal(P.residenceFacadeName(136179047),"posplex-reference-facade");
+ console.log("POSPLEX reference facade: material roles, portal, sign zone and bounds",panels.length);
+}
