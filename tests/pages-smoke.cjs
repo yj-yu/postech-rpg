@@ -328,6 +328,20 @@ async function captureBuildingAudits(page){
  await page.locator('#building-labels').uncheck();assert.equal(await page.evaluate(()=>__g.world.options.labels),false);
  await page.locator('#building-labels').check();await activate('#game-options form button');
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+ // Direct Gwanak visibility setting must recover the panel even when its own gear is hidden.
+ await activate('#hx-settings');
+ const minimapToggle=page.locator('#minimap-visible');
+ assert(await minimapToggle.isChecked(),'fresh minimap visibility setting is off');
+ await minimapToggle.uncheck();
+ await activate('#game-options form button');
+ await page.locator('#pn-mini').waitFor({state:'hidden'});
+ await activate('#hx-cat-settings');await activate('#dk-postech-settings');
+ assert(!(await minimapToggle.isChecked()),'closed minimap state was not reflected in settings');
+ await minimapToggle.check();
+ await activate('#game-options form button');
+ await page.locator('#pn-mini').waitFor({state:'visible'});
+ assert(await page.locator('#hx-clk').isVisible(),'restored minimap clock hidden');
+ await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
  await auditRoadGraphics(page,name);
  await require('./fleet-traffic-browser.cjs')(page,name);
  const oldMode=await page.evaluate(()=>__g.world.view.mode);

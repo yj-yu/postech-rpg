@@ -62,5 +62,14 @@ PRPG.initOptions=function(w){
  }
  quality.value=state.quality;labels.checked=state.labels;follow.checked=state.follow;range.value=state.distance;w.view.dist=state.distance;showDistance();applyQuality();
  quality.onchange=()=>{state.quality=quality.value;applyQuality();save()};labels.onchange=()=>{state.labels=labels.checked;save()};follow.onchange=()=>{state.follow=follow.checked;save()};range.oninput=()=>{state.distance=Number(range.value);w.view.dist=state.distance;showDistance();save()};
- function open(){PRPG.keys.clear();range.value=w.view.dist;showDistance();d.showModal()}btn.onclick=open;addEventListener("keydown",e=>{if(e.code==="KeyO"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.matches?.("input,textarea,select,[contenteditable=true]"))open()}); // Opening/focus already clears input; a queued close event must not clear a new movement press.
+ // Direct Gwanak ui-options.js @ 002399b8584ee6025a992250523c5cc288b3cde1: EXT.minimap. Panels retains per-device persisted state.
+ const T=(f,d)=>{try{const v=f();return v===undefined||v===null?d:v;}catch(_){return d;}};
+ const EXT={
+  minimap:{get:()=>T(()=>!Panels.list().find(p=>p.id==="mini").closed,true),set:v=>{const p=T(()=>Panels.get("mini"),null);if(p)v?p.open():p.close();}},
+ };
+ const minimap=document.getElementById("minimap-visible");
+ const syncMinimap=()=>{minimap.checked=EXT.minimap.get();};
+ minimap.onchange=()=>{EXT.minimap.set(minimap.checked);syncMinimap();};
+ window.Panels?.on("change",syncMinimap);
+ function open(){PRPG.keys.clear();range.value=w.view.dist;showDistance();syncMinimap();d.showModal()}btn.onclick=open;addEventListener("keydown",e=>{if(e.code==="KeyO"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.matches?.("input,textarea,select,[contenteditable=true]"))open()}); // Opening/focus already clears input; a queued close event must not clear a new movement press.
 };
