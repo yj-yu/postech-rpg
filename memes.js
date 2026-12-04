@@ -319,6 +319,15 @@ PRPG.anniversaryFieldProgress=function(words,photo){
  const b={need:{words:3,photo:300}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Reuse the existing Gwanak bundleOk adapter and directly ported umbrella game.
+// Campus wiki describes the two informal landmarks; no claim about actual umbrella storage.
+PRPG.rainyFieldProgress=function(words,umbrella){
+ const seen=new Set(Array.isArray(words)?words:[]);
+ const counts={words:["storm","steps138","library"].filter(id=>seen.has(id)).length,
+  umbrella:Number.isInteger(umbrella)&&umbrella>=0&&umbrella<=400?umbrella:0};
+ const b={need:{words:3,umbrella:220}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
@@ -437,6 +446,10 @@ PRPG.initCampusLexicon=function(w){
   syncWords();
   return PRPG.anniversaryFieldProgress(S.w,read("postech.group.photo.best.v1"));
  }
+ function rainyProgress(){
+  syncWords();
+  return PRPG.rainyFieldProgress(S.w,read("postech.umbrella.best.v1"));
+ }
  // Reuse the existing club handoff for all existing life-panel openers.
  function appendLifeAction(id,label){
   const opener=document.getElementById(id),owner=reviewGeneration;
@@ -534,6 +547,21 @@ PRPG.initCampusLexicon=function(w){
   appendLifeAction("group-photo-open","단체 사진 연습 열기");
   root.append(button("사전으로",book));
  }
+ function rainyCard(){
+  reviewGeneration++;
+  const {counts,complete}=rainyProgress();
+  const source=el("a","학교 공식 도서관 투어 안내");source.href="https://libguides.postech.ac.kr/tour";source.target="_blank";source.rel="noopener noreferrer";
+  const wiki=el("a","공개 캠퍼스 위키 참고 (비공식)");wiki.href=WIKI;wiki.target="_blank";wiki.rel="noopener noreferrer";
+  const hints=["stairs","student","library"].map(id=>w.D.poi.find(p=>p.id===id)?.n).filter(Boolean);
+  root.replaceChildren(el("h3","비 오는 날 도서관 취재 의뢰"),
+   el("p","창작 의뢰 · 폭풍의 언덕과 학술정보관 주변의 캠퍼스 생활을 알아보고 색, 무늬, 손잡이를 기억해 가상의 내 우산을 찾아보세요. 실제 우산꽂이 위치나 도서관 규정은 재현하지 않습니다."),
+   el("p","생활 사전: 폭풍의 언덕, 138계단, 박태준학술정보관 "+counts.words+"/3"),
+   el("p","게임 내 발견 힌트: "+(hints.join(" / ")||"현재 지도에 표시되지 않음")),
+   el("p","우산 찾기 최고 "+counts.umbrella+"/220점"),
+   el("p",complete?"✓ 비 오는 날 취재 완료 · 우산 탐정 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·연습 기록이 자동 반영됩니다."),source,wiki);
+  appendLifeAction("umbrella-open","우산 찾기 연습 열기");
+  root.append(button("사전으로",book));
+ }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
@@ -543,6 +571,7 @@ PRPG.initCampusLexicon=function(w){
   const festival=festivalProgress();root.append(button(festival.complete?"해맞이한마당 부스 취재 의뢰 ✓":"해맞이한마당 부스 취재 의뢰",festivalCard));
   const team=teamProgress();root.append(button(team.complete?"친구들과 단합대회 취재 의뢰 ✓":"친구들과 단합대회 취재 의뢰",teamCard));
   const anniversary=anniversaryProgress();root.append(button(anniversary.complete?"개교 40주년 추억 취재 의뢰 ✓":"개교 40주년 추억 취재 의뢰",anniversaryCard));
+  const rainy=rainyProgress();root.append(button(rainy.complete?"비 오는 날 도서관 취재 의뢰 ✓":"비 오는 날 도서관 취재 의뢰",rainyCard));
   const practice=button("취재 복습 (3문제)",review);
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));
