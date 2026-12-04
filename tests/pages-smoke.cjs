@@ -697,7 +697,7 @@ async function captureBuildingAudits(page){
    await gpu.evaluate(d=>new Promise((resolve,reject)=>{
     const deadline=performance.now()+240000;
     function watch(){
-     if(!d.open||performance.now()>deadline){reject(Error('GPU queue timed out'));return;}
+     if(!d.open||performance.now()>deadline){reject(Error('GPU queue timed out: '+d.querySelector('section')?.textContent?.slice(0,300)));return;}
      if(d.querySelector('section h3')?.textContent.startsWith('배정 결과 ')){resolve();return;}
      const queues=[...d.querySelectorAll('section button')].map(b=>{
       const m=b.textContent.match(/^GPU [1-4] · ([0-9.]+)\/12/);

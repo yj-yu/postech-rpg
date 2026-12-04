@@ -584,3 +584,43 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  assert.equal(Object.keys(P.trafficSimulationReview({prototype:true,r:D.r}).byType).length,0);
  console.log("Traffic eligibility by road type: strict/simulated/rejected way and direction accounting passed");
 }
+
+/* Donor lane subset on simplified multi-lane through ribbons. */
+{
+ P.isMotorRoad=t=>["primary","secondary","tertiary","service"].includes(t);
+ P.roadWidth=()=>8;
+ const tags={ambiguous:false,access:"yes",width:"8",oneway:"no"};
+ const road=(patch={},t="primary")=>({t,p:[[0,0],[150,0]],traffic_tags:{...tags,...patch}});
+ for(const lanes of ["4","6","8"]){
+  const r=road({lanes}),D={prototype:false,r:[r]},snapshot=JSON.stringify(D);
+  const review=P.trafficSimulationReview(D);
+  assert.equal(P.trafficRoadEntries(D).length,0);
+  assert.equal(review.entries.length,2);
+  assert.equal(review.assumptions["simulated-lane-subset"],1);
+  assert(review.entries.every(e=>e.road===r&&e.lane===undefined));
+  assert.equal(JSON.stringify(D),snapshot);
+  const plan=P.trafficSpawnPlan(review.entries,["avante","tucson"],c.FleetSpecs,[],[-20,-20,170,20],{x:0,z:0});
+  assert.equal(plan.length,2);
+  for(const q of plan)near(q.z,q.t.dir*2.2);
+ }
+ for(const [oneway,dir] of [["yes",1],["-1",-1]])for(const lanes of ["2","3","4","8"]){
+  const r=road({oneway,lanes}),D={prototype:false,r:[r]},review=P.trafficSimulationReview(D);
+  assert.equal(P.trafficRoadEntries(D).length,0);
+  assert.equal(review.entries.length,1);
+  assert.equal(review.entries[0].dir,dir);
+  assert.equal(review.entries[0].lane,undefined);
+  const plan=P.trafficSpawnPlan(review.entries,["avante"],c.FleetSpecs,[],[-20,-20,170,20],{x:0,z:0});
+  assert.equal(plan.length,1);near(plan[0].z,dir*2.2);
+ }
+ for(const patch of [{lanes:"1"},{lanes:"3"},{lanes:"5"},{lanes:"4;2"},{lanes:"9"},
+  {lanes:"4",access:"private"},{lanes:"4",ambiguous:true},{lanes:"4",bridge:"yes"},
+  {lanes:"4",oneway:"reversible"},{oneway:"yes",lanes:undefined}]){
+  assert.equal(P.trafficSimulationReview({prototype:false,r:[road(patch)]}).entries.length,0);
+ }
+ assert.equal(P.trafficSimulationReview({prototype:false,r:[road({lanes:"4"},"service")]}).entries.length,0);
+ const narrow=P.trafficSimulationReview({prototype:false,r:[road({lanes:"4",width:"4"})]}).entries;
+ assert.equal(P.trafficPlayableEntries(narrow,[-20,-20,170,20],["avante"],c.FleetSpecs).length,0);
+ const inferred=P.trafficSimulationReview({prototype:false,r:[road({lanes:"4",oneway:undefined})]});
+ assert.equal(inferred.entries.length,2);assert.equal(inferred.assumptions["simulated-two-way"],1);
+ console.log("Multi-lane simulation subset, direction, provenance, strict and width gates passed");
+}

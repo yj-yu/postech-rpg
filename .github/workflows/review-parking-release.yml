@@ -1,0 +1,51 @@
+name: Review POSTECH parking release
+on:
+  workflow_dispatch:
+    inputs:
+      pages_run_id:
+        description: Successful main Pages run ID to review (promotion or rollback candidate only)
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify run provenance and download candidate
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.pages_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[1-9][0-9]*$ ]] || exit 1
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" > "$RUNNER_TEMP/parking-run.json"
+          attempt=$(jq -er '.run_attempt | select(type == "number" and . > 0 and . == floor)' "$RUNNER_TEMP/parking-run.json")
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/attempts/$attempt/jobs?per_page=100" > "$RUNNER_TEMP/parking-jobs.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/artifacts?per_page=100" > "$RUNNER_TEMP/parking-artifacts.json"
+          sha=$(node tools/review_parking_run.cjs "$SOURCE_RUN" "$RUNNER_TEMP/parking-run.json" "$RUNNER_TEMP/parking-jobs.json" "$RUNNER_TEMP/parking-artifacts.json")
+          git merge-base --is-ancestor "$sha" HEAD
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "parking-release-candidate-$sha" --dir "$RUNNER_TEMP/parking-review"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Revalidate exact map and catalog (no deployment)
+        env:
+          RELEASE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          set -euo pipefail
+          candidate="$RUNNER_TEMP/parking-review"
+          test -f "$candidate/campus.json" && test ! -L "$candidate/campus.json"
+          test -f "$candidate/shared-parking-manifest.json" && test ! -L "$candidate/shared-parking-manifest.json"
+          test "$(find "$candidate" -mindepth 1 | wc -l)" -eq 2
+          GITHUB_SHA="$RELEASE_SHA" node tools/prepare_parking_release.mjs "$candidate/shared-parking-manifest.json" "$candidate/campus.json" "$RUNNER_TEMP/reviewed-parking-release.mjs"
+          echo "Reviewed candidate $RELEASE_SHA; no server or Pages deployment performed." >> "$GITHUB_STEP_SUMMARY"

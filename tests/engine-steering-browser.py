@@ -206,13 +206,23 @@ with sync_playwright() as p:
        Object.values(byType).reduce((n,v)=>n+v.directions,0)!==review.entries.length||
        !Object.values(byType).every(v=>v.roads===v.strictRoads+v.simulatedRoads+sum(v.rejections)))
       throw Error('road-type eligibility accounting mismatch');
+    const laneProfiles=Object.create(null);
+    for(const road of w.D.r){
+     if(!/^(primary|secondary|tertiary)$/.test(road.t))continue;
+     const t=road.traffic_tags||{},key=JSON.stringify([road.t,t.oneway??null,t.lanes??null]);
+     laneProfiles[key]=(laneProfiles[key]||0)+1;
+    }
+    for(const e of review.entries.filter(e=>e.assumptions?.includes("simulated-lane-subset"))){
+     if(!w.D.r.includes(e.road)||e.lane===0||P.trafficRoadEntries({prototype:false,r:[e.road]}).length)
+      throw Error('multi-lane simulation provenance mismatch');
+    }
     const playableByType=Object.create(null);
     for(const e of entries){
      const v=playableByType[e.road.t]??(playableByType[e.road.t]={directions:0,roads:new Set(),parts:new Set()});
      v.directions++;v.roads.add(e.sourceRoad||e.road);v.parts.add(e.road);
     }
     const playable=Object.fromEntries(Object.entries(playableByType).map(([k,v])=>[k,{roads:v.roads.size,fragments:v.parts.size,directions:v.directions}]));
-    return {roads:w.D.r.length,acceptedRoads:new Set(entries.map(e=>e.sourceRoad||e.road)).size,rawDirections:review.entries.length,directions:entries.length,spawnAudit,roadEligibility:byType,playableByType:playable,
+    return {roads:w.D.r.length,acceptedRoads:new Set(entries.map(e=>e.sourceRoad||e.road)).size,rawDirections:review.entries.length,directions:entries.length,spawnAudit,roadEligibility:byType,laneProfiles,playableByType:playable,
      strictDirections:P.trafficRoadEntries(w.D).length,assumptions:review.assumptions,parked:w.vehicles.length,
      cars:cars.map(c=>({id:c.id,x:c.g.position.x,z:c.g.position.z,s:c.traffic.t.s,dir:c.traffic.t.dir}))};
    }""")
