@@ -338,6 +338,16 @@ PRPG.computingFieldProgress=function(words,gpu){
  const b={need:{words:2,gpu:40}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Reuse Gwanak rpg-life.js bundleOk threshold adapter (see clubFieldProgress).
+// Freshman mission tour: existing discoveries and fictional NPC dialogue only.
+// No new storage, XP, currency, actual student information or network mutations.
+PRPG.orientationFieldProgress=function(words,talks){
+ const seen=new Set(Array.isArray(words)?words:[]),met=new Set(Array.isArray(talks)?talks:[]);
+ const counts={words:["saejun","stairs","library"].filter(id=>seen.has(id)).length,
+  talk:["senior","reader"].some(id=>met.has(id))?1:0};
+ const b={need:{words:3,talk:1}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const BROADCAST_KEY="postech.lexicon.broadcast.best.v1", broadcastIds=["pbs","bluepeanuts","zinnia"];
@@ -466,6 +476,10 @@ PRPG.initCampusLexicon=function(w){
  function rainyProgress(){
   syncWords();
   return PRPG.rainyFieldProgress(S.w,read("postech.umbrella.best.v1"));
+ }
+ function orientationProgress(){
+  syncWords();
+  return PRPG.orientationFieldProgress(S.w,read("postech.npc.talk.v1"));
  }
  // Reuse the existing club handoff for all existing life-panel openers.
  function appendLifeAction(id,label){
@@ -626,6 +640,23 @@ PRPG.initCampusLexicon=function(w){
   const start=button("방송 사실 확인 시작",()=>{if(dialog.open&&owner===reviewGeneration&&broadcastProgress().words===3)review(broadcastIds,broadcastResult,broadcastCard);});
   start.disabled=words!==3;root.append(start,button("사전으로",book));
  }
+ // The official freshman orientation includes a team mission tour.
+ // Game route and conversations are fictional, not the official event itinerary.
+ function orientationCard(){
+  reviewGeneration++;
+  const {counts,complete}=orientationProgress();
+  const official=el("a","무은재학부 공식 새내기새로배움터 안내");official.href="https://freshman.postech.ac.kr/freshman/ot/ot_detail.do";official.target="_blank";official.rel="noopener noreferrer";
+  const wiki=el("a","공개 총학생회 위키 참고 (비공식)");wiki.href="https://namu.moe/w/포항공과대학교/총학생회";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  const map=el("a","학교 공식 캠퍼스 지도");map.href=MAP;map.target="_blank";map.rel="noopener noreferrer";
+  const hints=["student","rc","stairs","library"].map(id=>w.D.poi.find(p=>p.id===id)?.n).filter(Boolean);
+  root.replaceChildren(el("h3","새내기 미션투어 취재 의뢰"),
+   el("p","새내기새로배움터에는 캠퍼스 탐방과 협동 활동이 있다. 이 의뢰는 창작 미션이며 실제 새터 일정이나 선배의 실제 대화가 아닙니다."),
+   el("p","생활 사전: 새준위, 78계단, 박태준학술정보관 "+counts.words+"/3"),
+   el("p","게임 내 발견 힌트: "+(hints.join(" / ")||"현재 지도에 표시되지 않음")),
+   el("p","계단 마스터 선배 또는 도서관 탐험가와 대화 "+counts.talk+"/1"),
+   el("p",complete?"✓ 미션투어 취재 완료 · 새내기 길잡이 배지 (기존 기록으로 판정)":"진행 중 · 두 NPC 중 한 명에게 가까이 가서 생활 패널의 대화 버튼을 누르세요."),
+   official,wiki,map,button("사전으로",book));
+ }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
@@ -638,6 +669,7 @@ PRPG.initCampusLexicon=function(w){
   const rainy=rainyProgress();root.append(button(rainy.complete?"비 오는 날 도서관 취재 의뢰 ✓":"비 오는 날 도서관 취재 의뢰",rainyCard));
   const computing=computingProgress();root.append(button(computing.complete?"연구 컴퓨팅 취재 의뢰 ✓":"연구 컴퓨팅 취재 의뢰",computingCard));
   const broadcast=broadcastProgress();root.append(button(broadcast.complete?"캠퍼스 방송 취재 의뢰 ✓":"캠퍼스 방송 취재 의뢰",broadcastCard));
+  const orientation=orientationProgress();root.append(button(orientation.complete?"새내기 미션투어 취재 의뢰 ✓":"새내기 미션투어 취재 의뢰",orientationCard));
   const practice=button("취재 복습 (3문제)",()=>review());
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));

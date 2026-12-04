@@ -329,6 +329,7 @@ async function captureBuildingAudits(page){
  await page.locator('#building-labels').check();await activate('#game-options form button');
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
  await auditRoadGraphics(page,name);
+ await require('./fleet-traffic-browser.cjs')(page,name);
  const oldMode=await page.evaluate(()=>__g.world.view.mode);
  async function changeView(expected){if(name==='desktop')await page.keyboard.press('v');else{await activate('#hx-cat-play');await activate('#dk-view');}
  assert.equal(await page.evaluate(()=>__g.world.view.mode),expected,'camera preset failed');
@@ -743,6 +744,27 @@ async function captureBuildingAudits(page){
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    await openMission('캠퍼스 방송 취재 의뢰 ✓');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   // Orientation tour: reuse the real discoveries earned in the earlier missions.
+   await openMission('새내기 미션투어 취재 의뢰');
+   assert((await lex.textContent()).includes('새준위, 78계단, 박태준학술정보관 3/3'));
+   assert((await lex.textContent()).includes('계단 마스터 선배 또는 도서관 탐험가와 대화 0/1'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   const guide=await page.evaluate(()=>{
+    const w=__g.world;
+    for(const id of ['reader','senior']){
+     const c=PRPG.CAMPUS_CAST.find(c=>c[0]===id);
+     const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);
+     if(npc){w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);return {id,name:c[1]};}
+    }
+    throw Error('Neither fictional orientation NPC spawned on generated map');
+   });
+   const guideTalk=page.locator('#side').getByRole('button',{name:guide.name+'와 대화',exact:true});
+   await guideTalk.waitFor({state:'visible'});await activate(guideTalk);
+   assert(await page.evaluate(id=>JSON.parse(localStorage.getItem('postech.npc.talk.v1')||'[]').includes(id),guide.id));
+   await openMission('새내기 미션투어 취재 의뢰 ✓');
+   assert((await lex.textContent()).includes('미션투어 취재 완료 · 새내기 길잡이 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: orientation tour real NPC dialogue and existing discovery badge passed');
    console.log('desktop: newsroom actual quiz, persisted score and assignment passed');
   }
  }finally{await page.evaluate(pos=>__g.world.avatar.position.fromArray(pos),originalPosition);}

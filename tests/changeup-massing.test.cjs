@@ -24,7 +24,7 @@ assert.equal(plan(20,20,0).length,0);
 console.log("CHANGeUP GROUND massing: 33 assertions passed");
 
 const detail=ctx.PRPG.changeupDetailPlan;
-assert.equal(ctx.PRPG.changeupDetailVersion,"changeup-massing-pbr-v1");
+assert.equal(ctx.PRPG.changeupDetailVersion,"changeup-massing-pbr-v2");
 for(const angle of [0,.63,-1.1]){
  const l=65,w=45,h=24,c=Math.cos(angle),s=Math.sin(angle);
  const ring=[[-l/2,-w/2],[l/2,-w/2],[l/2,w/2],[-l/2,w/2]].map(([x,z])=>[120+x*c-z*s,-75+x*s+z*c]);
@@ -55,3 +55,14 @@ assert(audit([...ring].reverse(),24,0,()=>0).every(s=>s.candidates.every(c=>!c.t
 assert.equal(audit(ring,24,0,()=>NaN).length,0);
 assert.equal(audit([[0,0],[0,0],[0,0],[0,0]],24,0,()=>0).length,0);
 console.log("CHANGeUP ground audit: 10 assertions passed");
+
+for(const [l,w,h] of [[65,45,24],[30,70,36],[4,4,3]]){
+ const p=plan(l,w,h),rails=p.filter(q=>q.role==="terrace-top-rail"),posts=p.filter(q=>q.role==="terrace-rail-post");
+ assert.equal(rails.length,4);
+ assert(posts.length>=4);
+ assert([...rails,...posts].every(q=>q.material==="metal"&&q.y>=h*.882&&q.y+q.h<=h&&Math.abs(q.x)+q.w/2<=l/2&&Math.abs(q.z)+q.d/2<=w/2));
+ const detailRails=detail([[0,0],[l,0],[l,w],[0,w]],h).filter(q=>q.part==="terrace-top-rail"||q.part==="terrace-rail-post");
+ assert.equal(detailRails.length,rails.length+posts.length);
+ assert(detailRails.every(q=>q.role==="metal"&&q.colour==="#aebcc0"));
+}
+console.log("CHANGeUP roof terrace rails: 15 assertions passed");

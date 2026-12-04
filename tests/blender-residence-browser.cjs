@@ -15,7 +15,7 @@ function validateManifest(m){
   assert(Array.isArray(r.center)&&r.center.length===2&&r.center.every(Number.isFinite));
   assert(Array.isArray(r.ring)&&r.ring.length>=3&&r.ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)));
   assert.equal(r.status,'reference-informed-schematic');
-  if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v1');
+  if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
   assert.equal(r.towerBeams,r.osm===136188889?68:0,'clock beam manifest mismatch');
   if(r.osm===136187755||r.osm===136188889||r.osm===136179047){
    assert(Number.isInteger(r.frontage)&&r.frontage>=0&&r.frontage<r.ring.length);
@@ -139,7 +139,7 @@ async function run(){
       }
       if(row.osm===942763731){
        const plan=PRPG.changeupDetailPlan(row.ring,row.height);
-       if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!plan.some(p=>p.part==='mullion')||!plan.some(p=>p.part==='transom'))throw Error('CHANGeUP plan/export mismatch');
+       if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!plan.some(p=>p.part==='mullion')||!plan.some(p=>p.part==='transom')||!plan.some(p=>p.part==='terrace-top-rail'&&p.role==='metal'))throw Error('CHANGeUP plan/export mismatch');
        o.fallback.updateWorldMatrix(true,true);
        const farBox=new T.Box3().setFromObject(o.fallback);
        for(const axis of ['x','y','z'])if(Math.abs(box.min[axis]-farBox.min[axis])>.15||Math.abs(box.max[axis]-farBox.max[axis])>.15)throw Error('CHANGeUP near/far massing mismatch '+axis);
