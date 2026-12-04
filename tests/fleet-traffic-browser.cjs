@@ -53,4 +53,63 @@ module.exports=async function auditTrafficTransitions(page,name){
  assert(result.transitions.length>0);
  fs.writeFileSync('smoke-output/traffic-transition-'+name+'.json',JSON.stringify(result,null,2)+'\n');
  console.log('Actual OSM cloned PCX transition audit '+name+' '+JSON.stringify(result));
+ // Observe the real update loop without teleporting, advancing or rerouting NPCs.
+ // Zero natural transitions is a measured result, not a passing crossing claim.
+ const natural=await page.evaluate(observeNaturalTraffic);
+ fs.writeFileSync('smoke-output/traffic-natural-'+name+'.json',JSON.stringify(natural,null,2)+'\n');
+ console.log('Actual OSM natural traffic audit '+name+' '+JSON.stringify(natural));
 };
+
+// Serialized by Playwright; browser globals are intentionally resolved in the page.
+function observeNaturalTraffic(){
+ const w=__g.world, cars=w.trafficVehicles.slice(), start=performance.now();
+ if(w.uiPaused||document.querySelector('dialog[open]')||!cars.length)throw Error('natural traffic audit requires active play and live NPCs');
+ const read=c=>{
+  const q=c.traffic;
+  if(!q||![q.x,q.z,q.yaw,q.t.s].every(Number.isFinite))throw Error('invalid live NPC traffic state');
+  return {x:q.x,z:q.z,road:q.road,target:q.cruiseTarget,s:q.t.s,detached:!!(q.kick||q.rejoin||q.t.skidding||q.t.taken)};
+ };
+ const rows=cars.map((c,index)=>({index,id:c.id,distance:0,roadChanges:0,completedTransitions:0,seamlessChanges:0,unconfirmedTransitions:0}));
+ const prior=cars.map(read), pending=cars.map(()=>null);
+ let lastFrame=w.renderer.info.render.frame,frames=0,raf=0,timer=0;
+ return new Promise((resolve,reject)=>{
+  function finish(error){
+   cancelAnimationFrame(raf);clearTimeout(timer);
+   if(error){reject(error);return;}
+   if(frames<2){reject(Error('natural traffic audit observed fewer than two rendered frames'));return;}
+   resolve({frames,elapsedMs:Math.round(performance.now()-start),cars:rows.map((row,i)=>({...row,transitionPending:!!pending[i]}))});
+  }
+  function sample(){
+   try{
+    if(w.uiPaused||document.querySelector('dialog[open]')||w.trafficVehicles.length!==cars.length||cars.some((c,i)=>w.trafficVehicles[i]!==c))throw Error('live traffic audit interrupted');
+    const frame=w.renderer.info.render.frame,delta=frame-lastFrame;
+    if(delta>0){
+     for(let i=0;i<cars.length;i++){
+      const a=prior[i],b=read(cars[i]),row=rows[i],moved=Math.hypot(b.x-a.x,b.z-a.z);
+      // main.js caps dt at .05s; trafficCruiseStep permits v<=20 and slope<=2.
+      // Only normal cruise is checked; skid/rejoin has a different bound.
+      if(!a.detached&&!b.detached&&moved>2*delta+1e-5)throw Error('live traffic frame displacement exceeded cruise bound');
+      row.distance+=moved;
+      if(a.road!==b.road){
+       row.roadChanges++;
+       if(pending[i])row.unconfirmedTransitions++;
+       pending[i]=b.target?{target:b.target}:null;
+       if(!b.target)row.seamlessChanges++;
+      }else if(pending[i]&&b.target!==pending[i].target){
+       const {target}=pending[i];
+       if(b.s===target.s&&Math.hypot(b.x-target.x,b.z-target.z)<1e-6)row.completedTransitions++;
+       else row.unconfirmedTransitions++;
+       pending[i]=null;
+      }
+      prior[i]=b;
+     }
+     frames+=delta;lastFrame=frame;
+    }
+    if(frames>=120||performance.now()-start>=12000)finish();
+    else raf=requestAnimationFrame(sample);
+   }catch(error){finish(error);}
+  }
+  timer=setTimeout(()=>finish(),12500);
+  raf=requestAnimationFrame(sample);
+ });
+}
