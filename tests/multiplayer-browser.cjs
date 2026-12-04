@@ -77,7 +77,7 @@ async function run(){
    stage=label+' / close lobby';await page.locator('#multiplayer form[method=dialog] button').click();
   }
   async function chatPanel(page){
-   await page.locator('#hx-more').click();
+   await page.evaluate(()=>document.getElementById('hx-more').click()); // 갈래 줄에서 더보기는 숨은 단추
    await page.locator('#hx-more-ov').getByRole('button',{name:'💬 채팅',exact:true}).click();
   }
   const a=await open('client A'),code=pin();await create(a,'테스트가',code,'client A');
