@@ -1,0 +1,42 @@
+// POSPLEX geometry uses existing terrain walking heights, not gameplay code.
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const ctx={PRPG:{}};vm.createContext(ctx);
+vm.runInContext(fs.readFileSync("real-world.js","utf8"),ctx);
+const P=ctx.PRPG, ring=[[0,0],[30,0],[30,12],[0,12]], flat=()=>0;
+const D={bounds:[-20,-20,50,40],b:[{osm:136179047,p:ring}],r:[],a:[]};
+const t=P.posplexEntryTreads(D,ring,12,flat,0);
+assert(t.length>=4,"flat schematic stairs should be possible");
+assert(Math.abs(t[0].top-1.2)<1e-8);
+assert(t.every(q=>q.top>q.bottom&&q.depth>=.26&&q.width<=9));
+assert(t.slice(1).every((q,i)=>q.top<t[i].top&&t[i].top-q.top<=.17+1e-8));
+assert(t.every(q=>q.z<0),"outward-facing from longest front edge");
+assert.equal(P.stairWalkingHeight(t,flat,t[0].x,t[0].z),t[0].top);
+assert.equal(P.stairWalkingHeight(t,flat,-15,0),0);
+assert.equal(P.posplexEntryTreads({...D,b:[...D.b,{p:[[0,-10],[30,-10],[30,-.2],[0,-.2]]}]},ring,12,flat,0).length,0);
+assert.equal(P.posplexEntryTreads({...D,a:[{t:"pond",p:[[0,-10],[30,-10],[30,-.2],[0,-.2]]}]},ring,12,flat,0).length,0);
+assert.equal(P.posplexEntryTreads({...D,bounds:[0,0,30,12]},ring,12,flat,0).length,0);
+assert.equal(P.posplexEntryTreads(D,ring,12,()=>10,0).length,0);
+assert.equal(P.posplexEntryTreads(D,ring,12,()=>NaN,0).length,0);
+const rev=[...ring].reverse();const back=P.posplexEntryTreads({...D,b:[{p:rev}]},rev,12,flat,0);
+assert(back.length>=4&&back.every(q=>q.z>12),"reverse winding preserves outward direction");
+// Screen the entire requested extent, not the default memorial apron.
+const wide={...D,b:[...D.b,{p:[[10,-9.2],[20,-9.2],[20,-7],[10,-7]]}]};
+assert(P.memorialApronPlan(wide,ring,{edge:0},flat));
+assert.equal(P.memorialApronPlan(wide,ring,{edge:0},flat,{half:3.9,near:.28,far:[9]}),null);
+const audit=[],short=P.posplexEntryTreads(wide,ring,12,flat,0,audit);
+assert.equal(audit[0].reason,"apron-obstruction-or-grade");
+assert(short.length&&audit.at(-1).reason==="accepted"&&audit.at(-1).far<7);
+const uphill=[];assert.equal(P.posplexEntryTreads(D,ring,12,()=>10,0,uphill).length,0);
+assert.equal(uphill.length,5);
+assert(uphill.every(q=>q.reason==="rise-outside-range"&&q.threshold<q.toe));
+assert.equal(P.memorialApronPlan(D,ring,{edge:0},flat,{half:3,near:.28,far:[.1]}),null);
+// Reproduce the CI's buried nominal sill using a constant local DEM offset.
+const raised=()=>1.57,frontage=P.posplexFrontage(ring,12.1,raised,0);
+assert(frontage.portalBottom>=2.24&&frontage.portalBottom<2.26);
+const elevated=P.posplexEntryTreads(D,ring,12.1,raised,0);
+assert(elevated.length&&Math.abs(elevated[0].top-frontage.portalBottom)<1e-8);
+const facade=P.residenceFacadePlan({osm:136179047},ring,12.1,frontage);
+const doors=facade.filter(p=>p.colour==="#34595f");
+assert.equal(doors.length,4);
+assert(doors.every(p=>Math.abs(p.y1-frontage.portalBottom)<1e-8&&p.y2-p.y1>=2));
+console.log("POSPLEX entry terrain guards passed");
