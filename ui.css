@@ -69,3 +69,30 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
     }
   }
 }
+
+/* Gwanak ui-phone.js @ 3c4f794be0605ab7da029e70faa433853c29e1d2 (project-owner requested reuse).
+   Landscape CSS extracted; POSTECH #touch/#action replace #joy/#hx-main.
+   Keep the real settings, dock actions and original desktop layout. The upstream
+   repository does not yet declare a general redistribution license. No external assets. */
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+ body{--ph-cb:12px}
+ html body #hud:not(.pn-min):not(.pn-moved){right:auto!important;width:min(300px,38vw)!important;padding:5px 8px}
+ html body #pn-mini .mb #mini{width:96px!important;height:107px!important}
+ html body #pn-mini{width:102px}
+ body{--hud-right-w:108px}
+ html body #hx-bar:not(.pn-moved){transform:none!important;width:auto!important;bottom:calc(6px + var(--ph-sb));border-radius:16px;padding:3px}
+ html body #hx-bar>button{flex:1 1 0;min-width:0}
+ html body #action{bottom:calc(var(--ph-cb) + var(--ph-sb))}
+ html body #touch{left:calc(var(--ph-sl) + 12px);bottom:calc(var(--ph-cb) + var(--ph-sb));z-index:6;transition:transform .12s ease-out,opacity .15s;opacity:.78}
+ html body #hx-bar>button{min-height:calc(40px / var(--ui-scale,1))}
+ /* POSTECH adapters: reserve the left thumb and action button columns for the actual controls. */
+ body{--ph-sl:max(8px,env(safe-area-inset-left,0px));--ph-sb:env(safe-area-inset-bottom,0px)}
+ html body #touch{display:block}
+ html body #action{display:block;right:max(14px,env(safe-area-inset-right,0px))}
+ html body #hx-move,html body #hx-sug{display:none}
+ html body #hx-bar:not(.pn-moved){left:calc(var(--ph-sl) + 144px);right:calc(max(14px,env(safe-area-inset-right,0px)) + 68px);justify-content:space-around}
+ html body #hx-bar>button{font-size:10.5px;padding:1px 2px;overflow:hidden}
+ html body #hint{bottom:calc(var(--hud-bar-h) + 8px);max-width:calc(100vw - 300px);left:50%;transform:translateX(-50%)}
+ html body #qn-tracker:not(.pn-min):not(.pn-moved){width:min(280px,36vw)!important;max-height:calc(100dvh - 220px)!important;overflow:auto}
+ html body #net-box:not(.pn-moved){bottom:calc(var(--ph-cb) + var(--ph-sb) + 136px);max-width:min(270px,calc(100vw - 150px));max-height:calc(100dvh - 160px);overflow:auto}
+}
