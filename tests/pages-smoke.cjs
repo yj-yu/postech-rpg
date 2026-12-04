@@ -303,9 +303,18 @@ async function captureBuildingAudits(page){
 
  assert(await page.evaluate(()=>[135973462,136182168,136961863,136173360].every(id=>__g.world.D.b.some(b=>b.osm===id))),"target OSM building footprints must exist");
  assert(await page.evaluate(()=>Boolean(__g.world.student?.userData?.hips?.length===2&&__g.world.avatar.isGroup&&__g.world.student.parent===__g.world.avatar)),'KAIST student rig not installed');
- const activate=async selector=>{const b=typeof selector==='string'?page.locator(selector):selector;if(name==='mobile')await b.tap();else await b.click()};
+ // Use the same visible dock category buttons as players, not hidden controls or JS click.
+ const activate=async selector=>{
+  const b=typeof selector==='string'?page.locator(selector):selector;
+  const press=async locator=>{if(name==='mobile')await locator.tap();else await locator.click()};
+  const cat=await b.evaluate(el=>el.closest('.dk-grid')?.dataset.cat||null);
+  if(cat&&!(await b.isVisible()))await press(page.locator('#hx-cat-'+cat));
+  await press(b);
+  if(cat)await page.locator('#dk-panel').waitFor({state:'hidden'});
+ };
  assert(await page.locator('#gm-title').isVisible(),'real title screen absent');
  await activate('#gm-title [data-a="play"]');await page.waitForFunction(()=>!document.getElementById('gm-title')&&!__g.world.uiPaused);
+ await page.locator('#hx-cat-together').waitFor({state:'visible'});
  for(const id of ['hud','pn-mini','qn-tracker','hx-bar']) assert(await page.locator('#'+id).isVisible(),id+' hidden');
  const layout=await page.evaluate(()=>{const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,b:r.bottom}};return {hud:rect('hud'),mini:rect('pn-mini'),goal:rect('qn-tracker'),bar:rect('hx-bar'),width:innerWidth,height:innerHeight}});
  assert(layout.hud.x+layout.hud.w/2<layout.width/2&&layout.hud.y<layout.height/4,'HUD not top-left');
@@ -321,7 +330,7 @@ async function captureBuildingAudits(page){
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
  await auditRoadGraphics(page,name);
  const oldMode=await page.evaluate(()=>__g.world.view.mode);
- async function changeView(expected){if(name==='desktop')await page.keyboard.press('v');else{await activate('#hx-more');const overlay=page.locator('#hx-more-ov');await overlay.waitFor({state:'visible'});await activate(overlay.getByRole('button',{name:'🎥 시점 변경 (V)',exact:true}));await overlay.waitFor({state:'detached'});}
+ async function changeView(expected){if(name==='desktop')await page.keyboard.press('v');else{await activate('#hx-cat-play');await activate('#dk-view');}
  assert.equal(await page.evaluate(()=>__g.world.view.mode),expected,'camera preset failed');
  assert.equal(await page.locator('dialog[open]').count(),0,'camera action opened an unrelated native dialog');}
  for(let step=1;step<=3;step++)await changeView((oldMode+step)%3);
@@ -731,7 +740,7 @@ async function captureBuildingAudits(page){
     assert.equal(await page.evaluate(()=>__g.world.uiPaused),false,'menu close did not resume gameplay');
   }
   await activate('#hx-map');assert(await page.locator('#ui-map').isVisible());await activate('#ui-mapX');
- await activate('#hx-more');await activate(page.locator('#hx-more-ov').getByRole('button',{name:'💬 채팅',exact:true}));
+ await activate('#hx-cat-together');await activate('#dk-chat');
  assert(await page.locator('#net-box').isVisible(),'explicit chat open failed');
  assert(await page.locator('#mp-chat-send').isDisabled(),'solo chat must not send');
  await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');await activate('#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');

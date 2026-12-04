@@ -77,8 +77,11 @@ async function run(){
    stage=label+' / close lobby';await page.locator('#multiplayer form[method=dialog] button').click();
   }
   async function chatPanel(page){
-   await page.locator('#hx-more').click();
-   await page.locator('#hx-more-ov').getByRole('button',{name:'💬 채팅',exact:true}).click();
+   activePage=page;await page.bringToFront();
+   await page.locator('#hx-cat-together').click();
+   await page.locator('#dk-chat').click();
+   await page.locator('#dk-panel').waitFor({state:'hidden'});
+   assert(await page.locator('#mp-chat-form').isVisible(),'visible chat form required');
   }
   const a=await open('client A'),code=pin();await create(a,'테스트가',code,'client A');
   const b=await open('client B');await create(b,'테스트나',pin(),'client B');
