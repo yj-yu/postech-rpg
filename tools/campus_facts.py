@@ -5,6 +5,7 @@ LIBRARY_SOURCE = "https://libguides.postech.ac.kr/tour"
 DORM_SOURCE = "https://postech.ac.kr/kor/college-life/dormitory.do"
 C5_SOURCE = "https://www.postech.ac.kr/kor/newscenter/university-news.do?articleNo=4680&mode=view"
 RC_SOURCE = "https://freshman.postech.ac.kr/freshman/rc-program/about_rc.do"
+GYM_SOURCE = "https://postech.ac.kr/kor/college-life/gym.do"
 MUEUNJAE_SOURCE = "https://tjpark.postech.ac.kr/news/press-items/669.html"
 TIMES = "https://times.postech.ac.kr/news/articleView.html?idxno="
 NAMU_CAMPUS = "https://namu.wiki/w/%ED%8F%AC%ED%95%AD%EA%B3%B5%EA%B3%BC%EB%8C%80%ED%95%99%EA%B5%90/%EC%BA%A0%ED%8D%BC%EC%8A%A4"
@@ -65,6 +66,13 @@ def documented_dorm(name, english, osm_id):
 def fallback_floors(name, english, tags, default, osm_id=None):
     """Only called when OSM does not supply a height or level count."""
     names = {normalize(name), normalize(english)}
+    # Official gym page documents three above-ground storeys. Require the
+    # mapped gym way and compatible names; this is only a missing-OSM fallback.
+    if (str(osm_id) == "136961863" and tags.get("building") == "gymnasium"
+            and (names - {""}) and (names - {""}) <= {
+                "대학체육관", "체육관", "포스텍체육관", "gymnasium", "postechgymnasium",
+                "universitygymnasium", "postechgym", "gym"}):
+        return 3, {"floor_source": "official", "floor_source_url": GYM_SOURCE}
     # Public Pages map identifies C5 as OSM way 397201294. Require both identity
     # and an exact name; the documented basement is not an exterior floor.
     if str(osm_id) == "397201294" and names & {"c5", "융합연구동c5", "c5융합연구동"}:

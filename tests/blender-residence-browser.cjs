@@ -1,6 +1,6 @@
 // Real exported assets, not a synthetic mesh test. Run after site assembly.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const IDS=[136242911,136240952,136187755,136188889,136182168,397201294],root='_site/models/blender-buildings',output='smoke-output';
+const IDS=[136242911,136240952,136187755,136188889,136182168,397201294,136961863],root='_site/models/blender-buildings',output='smoke-output';
 function validateManifest(m){
  assert.equal(m.schema,1);
  assert.match(m.generator,/^Blender \d/);
@@ -316,6 +316,35 @@ async function run(){
         samples.push({side:'ground-front',lod,calls:info.calls,triangles:info.triangles});
        }
       }
+      if(row.osm===136961863){
+       // The facade and roof truss share the longest-edge orientation.
+       // This is a schematic frontage, not a measured entrance.
+       const ring=row.ring,edges=ring.map((a,i)=>{const b=ring[(i+1)%ring.length];return {a,b,dx:b[0]-a[0],dz:b[1]-a[1],len:Math.hypot(b[0]-a[0],b[1]-a[1])}});
+       const edge=edges.reduce((best,e)=>e.len>best.len?e:best);
+       const area=ring.reduce((sum,a,i)=>{const b=ring[(i+1)%ring.length];return sum+a[0]*b[1]-b[0]*a[1]},0);
+       if(!(edge.len>0)||Math.abs(area)<.01)throw Error('Invalid gym frontage');
+       const truss=o.detail.parent.getObjectByName('gym-steel-truss');
+       if(!truss?.isInstancedMesh||truss.count<8||!truss.visible)throw Error('Missing retained gym truss');
+       const x=(edge.a[0]+edge.b[0])/2,z=(edge.a[1]+edge.b[1])/2;
+       const trussCenter=truss.getWorldPosition(new T.Vector3());
+       if(Math.hypot(trussCenter.x-x,trussCenter.z-z)>.05||Math.abs(trussCenter.y-y-row.height-.15)>.05)throw Error('Gym truss/frontage alignment mismatch');
+       const nx=Math.sign(area)*edge.dz/edge.len,nz=-Math.sign(area)*edge.dx/edge.len;
+       const cx=x+nx*12,cz=z+nz*12,eye=w.ground(cx,cz)+1.7,targetY=y+row.height*.42;
+       let clearance=Infinity;
+       for(let k=0;k<=20;k++){const t=k/20;clearance=Math.min(clearance,eye+(targetY-eye)*t-w.ground(cx+(x-cx)*t,cz+(z-cz)*t))}
+       if(![cx,cz,eye,targetY,clearance].every(Number.isFinite))throw Error('Invalid gym pedestrian view');
+       groundView={schematic:true,eyeHeightM:1.7,camera:[cx,eye,cz],target:[x,targetY,z],trussInstances:truss.count,trussCenter:trussCenter.toArray(),minGroundClearanceM:clearance,terrainObstructed:clearance<=0};
+       camera.position.set(cx,eye,cz);camera.lookAt(x,targetY,z);camera.updateMatrixWorld(true);
+       for(const lod of ['near','far']){
+        o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
+        if(!truss.visible)throw Error('Gym truss hidden by LOD');
+        w.renderer.render(w.scene,camera);
+        const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+        if(!png.startsWith('data:image/png;base64,'))throw Error('No gym pedestrian screenshot');
+        shots.push({osm:row.osm,side:'ground-front',lod,png:png.slice(22)});
+        samples.push({side:'ground-front',lod,calls:info.calls,triangles:info.triangles});
+       }
+      }
       results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples,groundView,clockAudit});
       w.updateLandmarks(0);
      }
@@ -327,7 +356,9 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,IDS.length*4+10);
+   assert.equal(report.shots.length,IDS.length*4+12);
+   assert.equal(report.shots.filter(s=>s.osm===136961863&&s.side==='ground-front').length,2);
+   assert(report.results.find(r=>r.osm===136961863)?.groundView?.trussInstances>=8,'Missing gym pedestrian/truss report');
    assert.equal(report.shots.filter(s=>s.osm===136182168&&s.side==='ground-front').length,2);
    assert(report.results.find(r=>r.osm===136182168)?.groundView?.contacts.length,'Missing library column contacts');
    assert.equal(report.shots.filter(s=>s.osm===136188889&&s.side==='clock-roof').length,2);

@@ -47,13 +47,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends blender
           blender -b -t 2 --python-exit-code 1 --python tools/model_residence_blender.py -- smoke-output/residence-plans.json models/blender-buildings smoke-output/blender-source
           mkdir -p smoke-output/blender-export
-          cp models/blender-buildings/{manifest.json,136242911.glb,136240952.glb,136187755.glb,136188889.glb,136182168.glb,397201294.glb} smoke-output/blender-export/
+          cp models/blender-buildings/{manifest.json,136242911.glb,136240952.glb,136187755.glb,136188889.glb,136182168.glb,397201294.glb,136961863.glb} smoke-output/blender-export/
       - name: Report optional Blender model build
         if: steps.blender-models.outcome == 'failure'
         run: |
           echo '::warning::Blender model build failed; retain existing reference facade'
           git show HEAD:models/blender-buildings/manifest.json > models/blender-buildings/manifest.json
-          rm -f models/blender-buildings/{136242911.glb,136240952.glb,136187755.glb,136188889.glb,136182168.glb,397201294.glb}
+          rm -f models/blender-buildings/{136242911.glb,136240952.glb,136187755.glb,136188889.glb,136182168.glb,397201294.glb,136961863.glb}
           rm -rf smoke-output/blender-export
       - name: Assemble static site with local Three.js
         env:
