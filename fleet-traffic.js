@@ -371,12 +371,24 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6,au
   if(!spec||![spec.length,spec.width].every(Number.isFinite)||spec.length<=0||spec.width<=0)continue;
   const radius=Math.hypot(spec.length/2,spec.width/2)+.1;
   const v=id==="pcx"?7:9+(i%4),donorLane=id==="pcx"?3.4:2.2,desired=i%2?1:-1;
-  // Adapt the donor's distributed arc seeds to independent POSTECH ways:
-  // prefer the least occupied road fragment within the donor direction group.
-  // Stable ties retain reviewed input order; blocked roads remain fallback-safe.
-  const byUse=(a,b)=>(roadUse.get(a.road)||0)-(roadUse.get(b.road)||0);
-  const ordered=routes.filter(q=>q.dir===desired).sort(byUse)
-   .concat(routes.filter(q=>q.dir!==desired).sort(byUse));
+  // The donor has a continuous route. Prefer POSTECH fragments with a
+  // verified next lane, before the donor direction and distribution ties.
+  // Probe a fresh endpoint record using the actual continuation adapter;
+  // never move a live vehicle, change road tags or invent a U-turn.
+  const connected=new Map();
+  for(const entry of routes){
+   const {road,curve,dir,width}=entry,lane=entry.lane===0?0:donorLane;
+   if(lane+spec.width/2+.2>width/2)continue;
+   const s=dir===1?curve.len:0,p=curve.at(s),fx=p.dx*dir,fz=p.dz*dir;
+   const q={id,road,curve,x:p.x-fz*lane,z:p.z+fx*lane,yaw:Math.atan2(fx,fz),t:{s,dir,lane,v}};
+   // Use fixed map/parked obstacles, not the changing seeded occupancy.
+   // A successful probe is local seam eligibility, not a full-route guarantee.
+   connected.set(entry,P.trafficContinue(q,entries,spec,radius,solids,bounds));
+  }
+  const byPriority=(a,b)=>Number(!!connected.get(b))-Number(!!connected.get(a))||
+   Number(b.dir===desired)-Number(a.dir===desired)||
+   (roadUse.get(a.road)||0)-(roadUse.get(b.road)||0);
+  const ordered=routes.slice().sort(byPriority);
   let found=false;
   for(const {road,curve,dir,width,lane:laneOverride,stats} of ordered){
    if(stats)stats.models++;
