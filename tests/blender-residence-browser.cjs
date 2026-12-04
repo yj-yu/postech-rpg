@@ -1,6 +1,6 @@
 // Real exported assets, not a synthetic mesh test. Run after site assembly.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const IDS=[136242911,136240952,136187755,136188889,136182168],root='_site/models/blender-buildings',output='smoke-output';
+const IDS=[136242911,136240952,136187755,136188889,136182168,397201294],root='_site/models/blender-buildings',output='smoke-output';
 function validateManifest(m){
  assert.equal(m.schema,1);
  assert.match(m.generator,/^Blender \d/);
