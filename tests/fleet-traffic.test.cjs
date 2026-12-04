@@ -737,3 +737,29 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  }
  console.log("Shallow same-lane seam: Avante/PCX, both way orientations and bend signs, swept blockers and bounded travel passed");
 }
+
+/* Prefer a collision-checked continuation to a dead end; retain donor
+ * direction, safe seed spacing and fallback when no connected seed fits. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const bounds=[-20,-20,140,70],player={x:-15,z:-15},specs=c.FleetSpecs;
+ for(const dir of [1,-1])for(const id of ["avante","pcx"]){
+  const dead={t:"primary",p:[[0,0],[100,0]]};
+  const road={t:"primary",p:dir===1?[[0,40],[100,40]]:[[100,40],[0,40]]};
+  const next={t:"primary",p:dir===1?[[100,40],[120,40]]:[[120,40],[100,40]]};
+  const entries=[{road:dead,dir:-1,width:12},{road,dir,width:12},{road:next,dir,width:12}];
+  const before=JSON.stringify(entries),models=[id],lane=id==="pcx"?3.4:2.2;
+  const plan=solids=>P.trafficSpawnPlan(entries,models,specs,solids,bounds,player);
+  const preferred=plan([]);
+  assert.equal(preferred.length,1);assert.equal(preferred[0].road,road);
+  assert.equal(preferred[0].t.dir,dir);
+  const seamBlock={circle:true,x:106,z:40+lane,radius:.5};
+  assert.equal(plan([seamBlock])[0].road,dead);
+  const spawnBlock={x0:-1,x1:95,z0:34,z1:46};
+  assert.equal(plan([spawnBlock])[0].road,dead);
+  const disconnected=entries.slice(0,2);
+  assert.equal(P.trafficSpawnPlan(disconnected,models,specs,[],bounds,player)[0].road,dead);
+  assert.equal(JSON.stringify(entries),before);
+ }
+ console.log("Connected spawn preference: both orientations, model offsets, short connector, blocked seam and safe fallback passed");
+}
