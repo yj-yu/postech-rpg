@@ -512,6 +512,52 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('40주년 추억 취재 완료 · 캠퍼스 추억 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: anniversary field discovery, actual photo UI, 300-point save and assignment completion passed');
+   // Rainy library: existing discovery IDs, native umbrella UI and saved score.
+   for(const id of ['stairs','library']){
+    await page.evaluate(id=>{const w=__g.world,q=w.D.poi.find(p=>p.id===id);if(!q)throw Error('Missing rainy library hint '+id);w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);},id);
+    await openMission('비 오는 날 도서관 취재 의뢰');
+    if(id==='stairs')await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   }
+   assert((await lex.textContent()).includes('생활 사전: 폭풍의 언덕, 138계단, 박태준학술정보관 3/3'));
+   assert((await lex.textContent()).includes('우산 찾기 최고 0/220점'));
+   const umbrella=page.locator('#umbrella-practice');
+   await activate(lex.getByRole('button',{name:'우산 찾기 연습 열기',exact:true}));
+   await umbrella.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
+   // Read the actual visible sample and match its button in the selection
+   // grid. Observe all four rounds in the page to avoid driver latency.
+   // No RNG override, internal game calls, clock changes or storage seeding.
+   const matches=await umbrella.evaluate(d=>new Promise((resolve,reject)=>{
+    const start=[...d.querySelectorAll('section button')].find(b=>b.textContent==='연습 시작');
+    if(!start){reject(Error('Missing umbrella start'));return;}
+    let round='',sample='',answered=0;
+    const deadline=performance.now()+90000;
+    function watch(){
+     if(!d.open||performance.now()>deadline){reject(Error('Umbrella timed out at '+round+' / '+answered));return;}
+     const h=d.querySelector('section h3')?.textContent||'';
+     if(h.startsWith('라운드 ')&&h!==round){round=h;sample='';}
+     const shown=[...d.querySelectorAll('section p')].find(p=>p.textContent.startsWith('기억할 우산: '));
+     if(shown)sample=shown.textContent.slice('기억할 우산: '.length);
+     const grid=d.querySelector('section [role="group"][aria-label="우산 선택"]');
+     if(grid){
+      const b=[...grid.querySelectorAll('button')].find(b=>b.textContent===sample);
+      if(!b){reject(Error('No matching visible umbrella in '+round));return;}
+      b.click();answered++;sample='';
+     }
+     if([...d.querySelectorAll('section button')].some(b=>b.textContent==='다시 도전')){resolve(answered);return;}
+     requestAnimationFrame(watch);
+    }
+    start.click();watch();
+   }));
+   assert.equal(matches,4);
+   const umbrellaScore=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.umbrella.best.v1')));
+   assert(Number.isInteger(umbrellaScore)&&umbrellaScore>=220&&umbrellaScore<=400,'umbrella score not saved: '+umbrellaScore);
+   assert((await umbrella.textContent()).includes('최고 '+umbrellaScore+'점'));
+   await activate(umbrella.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+   await umbrella.waitFor({state:'hidden'});
+   await openMission('비 오는 날 도서관 취재 의뢰 ✓');
+   assert((await lex.textContent()).includes('비 오는 날 취재 완료 · 우산 탐정 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: rainy library discovery, actual umbrella UI, '+umbrellaScore+'-point save and assignment completion passed');
    // Complete the Science War field assignment through real native dialogs.
    // Move to a mapped sports hint if present; the student fallback is already
    // discovered above. Do not seed or directly write any localStorage record.
