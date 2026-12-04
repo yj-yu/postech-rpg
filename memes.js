@@ -356,6 +356,17 @@ PRPG.rcFieldProgress=function(words,rumors){
  const b={need:{words:2,rumor:1}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Gwanak rpg-life.js dexCard("friends") @ 7557e7685b16b7b0d9787c1cfc2889825899dd5f.
+// Adapt its NPC filter to POSTECH's existing fictional cast and saved dialogue IDs.
+// No invented affinity, birthday, gifts, XP, network writes or new save keys.
+PRPG.friendDexProgress=function(cast,talks,pois){
+ const seen=new Set(Array.isArray(talks)?talks:[]);
+ const names=new Map((Array.isArray(pois)?pois:[]).map(p=>[p.id,p.n]));
+ const people=Array.isArray(cast)?cast:[];
+ const met=people.filter(n=>seen.has(n[0])).map(n=>({id:n[0],name:n[1],hint:names.get(n[2])||null}));
+ const hints=people.filter(n=>!seen.has(n[0])&&names.has(n[2])).map(n=>names.get(n[2]));
+ return {met,total:people.length,hints:[...new Set(hints)],complete:met.length>=3&&seen.has("club")&&met.some(n=>n.id==="club")};
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const BROADCAST_KEY="postech.lexicon.broadcast.best.v1", broadcastIds=["pbs","bluepeanuts","zinnia"];
@@ -688,6 +699,21 @@ PRPG.initCampusLexicon=function(w){
    el("p","RC 세탁 실험 소문 "+counts.rumor+"/1 · 게임의 RC 장소 근처에서 생활 패널의 캠퍼스 소문 듣기를 누르세요."),
    el("p",complete?"✓ RC 공동생활 취재 완료 · 공동생활 취재 배지 (기존 기록으로 판정)":"진행 중 · 발견과 창작 소문 기록이 자동 반영됩니다."),official,wiki,button("사전으로",book));
  }
+ // Reuse the Gwanak friend dex's list of met NPCs with native DOM text nodes.
+ // Historical conversations remain visible even if a POI disappears on a new map.
+ function friendDexCard(){
+  reviewGeneration++;
+  const {met,total,hints,complete}=PRPG.friendDexProgress(PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi);
+  const source=el("a","학교 공식 동아리 안내");source.href="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";source.target="_blank";source.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","캠퍼스 친구 수첩"),el("p","창작 인물 도감 · 실제 학생 정보가 아닌 게임 NPC와 나눈 첫 대화 기록입니다. 반복 대화로 점수를 얻거나 실제 동아리에 가입하지 않습니다."),
+   el("p","만난 친구 "+met.length+"/"+total),
+   el("p","동아리 홍보왕 포함 서로 다른 친구 3명과 대화 · "+(complete?"✓ 캠퍼스 인연 배지":"진행 중")));
+  const list=el("ul");
+  met.forEach(n=>list.append(el("li",n.name+(n.hint?" · "+n.hint:" · 현재 지도에 해당 장소 없음"))));
+  if(met.length)root.append(list);else root.append(el("p","아직 만난 친구가 없어요."));
+  if(hints.length)root.append(el("p","아직 만나지 않은 친구의 지도상 장소 힌트: "+hints.join(" / ")+" · NPC 등장 여부는 지형에 따라 달라질 수 있습니다."));
+  root.append(source,button("사전으로",book));
+ }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
@@ -702,6 +728,8 @@ PRPG.initCampusLexicon=function(w){
   const broadcast=broadcastProgress();root.append(button(broadcast.complete?"캠퍼스 방송 취재 의뢰 ✓":"캠퍼스 방송 취재 의뢰",broadcastCard));
   const orientation=orientationProgress();root.append(button(orientation.complete?"새내기 미션투어 취재 의뢰 ✓":"새내기 미션투어 취재 의뢰",orientationCard));
   const rc=rcProgress();root.append(button(rc.complete?"RC 공동생활 취재 의뢰 ✓":"RC 공동생활 취재 의뢰",rcCard));
+  const friends=PRPG.friendDexProgress(PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi);
+  root.append(button(friends.complete?"캠퍼스 친구 수첩 ✓":"캠퍼스 친구 수첩",friendDexCard));
   const practice=button("취재 복습 (3문제)",()=>review());
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));

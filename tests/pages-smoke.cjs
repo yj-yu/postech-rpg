@@ -789,6 +789,15 @@ async function captureBuildingAudits(page){
    await openMission('RC 공동생활 취재 의뢰 ✓');
    assert((await lex.textContent()).includes('RC 공동생활 취재 완료 · 공동생활 취재 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   // The friend dex must read genuine earlier NPC interactions, not grant or rewrite them.
+   const oldTalks=await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1'));
+   const friendButton=async()=>{await activate(lexButton);await lex.waitFor({state:'visible'});await activate(lex.getByRole('button',{name:/^캠퍼스 친구 수첩(?: ✓)?$/}));};
+   await friendButton();
+   assert((await lex.textContent()).includes(guide.name),'friend dex lost the actual orientation contact');
+   assert((await lex.textContent()).includes('동아리 홍보왕'),'friend dex lost the actual club contact');
+   assert.equal(await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1')),oldTalks,'friend dex must not rewrite dialogue save');
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: friend dex reads actual NPC conversations without save mutation');
    console.log('desktop: RC discovery, fictional rumor and community badge passed');
    console.log('desktop: newsroom actual quiz, persisted score and assignment passed');
   }
