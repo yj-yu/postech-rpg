@@ -39,9 +39,16 @@ export async function checkEndpoint(raw,{normalize,fetchHealth,upgrade,expectedP
  if(!response.ok)throw Error("health request failed");
  const data=await response.json();
  if(data?.ok!==true||data.v!==4||typeof data.build!=="string"||!data.build.startsWith("postech-v4-"))throw Error("health is not a POSTECH v4 world");
- verifyParkingIdentity(data.parkingCatalog,expectedParking,requireParking);
+ // Ordinary v4 connectivity must not depend on the installed map release.
+ // Strict operator verification still rejects incompatible catalogs before upgrade.
+ let status="verified";
+ try{verifyParkingIdentity(data.parkingCatalog,expectedParking,requireParking);}
+ catch(error){
+  if(requireParking)throw error;
+  status="verified-parking-mismatch";
+ }
  await upgrade(urls.ws);
- return "verified";
+ return status;
 }
 // Verify real upgrade from Pages origin without sending hello/login or reading player data.
 async function upgrade(url){
@@ -65,7 +72,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const expectedParking=validateParkingRelease(parkingRelease).info;
   const requireParking=process.argv.includes("--require-parking-catalog");
   const status=await checkEndpoint(process.env.POSTECH_SERVER,{normalize:await loadNormalizer(),fetchHealth:fetch,upgrade,expectedParking,requireParking});
-  console.log(status==="verified"?"POSTECH v4 public health and WebSocket upgrade verified (no account used)":"POSTECH_SERVER not configured; public multiplayer not verified");
+  if(status==="not-configured")console.log("POSTECH_SERVER not configured; public multiplayer not verified");
+  else if(status==="verified-parking-mismatch")console.warn("POSTECH v4 public health and WebSocket upgrade verified (no account used); parking release mismatch; shared rides not verified");
+  else console.log(requireParking?"POSTECH v4 public health, WebSocket upgrade and reviewed parking identity verified (no account used)":"POSTECH v4 public health and WebSocket upgrade verified (no account used)");
  }catch{
   // Do not print URL, upstream payload, environment or underlying exception.
   console.error("POSTECH public endpoint preflight failed; verify HTTPS/WSS, /health build and parking release identity, /ws and allowed origin.");

@@ -43,17 +43,28 @@ test("ordinary endpoint remains usable without parking release",async()=>{
  await assert.rejects(checkEndpoint("",{...f,requireParking:true}));
  assert.deepEqual(f.calls,[]);
 });
-test("only exact reviewed parking identity can reach the socket upgrade",async()=>{
+test("strict parking verification requires exact identity; ordinary v4 remains independent",async()=>{
  const f=parkingFixture({...reviewed});
  assert.equal(await checkEndpoint("https://example.org",{...f,expectedParking:reviewed,requireParking:true}),"verified");
  assert.equal(f.calls.length,2);
  for(const remote of [{...reviewed,mapSha256:"c".repeat(64)},{...reviewed,build:"d".repeat(40)},
   {...reviewed,count:14},{...reviewed,count:"15"},{...reviewed,schema:2},false,{}]){
   const bad=parkingFixture(remote);
-  await assert.rejects(checkEndpoint("https://example.org",{...bad,expectedParking:reviewed}));
-  assert.equal(bad.calls.length,1);
+  assert.equal(await checkEndpoint("https://example.org",{...bad,expectedParking:reviewed}),"verified-parking-mismatch");
+  assert.equal(bad.calls.length,2);
+  const strict=parkingFixture(remote);
+  await assert.rejects(checkEndpoint("https://example.org",{...strict,expectedParking:reviewed,requireParking:true}));
+  assert.equal(strict.calls.length,1);
  }
  const unknown=parkingFixture(reviewed);
- await assert.rejects(checkEndpoint("https://example.org",unknown));
- assert.equal(unknown.calls.length,1);
+ assert.equal(await checkEndpoint("https://example.org",unknown),"verified-parking-mismatch");
+ assert.equal(unknown.calls.length,2);
+ const strict=parkingFixture(reviewed);
+ await assert.rejects(checkEndpoint("https://example.org",{...strict,requireParking:true}));
+ assert.equal(strict.calls.length,1);
+});
+test("a parking mismatch cannot hide an unsuccessful ordinary upgrade",async()=>{
+ const f=parkingFixture({...reviewed,build:"d".repeat(40)});
+ await assert.rejects(checkEndpoint("https://example.org",{...f,expectedParking:reviewed,upgrade:async()=>{throw Error("fixture refused")}}),/fixture refused/);
+ assert.equal(f.calls.length,1);
 });
