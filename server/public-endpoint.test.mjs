@@ -28,3 +28,32 @@ test("HTTP and WebSocket errors fail the preflight",async()=>{
  assert.deepEqual(f.calls,[]);
  await assert.rejects(checkEndpoint("wss://example.org/ws",{...f,upgrade:async()=>{throw Error("fixture refused")}}));
 });
+
+const reviewed={schema:1,mapSha256:"a".repeat(64),build:"b".repeat(40),count:15};
+const parkingFixture=parkingCatalog=>fixture({ok:true,v:4,build:"postech-v4-test",parkingCatalog});
+test("ordinary endpoint remains usable without parking release",async()=>{
+ for(const catalog of [null,undefined]){
+  const f=parkingFixture(catalog);
+  assert.equal(await checkEndpoint("https://example.org",{...f,expectedParking:reviewed}),"verified");
+  const strict=parkingFixture(catalog);
+  await assert.rejects(checkEndpoint("https://example.org",{...strict,expectedParking:reviewed,requireParking:true}));
+  assert.equal(strict.calls.length,1);
+ }
+ const f=fixture();
+ await assert.rejects(checkEndpoint("",{...f,requireParking:true}));
+ assert.deepEqual(f.calls,[]);
+});
+test("only exact reviewed parking identity can reach the socket upgrade",async()=>{
+ const f=parkingFixture({...reviewed});
+ assert.equal(await checkEndpoint("https://example.org",{...f,expectedParking:reviewed,requireParking:true}),"verified");
+ assert.equal(f.calls.length,2);
+ for(const remote of [{...reviewed,mapSha256:"c".repeat(64)},{...reviewed,build:"d".repeat(40)},
+  {...reviewed,count:14},{...reviewed,count:"15"},{...reviewed,schema:2},false,{}]){
+  const bad=parkingFixture(remote);
+  await assert.rejects(checkEndpoint("https://example.org",{...bad,expectedParking:reviewed}));
+  assert.equal(bad.calls.length,1);
+ }
+ const unknown=parkingFixture(reviewed);
+ await assert.rejects(checkEndpoint("https://example.org",unknown));
+ assert.equal(unknown.calls.length,1);
+});
