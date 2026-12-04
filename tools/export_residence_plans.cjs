@@ -2,7 +2,7 @@
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const ctx={PRPG:{}};vm.createContext(ctx);vm.runInContext(fs.readFileSync("real-world.js","utf8"),ctx);
 const D=JSON.parse(fs.readFileSync(process.argv[2]||"campus-real.json","utf8")),out=[];
-for(const id of [136242911,136240952,136187755,136188889,136182168,397201294,136961863]){
+for(const id of [136242911,136240952,136187755,136188889,136182168,397201294,136961863,136179047]){
  const b=D.b.find(b=>b.osm===id);assert(b&&b.p.length>=3,"Missing mapped residence "+id);
  const height=Math.max(2,Math.min(80,Number(b.h)||8)),ground=ctx.PRPG.heightSampler(D);
  const base=Math.min(...b.p.map(p=>ground(...p)));

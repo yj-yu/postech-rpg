@@ -980,7 +980,55 @@ PRPG.gymFacadePlan=function(b,ring,height){
  }
  return out.length<=10000?out:[];
 };
+// Official POSPLEX photograph: turquoise glazing, blue-grey tall entrance frame,
+// pale portal and red sign zone. Front edge and dimensions remain schematic.
+// Use the same indexed panels for runtime LOD and Blender; do not copy photo pixels.
+PRPG.posplexFacadePlan=function(b,ring,height){
+ if(!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3)return [];
+ const area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
+ if(Math.abs(area)<.01)return [];
+ const lengths=ring.map((a,i)=>Math.hypot(ring[(i+1)%ring.length][0]-a[0],ring[(i+1)%ring.length][1]-a[1]));
+ const front=lengths.indexOf(Math.max(...lengths)),sign=Math.sign(area),out=[];
+ const wall=typeof b.col==="string"&&/^#[0-9a-f]{6}$/i.test(b.col)?b.col:"#c5c8c9";
+ for(let i=0;i<ring.length;i++){
+  const a=ring[i],q=ring[(i+1)%ring.length],len=lengths[i];
+  if(len<.15)continue;
+  const ux=(q[0]-a[0])/len,uz=(q[1]-a[1])/len,nx=sign*uz,nz=-sign*ux;
+  function panel(x1,x2,y1,y2,depth,colour,role){
+   x1=Math.max(0,x1);x2=Math.min(len,x2);y1=Math.max(0,y1);y2=Math.min(height,y2);
+   if(x2-x1<.025||y2-y1<.025)return;
+   out.push({a:[...a],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour,role});
+  }
+  panel(0,len,0,height,.032,wall,"wall");
+  const frontFace=i===front&&len>=8;
+  const cols=Math.max(1,Math.min(48,Math.ceil(len/1.7))),rows=frontFace?6:3;
+  const lo=height*.10,hi=height*(frontFace?.79:.84),dx=len/cols,dy=(hi-lo)/rows;
+  for(let k=0;k<cols;k++)for(let j=0;j<rows;j++){
+   if(frontFace&&j<2&&Math.abs((k+.5)*dx-len/2)<len*.13)continue;
+   panel(k*dx+.075,(k+1)*dx-.075,lo+j*dy+.045,lo+(j+1)*dy-.045,.11,(k+j)%5?"#599e98":"#377e82","glass");
+  }
+  for(let k=1;k<cols;k++)panel(k*dx-.025,k*dx+.025,lo,hi,.15,"#a5b9bd","metal");
+  for(let j=0;j<=rows;j++)panel(0,len,lo+j*dy-.025,lo+j*dy+.025,.15,"#a5b9bd","metal");
+  panel(0,len,height-.12,height,.09,"#a6adb0","ledge");
+  if(!frontFace)continue;
+  const left=len*.19,right=len*.81,pw=Math.min(.8,len*.025),doorL=len*.37,doorR=len*.63;
+  panel(left,left+pw,height*.10,height,.24,"#536e81","metal");
+  panel(right-pw,right,height*.10,height,.24,"#536e81","metal");
+  panel(left,right,height*.94,height,.24,"#536e81","metal");
+  panel(left,right,height*.79,height*.82,.22,"#536e81","metal");
+  const signCols=Math.max(4,Math.min(32,Math.ceil((right-left)/1.4)));
+  for(let k=1;k<signCols;k++){const x=left+(right-left)*k/signCols;panel(x-.025,x+.025,height*.82,height*.94,.15,"#a5b9bd","metal")}
+  // Red sign backing is a schematic zone, not a reproduction of lettering.
+  panel(left+(right-left)*.13,right-(right-left)*.13,height*.855,height*.90,.25,"#a94a54","metal");
+  panel(doorL-.35,doorL,0,height*.36,.24,"#d6d2c5","wall");
+  panel(doorR,doorR+.35,0,height*.36,.24,"#d6d2c5","wall");
+  panel(doorL-.35,doorR+.35,height*.31,height*.36,.26,"#d6d2c5","ledge");
+  for(let k=0;k<4;k++){const w=(doorR-doorL)/4;panel(doorL+k*w+.045,doorL+(k+1)*w-.045,height*.10,height*.30,.17,"#34595f","glass")}
+ }
+ return out.length<=10000?out:[];
+};
 PRPG.residenceFacadePlan=function(b,ring,height,frontage,libraryCenter){
+ if(Number(b.osm)===136179047)return PRPG.posplexFacadePlan(b,ring,height);
  if(Number(b.osm)===136961863)return PRPG.gymFacadePlan(b,ring,height);
  if(Number(b.osm)===397201294)return PRPG.c5FacadePlan(ring,height,Number(b.fl),libraryCenter);
  if(Number(b.osm)===136182168)return PRPG.libraryFacadePlan(ring,height);
@@ -1174,8 +1222,8 @@ function addMemorialClock(T,detail,beams,cache){
  group.userData={schematicDimensions:true,source:"https://postech-brochure.com/img/map_107.jpg",beamCount:beams.length};
  detail.add(group);
 }
-PRPG.residenceFacadeName=id=>Number(id)===136961863?"gym-reference-facade":Number(id)===397201294?"c5-reference-facade":Number(id)===136182168?"library-reference-facade":Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
-PRPG.residenceFacadeReference=id=>Number(id)===136961863?{url:"https://adm-iu.postech.ac.kr/user/comm/menu/9a5a815c64cbd043ee4096a973bf82c5/content/index.do",page:null}:Number(id)===397201294?{url:"https://ifdesign.com/en/winner-ranking/project/postech-c5/171771",page:null}:Number(id)===136182168?{url:"https://www.postech.ac.kr/kor/college-life/digital_library.do",page:null}:Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
+PRPG.residenceFacadeName=id=>Number(id)===136179047?"posplex-reference-facade":Number(id)===136961863?"gym-reference-facade":Number(id)===397201294?"c5-reference-facade":Number(id)===136182168?"library-reference-facade":Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
+PRPG.residenceFacadeReference=id=>Number(id)===136179047?{url:"https://www.postech.ac.kr/kor/college-life/popsplex.do",page:null}:Number(id)===136961863?{url:"https://adm-iu.postech.ac.kr/user/comm/menu/9a5a815c64cbd043ee4096a973bf82c5/content/index.do",page:null}:Number(id)===397201294?{url:"https://ifdesign.com/en/winner-ranking/project/postech-c5/171771",page:null}:Number(id)===136182168?{url:"https://www.postech.ac.kr/kor/college-life/digital_library.do",page:null}:Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
 function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor,libraryCenter){
  const frontage=Number(b.osm)===136187755?PRPG.communityFrontage(ring,height,b.fl,ground,floor):Number(b.osm)===136188889?PRPG.memorialFrontage(ring,ground,floor):null;
  const plan=PRPG.residenceFacadePlan(b,ring,height,frontage,libraryCenter);if(!plan.length)return;
