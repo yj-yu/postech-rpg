@@ -224,3 +224,29 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  const oldCompute=setup({[key]:'{"w":["poscat","pal"]}',[gpuKey]:'288'},[],false,[]);
  oldCompute.open.click();oldCompute.find('연구 컴퓨팅 취재 의뢰 ✓').click();assert.ok(oldCompute.find('✓ 연구 컴퓨팅 취재 완료 · GPU 스케줄링 배지 (기존 기록으로 판정)'));assert.equal(oldCompute.find('GPU 줄서기 연습 열기'),undefined);
  console.log('Computing assignment: discoveries, GPU bounds, stale/disabled controls and unchanged saves passed');
+
+ // Campus newsroom: actual targeted review, completion only on final result, monotonic local record.
+ const broadcastKey='postech.lexicon.broadcast.best.v1',broadcastMap=[{id:'student',n:'학생회관',c:[100,0]},{id:'jigok',n:'지곡회관',c:[200,0]}];
+ const news=setup({[oldKey]:'["m1"]'},[],false,broadcastMap);
+ news.w.avatar.position={x:100,z:0};news.open.click();news.find('캠퍼스 방송 취재 의뢰').click();
+ assert.ok(news.find('생활 사전: PBS, BLUE PEANUTS, 백일홍 2/3'));assert.equal(news.find('방송 사실 확인 시작').disabled,true);
+ news.dialog.close();news.w.avatar.position={x:200,z:0};news.open.click();news.find('캠퍼스 방송 취재 의뢰').click();
+ assert.ok(news.find('생활 사전: PBS, BLUE PEANUTS, 백일홍 3/3'));
+ const staleNews=news.find('방송 사실 확인 시작');news.find('사전으로').click();staleNews.click();assert.equal(news.find('취재 복습 1/3'),undefined);
+ news.find('캠퍼스 방송 취재 의뢰').click();news.find('방송 사실 확인 시작').click();
+ const answers=q=>q.includes('방송을 담당')?'PBS':q.includes('재즈')?'BLUE PEANUTS':q.includes('교화')?'백일홍':null;
+ const playNews=(correct=true)=>{for(let i=0;i<3;i++){
+  const answer=answers(news.root.children[1].textContent);assert.ok(answer);
+  const option=correct?news.find(answer):news.root.children.find(e=>e.tag==='button'&&e.textContent!==answer&&e.textContent!=='의뢰로');
+  assert.ok(option);option.click();option.click();
+  if(i===2&&correct)assert.equal(news.data.has(broadcastKey),false);
+  news.find(i===2?'결과 보기':'다음 문제').click();
+ }};
+ news.find('의뢰로').click();assert.equal(news.data.has(broadcastKey),false);
+ news.find('방송 사실 확인 시작').click();playNews();assert.equal(news.data.get(broadcastKey),'3');
+ news.find('의뢰로').click();assert.ok(news.find('✓ 방송 취재 완료 · 캠퍼스 방송 배지'));
+ news.find('방송 사실 확인 시작').click();playNews(false);assert.equal(news.data.get(broadcastKey),'3');
+ news.dialog.close();news.open.click();assert.ok(news.find('캠퍼스 방송 취재 의뢰 ✓'));assert.equal(news.data.get(oldKey),'["m1"]');
+ const invalidBroadcast=setup({[key]:'{"w":["pbs","bluepeanuts","zinnia"]}',[broadcastKey]:'"3"'},[],false,[]);
+ invalidBroadcast.open.click();invalidBroadcast.find('캠퍼스 방송 취재 의뢰').click();assert.ok(invalidBroadcast.find('방송 사실 확인 최고 0/3'));
+ console.log('Campus broadcast: targeted quiz, discovery gate, abandoned/stale/double actions, monotonic score and old saves passed');

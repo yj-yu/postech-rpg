@@ -340,6 +340,7 @@ PRPG.computingFieldProgress=function(words,gpu){
 };
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
+ const BROADCAST_KEY="postech.lexicon.broadcast.best.v1", broadcastIds=["pbs","bluepeanuts","zinnia"];
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
  const FEST="https://www.postech.ac.kr/kor/college-life/festival.do";
  const CABIN="https://www.postech.ac.kr/kor/newscenter/university-news.do?article.offset=0&articleLimit=10&articleNo=5356&mode=view";
@@ -408,24 +409,26 @@ PRPG.initCampusLexicon=function(w){
  // Port quizCard's guarded one-answer/one-advance flow to the native dialog.
  // Practice only discovered facts, without granting discoveries, XP or stamps.
  const practiced=[];let reviewGeneration=0;
- function review(){
+ // Reuse Gwanak quizCard onDone (rpg-life.js blob 1521838f1bad307b7c680991db20589503336c47).
+ function review(ids=null,onDone=null,back=book){
   syncWords();
-  const qs=PRPG.lexiconQuizRound(W.map(row=>({id:row[0],q:row[2],a:row[1],x:row[2]})),S.w,practiced);
-  if(!qs.length){book();return;}
+  const pool=W.filter(row=>!ids||ids.includes(row[0]));
+  const qs=PRPG.lexiconQuizRound(pool.map(row=>({id:row[0],q:row[2],a:row[1],x:row[2]})),S.w,practiced);
+  if(!qs.length||(ids&&qs.length!==ids.length)){back();return;}
   const owner=++reviewGeneration;let i=0,ok=0,finished=false;
   const current=()=>dialog.open&&owner===reviewGeneration;
   const next=()=>{
    if(!current()||finished)return;
-   if(i>=qs.length){finished=true;root.replaceChildren(el("h3","취재 복습 결과"),el("p",ok+"/"+qs.length+" 정답 · 창작 연습 점수 (저장하지 않음)"),button("다시 복습",()=>{if(current())review();}),button("사전으로",book));return;}
+   if(i>=qs.length){finished=true;const result=onDone?onDone(ok,qs.length):null;root.replaceChildren(el("h3","취재 복습 결과"),el("p",result||ok+"/"+qs.length+" 정답 · 창작 연습 점수 (저장하지 않음)"),button("다시 복습",()=>{if(current())review(ids,onDone,back);}),button(ids?"의뢰로":"사전으로",()=>{if(current())back();}));return;}
    const f=qs[i],opts=f.opts;let answered=false;
    root.replaceChildren(el("h3","취재 복습 "+(i+1)+"/"+qs.length),el("p",f.q));
    opts.forEach(o=>root.append(button(o,()=>{
     if(answered||!current())return;answered=true;const right=o===f.a;
     if(right){ok++;if(!practiced.includes(f.id))practiced.push(f.id);}
     i++;root.replaceChildren(el("p",(right?"정답! ":"아쉽! ")+"정답: "+f.a),el("p",f.x));
-    let advanced=false;root.append(button(i<qs.length?"다음 문제":"결과 보기",()=>{if(advanced||!current())return;advanced=true;next();}),button("사전으로",book));
+    let advanced=false;root.append(button(i<qs.length?"다음 문제":"결과 보기",()=>{if(advanced||!current())return;advanced=true;next();}),button(ids?"의뢰로":"사전으로",()=>{if(current())back();}));
    })));
-   root.append(button("사전으로",book));
+   root.append(button(ids?"의뢰로":"사전으로",()=>{if(current())back();}));
   };
   next();
  }
@@ -592,6 +595,37 @@ PRPG.initCampusLexicon=function(w){
   appendLifeAction("gpu-queue-open","GPU 줄서기 연습 열기");
   root.append(button("사전으로",book));
  }
+ // Optional fictional newsroom assignment, using existing culture field-note discoveries.
+ // PBS official https://pbs.postech.ac.kr/ ; public wiki https://m.namu.moe/w/포항공과대학교%20방송국
+ // Official clubs and university symbol pages are linked from the existing lexicon.
+ let broadcastBest=0;
+ function broadcastProgress(){
+  syncWords();
+  const old=read(BROADCAST_KEY);
+  if(Number.isInteger(old)&&old>=0&&old<=3)broadcastBest=Math.max(broadcastBest,old);
+  const words=broadcastIds.filter(has).length;
+  return {words,best:broadcastBest,complete:words===3&&broadcastBest===3};
+ }
+ function broadcastResult(score,total){
+  const {best,words}=broadcastProgress();
+  if(total!==3||words!==3||!Number.isInteger(score)||score<0||score>3)return "유효하지 않은 복습 결과";
+  broadcastBest=Math.max(best,score);
+  let saved=true;
+  try{localStorage.setItem(BROADCAST_KEY,JSON.stringify(broadcastBest));}catch{saved=false;}
+  return score+"/3 정답 · 최고 "+broadcastBest+"/3"+(saved?" (이 기기에 저장)":" (저장 실패, 이번 실행에만 유지)");
+ }
+ function broadcastCard(){
+  const owner=++reviewGeneration,{words,best,complete}=broadcastProgress();
+  const source=el("a","PBS 공식 홈페이지");source.href="https://pbs.postech.ac.kr/";source.target="_blank";source.rel="noopener noreferrer";
+  const wiki=el("a","공개 방송국 위키 참고 (비공식)");wiki.href="https://m.namu.moe/w/포항공과대학교%20방송국";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","캠퍼스 방송 취재 의뢰"),
+   el("p","창작 의뢰 · 학생회관과 지곡회관 또는 노벨동산 등에서 발견한 문화 사전을 바탕으로 가상 방송의 사실 확인을 연습하세요. 실제 PBS 활동, 방송 송출 또는 동아리 가입은 아닙니다."),
+   el("p","생활 사전: PBS, BLUE PEANUTS, 백일홍 "+words+"/3"),
+   el("p","방송 사실 확인 최고 "+best+"/3"),
+   el("p",complete?"✓ 방송 취재 완료 · 캠퍼스 방송 배지":"진행 중 · 낱말 세 개를 발견하고 복습에서 모두 맞히세요."),source,wiki);
+  const start=button("방송 사실 확인 시작",()=>{if(dialog.open&&owner===reviewGeneration&&broadcastProgress().words===3)review(broadcastIds,broadcastResult,broadcastCard);});
+  start.disabled=words!==3;root.append(start,button("사전으로",book));
+ }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
@@ -603,7 +637,8 @@ PRPG.initCampusLexicon=function(w){
   const anniversary=anniversaryProgress();root.append(button(anniversary.complete?"개교 40주년 추억 취재 의뢰 ✓":"개교 40주년 추억 취재 의뢰",anniversaryCard));
   const rainy=rainyProgress();root.append(button(rainy.complete?"비 오는 날 도서관 취재 의뢰 ✓":"비 오는 날 도서관 취재 의뢰",rainyCard));
   const computing=computingProgress();root.append(button(computing.complete?"연구 컴퓨팅 취재 의뢰 ✓":"연구 컴퓨팅 취재 의뢰",computingCard));
-  const practice=button("취재 복습 (3문제)",review);
+  const broadcast=broadcastProgress();root.append(button(broadcast.complete?"캠퍼스 방송 취재 의뢰 ✓":"캠퍼스 방송 취재 의뢰",broadcastCard));
+  const practice=button("취재 복습 (3문제)",()=>review());
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));
   const names=new Map(w.D.poi.map(q=>[q.id,q.n]));

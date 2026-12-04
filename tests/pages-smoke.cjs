@@ -726,6 +726,24 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('연구 컴퓨팅 취재 완료 · GPU 스케줄링 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: actual GPU queue UI, '+gpuScore+'-point save and computing field assignment passed');
+   // The earlier Student Union and Jigok/Nobel visits earned these facts.
+   await openMission('캠퍼스 방송 취재 의뢰');
+   assert((await lex.textContent()).includes('생활 사전: PBS, BLUE PEANUTS, 백일홍 3/3'));
+   await activate(lex.getByRole('button',{name:'방송 사실 확인 시작',exact:true}));
+   for(let i=0;i<3;i++){
+    const question=await lex.locator('section p').first().textContent();
+    const answer=question.includes('방송을 담당')?'PBS':question.includes('재즈')?'BLUE PEANUTS':question.includes('교화')?'백일홍':null;
+    assert(answer,'Unknown newsroom fact: '+question);
+    await activate(lex.getByRole('button',{name:answer,exact:true}));
+    await activate(lex.getByRole('button',{name:i===2?'결과 보기':'다음 문제',exact:true}));
+   }
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.lexicon.broadcast.best.v1'))),3);
+   await activate(lex.getByRole('button',{name:'의뢰로',exact:true}));
+   assert((await lex.textContent()).includes('방송 취재 완료 · 캠퍼스 방송 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   await openMission('캠퍼스 방송 취재 의뢰 ✓');
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: newsroom actual quiz, persisted score and assignment passed');
   }
  }finally{await page.evaluate(pos=>__g.world.avatar.position.fromArray(pos),originalPosition);}
  await activate('#hx-life');assert(await page.locator('#side').isHidden(),'life panel should close after the letter check');
