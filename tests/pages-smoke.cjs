@@ -838,6 +838,13 @@ async function captureBuildingAudits(page){
  await activate('#hx-cat-together');await activate('#dk-chat');
  assert(await page.locator('#net-box').isVisible(),'explicit chat open failed');
  assert(await page.locator('#mp-chat-send').isDisabled(),'solo chat must not send');
+ assert.equal(await page.locator('#mp-chat-form').count(),1,'chat sheet must use the original form');
+ if(name==='mobile'){
+  const sheet=await page.locator('#net-box').evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,bottom:r.bottom,w:innerWidth,h:innerHeight};});
+  assert(Math.abs(sheet.left)<3&&Math.abs(sheet.right-sheet.w)<3&&Math.abs(sheet.bottom-sheet.h)<3,'portrait chat must be a bottom sheet '+JSON.stringify(sheet));
+  await page.screenshot({path:'smoke-output/mobile-chat-sheet.png'});
+ }
+
  await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');await activate('#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
  await activate('#hx-chat-join');assert(await page.locator('#multiplayer').evaluate(d=>d.open));await activate('#multiplayer form[method=dialog] button');
  await page.screenshot({path:'smoke-output/'+name+'.png'});assert.deepEqual(errors,[]);
