@@ -818,7 +818,28 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('동아리 홍보왕'),'friend dex lost the actual club contact');
    assert.equal(await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1')),oldTalks,'friend dex must not rewrite dialogue save');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
-   console.log('desktop: friend dex reads actual NPC conversations without save mutation');
+   // Pick a third genuinely spawned NPC; never seed dialogue storage.
+   const third=await page.evaluate(()=>{
+    const w=__g.world,seen=new Set(JSON.parse(localStorage.getItem('postech.npc.talk.v1')||'[]'));
+    for(const c of PRPG.CAMPUS_CAST){
+     if(seen.has(c[0]))continue;
+     const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);
+     if(npc){w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);return {id:c[0],name:c[1]};}
+    }
+    throw Error('No third unvisited fictional NPC spawned');
+   });
+   const thirdTalk=page.locator('#side').getByRole('button',{name:third.name+'와 대화',exact:true});
+   await thirdTalk.waitFor({state:'visible'});await activate(thirdTalk);
+   const threeTalks=await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1'));
+   assert(JSON.parse(threeTalks).includes(third.id),'third genuine dialogue missing');
+   assert.equal(new Set(JSON.parse(threeTalks)).size,new Set(JSON.parse(oldTalks)).size+1);
+   await friendButton();
+   assert((await lex.textContent()).includes('✓ 캠퍼스 인연 배지'),'three genuine contacts did not unlock badge');
+   assert((await lex.textContent()).includes('배지 진행: 서로 다른 친구 3/3 · 동아리 홍보왕 1/1'));
+   assert((await lex.locator('ul').first().textContent()).includes(third.name),'third contact absent from met list');
+   assert.equal(await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1')),threeTalks);
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: friend dex reads three actual NPC conversations, badge and no save mutation');
    console.log('desktop: RC discovery, fictional rumor and community badge passed');
    console.log('desktop: newsroom actual quiz, persisted score and assignment passed');
   }

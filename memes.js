@@ -364,8 +364,9 @@ PRPG.friendDexProgress=function(cast,talks,pois){
  const names=new Map((Array.isArray(pois)?pois:[]).map(p=>[p.id,p.n]));
  const people=Array.isArray(cast)?cast:[];
  const met=people.filter(n=>seen.has(n[0])).map(n=>({id:n[0],name:n[1],hint:names.get(n[2])||null}));
- const hints=people.filter(n=>!seen.has(n[0])&&names.has(n[2])).map(n=>names.get(n[2]));
- return {met,total:people.length,hints:[...new Set(hints)],complete:met.length>=3&&seen.has("club")&&met.some(n=>n.id==="club")};
+ const targets=people.filter(n=>!seen.has(n[0])&&names.has(n[2])).map(n=>({id:n[0],name:n[1],hint:names.get(n[2])}));
+ const hints=targets.map(n=>n.hint),clubMet=met.some(n=>n.id==="club");
+ return {met,total:people.length,hints:[...new Set(hints)],targets,clubMet,complete:met.length>=3&&clubMet};
 };
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
@@ -703,15 +704,19 @@ PRPG.initCampusLexicon=function(w){
  // Historical conversations remain visible even if a POI disappears on a new map.
  function friendDexCard(){
   reviewGeneration++;
-  const {met,total,hints,complete}=PRPG.friendDexProgress(PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi);
+  const {met,total,targets,clubMet,complete}=PRPG.friendDexProgress(PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi);
   const source=el("a","학교 공식 동아리 안내");source.href="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";source.target="_blank";source.rel="noopener noreferrer";
   root.replaceChildren(el("h3","캠퍼스 친구 수첩"),el("p","창작 인물 도감 · 실제 학생 정보가 아닌 게임 NPC와 나눈 첫 대화 기록입니다. 반복 대화로 점수를 얻거나 실제 동아리에 가입하지 않습니다."),
    el("p","만난 친구 "+met.length+"/"+total),
-   el("p","동아리 홍보왕 포함 서로 다른 친구 3명과 대화 · "+(complete?"✓ 캠퍼스 인연 배지":"진행 중")));
+   el("p","동아리 홍보왕 포함 서로 다른 친구 3명과 대화 · "+(complete?"✓ 캠퍼스 인연 배지":"진행 중")),
+   el("p","배지 진행: 서로 다른 친구 "+Math.min(met.length,3)+"/3 · 동아리 홍보왕 "+(clubMet?"1/1":"0/1")));
   const list=el("ul");
   met.forEach(n=>list.append(el("li",n.name+(n.hint?" · "+n.hint:" · 현재 지도에 해당 장소 없음"))));
   if(met.length)root.append(list);else root.append(el("p","아직 만난 친구가 없어요."));
-  if(hints.length)root.append(el("p","아직 만나지 않은 친구의 지도상 장소 힌트: "+hints.join(" / ")+" · NPC 등장 여부는 지형에 따라 달라질 수 있습니다."));
+  if(targets.length){
+   root.append(el("p","아직 만나지 않은 친구의 지도상 장소 힌트 · NPC 등장 여부는 지형에 따라 달라질 수 있습니다."));
+   const next=el("ul");targets.forEach(n=>next.append(el("li",n.name+" · "+n.hint)));root.append(next);
+  }
   root.append(source,button("사전으로",book));
  }
  function book(){
