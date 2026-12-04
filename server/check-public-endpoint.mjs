@@ -18,13 +18,28 @@ export function endpointURLs(raw,normalize){
  const health=new URL(ws);health.protocol="https:";health.pathname="/health";
  return {ws:ws.href,health:health.href};
 }
-export async function checkEndpoint(raw,{normalize,fetchHealth,upgrade}){
+// Compare only the server's public release identity, never player or vehicle records.
+// A catalog-less v4 endpoint still supports ordinary multiplayer.
+export function verifyParkingIdentity(remote,expected,required=false){
+ if(remote==null){
+  if(required)throw Error("public parking catalog missing");
+  return;
+ }
+ if(!expected||remote.schema!==1||expected.schema!==1||
+    !/^[0-9a-f]{64}$/.test(remote.mapSha256||"")||
+    !/^[0-9a-f]{40}$/.test(remote.build||"")||
+    !Number.isInteger(remote.count)||remote.count<1||remote.count>15||
+    remote.mapSha256!==expected.mapSha256||remote.build!==expected.build||
+    remote.count!==expected.count)throw Error("public parking catalog does not match reviewed release");
+}
+export async function checkEndpoint(raw,{normalize,fetchHealth,upgrade,expectedParking=null,requireParking=false}){
  const urls=endpointURLs(raw,normalize);
- if(!urls)return "not-configured";
+ if(!urls){if(requireParking)throw Error("public endpoint missing");return "not-configured";}
  const response=await fetchHealth(urls.health,{redirect:"error",signal:AbortSignal.timeout(10000)});
  if(!response.ok)throw Error("health request failed");
  const data=await response.json();
  if(data?.ok!==true||data.v!==4||typeof data.build!=="string"||!data.build.startsWith("postech-v4-"))throw Error("health is not a POSTECH v4 world");
+ verifyParkingIdentity(data.parkingCatalog,expectedParking,requireParking);
  await upgrade(urls.ws);
  return "verified";
 }
@@ -43,11 +58,17 @@ async function upgrade(url){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
-  const status=await checkEndpoint(process.env.POSTECH_SERVER,{normalize:await loadNormalizer(),fetchHealth:fetch,upgrade});
+  // Pages CI has already generated and browser-tested this exact map-bound module.
+  // A normal checkout contains null; it cannot certify a remote catalog.
+  const {parkingRelease}=await import("./parking-release.mjs");
+  const {validateParkingRelease}=await import("./parking-catalog.mjs");
+  const expectedParking=validateParkingRelease(parkingRelease).info;
+  const requireParking=process.argv.includes("--require-parking-catalog");
+  const status=await checkEndpoint(process.env.POSTECH_SERVER,{normalize:await loadNormalizer(),fetchHealth:fetch,upgrade,expectedParking,requireParking});
   console.log(status==="verified"?"POSTECH v4 public health and WebSocket upgrade verified (no account used)":"POSTECH_SERVER not configured; public multiplayer not verified");
  }catch{
   // Do not print URL, upstream payload, environment or underlying exception.
-  console.error("POSTECH public endpoint preflight failed; verify HTTPS/WSS, /health build identity, /ws and allowed origin.");
+  console.error("POSTECH public endpoint preflight failed; verify HTTPS/WSS, /health build and parking release identity, /ws and allowed origin.");
   process.exitCode=1;
  }
 }
