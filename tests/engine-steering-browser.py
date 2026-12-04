@@ -216,13 +216,36 @@ with sync_playwright() as p:
      if(!w.D.r.includes(e.road)||e.lane===0||P.trafficRoadEntries({prototype:false,r:[e.road]}).length)
       throw Error('multi-lane simulation provenance mismatch');
     }
+    // Test copies of route state against actual OSM fragments and static map
+    // solids. No moving fleet mutation, and no claim of a live junction trip.
+    const junctionAudit={models:[],staticOnly:true};
+    for(const id of ["avante","pcx"]){
+     const spec=FleetSpecs[id];
+     if(!spec)throw Error("missing junction test model");
+     const radius=Math.hypot(spec.length/2,spec.width/2)+.1;
+     const result={id,eligibleStarts:0,selected:0,transition:0,reasons:{}};
+     for(const e of entries){
+      const curve=P.trafficRoute(e.road.p),lane=e.lane===0?0:id==="pcx"?3.4:2.2;
+      if(!curve||lane+spec.width/2+.2>e.width/2)continue;
+      const s=e.dir===1?curve.len:0,p=curve.at(s),fx=p.dx*e.dir,fz=p.dz*e.dir;
+      const q={id,road:e.road,curve,x:p.x-fz*lane,z:p.z+fx*lane,yaw:Math.atan2(fx,fz),t:{s,dir:e.dir,lane,v:9}};
+      result.eligibleStarts++;
+      if(P.trafficContinue(q,entries,spec,radius,w.solids,w.bounds,result.reasons)){
+       result.selected++;
+       if(q.cruiseTarget)result.transition++;
+       if(q.road===e.road||Math.hypot(q.x-(p.x-fz*lane),q.z-(p.z+fx*lane))>1e-7)throw Error("junction changed position");
+      }
+     }
+     if(result.selected>result.eligibleStarts||result.transition>result.selected)throw Error("junction audit accounting");
+     junctionAudit.models.push(result);
+    }
     const playableByType=Object.create(null);
     for(const e of entries){
      const v=playableByType[e.road.t]??(playableByType[e.road.t]={directions:0,roads:new Set(),parts:new Set()});
      v.directions++;v.roads.add(e.sourceRoad||e.road);v.parts.add(e.road);
     }
     const playable=Object.fromEntries(Object.entries(playableByType).map(([k,v])=>[k,{roads:v.roads.size,fragments:v.parts.size,directions:v.directions}]));
-    return {roads:w.D.r.length,acceptedRoads:new Set(entries.map(e=>e.sourceRoad||e.road)).size,rawDirections:review.entries.length,directions:entries.length,spawnAudit,roadEligibility:byType,laneProfiles,playableByType:playable,
+    return {roads:w.D.r.length,acceptedRoads:new Set(entries.map(e=>e.sourceRoad||e.road)).size,rawDirections:review.entries.length,directions:entries.length,spawnAudit,junctionAudit,roadEligibility:byType,laneProfiles,playableByType:playable,
      strictDirections:P.trafficRoadEntries(w.D).length,assumptions:review.assumptions,parked:w.vehicles.length,
      cars:cars.map(c=>({id:c.id,x:c.g.position.x,z:c.g.position.z,s:c.traffic.t.s,dir:c.traffic.t.dir}))};
    }""")
