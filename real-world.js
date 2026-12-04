@@ -876,12 +876,23 @@ PRPG.libraryFacadePlan=function(ring,height){
 // https://www.behance.net/gallery/233376263/POSTECH-C5-Wayfinding-System
 // Official seven above-ground floors: POSTECH news article 4567.
 // Side assignment, glazing dimensions, panel rhythm and hidden elevations are estimates.
-PRPG.c5FacadePlan=function(ring,height,floors){
+// POSTECH brochure map_101.jpg shows a continuous central teal glazed strip on
+// the road-facing long elevation. Use the mapped library across the road as
+// the orientation proxy, not a claimed survey. Width and frame spacing are estimates.
+PRPG.c5FacadePlan=function(ring,height,floors,libraryCenter){
  if(!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3||!Number.isInteger(floors)||floors<1||floors>16)return [];
  const area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
  if(Math.abs(area)<.01)return [];
  const lengths=ring.map((a,i)=>Math.hypot(ring[(i+1)%ring.length][0]-a[0],ring[(i+1)%ring.length][1]-a[1]));
  const longest=Math.max(...lengths),out=[],story=height/floors,sign=Math.sign(area);
+ const anchor=Array.isArray(libraryCenter)&&libraryCenter.length===2&&libraryCenter.every(Number.isFinite)?libraryCenter:null;
+ const candidates=ring.map((a,i)=>{
+  const b=ring[(i+1)%ring.length],len=lengths[i],x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
+  const facing=anchor&&len>0?sign*((b[1]-a[1])*(anchor[0]-x)-(b[0]-a[0])*(anchor[1]-z))/len:0;
+  return {i,len,x,z,facing,d:anchor?Math.hypot(x-anchor[0],z-anchor[1]):0};
+ }).filter(q=>q.len>=Math.max(10,longest*.75));
+ candidates.sort((a,b)=>Number(b.facing>0)-Number(a.facing>0)||(anchor?a.d-b.d:b.len-a.len)||b.len-a.len||a.x-b.x||a.z-b.z);
+ const front=candidates[0]?.i;
  for(let i=0;i<ring.length;i++){
   const a=ring[i],b=ring[(i+1)%ring.length],len=lengths[i];
   if(len<.15)continue;
@@ -895,24 +906,40 @@ PRPG.c5FacadePlan=function(ring,height,floors){
   // Shorter sides approximate the photographed glazed end, not a surveyed orientation.
   const glazed=len>=4&&len<longest*.68;
   const bays=Math.max(1,Math.min(42,Math.round(len/(glazed?1.65:3.4)))),w=len/bays;
+  const central=i===front&&!glazed&&bays>=5;
+  // Choose a centered whole-bay strip so adjacent facade pieces never overlap.
+  const halfBays=Math.max(.5,bays*.055);
+  const core=Array.from({length:bays},(_,k)=>k).filter(k=>central&&Math.abs(k+.5-bays/2)<=halfBays);
+  const start=core.length?core[0]*w:0,end=core.length?(core.at(-1)+1)*w:0;
   for(let j=0;j<floors;j++){
    const y=j*story,Y=Math.min(height,(j+1)*story),full=glazed||j===0;
    const low=y+story*(full?.07:.14),high=Y-story*(full?.07:.12);
    for(let k=0;k<bays;k++){
     const left=k*w,right=(k+1)*w,mid=(left+right)/2,half=w*(full?.46:.28);
+    if(core.includes(k)){
+     panel(left+.035,right-.035,y+.045,Y-.045,.116,"#3f7476","glass");
+     panel(left,left+.055,y,Y,.148,"#344b50","metal");
+     panel(mid-.025,mid+.025,y,Y,.148,"#344b50","metal");
+     if(k===core.at(-1))panel(right-.055,right,y,Y,.148,"#344b50","metal");
+     continue;
+    }
     if(!full)panel(left+.025,right-.025,y+.025,Y-.025,.052,k%2?"#4b4b50":"#45474c","wall");
     panel(mid-half,mid+half,low,high,.085,"#252c33","metal");
     panel(mid-half+.055,mid+half-.055,low+.055,high-.055,.116,(k+j)%3?"#365967":"#426b7c","glass");
     panel(mid-.025,mid+.025,low,high,.148,"#252c33","metal");
     if(full){const h=(low+high)/2;panel(mid-half,mid+half,h-.025,h+.025,.148,"#252c33","metal")}
    }
-   panel(0,len,Math.max(0,Y-.105),Y,.19,"#777d82","ledge");
+   if(core.length){
+    panel(0,start,Math.max(0,Y-.105),Y,.19,"#777d82","ledge");
+    panel(end,len,Math.max(0,Y-.105),Y,.19,"#777d82","ledge");
+    panel(start,end,Math.max(0,Y-.045),Y,.148,"#344b50","metal");
+   }else panel(0,len,Math.max(0,Y-.105),Y,.19,"#777d82","ledge");
   }
  }
  return out.length<=10000?out:[];
 };
-PRPG.residenceFacadePlan=function(b,ring,height,frontage){
- if(Number(b.osm)===397201294)return PRPG.c5FacadePlan(ring,height,Number(b.fl));
+PRPG.residenceFacadePlan=function(b,ring,height,frontage,libraryCenter){
+ if(Number(b.osm)===397201294)return PRPG.c5FacadePlan(ring,height,Number(b.fl),libraryCenter);
  if(Number(b.osm)===136182168)return PRPG.libraryFacadePlan(ring,height);
  const id=Number(b.osm),rc=id===136242911,community=id===136187755,memorial=id===136188889;
  if(!rc&&!community&&!memorial&&id!==136240952)return [];
@@ -1106,9 +1133,9 @@ function addMemorialClock(T,detail,beams,cache){
 }
 PRPG.residenceFacadeName=id=>Number(id)===397201294?"c5-reference-facade":Number(id)===136182168?"library-reference-facade":Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
 PRPG.residenceFacadeReference=id=>Number(id)===397201294?{url:"https://ifdesign.com/en/winner-ranking/project/postech-c5/171771",page:null}:Number(id)===136182168?{url:"https://www.postech.ac.kr/kor/college-life/digital_library.do",page:null}:Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
-function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor){
+function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor,libraryCenter){
  const frontage=Number(b.osm)===136187755?PRPG.communityFrontage(ring,height,b.fl,ground,floor):Number(b.osm)===136188889?PRPG.memorialFrontage(ring,ground,floor):null;
- const plan=PRPG.residenceFacadePlan(b,ring,height,frontage);if(!plan.length)return;
+ const plan=PRPG.residenceFacadePlan(b,ring,height,frontage,libraryCenter);if(!plan.length)return;
  const out=BuildingGeometry.acc(true),colors=new Map();
  for(const p of plan){
   if(!colors.has(p.colour))colors.set(p.colour,new T.Color(p.colour));
@@ -1315,7 +1342,7 @@ PRPG.buildRealWorld=function(D,canvas){
   if(roof&&!/^#[0-9a-f]{6}$/i.test(String(b.rcol||"")))facade={...facade,rcol:roof.colour};
   const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
   if(roof)mesh.userData.housingRoofReference=roof;
-  addResidenceFacade(T,mesh,b,ring,height,facadeCache,ground,floor);
+  addResidenceFacade(T,mesh,b,ring,height,facadeCache,ground,floor,Number(b.osm)===397201294?D.b.find(q=>q.osm===136182168)?.c:null);
   if(Number(b.osm)===136188889)addMemorialApron(T,scene,D,ring,ground,floor,pavers);
   if (Number(b.osm)===136182168 && b.c) {
    addLibraryTerrace(mesh,ring,b.c,height);
