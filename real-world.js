@@ -717,6 +717,8 @@ PRPG.memorialApronPlan=function(D,ring,frontage,ground,options={}){
  if(!Number.isFinite(len)||len<8||Math.abs(area)<.01)return null;
  const ux=dx/len,uz=dz/len,nx=Math.sign(area)*uz,nz=-Math.sign(area)*ux;
  const cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2,half=options.half??(Math.min(len*.11,3.6)+.20),near=options.near??.50;
+ const distances=options.far??[5,4,3,2,1.5];
+ if(!Number.isFinite(half)||half<=0||half>=len/2||!Number.isFinite(near)||near<=0||!Array.isArray(distances)||!distances.length||distances.some(f=>!Number.isFinite(f)||f<=near))return null;
  const world=(u,v)=>[cx+ux*u+nx*v,cz+uz*u+nz*v];
  const local=p=>[(p[0]-cx)*ux+(p[1]-cz)*uz,(p[0]-cx)*nx+(p[1]-cz)*nz];
  // Segment/rectangle clipping catches crossing edges even with no vertex inside.
@@ -737,7 +739,7 @@ PRPG.memorialApronPlan=function(D,ring,frontage,ground,options={}){
  const polygons=[ring,...(D.b||[]).filter(b=>Array.isArray(b.p)&&b.p.length>=3).map(b=>b.p),
   ...(D.a||[]).filter(a=>["water","pond","lake"].includes(a.t)&&Array.isArray(a.p)&&a.p.length>=3).map(a=>a.p)].map(p=>p.map(local));
  const roads=(D.r||[]).filter(r=>Array.isArray(r.displayPath||r.p)).map(r=>({points:(r.displayPath||r.p).map(local),margin:PRPG.roadWidth(r.t)/2+.20}));
- for(const far of (options.far??[5,4,3,2,1.5])){
+ for(const far of distances){
   const outline=[world(-half,near),world(half,near),world(half,far),world(-half,far)];
   if(!Array.isArray(D.bounds)||D.bounds.length!==4||outline.some(([x,z])=>x<D.bounds[0]||x>D.bounds[2]||z<D.bounds[1]||z>D.bounds[3]))continue;
   const lo=[-half,near],hi=[half,far];
@@ -984,7 +986,7 @@ PRPG.gymFacadePlan=function(b,ring,height){
  // Source: https://www.postech.ac.kr/kor/college-life/popsplex.do
  // Front remains the same schematic longest edge used in the facade/Blender plan.
  // Reuse the existing apron obstruction screen; never change OSM or DEM.
- PRPG.posplexEntryTreads=function(D,ring,height,ground,floor){
+ PRPG.posplexEntryTreads=function(D,ring,height,ground,floor,audit=[]){
   if(!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||
    !Number.isFinite(height)||height<3||!Number.isFinite(floor)||typeof ground!=="function")return [];
   const lengths=ring.map((a,i)=>Math.hypot(ring[(i+1)%ring.length][0]-a[0],ring[(i+1)%ring.length][1]-a[1]));
@@ -999,23 +1001,28 @@ PRPG.gymFacadePlan=function(b,ring,height){
   // The top landing matches the existing modeled glass doorway's bottom (10% of height).
   const threshold=floor+height*.10;
   for(const far of [9,8,7,6,5]){
-   const safe=PRPG.memorialApronPlan(D,ring,{edge},ground,{half,near,far:[far]});
-   if(!safe)continue;
    const toe=Math.max(...[-half,0,half].map(u=>ground(...world(u,far))))+.055;
    const rise=threshold-toe,n=Math.max(3,Math.ceil(rise/.17));
    const landing=1.2,depth=(far-near-landing)/n;
-   if(!Number.isFinite(rise)||rise<.42||rise>3||depth<.26)continue;
+   const report={far,half,threshold,toe,rise,depth,reason:"pending"};audit.push(report);
+   if(!Number.isFinite(rise)){report.reason="nonfinite-terrain";continue;}
+   if(rise<.42||rise>3){report.reason="rise-outside-range";continue;}
+   if(depth<.26){report.reason="insufficient-tread-depth";continue;}
+   // Include the actual 1.5% mesh overlap in the conservative clearance test.
+   const pad=.008*Math.max(landing,depth);
+   const safe=PRPG.memorialApronPlan(D,ring,{edge},ground,{half,near:near-pad,far:[far+pad]});
+   if(!safe){report.reason="apron-obstruction-or-grade";continue;}
    const treads=[];
    for(let i=0;i<=n;i++){
     const v0=i===0?near:near+landing+(i-1)*depth,v1=i===0?near+landing:near+landing+i*depth;
     const top=threshold-rise*i/n;
     // Sample corners and midpoint; refuse a buried stair rather than alter terrain.
     const ys=[-half,0,half].flatMap(u=>[v0,(v0+v1)/2,v1].map(v=>ground(...world(u,v))));
-    if(ys.some(y=>!Number.isFinite(y))||Math.max(...ys)>top-.025)break;
+    if(ys.some(y=>!Number.isFinite(y))||Math.max(...ys)>top-.025){report.reason="tread-buried-or-invalid";report.tread=i;report.top=top;report.groundMax=Math.max(...ys);break;}
     const [x,z]=world(0,(v0+v1)/2);
     treads.push({x,z,ux:nx,uz:nz,width:half*2,depth:v1-v0,top,bottom:Math.min(...ys)-.08});
    }
-   if(treads.length===n+1)return treads;
+   if(treads.length===n+1){report.reason="accepted";return treads;}
   }
   return [];
  };

@@ -352,14 +352,15 @@ async function run(){
        if(!(edge.len>0)||Math.abs(area)<.01)throw Error('Invalid POSPLEX frontage');
        const x=(edge.a[0]+edge.b[0])/2,z=(edge.a[1]+edge.b[1])/2;
        const nx=Math.sign(area)*edge.dz/edge.len,nz=-Math.sign(area)*edge.dx/edge.len;
-       const plan=PRPG.posplexEntryTreads(w.D,ring,row.height,w.ground,y);
+       const candidates=[];
+       const plan=PRPG.posplexEntryTreads(w.D,ring,row.height,w.ground,y,candidates);
        const stairs=w.scene.getObjectByName('posplex-schematic-entry-stairs'),rails=w.scene.getObjectByName('posplex-schematic-entry-rails');
        const contacts=plan.map(t=>({top:t.top,walking:w.walkingGround(t.x,t.z),ground:w.ground(t.x,t.z)}));
        const verified=plan.length>0&&stairs?.isInstancedMesh===true&&stairs.count===plan.length&&rails?.children.length>0&&contacts.every(c=>Math.abs(c.top-c.walking)<1e-6&&c.top>c.ground);
        const cx=x+nx*12,cz=z+nz*12,eye=w.ground(cx,cz)+1.7,targetY=y+row.height*.24;
        let clearance=Infinity;
        for(let k=0;k<=20;k++){const t=k/20;clearance=Math.min(clearance,eye+(targetY-eye)*t-w.ground(cx+(x-cx)*t,cz+(z-cz)*t))}
-       groundView={schematic:true,eyeHeightM:1.7,camera:[cx,eye,cz],target:[x,targetY,z],treadCount:plan.length,contacts,verified,minGroundClearanceM:clearance,terrainObstructed:clearance<=0};
+       groundView={schematic:true,eyeHeightM:1.7,camera:[cx,eye,cz],target:[x,targetY,z],treadCount:plan.length,candidates,contacts,verified,minGroundClearanceM:clearance,terrainObstructed:clearance<=0};
        camera.position.set(cx,eye,cz);camera.lookAt(x,targetY,z);camera.updateMatrixWorld(true);
        for(const lod of ['near','far']){
         o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');

@@ -19,4 +19,15 @@ assert.equal(P.posplexEntryTreads(D,ring,12,()=>2,0).length,0);
 assert.equal(P.posplexEntryTreads(D,ring,12,()=>NaN,0).length,0);
 const rev=[...ring].reverse();const back=P.posplexEntryTreads({...D,b:[{p:rev}]},rev,12,flat,0);
 assert(back.length>=4&&back.every(q=>q.z>12),"reverse winding preserves outward direction");
+// Screen the entire requested extent, not the default memorial apron.
+const wide={...D,b:[...D.b,{p:[[10,-9.2],[20,-9.2],[20,-7],[10,-7]]}]};
+assert(P.memorialApronPlan(wide,ring,{edge:0},flat));
+assert.equal(P.memorialApronPlan(wide,ring,{edge:0},flat,{half:3.9,near:.28,far:[9]}),null);
+const audit=[],short=P.posplexEntryTreads(wide,ring,12,flat,0,audit);
+assert.equal(audit[0].reason,"apron-obstruction-or-grade");
+assert(short.length&&audit.at(-1).reason==="accepted"&&audit.at(-1).far<7);
+const uphill=[];assert.equal(P.posplexEntryTreads(D,ring,12,()=>2,0,uphill).length,0);
+assert.equal(uphill.length,5);
+assert(uphill.every(q=>q.reason==="rise-outside-range"&&q.threshold<q.toe));
+assert.equal(P.memorialApronPlan(D,ring,{edge:0},flat,{half:3,near:.28,far:[.1]}),null);
 console.log("POSPLEX entry terrain guards passed");
