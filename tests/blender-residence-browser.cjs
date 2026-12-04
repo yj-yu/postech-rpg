@@ -345,6 +345,31 @@ async function run(){
         samples.push({side:'ground-front',lod,calls:info.calls,triangles:info.triangles});
        }
       }
+      if(row.osm===136179047){
+       const ring=row.ring,edges=ring.map((a,i)=>{const b=ring[(i+1)%ring.length];return {a,b,dx:b[0]-a[0],dz:b[1]-a[1],len:Math.hypot(b[0]-a[0],b[1]-a[1])}});
+       const edge=edges.reduce((best,e)=>e.len>best.len?e:best);
+       const area=ring.reduce((sum,a,i)=>{const b=ring[(i+1)%ring.length];return sum+a[0]*b[1]-b[0]*a[1]},0);
+       if(!(edge.len>0)||Math.abs(area)<.01)throw Error('Invalid POSPLEX frontage');
+       const x=(edge.a[0]+edge.b[0])/2,z=(edge.a[1]+edge.b[1])/2;
+       const nx=Math.sign(area)*edge.dz/edge.len,nz=-Math.sign(area)*edge.dx/edge.len;
+       const plan=PRPG.posplexEntryTreads(w.D,ring,row.height,w.ground,y);
+       const stairs=w.scene.getObjectByName('posplex-schematic-entry-stairs'),rails=w.scene.getObjectByName('posplex-schematic-entry-rails');
+       const contacts=plan.map(t=>({top:t.top,walking:w.walkingGround(t.x,t.z),ground:w.ground(t.x,t.z)}));
+       const verified=plan.length>0&&stairs?.isInstancedMesh===true&&stairs.count===plan.length&&rails?.children.length>0&&contacts.every(c=>Math.abs(c.top-c.walking)<1e-6&&c.top>c.ground);
+       const cx=x+nx*12,cz=z+nz*12,eye=w.ground(cx,cz)+1.7,targetY=y+row.height*.24;
+       let clearance=Infinity;
+       for(let k=0;k<=20;k++){const t=k/20;clearance=Math.min(clearance,eye+(targetY-eye)*t-w.ground(cx+(x-cx)*t,cz+(z-cz)*t))}
+       groundView={schematic:true,eyeHeightM:1.7,camera:[cx,eye,cz],target:[x,targetY,z],treadCount:plan.length,contacts,verified,minGroundClearanceM:clearance,terrainObstructed:clearance<=0};
+       camera.position.set(cx,eye,cz);camera.lookAt(x,targetY,z);camera.updateMatrixWorld(true);
+       for(const lod of ['near','far']){
+        o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
+        w.renderer.render(w.scene,camera);
+        const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+        if(!png.startsWith('data:image/png;base64,'))throw Error('No POSPLEX pedestrian screenshot');
+        shots.push({osm:row.osm,side:'ground-front',lod,png:png.slice(22)});
+        samples.push({side:'ground-front',lod,calls:info.calls,triangles:info.triangles});
+       }
+      }
       results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples,groundView,clockAudit});
       w.updateLandmarks(0);
      }
@@ -356,7 +381,8 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,IDS.length*4+12);
+   assert.equal(report.shots.length,IDS.length*4+14);
+   assert.equal(report.shots.filter(s=>s.osm===136179047&&s.side==='ground-front').length,2);
    assert.equal(report.shots.filter(s=>s.osm===136961863&&s.side==='ground-front').length,2);
    assert(report.results.find(r=>r.osm===136961863)?.groundView?.trussInstances>=8,'Missing gym pedestrian/truss report');
    assert.equal(report.shots.filter(s=>s.osm===136182168&&s.side==='ground-front').length,2);
@@ -373,6 +399,7 @@ async function run(){
    assert(report.results.find(r=>r.osm===136187755)?.groundView,'Missing pedestrian view report');
    fs.writeFileSync(path.join(output,'blender-render-'+name+'.json'),JSON.stringify({exported,results:report.results},null,2));
    console.log('Blender render audit '+name+' '+JSON.stringify(report.results));
+   assert.equal(report.results.find(r=>r.osm===136179047)?.groundView?.verified,true,'POSPLEX DEM stair guard rejected the actual map, or mesh/walking contact mismatched; review saved screenshots and report');
   }finally{await page.close()}
  }
  }finally{await browser.close()}
