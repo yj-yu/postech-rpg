@@ -342,6 +342,27 @@ async function captureBuildingAudits(page){
  await page.locator('#pn-mini').waitFor({state:'visible'});
  assert(await page.locator('#hx-clk').isVisible(),'restored minimap clock hidden');
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+ // Rotate the actual touch game, not an isolated HTML mock. Gwanak phone layout
+ // must reserve both thumb zones and keep the original game menu usable.
+ if(name==='mobile'){
+  await page.setViewportSize({width:844,height:390});
+  await page.waitForFunction(()=>matchMedia('(orientation:landscape) and (pointer:coarse)').matches);
+  const zones=await page.evaluate(()=>{
+   const rect=id=>document.getElementById(id).getBoundingClientRect();
+   const pad=rect('touch'),act=rect('action'),bar=rect('hx-bar');
+   const hit=id=>{const e=document.getElementById(id),r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};
+   const keys=[...document.querySelectorAll('#touch [data-key]')].map(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))});
+   return {pad:pad.width>0,action:act.width>0,clear:pad.right<=bar.left&&bar.right<=act.left,
+    inside:pad.bottom<=innerHeight&&act.bottom<=innerHeight&&bar.bottom<=innerHeight,
+    keys:keys.every(Boolean),actHit:hit('action'),menuHit:hit('hx-menu')};
+  });
+  assert.deepEqual(zones,{pad:true,action:true,clear:true,inside:true,keys:true,actHit:true,menuHit:true},'Landscape thumb zones and real dock controls');
+  await page.screenshot({path:'smoke-output/mobile-landscape.png'});
+  await activate('#hx-menu');await page.locator('#gm-menu').waitFor({state:'visible'});
+  await activate('#gm-x');await page.locator('#gm-menu').waitFor({state:'detached'});
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>matchMedia('(orientation:portrait)').matches&&document.getElementById('touch').getBoundingClientRect().width>0);
+ }
  await auditRoadGraphics(page,name);
  await require('./fleet-traffic-browser.cjs')(page,name);
  const oldMode=await page.evaluate(()=>__g.world.view.mode);
