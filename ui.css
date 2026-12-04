@@ -96,3 +96,30 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
  html body #qn-tracker:not(.pn-min):not(.pn-moved){width:min(280px,36vw)!important;max-height:calc(100dvh - 220px)!important;overflow:auto}
  html body #net-box:not(.pn-moved){bottom:calc(var(--ph-cb) + var(--ph-sb) + 136px);max-width:min(270px,calc(100vw - 150px));max-height:calc(100dvh - 160px);overflow:auto}
 }
+
+/* Gwanak ui-phone.js @ 3c4f794be0605ab7da029e70faa433853c29e1d2: directly extracted chat sheet CSS. Reuse sole POSTECH log/form, no second transport. Owner-requested project code reuse. */
+@media (max-width:760px) and (pointer:coarse), (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+ body{--ph-sr:max(8px,env(safe-area-inset-right,0px));--ph-st:env(safe-area-inset-top,0px);--ph-sb:env(safe-area-inset-bottom,0px)}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed){display:flex;flex-direction:column;position:fixed;z-index:62;left:0;right:0;bottom:var(--ui-kb,0px);max-height:calc(100% - var(--ui-kb,0px) - var(--ph-st) - 24px);background:#17222cf5;border:1px solid var(--line,#3a4b5c);border-bottom:0;border-radius:18px 18px 0 0;padding:6px 10px calc(8px + var(--ph-sb));box-shadow:0 -10px 40px #000a;color:var(--ink,#f3ecd9);font:14px/1.45 var(--body,system-ui)}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed)::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#ffffff40;margin:0 auto 4px;flex:none}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) .ui-chathead{display:flex;align-items:center;gap:8px;flex:none}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) .ui-chathead b{font-family:var(--display,system-ui);font-weight:400;font-size:18px;color:var(--amber,#f0b33a);margin-right:auto}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #hx-chat-fold{min-width:48px;min-height:44px;font-size:18px;padding:0}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-log{flex:1 1 auto;min-height:72px;max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:6px 2px;margin:4px 0;border-top:1px solid #ffffff14;border-bottom:1px solid #ffffff14;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form{display:flex;gap:6px;flex:none}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form input{flex:1;min-width:0;font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1px solid #ffffff33;background:#0f1820;color:var(--ink,#f3ecd9);padding:0 12px}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form button{min-width:72px;min-height:44px;font-weight:600;background:var(--amber,#f0b33a);color:#1b2733;border-color:var(--amber,#f0b33a)}
+ /* POSTECH panel adapter: existing fold/join actions; desktop unaffected. */
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed){box-sizing:border-box;left:0!important;right:0!important;top:auto!important;bottom:var(--ui-kb,0px)!important;width:auto!important;max-width:none!important;max-height:calc(100dvh - var(--ui-kb,0px) - var(--ph-st) - 24px)!important;overflow:auto;transform:none!important;pointer-events:auto}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) .postech-chat-body{display:flex;flex-direction:column;min-height:0;overflow:auto}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-log{height:auto;max-height:42dvh;overflow:auto}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form select{font-size:16px;min-width:0}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form input{user-select:text;touch-action:manipulation}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form button:disabled{opacity:.5}
+}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed){left:auto;right:var(--ph-sr);width:min(460px,60vw);border-radius:18px 18px 0 0}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-log{max-height:none}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed){left:auto!important;right:var(--ph-sr)!important;width:min(460px,60vw)!important}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-log{max-height:35dvh}
+}
