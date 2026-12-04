@@ -1,5 +1,6 @@
 /* Original Gwanak ui-polish.js dock and mini-map shell, adapted to POSTECH capabilities (a58d442588db098b307e39819497ffcd7a21982c). */
 PRPG.initGwanakPolish=function(w){
+ const updateRideControls=PRPG.installSharedRideControls(w);
  const $=id=>document.getElementById(id),click=id=>{const b=$(id);if(b){b.click();return true}return false},snd=()=>{};
  function overlay(id,title,items){let el=$(id);if(el)el.remove();el=document.createElement("div");el.id=id;el.className="ui-ov";el.setAttribute("role","dialog");el.setAttribute("aria-label",title);const sheet=document.createElement("div");sheet.className="ui-sheet";sheet.style.width="min(420px,100%)";const head=document.createElement("div");head.className="ui-head";const h=document.createElement("h2");h.textContent=title;const x=document.createElement("button");x.type="button";x.className="ui-x";x.setAttribute("aria-label","닫기");x.textContent="✕";x.onclick=()=>el.remove();head.append(h,x);const body=document.createElement("div");body.className="ui-body";for(const [label,fn] of items){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>{el.remove();fn()};body.append(b)}sheet.append(head,body);el.append(sheet);el.onclick=e=>{if(e.target===el)el.remove()};document.body.append(el)}
  function more(){overlay("hx-more-ov","더보기",[["⚙ 설정",()=>click("settings-open")],["🎥 시점 변경 (V)",()=>click("view-mode")],["📒 탐험 수첩",()=>click("quest-open")],["🔬 연구실 미니게임",()=>click("research-open")],["🌐 함께하기",()=>click("b-multi")],["💬 채팅",()=>{const chat=$("net-box");chat.hidden=false;chat.classList.add("chat-requested");chat.classList.remove("chat-fold");window.Panels?.get("chat")?.open()}],["📋 생활",()=>click("sideToggle")],["✥ UI 배치 편집 (F2)",()=>window.Panels?.edit(true)],["↺ UI 배치 초기화",()=>window.Panels?.resetAll()],["💌 개발자 편지",()=>click("letter-open")],["💡 건의함",()=>window.open("https://github.com/yj-yu/postech-rpg/issues/new","_blank","noopener")]])}
@@ -43,5 +44,47 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  const chat=document.createElement("section");chat.id="net-box";chat.className="panel";chat.innerHTML='<div class="ui-chathead"><b>💬 채팅</b> <button type="button" id="hx-chat-join">함께하기</button> <button type="button" id="hx-chat-fold">−</button></div><div class="postech-chat-body"></div>';document.body.append(chat);chat.querySelector(".postech-chat-body").append($("mp-chat-log"),$("mp-chat-form"));$("hx-chat-join").onclick=()=>click("b-multi");$("hx-chat-fold").onclick=()=>chat.classList.toggle("chat-fold");if(matchMedia("(max-width:760px)").matches)chat.classList.add("chat-fold");
  if(window.Panels){Panels.make(hud,{id:"hud",title:"상태판",icon:"📊",handle:head,min:true,close:false,defMin:{desk:false,phone:true}});Panels.make(tracker,{id:"tracker",title:"목표",icon:"🎯",handle:tracker.querySelector(".qh"),min:true,close:true,defMin:{desk:false,phone:true}});Panels.make(chat,{id:"chat",title:"채팅",icon:"💬",handle:chat.querySelector(".ui-chathead"),min:true,close:true})}
  addEventListener("keydown",e=>{if(e.code==="F1"){e.preventDefault();help()}if(e.code==="Escape"){for(const id of ["hx-more-ov","hx-help-ov"])$(id)?.remove()}});
- let sig="",last=-Infinity;return t=>{if(t-last<400)return;last=t;const v=PRPG.getVisited(),qs=PRPG.worldQuestProgress(w,v),next=qs.filter(q=>!q.complete&&!q.blocked).slice(0,3),k=next.map(q=>q.name+q.count).join("|");if(k!==sig){sig=k;const list=$("postech-target-list");list.replaceChildren();for(const [i,q] of next.entries()){const row=document.createElement("div");row.className="qr"+(i===0?" on":"");const ic=document.createElement("span");ic.className="ic";ic.textContent="📖";const tx=document.createElement("div");tx.className="tx";const title=document.createElement("div");title.className="t";title.textContent=q.name;const sub=document.createElement("div");sub.className="s";sub.textContent=q.story;const count=document.createElement("div");count.className="m";count.textContent=q.count+"/"+q.places.length+" · "+q.reward+" XP";tx.append(title,sub,count);const b=document.createElement("button");b.className="go";b.textContent="▶";b.onclick=()=>window.GameMenu.open("quests");row.append(ic,tx,b);list.append(row)}if(!next.length)list.textContent=qs.some(q=>q.blocked)?"현재 방문 가능한 탐험 목표 완료 · 추가 장소 준비 중":"탐험 목표 완료"}}
+ let sig="",last=-Infinity;return t=>{updateRideControls();if(t-last<400)return;last=t;const v=PRPG.getVisited(),qs=PRPG.worldQuestProgress(w,v),next=qs.filter(q=>!q.complete&&!q.blocked).slice(0,3),k=next.map(q=>q.name+q.count).join("|");if(k!==sig){sig=k;const list=$("postech-target-list");list.replaceChildren();for(const [i,q] of next.entries()){const row=document.createElement("div");row.className="qr"+(i===0?" on":"");const ic=document.createElement("span");ic.className="ic";ic.textContent="📖";const tx=document.createElement("div");tx.className="tx";const title=document.createElement("div");title.className="t";title.textContent=q.name;const sub=document.createElement("div");sub.className="s";sub.textContent=q.story;const count=document.createElement("div");count.className="m";count.textContent=q.count+"/"+q.places.length+" · "+q.reward+" XP";tx.append(title,sub,count);const b=document.createElement("button");b.className="go";b.textContent="▶";b.onclick=()=>window.GameMenu.open("quests");row.append(ic,tx,b);list.append(row)}if(!next.length)list.textContent=qs.some(q=>q.blocked)?"현재 방문 가능한 탐험 목표 완료 · 추가 장소 준비 중":"탐험 목표 완료"}}
+};
+// Gwanak vehicles.js @ cf860ea41a9c9d088c0c49df9fe13c69fdb3938f (nearby, passengerAvailable, toggleNearby, actionLabel).
+// Parking-only adapter: no take/theft, taxi, owned or traffic actions are supported.
+PRPG.sharedRideAction=function(w,rides=w.multiplayer?.rides,p=w.avatar.position){
+ if(!rides?.enabled()||w.uiPaused||rides.recovering())return null;
+ if(w.activeVehicle)return rides.mine()?{op:"leave",label:"차에서 내리기"}:null;
+ let best=null,dist=4.8;
+ const candidates=new Map([...rides.parked(),...rides.cars()].map(c=>[c.id,c]));
+ for(const c of candidates.values()){
+  const spec=window.FleetSpecs[c.model],yaw=c.ry??c.yaw;
+  if(!spec||c.kind!=="car"||c.model==="cybercab"||c.held||c.coast||(c.hp??100)<=0||
+    Math.abs(c.v||0)>4&&(c.driver||c.npcDriver)||Math.hypot(c.x-p.x,c.z-p.z)>4.3||!Number.isFinite(yaw))continue;
+  if(c.driver&&(c.passengers?.length||0)>=spec.seats-1)continue;
+  const foot=w.ground(p.x,p.z);
+  if(Math.abs(w.ground(c.x,c.z)-foot)>2.2)continue;
+  const solids=[...w.solids,...rides.obstacles(c.id)];
+  for(const side of [-1,1]){
+   const off=side*((spec.width||1.8)/2+.22),along=.28;
+   const x=c.x+Math.cos(yaw)*off+Math.sin(yaw)*along,z=c.z-Math.sin(yaw)*off+Math.cos(yaw)*along,d=Math.hypot(x-p.x,z-p.z);
+   if(d>=dist||!PRPG.vehicleDoorPath(w,p.x,p.z,x,z,solids))continue;
+   dist=d;best={op:c.driver?"ride":"drive",car:c,label:c.driver?"동승하기":"차량 타기"};
+  }
+ }
+ return best;
+};
+PRPG.installSharedRideControls=function(w){
+ const rides=w.multiplayer?.rides;
+ if(!rides)return ()=>{};
+ const fallback=PRPG.interact,hint=document.getElementById("hint"),message=document.getElementById("message");
+ PRPG.interact=()=>{
+  if(!rides.enabled()&&!rides.recovering())return fallback();
+  if(w.uiPaused||document.querySelector("dialog[open]")||rides.recovering())return;
+  const a=PRPG.sharedRideAction(w,rides);
+  if(!a){if(!w.activeVehicle)return fallback();return;}
+  message.textContent=rides.request(a.op,a.car)?"🚘 "+(a.op==="leave"?"하차 요청 중…":"탑승 요청 중…"):"차량 연결 또는 하차 공간을 확인해 주세요.";
+ };
+ document.getElementById("action").onclick=()=>PRPG.interact();
+ return ()=>{
+  if(rides.recovering()){hint.textContent="안전한 하차 위치를 찾는 중입니다.";return;}
+  const a=PRPG.sharedRideAction(w,rides);
+  if(a)hint.textContent="E · "+a.label;
+ };
 };

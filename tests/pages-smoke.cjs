@@ -468,6 +468,50 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('단합대회 취재 완료 · 팀워크 취재 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: team field discovery, actual relay timer, 47.20s save and assignment completion passed');
+   // Anniversary assignment: real mapped discoveries and original group-photo UI.
+   // Use a fixed initial blink pattern only; native timer and score/save remain real.
+   for(const id of ['stairs','pond','nobel']){
+    await page.evaluate(id=>{const w=__g.world,q=w.D.poi.find(p=>p.id===id);if(!q)throw Error('Missing anniversary hint '+id);w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);},id);
+    await openMission('개교 40주년 추억 취재 의뢰');
+    if(id!=='nobel')await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   }
+   assert((await lex.textContent()).includes('생활 사전: 78계단, 지곡연못, 노벨동산 3/3'));
+   assert((await lex.textContent()).includes('단체 사진 최고 0/300점'));
+   const photo=page.locator('#group-photo');
+   await page.evaluate(()=>{const factory=PRPG.createPhotoGame;PRPG.__smokePhotoFactory=factory;PRPG.createPhotoGame=()=>factory(()=>.1);});
+   try{
+    await activate(lex.getByRole('button',{name:'단체 사진 연습 열기',exact:true}));
+    await photo.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
+    await activate(photo.getByRole('button',{name:'사진 준비',exact:true}));
+    for(let shot=0;shot<3;shot++){
+     // Wait for the actual flash cooldown, then wake and shoot via DOM buttons
+     // in one frame so remote-driver latency cannot invalidate the blink timing.
+     const opened=await photo.evaluate(d=>new Promise((resolve,reject)=>{
+      const deadline=performance.now()+20000;
+      function watch(){
+       const shutter=[...d.querySelectorAll('section button')].find(b=>b.textContent==='찰칵!');
+       const faces=[...d.querySelectorAll('section [role="group"] button')];
+       if(!d.open||!shutter||faces.length!==12||performance.now()>deadline){reject(Error('Photo controls or cooldown unavailable'));return;}
+       if(shutter.disabled){requestAnimationFrame(watch);return;}
+       for(const face of faces)if(face.textContent.includes('눈 감음'))face.click();
+       const n=faces.filter(face=>face.textContent.includes('눈 뜸')).length;
+       if(n!==12){reject(Error('Photo wake count '+n));return;}
+       shutter.click();resolve(n);
+      }
+      watch();
+     }));
+     assert.equal(opened,12);
+     if(shot<2)assert((await photo.locator('section p').first().textContent()).includes((shot+1)+'/3장 · '+((shot+1)*100)+'점'));
+    }
+    assert((await photo.textContent()).includes('300/300점 · 최고 300점 · 추억 사진 도장'));
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.group.photo.best.v1'))),300);
+   }finally{await page.evaluate(()=>{PRPG.createPhotoGame=PRPG.__smokePhotoFactory;delete PRPG.__smokePhotoFactory;});}
+   await activate(photo.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+   await photo.waitFor({state:'hidden'});
+   await openMission('개교 40주년 추억 취재 의뢰 ✓');
+   assert((await lex.textContent()).includes('40주년 추억 취재 완료 · 캠퍼스 추억 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: anniversary field discovery, actual photo UI, 300-point save and assignment completion passed');
    // Complete the Science War field assignment through real native dialogs.
    // Move to a mapped sports hint if present; the student fallback is already
    // discovered above. Do not seed or directly write any localStorage record.

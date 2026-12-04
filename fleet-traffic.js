@@ -261,27 +261,35 @@ P.trafficContinue=function(q,entries,spec,radius,solids,bounds){
     ![q.x,q.z,t.lane,spec?.width,radius].every(Number.isFinite)||
     t.lane<0||spec.width<=0||radius<=0||!P.canStand(q.x,q.z,radius,solids,bounds))return false;
  const end=curve.at(t.s),fx=end.dx*t.dir,fz=end.dz*t.dir;
+ let best=null;
  for(const e of entries){
   if(!e?.road||e.road===q.road||e.road.tu||e.road.displayPath||
      !(e.dir===1||e.dir===-1)||!Number.isFinite(e.width)||!P.isMotorRoad?.(e.road.t))continue;
   const next=P.trafficRoute(e.road.p),lane=e.lane===0?0:(q.id==="pcx"?3.4:2.2);
-  if(!next||next.len<6||lane+spec.width/2+.2>e.width/2)continue;
+  if(!next||next.len<1||lane+spec.width/2+.2>e.width/2)continue;
   const s=e.dir===1?0:next.len,p=next.at(s),nx=p.dx*e.dir,nz=p.dz*e.dir;
   if(Math.hypot(p.x-end.x,p.z-end.z)>1e-6||fx*nx+fz*nz<.98)continue;
   const at=d=>{const a=next.at(s+d*e.dir);return {x:a.x-a.dz*e.dir*lane,z:a.z+a.dx*e.dir*lane};};
   let last={x:q.x,z:q.z},safe=true;
-  for(let d=0;d<=6;d++){
-   const a=at(d),dx=a.x-last.x,dz=a.z-last.z;
+  // Sweep short split ways through their exact fractional endpoint.
+  const lookahead=Math.min(6,next.len),steps=Math.ceil(lookahead);
+  for(let i=0;i<=steps;i++){
+   const d=Math.min(i,lookahead),a=at(d),dx=a.x-last.x,dz=a.z-last.z;
    if(Math.hypot(dx,dz)>(d===0?.25:1.1)){safe=false;break;}
    const b=P.slideMove(last.x,last.z,dx,dz,radius,solids,bounds);
    if(!P.canStand(a.x,a.z,radius,solids,bounds)||Math.hypot(b.x-a.x,b.z-a.z)>1e-7){safe=false;break;}
    last=a;
   }
   if(!safe)continue;
-  q.road=e.road;q.curve=next;t.s=s;t.dir=e.dir;t.lane=lane;
-  return true;
+  // Prefer the most aligned safe continuation, then the longer way.
+  const alignment=fx*nx+fz*nz;
+  if(!best||alignment>best.alignment+1e-9||
+     Math.abs(alignment-best.alignment)<=1e-9&&next.len>best.next.len)
+   best={e,next,s,lane,alignment};
  }
- return false;
+ if(!best)return false;
+ q.road=best.e.road;q.curve=best.next;t.s=best.s;t.dir=best.e.dir;t.lane=best.lane;
+ return true;
 };
 
 // Gwanak assets.js @ 474cec6bf2ba263a7f415f3ec35d6e37c0e66c10:
