@@ -624,3 +624,45 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  assert.equal(inferred.entries.length,2);assert.equal(inferred.assumptions["simulated-two-way"],1);
  console.log("Multi-lane simulation subset, direction, provenance, strict and width gates passed");
 }
+
+/* Shared straight OSM endpoints with different donor lane offsets. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const spec={width:1.8,length:4.5},bounds=[-30,-30,230,30],radius=.4;
+ const west={t:"primary",p:[[0,0],[100,0]]},east={t:"primary",p:[[100,0],[200,0]]};
+ for(const dir of [1,-1])for(const fromLane of [0,2.2,3.4]){
+  const toLane=fromLane===0?2.2:0,id=fromLane===3.4?"pcx":"avante";
+  const from=dir===1?west:east,to=dir===1?east:west;
+  const curve=P.trafficRoute(from.p),s=dir===1?curve.len:0;
+  const q={id,road:from,curve,x:100,z:dir*fromLane,yaw:dir*Math.PI/2,t:{s,dir,lane:fromLane,v:10}};
+  const entry={road:to,dir,width:12,...(toLane===0?{lane:0}:{})};
+  const before=JSON.stringify(q.t);
+  const obstacle={circle:true,x:100+3*dir,z:dir*(fromLane+toLane)/2,radius:.5};
+  assert.equal(P.trafficContinue(q,[entry],spec,radius,[obstacle],bounds),false);
+  assert.equal(JSON.stringify(q.t),before);assert.equal(q.road,from);
+  for(const bad of [
+   {...entry,dir:-dir},{...entry,width:3},
+   {...entry,road:{t:"primary",p:dir===1?[[100,0],[105,0]]:[[95,0],[100,0]]}},
+   {...entry,road:{t:"primary",p:dir===1?[[100,0],[102,0],[103,2],[200,2]]:[[0,2],[97,2],[98,0],[100,0]]}}
+  ])assert.equal(P.trafficContinue(q,[bad],spec,radius,[],bounds),false);
+  const pos=[q.x,q.z,q.yaw];
+  assert(P.trafficContinue(q,[entry],spec,radius,[],bounds));
+  assert.deepEqual([q.x,q.z,q.yaw],pos);assert.equal(q.road,to);
+  assert.equal(q.t.lane,toLane);assert(q.cruiseTarget);
+  const nearBlock={circle:true,x:100+dir*.7,z:dir*(fromLane+(toLane-fromLane)*.7/6),radius:.25};
+  assert.equal(P.trafficCruiseStep(q,q.curve,.1,radius,[nearBlock],bounds).state,"blocked");
+  assert.deepEqual([q.x,q.z,q.yaw],pos);
+  for(let i=0;i<30&&q.cruiseTarget;i++){
+   const x=q.x,z=q.z;
+   assert.equal(P.trafficCruiseStep(q,q.curve,.1,radius,[],bounds).state,"driving");
+   assert(Math.hypot(q.x-x,q.z-z)<=1+1e-7);
+   assert((q.x-x)*dir>=0);
+   assert(P.canStand(q.x,q.z,radius,[],bounds));
+  }
+  assert.equal(q.cruiseTarget,undefined);near(q.x,100+6*dir);near(q.z,dir*toLane);
+  near(q.t.s,dir===1?6:94);
+  assert.equal(P.trafficCruiseStep(q,q.curve,.1,radius,[],bounds).state,"driving");
+  near(q.x,100+7*dir);near(q.z,dir*toLane);
+ }
+ console.log("Center/offset lane transitions: both directions, swept diagonal, dynamic blockers, no teleport and width/bend rejection passed");
+}

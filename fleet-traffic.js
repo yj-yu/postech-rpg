@@ -291,10 +291,23 @@ P.trafficContinue=function(q,entries,spec,radius,solids,bounds){
   const s=e.dir===1?0:next.len,p=next.at(s),nx=p.dx*e.dir,nz=p.dz*e.dir;
   if(Math.hypot(p.x-end.x,p.z-end.z)>1e-6||fx*nx+fz*nz<.98)continue;
   const at=d=>{const a=next.at(s+d*e.dir);return {x:a.x-a.dz*e.dir*lane,z:a.z+a.dx*e.dir*lane};};
-  let last={x:q.x,z:q.z},safe=true;
+  let last={x:q.x,z:q.z},safe=true,transition=null;
+  // Gwanak advances continuously; POSTECH splits routes at OSM nodes.
+  // Blend a center/offset lane change over six straight metres using the
+  // existing bounded cruise target. Both offsets must fit the new ribbon.
+  if(lane!==t.lane){
+   if(next.len<6||fx*nx+fz*nz<.999999||
+      Math.max(lane,t.lane)+spec.width/2+.2>e.width/2||
+      Math.hypot(q.x-(end.x-fz*t.lane),q.z-(end.z+fx*t.lane))>.01)continue;
+   const a=next.at(s+6*e.dir),target=at(6);
+   if(Math.hypot(a.x-p.x-6*nx,a.z-p.z-6*nz)>1e-7)continue;
+   const b=P.slideMove(q.x,q.z,target.x-q.x,target.z-q.z,radius,solids,bounds);
+   if(!P.canStand(target.x,target.z,radius,solids,bounds)||Math.hypot(b.x-target.x,b.z-target.z)>1e-7)continue;
+   transition={s:s+6*e.dir,dir:e.dir,...target,yaw:Math.atan2(nx,nz)};
+  }
   // Sweep short split ways through their exact fractional endpoint.
   const lookahead=Math.min(6,next.len),steps=Math.ceil(lookahead);
-  for(let i=0;i<=steps;i++){
+  for(let i=0;!transition&&i<=steps;i++){
    const d=Math.min(i,lookahead),a=at(d),dx=a.x-last.x,dz=a.z-last.z;
    if(Math.hypot(dx,dz)>(d===0?.25:1.1)){safe=false;break;}
    const b=P.slideMove(last.x,last.z,dx,dz,radius,solids,bounds);
@@ -306,10 +319,11 @@ P.trafficContinue=function(q,entries,spec,radius,solids,bounds){
   const alignment=fx*nx+fz*nz;
   if(!best||alignment>best.alignment+1e-9||
      Math.abs(alignment-best.alignment)<=1e-9&&next.len>best.next.len)
-   best={e,next,s,lane,alignment};
+   best={e,next,s,lane,alignment,transition};
  }
  if(!best)return false;
  q.road=best.e.road;q.curve=best.next;t.s=best.s;t.dir=best.e.dir;t.lane=best.lane;
+ if(best.transition)q.cruiseTarget=best.transition;
  return true;
 };
 
