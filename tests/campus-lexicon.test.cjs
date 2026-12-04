@@ -250,3 +250,30 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  const invalidBroadcast=setup({[key]:'{"w":["pbs","bluepeanuts","zinnia"]}',[broadcastKey]:'"3"'},[],false,[]);
  invalidBroadcast.open.click();invalidBroadcast.find('캠퍼스 방송 취재 의뢰').click();assert.ok(invalidBroadcast.find('방송 사실 확인 최고 0/3'));
  console.log('Campus broadcast: targeted quiz, discovery gate, abandoned/stale/double actions, monotonic score and old saves passed');
+
+ // Orientation tour: actual discoveries plus either fictional campus conversation,
+ // no record writes, no new keys, and old saves count retroactively.
+ {
+  const words=['saejun','stairs','library'],npcKey='postech.npc.talk.v1';
+  const u=setup({[key]:JSON.stringify({w:words}),[npcKey]:'["club","club"]'});
+  u.open.click();u.find('새내기 미션투어 취재 의뢰').click();
+  assert.ok(u.find('생활 사전: 새준위, 78계단, 박태준학술정보관 3/3'));
+  assert.ok(u.find('계단 마스터 선배 또는 도서관 탐험가와 대화 0/1'));
+  assert.match(u.find('무은재학부 공식 새내기새로배움터 안내').href,/freshman\.postech\.ac\.kr/);
+  u.data.set(npcKey,'["club","reader","reader"]');
+  const before=[...u.data.entries()];
+  u.find('사전으로').click();u.find('새내기 미션투어 취재 의뢰 ✓').click();
+  assert.ok(u.find('✓ 미션투어 취재 완료 · 새내기 길잡이 배지 (기존 기록으로 판정)'));
+  assert.deepEqual([...u.data.entries()],before);
+  u.dialog.close();
+  const v=setup({[key]:JSON.stringify({w:words.slice(0,2)}),[npcKey]:'["senior"]'});
+  v.open.click();v.find('새내기 미션투어 취재 의뢰').click();
+  assert.ok(v.find('생활 사전: 새준위, 78계단, 박태준학술정보관 2/3'));
+  assert.ok(v.find('계단 마스터 선배 또는 도서관 탐험가와 대화 1/1'));
+  v.dialog.close();
+  const z=setup({[key]:JSON.stringify({w:words}),[npcKey]:'{broken'});
+  z.open.click();z.find('새내기 미션투어 취재 의뢰').click();
+  assert.ok(z.find('계단 마스터 선배 또는 도서관 탐험가와 대화 0/1'));
+  z.dialog.close();
+  console.log('Orientation tour: existing records, both NPC routes, missing words, corrupt record, no writes passed');
+ }
