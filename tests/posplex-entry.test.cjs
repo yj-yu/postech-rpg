@@ -1,0 +1,22 @@
+// POSPLEX geometry uses existing terrain walking heights, not gameplay code.
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const ctx={PRPG:{}};vm.createContext(ctx);
+vm.runInContext(fs.readFileSync("real-world.js","utf8"),ctx);
+const P=ctx.PRPG, ring=[[0,0],[30,0],[30,12],[0,12]], flat=()=>0;
+const D={bounds:[-20,-20,50,40],b:[{osm:136179047,p:ring}],r:[],a:[]};
+const t=P.posplexEntryTreads(D,ring,12,flat,0);
+assert(t.length>=4,"flat schematic stairs should be possible");
+assert(Math.abs(t[0].top-1.2)<1e-8);
+assert(t.every(q=>q.top>q.bottom&&q.depth>=.26&&q.width<=9));
+assert(t.slice(1).every((q,i)=>q.top<t[i].top&&t[i].top-q.top<=.17+1e-8));
+assert(t.every(q=>q.z<0),"outward-facing from longest front edge");
+assert.equal(P.stairWalkingHeight(t,flat,t[0].x,t[0].z),t[0].top);
+assert.equal(P.stairWalkingHeight(t,flat,-15,0),0);
+assert.equal(P.posplexEntryTreads({...D,b:[...D.b,{p:[[0,-10],[30,-10],[30,-.2],[0,-.2]]}]},ring,12,flat,0).length,0);
+assert.equal(P.posplexEntryTreads({...D,a:[{t:"pond",p:[[0,-10],[30,-10],[30,-.2],[0,-.2]]}]},ring,12,flat,0).length,0);
+assert.equal(P.posplexEntryTreads({...D,bounds:[0,0,30,12]},ring,12,flat,0).length,0);
+assert.equal(P.posplexEntryTreads(D,ring,12,()=>2,0).length,0);
+assert.equal(P.posplexEntryTreads(D,ring,12,()=>NaN,0).length,0);
+const rev=[...ring].reverse();const back=P.posplexEntryTreads({...D,b:[{p:rev}]},rev,12,flat,0);
+assert(back.length>=4&&back.every(q=>q.z>12),"reverse winding preserves outward direction");
+console.log("POSPLEX entry terrain guards passed");
