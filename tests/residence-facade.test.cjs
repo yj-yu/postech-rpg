@@ -10,3 +10,22 @@ for(const list of [a,b])for(const p of list)assert([p.x1,p.x2,p.y1,p.y2,p.depth,
 assert(P.housingRoofProfile({osm:136242911}).colour!==P.housingRoofProfile({osm:136240952}).colour);
 assert.equal(P.housingRoofProfile({osm:999}),null);assert.equal(P.residenceFacadePlan({osm:999},ring,10).length,0);
 console.log("Residence reference facade and roof plans passed");
+
+ // C5: independent material bands, narrow and broad glazing, OSM footprint retained.
+ {
+ const shape=[[0,0],[56,0],[56,23],[0,23]],snapshot=JSON.stringify(shape);
+ const panels=P.residenceFacadePlan({osm:397201294,fl:7},shape,28);
+ assert(panels.length>100&&panels.length<=10000);
+ assert.equal(JSON.stringify(shape),snapshot);
+ assert.equal(new Set(panels.map(p=>p.role)).size,4);
+ assert(new Set(panels.map(p=>p.colour)).size>=5);
+ assert(panels.every(p=>p.x1>=0&&p.x2>p.x1&&p.y1>=0&&p.y2<=28&&p.y2>p.y1&&p.depth<=.19));
+ assert.equal(panels.filter(p=>p.role==="ledge").length,28);
+ assert(panels.some(p=>p.role==="glass"&&p.a[0]===56&&p.a[1]===0));
+ assert.equal(P.c5FacadePlan(shape,28,0).length,0);
+ assert.equal(P.c5FacadePlan([[0,0],[1,0],[2,0]],28,7).length,0);
+ const reverse=P.c5FacadePlan([...shape].reverse(),28,7);
+ assert.equal(reverse.length,panels.length);
+ assert.equal(P.residenceFacadeName(397201294),"c5-reference-facade");
+ console.log("C5 facade: 7 storeys, four material roles, bounds and reversed winding passed",panels.length);
+ }
