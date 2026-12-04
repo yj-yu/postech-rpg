@@ -109,7 +109,7 @@ const store = {
   },
   async del(k) { if (k.startsWith("s:")) saveFields.delete(k); else delete db[k]; markDirty(); },
 };
-const world = new World(store, { testParkingRides, parkedOrigins: parking.parkedOrigins, log: console.log, adminKey: process.env.ADMIN_KEY || "", presidentKey: process.env.PRESIDENT_KEY || "" });
+const world = new World(store, { testParkingRides, testParkingIdentity: testParkingRides ? parking.info : undefined, parkedOrigins: parking.parkedOrigins, log: console.log, adminKey: process.env.ADMIN_KEY || "", presidentKey: process.env.PRESIDENT_KEY || "" });
 setInterval(() => { try { world.tick(); } catch (e) { console.warn(e); } }, 5000);
 
 const serveStatic = staticHandler(STATIC, DATA);

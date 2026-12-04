@@ -41,7 +41,7 @@ export class Campus extends DurableObject {
       put: (k, v) => st.put(k, v),
       del: k => st.delete(k),
       list: async p => [...(await st.list({ prefix: p })).entries()],
-    }, { testParkingRides, parkedOrigins: parking.parkedOrigins, log: console.log, adminKey: testParkingRides ? "" : env.ADMIN_KEY || "", presidentKey: testParkingRides ? "" : env.PRESIDENT_KEY || "" });
+    }, { testParkingRides, testParkingIdentity: testParkingRides ? parking.info : undefined, parkedOrigins: parking.parkedOrigins, log: console.log, adminKey: testParkingRides ? "" : env.ADMIN_KEY || "", presidentKey: testParkingRides ? "" : env.PRESIDENT_KEY || "" });
     this.conns = new Map();      // WebSocket -> conn
     this.alarmReady = null;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));

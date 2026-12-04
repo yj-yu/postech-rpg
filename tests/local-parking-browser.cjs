@@ -5,11 +5,12 @@ const assert=require('node:assert/strict');
 const {randomInt}=require('node:crypto');
 const site='http://localhost:8765/postech-rpg/?title=1&server=off';
 const scripts=['shared-vehicle-origin.js','shared-ride-bodies.js','shared-ride-seat.js','net-rides.js','shared-ride-bridge.js'];
-const before='const updateNet=PRPG.initMultiplayer(w);';
-const after='const updateNet=PRPG.initMultiplayer(w,{createRides:({send})=>PRPG.createSharedRideBridge(w,{send,parking:true,drive:(dt,d,obstacles)=>PRPG.driveSharedVehicle(w,dt,d,obstacles)})});';
+const before='const updateNet=PRPG.initMultiplayer(w,{mapSha256});';
 
 module.exports=async function browserRides(port,manifest,excluded,label='Node'){
  const browsers=[],errors=[];
+ const expected={schema:1,mapSha256:manifest.mapSha256,build:manifest.build,count:manifest.parkedOrigins.length};
+ const after='const updateNet=PRPG.initMultiplayer(w,{mapSha256,expectedParking:'+JSON.stringify(expected)+',createRides:({send})=>PRPG.createSharedRideBridge(w,{send,parking:true,drive:(dt,d,obstacles)=>PRPG.driveSharedVehicle(w,dt,d,obstacles)})});';
  let stage='launch';
  try{
   async function open(){
