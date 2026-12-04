@@ -12,3 +12,18 @@ assert(plan.every(q=>q.y1>=0&&q.y2<=b.h&&q.x1>=0&&q.x2>q.x1&&q.depth>0&&Math.abs
 assert.equal(JSON.stringify(ctx.PRPG.residenceFacadePlan(b,b.p,b.h)),JSON.stringify(plan));
 assert.equal(ctx.PRPG.residenceFacadeName(b.osm),'engineering1-reference-facade');
 console.log('Engineering 1 OSM fixture facade checks passed');
+
+// Reuse CHANGeUP's terrain-only pedestrian diagnostic for the actual nine-edge fixture.
+vm.runInContext(fs.readFileSync('facade-models.js','utf8'),ctx);
+const audit=ctx.PRPG.facadeGroundAudit(b.p,b.h,0,()=>0);
+assert.equal(audit.length,b.p.length);
+assert(audit.every(s=>s.candidates.length===3&&s.candidates.every(c=>c.camera[1]===1.7&&!c.terrainObstructed)));
+assert.equal(ctx.PRPG.facadeGroundAudit(b.p.slice().reverse(),b.h,0,()=>0).length,b.p.length);
+assert.equal(ctx.PRPG.facadeGroundAudit(b.p,b.h,0,()=>NaN).length,0);
+assert.equal(ctx.PRPG.changeupGroundAudit(b.p,b.h,0,()=>0).length,0);
+const square=[[0,0],[10,0],[10,10],[0,10]];
+const ridge=ctx.PRPG.facadeGroundAudit(square,16,0,(x,z)=>z< -2&&z> -7?10:0);
+assert(ridge[0].candidates.every(c=>c.terrainObstructed));
+assert(ridge[2].candidates.every(c=>!c.terrainObstructed));
+assert.equal(JSON.stringify(ctx.PRPG.changeupGroundAudit(square,16,0,()=>0)),JSON.stringify(ctx.PRPG.facadeGroundAudit(square,16,0,()=>0)));
+console.log('Engineering 1 terrain audit fixture checks passed');

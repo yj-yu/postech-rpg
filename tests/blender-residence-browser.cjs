@@ -416,6 +416,27 @@ async function run(){
         }
        }
       }
+      if(row.osm===136189135){
+       const sides=PRPG.facadeGroundAudit(row.ring,row.height,y,w.ground);
+       if(sides.length!==row.ring.length||!sides.every(s=>s.candidates.length===3))throw Error('Invalid Engineering 1 ground audit');
+       // Select the two longest facade edges for screenshots; record all edges.
+       // These are terrain-only diagnostics, not surveyed entrances or clear walking routes.
+       const length=i=>Math.hypot(row.ring[(i+1)%row.ring.length][0]-row.ring[i][0],row.ring[(i+1)%row.ring.length][1]-row.ring[i][1]);
+       const selected=sides.slice().sort((a,b)=>length(b.edge)-length(a.edge)||a.edge-b.edge).slice(0,2);
+       groundView={schematic:true,terrainOnly:true,eyeHeightM:1.7,sides,screenshotEdges:selected.map(s=>s.edge)};
+       for(const s of selected){
+        const view=s.candidates[1],side='ground-edge-'+s.edge;
+        camera.position.set(...view.camera);camera.lookAt(...view.target);camera.updateMatrixWorld(true);
+        for(const lod of ['near','far']){
+         o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
+         w.renderer.render(w.scene,camera);
+         const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+         if(!png.startsWith('data:image/png;base64,'))throw Error('No Engineering 1 pedestrian screenshot');
+         shots.push({osm:row.osm,side,lod,png:png.slice(22)});
+         samples.push({side,lod,calls:info.calls,triangles:info.triangles});
+        }
+       }
+      }
       results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples,groundView,clockAudit});
       w.updateLandmarks(0);
      }
@@ -427,7 +448,16 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,IDS.length*4+22);
+   assert.equal(report.shots.length,IDS.length*4+26);
+   const engineering=report.results.find(r=>r.osm===136189135)?.groundView;
+   assert.equal(engineering?.terrainOnly,true);
+   assert.equal(engineering.sides.length,manifest.models.find(r=>r.osm===136189135).ring.length);
+   assert.equal(new Set(engineering.screenshotEdges).size,2);
+   for(const side of engineering.sides){
+    assert.equal(side.candidates.length,3);
+    assert(side.candidates.every(c=>Number.isFinite(c.minGroundClearanceM)&&c.terrainObstructed===(c.minGroundClearanceM<=0)));
+   }
+   for(const edge of engineering.screenshotEdges)assert.equal(report.shots.filter(s=>s.osm===136189135&&s.side==='ground-edge-'+edge).length,2);
    assert.equal(report.shots.filter(s=>s.osm===942763731&&s.side==='ground-front').length,2);
    const changeup=report.results.find(r=>r.osm===942763731)?.groundView;
    assert.equal(changeup?.sides.length,4,'Missing CHANGeUP four-side report');
