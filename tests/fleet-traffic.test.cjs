@@ -666,3 +666,29 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  }
  console.log("Center/offset lane transitions: both directions, swept diagonal, dynamic blockers, no teleport and width/bend rejection passed");
 }
+
+/* Junction diagnostics are opt-in; instrumented and normal selection agree. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const road={t:"primary",p:[[0,0],[100,0]]};
+ const straight={t:"primary",p:[[100,0],[200,0]]};
+ const wrong={t:"primary",p:[[100,0],[100,100]]};
+ const disconnected={t:"primary",p:[[101,0],[200,0]]};
+ const curve=P.trafficRoute(road.p),spec={width:1.8,length:4.5};
+ const bounds=[-20,-20,220,120],radius=.4;
+ const make=()=>({id:"avante",road,curve,x:100,z:2.2,yaw:Math.PI/2,t:{s:100,dir:1,lane:2.2,v:10}});
+ const e=(road,extra={})=>({road,dir:1,width:10,...extra});
+ const entries=[e(road),e(disconnected),e(wrong),e(straight,{width:3}),e(straight)];
+ const q=make(),plain=make(),audit={};
+ assert(P.trafficContinue(q,entries,spec,radius,[],bounds,audit));
+ assert(P.trafficContinue(plain,entries,spec,radius,[],bounds));
+ assert.equal(JSON.stringify(q),JSON.stringify(plain));
+ assert.equal(JSON.stringify(audit),JSON.stringify({"ineligible-entry":1,"disconnected-endpoint":1,"heading-mismatch":1,"narrow-lane":1,"safe-continuation":1}));
+ const blocked=make(),report={};
+ assert.equal(P.trafficContinue(blocked,[e(straight)],spec,radius,[{circle:true,x:103,z:2.2,radius:.5}],bounds,report),false);
+ assert.equal(report["blocked-continuation"],1);assert.equal(blocked.road,road);
+ const transition=make(),report2={};
+ assert(P.trafficContinue(transition,[e(straight,{lane:0})],spec,radius,[],bounds,report2));
+ assert.equal(report2["safe-transition"],1);
+ console.log("Optional junction audit preserves route decisions and attributes rejected candidates");
+}
