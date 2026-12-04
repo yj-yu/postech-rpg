@@ -938,7 +938,50 @@ PRPG.c5FacadePlan=function(ring,height,floors,libraryCenter){
  }
  return out.length<=10000?out:[];
 };
+// Admissions exterior photo: tall reflective glazing, red horizontal trim,
+// pale metal cladding. AURUM 58 documents steel panels and aluminium frames.
+// Dimensions and longest-edge orientation (matching existing truss) schematic.
+// No source photo pixels. Preserve the OSM shell and existing steel truss.
+PRPG.gymFacadePlan=function(b,ring,height){
+ if(!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3)return [];
+ const area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
+ if(Math.abs(area)<.01)return [];
+ const lengths=ring.map((a,i)=>Math.hypot(ring[(i+1)%ring.length][0]-a[0],ring[(i+1)%ring.length][1]-a[1]));
+ const front=lengths.indexOf(Math.max(...lengths)),sign=Math.sign(area),out=[];
+ const wall=typeof b.col==="string"&&/^#[0-9a-f]{6}$/i.test(b.col)?b.col:"#c5c9ca";
+ for(let i=0;i<ring.length;i++){
+  const a=ring[i],q=ring[(i+1)%ring.length],len=lengths[i];
+  if(len<.15)continue;
+  const ux=(q[0]-a[0])/len,uz=(q[1]-a[1])/len,nx=sign*uz,nz=-sign*ux;
+  function panel(x1,x2,y1,y2,depth,colour,role){
+   if(x2-x1<.025||y2-y1<.025)return;
+   out.push({a:[...a],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour,role});
+  }
+  panel(0,len,0,height,.032,wall,"wall");
+  const columns=Math.max(1,Math.min(60,Math.ceil(len/2.2))),rows=Math.max(2,Math.min(24,Math.ceil(height/1.25)));
+  const w=len/columns,h=height/rows;
+  for(let j=0;j<rows;j++)for(let k=0;k<columns;k++){
+   panel(k*w+.017,(k+1)*w-.017,j*h+.017,(j+1)*h-.017,.052,wall,"wall");
+  }
+  if(i!==front||len<8)continue;
+  const left=len*.12,right=len*.88,low=height*.10,high=height*.82;
+  const bays=Math.max(2,Math.min(60,Math.ceil((right-left)/1.8)));
+  const levels=Math.max(2,Math.min(24,Math.ceil((high-low)/1.15)));
+  const bw=(right-left)/bays,rh=(high-low)/levels;
+  for(let k=0;k<bays;k++)for(let j=0;j<levels;j++)
+   panel(left+k*bw+.035,left+(k+1)*bw-.035,low+j*rh+.035,low+(j+1)*rh-.035,.13,(j+k)%4?"#507786":"#75949e","glass");
+  for(let k=0;k<=bays;k++){const x=left+k*bw;panel(x-.025,x+.025,low,high,.17,"#aebdc1","metal")}
+  for(let j=0;j<=levels;j++){const y=low+j*rh;panel(left,right,y-.025,y+.025,.17,"#aebdc1","metal")}
+  panel(left-.07,right+.07,high,high+height*.018,.20,"#783e46","metal");
+  panel(left-.07,right+.07,Math.max(0,low-height*.018),low,.20,"#783e46","metal");
+  panel(left-.07,left,low,high,.20,"#783e46","metal");
+  panel(right,right+.07,low,high,.20,"#783e46","metal");
+  panel(0,len,height-.12,height,.10,"#a5aeb1","ledge");
+ }
+ return out.length<=10000?out:[];
+};
 PRPG.residenceFacadePlan=function(b,ring,height,frontage,libraryCenter){
+ if(Number(b.osm)===136961863)return PRPG.gymFacadePlan(b,ring,height);
  if(Number(b.osm)===397201294)return PRPG.c5FacadePlan(ring,height,Number(b.fl),libraryCenter);
  if(Number(b.osm)===136182168)return PRPG.libraryFacadePlan(ring,height);
  const id=Number(b.osm),rc=id===136242911,community=id===136187755,memorial=id===136188889;
@@ -1131,8 +1174,8 @@ function addMemorialClock(T,detail,beams,cache){
  group.userData={schematicDimensions:true,source:"https://postech-brochure.com/img/map_107.jpg",beamCount:beams.length};
  detail.add(group);
 }
-PRPG.residenceFacadeName=id=>Number(id)===397201294?"c5-reference-facade":Number(id)===136182168?"library-reference-facade":Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
-PRPG.residenceFacadeReference=id=>Number(id)===397201294?{url:"https://ifdesign.com/en/winner-ranking/project/postech-c5/171771",page:null}:Number(id)===136182168?{url:"https://www.postech.ac.kr/kor/college-life/digital_library.do",page:null}:Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
+PRPG.residenceFacadeName=id=>Number(id)===136961863?"gym-reference-facade":Number(id)===397201294?"c5-reference-facade":Number(id)===136182168?"library-reference-facade":Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
+PRPG.residenceFacadeReference=id=>Number(id)===136961863?{url:"https://adm-iu.postech.ac.kr/user/comm/menu/9a5a815c64cbd043ee4096a973bf82c5/content/index.do",page:null}:Number(id)===397201294?{url:"https://ifdesign.com/en/winner-ranking/project/postech-c5/171771",page:null}:Number(id)===136182168?{url:"https://www.postech.ac.kr/kor/college-life/digital_library.do",page:null}:Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
 function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor,libraryCenter){
  const frontage=Number(b.osm)===136187755?PRPG.communityFrontage(ring,height,b.fl,ground,floor):Number(b.osm)===136188889?PRPG.memorialFrontage(ring,ground,floor):null;
  const plan=PRPG.residenceFacadePlan(b,ring,height,frontage,libraryCenter);if(!plan.length)return;
