@@ -118,6 +118,22 @@ jobs:
         env:
           POSTECH_SERVER: ${{ vars.POSTECH_SERVER }}
         run: node server/check-public-endpoint.mjs
+      - name: Package reviewed parking release candidate
+        run: |
+          # Preserve the exact map bytes tested above, not a newly generated OSM map.
+          # Revalidate the packaged candidate and compare to the module tested by both transports.
+          mkdir -p parking-release-candidate
+          cp _site/campus.json parking-release-candidate/campus.json
+          cp smoke-output/shared-parking-manifest.json parking-release-candidate/shared-parking-manifest.json
+          node tools/prepare_parking_release.mjs parking-release-candidate/shared-parking-manifest.json parking-release-candidate/campus.json "$RUNNER_TEMP/rechecked-parking-release.mjs"
+          cmp "$RUNNER_TEMP/rechecked-parking-release.mjs" server/parking-release.mjs
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: parking-release-candidate-${{ github.sha }}
+          path: parking-release-candidate/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
