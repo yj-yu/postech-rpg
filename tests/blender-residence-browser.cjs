@@ -1,6 +1,6 @@
 // Real exported assets, not a synthetic mesh test. Run after site assembly.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const IDS=[136242911,136240952,136187755,136188889,136182168,397201294,136961863,136179047,942763731],root='_site/models/blender-buildings',output='smoke-output';
+const IDS=[136242911,136240952,136187755,136188889,136182168,397201294,136961863,136179047,942763731,136189135],root='_site/models/blender-buildings',output='smoke-output';
 function validateManifest(m){
  assert.equal(m.schema,1);
  assert.match(m.generator,/^Blender \d/);
@@ -16,6 +16,7 @@ function validateManifest(m){
   assert(Array.isArray(r.ring)&&r.ring.length>=3&&r.ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)));
   assert.equal(r.status,'reference-informed-schematic');
   if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
+  if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-ribbon-schematic-v1');
   assert.equal(r.towerBeams,r.osm===136188889?68:0,'clock beam manifest mismatch');
   if(r.osm===136187755||r.osm===136188889||r.osm===136179047){
    assert(Number.isInteger(r.frontage)&&r.frontage>=0&&r.frontage<r.ring.length);
@@ -136,6 +137,10 @@ async function run(){
       for(const [axis,i] of [['x',0],['z',1]]){
        const lo=Math.min(...row.ring.map(p=>p[i])),hi=Math.max(...row.ring.map(p=>p[i]));
        if(Math.abs(box.min[axis]-lo)>.5||Math.abs(box.max[axis]-hi)>.5)throw Error('GLB footprint alignment mismatch '+row.osm);
+      }
+      if(row.osm===136189135){
+       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.engineering1FacadePlan(mapped,row.ring,row.height);
+       if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||row.floors!==4||!['wall','glass','metal','ledge'].every(role=>plan.some(p=>p.role===role)))throw Error('Engineering 1 plan/export mismatch');
       }
       if(row.osm===942763731){
        const plan=PRPG.changeupDetailPlan(row.ring,row.height);
