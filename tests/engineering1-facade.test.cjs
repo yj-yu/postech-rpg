@@ -1,0 +1,14 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ctx={PRPG:{}};vm.createContext(ctx);vm.runInContext(fs.readFileSync('real-world.js','utf8'),ctx);
+const b={osm:136189135,fl:4,h:15.8,p:[[-4.1,337.4],[-49.5,375.3],[-55.4,380.1],[-51.5,384.9],[-61.1,392.3],[-57.6,396.3],[-51.7,402.9],[-5.8,364.6],[8.9,352.3]]};
+const plan=ctx.PRPG.engineering1FacadePlan(b,b.p,b.h);
+assert.equal(plan.length,1254);
+assert.equal(plan.filter(p=>p.role==='glass').length,480);
+assert.equal(new Set(plan.map(p=>p.role)).size,4);
+assert.equal(ctx.PRPG.engineering1FacadePlan({...b,osm:1},b.p,b.h).length,0);
+assert.equal(ctx.PRPG.engineering1FacadePlan(b,[[0,0],[1,0],[2,0]],b.h).length,0);
+assert.equal(ctx.PRPG.engineering1FacadePlan(b,b.p.slice().reverse(),b.h).length,plan.length);
+assert(plan.every(q=>q.y1>=0&&q.y2<=b.h&&q.x1>=0&&q.x2>q.x1&&q.depth>0&&Math.abs(Math.hypot(q.nx,q.nz)-1)<1e-6));
+assert.equal(JSON.stringify(ctx.PRPG.residenceFacadePlan(b,b.p,b.h)),JSON.stringify(plan));
+assert.equal(ctx.PRPG.residenceFacadeName(b.osm),'engineering1-reference-facade');
+console.log('Engineering 1 OSM fixture facade checks passed');
