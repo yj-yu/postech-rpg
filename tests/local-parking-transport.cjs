@@ -70,6 +70,7 @@ module.exports=async function testLocalParkingTransport(temp,candidate,{useWorke
    stage='create isolated character';
    const created=await c.request({t:'create',name,pin:'2468',x:origin.x,z:origin.z},m=>m.t==='created');
    assert.equal(created.cars,1);
+   assert.deepEqual(created.parkingCatalog,health.parkingCatalog);
    stage='sync empty parking room';
    assert.deepEqual((await c.request({t:'car',op:'sync'},c.car('sync'))).cars,[]);
    return created.you.id;

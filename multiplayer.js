@@ -9,7 +9,17 @@ PRPG.stepPlayerFrame=function(w,offline,dt,t){
   if(!driving)PRPG.move(w,dt);
   return driving;
 };
-PRPG.initMultiplayer=function(w,{createRides}={}){
+// Fail closed on the exact bytes actually loaded by main, not another map fetch.
+// A separate trusted local release identity is required; the remote cannot supply it.
+PRPG.parkingMapHash=async function(bytes){
+ try{return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");}
+ catch{return null;}
+};
+PRPG.parkingReleaseMatches=function(remote,expected,mapSha256){
+ const valid=v=>v&&v.schema===1&&typeof v.mapSha256==="string"&&/^[0-9a-f]{64}$/.test(v.mapSha256)&&typeof v.build==="string"&&/^[0-9a-f]{40}$/.test(v.build)&&Number.isInteger(v.count)&&v.count>=1&&v.count<=15;
+ return !!(valid(remote)&&valid(expected)&&expected.mapSha256===mapSha256&&remote.mapSha256===mapSha256&&remote.build===expected.build&&remote.count===expected.count);
+};
+PRPG.initMultiplayer=function(w,{createRides,mapSha256=null,expectedParking=null}={}){
  const T=THREE,$=id=>document.getElementById(id),peers=new Map(),chars=new Map(),dialog=$("multiplayer"),status=$("mp-status"),chip=$("b-multi"),rows=$("mp-chat-log"),endpoint=$("mp-server"),channels=$("mp-channel");
  let socket=null,you=null,token="",url="",ch=1,ready=false,base=0,dirty="",pending=null,lastSave=0,lastPose=null,lastSend=0,lastPing=0,blocked=new Set(),manual=false,retry=0,timer,serverSkew=null,terminalNotice="";
  const key=()=> "postech.net.v1:"+url,send=o=>{if(socket?.readyState===WebSocket.OPEN){socket.send(typeof o==="string"?o:JSON.stringify(o));return true}return false};
@@ -19,7 +29,7 @@ PRPG.initMultiplayer=function(w,{createRides}={}){
  const rides=createRides?.({send:m=>rideActive&&you?send(m):false});
  function resetRides(){rideActive=false;if(rideAttempted){rideAttempted=false;rides.reset();}}
  function syncRides(m){
-   if(!rides||m.cars!==1||!you?.id){resetRides();return;}
+   if(!rides||m.cars!==1||!you?.id||!PRPG.parkingReleaseMatches(m.parkingCatalog,expectedParking,mapSha256)){resetRides();return;}
    rideAttempted=true;rideActive=true;
    if(rides.connect(true,you.id,ch)!==true)resetRides();
  }
