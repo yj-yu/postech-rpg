@@ -398,7 +398,21 @@ function landmarkGlazing(T, colors, horizontalBands){
  return new T.MeshStandardMaterial({map,roughness:.32,side:T.DoubleSide});
 }
 
-PRPG.addLibraryExterior=function(T,shell,ring,height){
+// Existing schematic porch: columns contact rendered DEM, not surveyed thresholds.
+PRPG.libraryColumnPlan=function libraryColumnPlan(entry,height,ground,floor){
+ if(!entry||!Number.isFinite(entry.length)||entry.length<10||entry.length>31||!Number.isFinite(height)||height<1||!Number.isFinite(floor)||typeof ground!=="function")return [];
+ if(!Array.isArray(entry.a)||![...entry.a,entry.dx,entry.dz,entry.nx,entry.nz].every(Number.isFinite))return [];
+ const top=height-.65;
+ return [.08,.29,.50,.71,.92].flatMap(t=>{
+  const x=entry.a[0]+entry.dx*t+entry.nx*3.25,z=entry.a[1]+entry.dz*t+entry.nz*3.25;
+  const samples=[[x,z],...Array.from({length:8},(_,i)=>[x+.19*Math.cos(i*Math.PI/4),z+.19*Math.sin(i*Math.PI/4)])].map(p=>ground(...p)-floor);
+  if(!samples.every(Number.isFinite))return [];
+  const bottom=Math.min(...samples)-.02;
+  if(top-bottom<.05)return [];
+  return [{x,z,bottom,top,terrainMin:Math.min(...samples),terrainMax:Math.max(...samples)}];
+ });
+};
+PRPG.addLibraryExterior=function(T,shell,ring,height,ground,floor){
  const rotunda=new T.Group();rotunda.name='library-curved-curtain-wall';
  const glass=landmarkGlazing(T,['#749ea6','#467983','#295c68','#21444e'],5);
  const stone=new T.MeshStandardMaterial({color:0xd5d8d5,roughness:.82,side:T.DoubleSide});
@@ -436,10 +450,13 @@ PRPG.addLibraryExterior=function(T,shell,ring,height){
  const porch=new T.Group();porch.name='library-columned-entrance';
  strip(porch,[entry],glass,[[.12,.10],[.12,height-.65]]);
  strip(porch,[entry],stone,[[0,height-.67],[3.6,height-.67],[3.6,height-.25],[0,height-.25]]);
- const pole=new T.CylinderGeometry(.15,.19,height-.65,10);
- for(const t of [.08,.29,.50,.71,.92]){
-  const column=new T.Mesh(pole,stone);
-  column.position.set(entry.a[0]+entry.dx*t+entry.nx*3.25,(height-.65)/2,entry.a[1]+entry.dz*t+entry.nz*3.25);
+ const columns=PRPG.libraryColumnPlan(entry,height,ground,floor);
+ porch.userData={schematic:true,source:"https://libguides.postech.ac.kr/tour",columns,bridgeEntranceModeled:false};
+ const pole=new T.CylinderGeometry(.15,.19,1,10);
+ for(const p of columns){
+  const column=new T.Mesh(pole,stone);column.name="library-dem-column";
+  column.scale.y=p.top-p.bottom;
+  column.position.set(p.x,(p.top+p.bottom)/2,p.z);
   porch.add(column);
  }
  shell.add(porch);
