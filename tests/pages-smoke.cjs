@@ -730,6 +730,29 @@ async function captureBuildingAudits(page){
     PRPG.makePage8Game=PRPG.__smokePage8Factory;PRPG.createReviewerGame=PRPG.__smokeReviewerFactory;
     delete PRPG.__smokePage8Factory;delete PRPG.__smokeReviewerFactory;delete PRPG.__smokePage8;delete PRPG.__smokeReviewer;
    });}
+   // Research foundations: actual existing quizzes, no injected save or scoring calls.
+   await page.evaluate(()=>{const w=__g.world,q=w.D.poi.find(p=>p.id==='library');if(!q)throw Error('Missing library research hint');w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);});
+   await openMission('연구 기본기 취재 의뢰');
+   assert((await lex.textContent()).includes('연구 기본기 퀴즈 만점 0/4'));
+   await activate(lex.getByRole('button',{name:'연구실 미니게임 열기',exact:true}));
+   const basicQuiz=page.locator('#research-games');
+   await basicQuiz.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
+   const basicContent=basicQuiz.locator('#research-content');
+   for(const title of ['재현성 수호자','논문 8쪽의 기적','GPU 예약 전쟁','리뷰어 2의 답장']){
+    await activate(basicContent.getByRole('button',{name:new RegExp('^'+title+' · 최고 ')}));
+    for(const index of [0,1,2])await activate(basicContent.getByRole('button').nth(index));
+    assert((await basicContent.textContent()).includes('연구 성과 도장 획득'));
+    await activate(basicContent.getByRole('button',{name:'다른 연구',exact:true}));
+   }
+   assert((await basicContent.textContent()).includes('연구 성과 도장 4/4'));
+   const basicsSaved=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.v1')));
+   assert.deepEqual(basicsSaved,{ethics:3,paper:3,gpu:3,review:3});
+   await activate(basicQuiz.getByRole('button',{name:'닫기',exact:true}));
+   await basicQuiz.waitFor({state:'hidden'});
+   await openMission('연구 기본기 취재 의뢰 ✓');
+   assert((await lex.textContent()).includes('연구 기본기 취재 완료 · 연구 기본기 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: research basics real quiz UI, four perfect records and badge passed');
    // Computing field assignment: both discoveries were earned during earlier
    // student/research visits. Use actual visible queue loads and no RNG override.
    await openMission('연구 컴퓨팅 취재 의뢰');
