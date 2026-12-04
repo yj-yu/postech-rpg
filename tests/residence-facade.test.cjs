@@ -42,3 +42,22 @@ console.log("Residence reference facade and roof plans passed");
  assert.equal(P.residenceFacadeName(397201294),"c5-reference-facade");
  console.log("C5 facade: 7 storeys, four material roles, bounds and reversed winding passed",panels.length);
  }
+
+ {
+ const shape=[[0,0],[74,0],[74,46],[0,46]],snapshot=JSON.stringify(shape);
+ const b={osm:136961863,fl:3},h=18;
+ const panels=P.residenceFacadePlan(b,shape,h);
+ assert(panels.length>100&&panels.length<=10000);
+ assert.equal(JSON.stringify(shape),snapshot);
+ assert.equal(new Set(panels.map(p=>p.role)).size,4);
+ assert(panels.filter(p=>p.role==="glass").every(p=>p.a[1]===0&&p.nz===-1));
+ assert(panels.some(p=>p.role==="glass"&&p.y1<h*.2));
+ assert(panels.some(p=>p.role==="glass"&&p.y2>h*.75));
+ assert(panels.some(p=>p.colour==="#783e46"&&p.role==="metal"));
+ assert(panels.every(p=>[p.x1,p.x2,p.y1,p.y2,p.depth,p.nx,p.nz].every(Number.isFinite)&&p.x1>=0&&p.x2>p.x1&&p.y1>=0&&p.y2<=h&&p.y2>p.y1&&Math.abs(Math.hypot(p.nx,p.nz)-1)<1e-8));
+ assert(P.gymFacadePlan({...b,col:"#112233"},shape,h).filter(p=>p.role==="wall").every(p=>p.colour==="#112233"));
+ assert.equal(P.gymFacadePlan(b,[[0,0],[1,0],[2,0]],h).length,0);
+ assert.equal(P.gymFacadePlan(b,shape,NaN).length,0);
+ assert.equal(P.residenceFacadeName(136961863),"gym-reference-facade");
+ console.log("Gym facade: glass grid, trim, material roles, OSM color and bounds passed",panels.length);
+ }
