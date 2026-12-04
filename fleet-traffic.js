@@ -274,22 +274,26 @@ P.trafficCruiseStep=function(q,curve,dt,radius,solids,bounds,options={}){
 // POSTECH OSM ways split that route at shared endpoints. Only continue
 // across an exactly connected, aligned, width-compatible lane. No invented
 // junctions or U-turns; normal cruise sweeps any remaining lane gap.
-P.trafficContinue=function(q,entries,spec,radius,solids,bounds){
+P.trafficContinue=function(q,entries,spec,radius,solids,bounds,audit=null){
+ const note=(reason)=>{if(audit)audit[reason]=(audit[reason]||0)+1;};
  const t=q?.t,curve=q?.curve;
  if(!q?.road||!curve||!t||t.taken||t.skidding||q.rejoin||q.cruiseTarget||
     !(t.dir===1||t.dir===-1)||t.s!==(t.dir===1?curve.len:0)||
     !Array.isArray(entries)||!Array.isArray(solids)||
     ![q.x,q.z,t.lane,spec?.width,radius].every(Number.isFinite)||
-    t.lane<0||spec.width<=0||radius<=0||!P.canStand(q.x,q.z,radius,solids,bounds))return false;
+    t.lane<0||spec.width<=0||radius<=0){note("invalid-start");return false;}
+ if(!P.canStand(q.x,q.z,radius,solids,bounds)){note("blocked-start");return false;}
  const end=curve.at(t.s),fx=end.dx*t.dir,fz=end.dz*t.dir;
  let best=null;
  for(const e of entries){
   if(!e?.road||e.road===q.road||e.road.tu||e.road.displayPath||
-     !(e.dir===1||e.dir===-1)||!Number.isFinite(e.width)||!P.isMotorRoad?.(e.road.t))continue;
+     !(e.dir===1||e.dir===-1)||!Number.isFinite(e.width)||!P.isMotorRoad?.(e.road.t)){note("ineligible-entry");continue;}
   const next=P.trafficRoute(e.road.p),lane=e.lane===0?0:(q.id==="pcx"?3.4:2.2);
-  if(!next||next.len<1||lane+spec.width/2+.2>e.width/2)continue;
+  if(!next||next.len<1){note("short-or-invalid-route");continue;}
+  if(lane+spec.width/2+.2>e.width/2){note("narrow-lane");continue;}
   const s=e.dir===1?0:next.len,p=next.at(s),nx=p.dx*e.dir,nz=p.dz*e.dir;
-  if(Math.hypot(p.x-end.x,p.z-end.z)>1e-6||fx*nx+fz*nz<.98)continue;
+  if(Math.hypot(p.x-end.x,p.z-end.z)>1e-6){note("disconnected-endpoint");continue;}
+  if(fx*nx+fz*nz<.98){note("heading-mismatch");continue;}
   const at=d=>{const a=next.at(s+d*e.dir);return {x:a.x-a.dz*e.dir*lane,z:a.z+a.dx*e.dir*lane};};
   let last={x:q.x,z:q.z},safe=true,transition=null;
   // Gwanak advances continuously; POSTECH splits routes at OSM nodes.
@@ -298,23 +302,24 @@ P.trafficContinue=function(q,entries,spec,radius,solids,bounds){
   if(lane!==t.lane){
    if(next.len<6||fx*nx+fz*nz<.999999||
       Math.max(lane,t.lane)+spec.width/2+.2>e.width/2||
-      Math.hypot(q.x-(end.x-fz*t.lane),q.z-(end.z+fx*t.lane))>.01)continue;
+      Math.hypot(q.x-(end.x-fz*t.lane),q.z-(end.z+fx*t.lane))>.01){note("lane-transition-geometry");continue;}
    const a=next.at(s+6*e.dir),target=at(6);
-   if(Math.hypot(a.x-p.x-6*nx,a.z-p.z-6*nz)>1e-7)continue;
+   if(Math.hypot(a.x-p.x-6*nx,a.z-p.z-6*nz)>1e-7){note("lane-transition-geometry");continue;}
    const b=P.slideMove(q.x,q.z,target.x-q.x,target.z-q.z,radius,solids,bounds);
-   if(!P.canStand(target.x,target.z,radius,solids,bounds)||Math.hypot(b.x-target.x,b.z-target.z)>1e-7)continue;
+   if(!P.canStand(target.x,target.z,radius,solids,bounds)||Math.hypot(b.x-target.x,b.z-target.z)>1e-7){note("blocked-transition");continue;}
    transition={s:s+6*e.dir,dir:e.dir,...target,yaw:Math.atan2(nx,nz)};
   }
   // Sweep short split ways through their exact fractional endpoint.
   const lookahead=Math.min(6,next.len),steps=Math.ceil(lookahead);
   for(let i=0;!transition&&i<=steps;i++){
    const d=Math.min(i,lookahead),a=at(d),dx=a.x-last.x,dz=a.z-last.z;
-   if(Math.hypot(dx,dz)>(d===0?.25:1.1)){safe=false;break;}
+   if(Math.hypot(dx,dz)>(d===0?.25:1.1)){note("lane-gap-or-bend");safe=false;break;}
    const b=P.slideMove(last.x,last.z,dx,dz,radius,solids,bounds);
-   if(!P.canStand(a.x,a.z,radius,solids,bounds)||Math.hypot(b.x-a.x,b.z-a.z)>1e-7){safe=false;break;}
+   if(!P.canStand(a.x,a.z,radius,solids,bounds)||Math.hypot(b.x-a.x,b.z-a.z)>1e-7){note("blocked-continuation");safe=false;break;}
    last=a;
   }
   if(!safe)continue;
+  note(transition?"safe-transition":"safe-continuation");
   // Prefer the most aligned safe continuation, then the longer way.
   const alignment=fx*nx+fz*nz;
   if(!best||alignment>best.alignment+1e-9||
