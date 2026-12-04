@@ -39,3 +39,19 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
 
 checkSharedQuizRecords(fs.readFileSync("research-games.js","utf8"),(source,context)=>{vm.createContext(context);vm.runInContext(source,context)},assert);
 console.log("research quiz shared record regression passed");
+
+ // Read-only derived badge: legacy quiz records count; invalid records and duplicates cannot complete it.
+ vm.runInContext(fs.readFileSync("memes.js","utf8"),c);
+ const basics=c.PRPG.researchBasicsProgress, words=["pal","library"], perfect={ethics:3,paper:3,gpu:3,review:3};
+ assert.equal(basics(words,perfect).complete,true);
+ assert.equal(basics(["pal","pal"],perfect).counts.words,1);
+ assert.equal(basics(["pal","pal"],perfect).complete,false);
+ assert.equal(basics(words,{...perfect,review:2}).counts.quizzes,3);
+ assert.equal(basics(words,{...perfect,review:2}).complete,false);
+ assert.equal(basics(words,{ethics:3,paper:"3",gpu:4,review:-1,unknown:3}).counts.quizzes,1);
+ assert.equal(basics(null,null).complete,false);
+ assert.equal(basics(words,[]).counts.quizzes,0);
+ assert.equal(basics(words,perfect).quizzes.length,4);
+ const immutable=Object.freeze({...perfect});
+ assert.equal(basics(Object.freeze(words),immutable).complete,true);
+ console.log("research basics derived badge and legacy record regression passed");
