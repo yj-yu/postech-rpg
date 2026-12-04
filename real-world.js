@@ -871,7 +871,48 @@ PRPG.libraryFacadePlan=function(ring,height){
  }
  return out.length<=10000?out:[];
 };
+// C5 public exterior: dark panel bays, narrow vertical glazing and glazed end.
+// Visual references: https://ifdesign.com/en/winner-ranking/project/postech-c5/171771
+// https://www.behance.net/gallery/233376263/POSTECH-C5-Wayfinding-System
+// Official seven above-ground floors: POSTECH news article 4567.
+// Side assignment, glazing dimensions, panel rhythm and hidden elevations are estimates.
+PRPG.c5FacadePlan=function(ring,height,floors){
+ if(!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3||!Number.isInteger(floors)||floors<1||floors>16)return [];
+ const area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
+ if(Math.abs(area)<.01)return [];
+ const lengths=ring.map((a,i)=>Math.hypot(ring[(i+1)%ring.length][0]-a[0],ring[(i+1)%ring.length][1]-a[1]));
+ const longest=Math.max(...lengths),out=[],story=height/floors,sign=Math.sign(area);
+ for(let i=0;i<ring.length;i++){
+  const a=ring[i],b=ring[(i+1)%ring.length],len=lengths[i];
+  if(len<.15)continue;
+  const ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len,nx=sign*uz,nz=-sign*ux;
+  function panel(x1,x2,y1,y2,depth,colour,role){
+   if(x2-x1<.025||y2-y1<.025)return;
+   out.push({a:[...a],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour,role});
+  }
+  panel(0,len,0,height,.032,"#3a3d43","wall");
+  if(len<1.5)continue;
+  // Shorter sides approximate the photographed glazed end, not a surveyed orientation.
+  const glazed=len>=4&&len<longest*.68;
+  const bays=Math.max(1,Math.min(42,Math.round(len/(glazed?1.65:3.4)))),w=len/bays;
+  for(let j=0;j<floors;j++){
+   const y=j*story,Y=Math.min(height,(j+1)*story),full=glazed||j===0;
+   const low=y+story*(full?.07:.14),high=Y-story*(full?.07:.12);
+   for(let k=0;k<bays;k++){
+    const left=k*w,right=(k+1)*w,mid=(left+right)/2,half=w*(full?.46:.28);
+    if(!full)panel(left+.025,right-.025,y+.025,Y-.025,.052,k%2?"#4b4b50":"#45474c","wall");
+    panel(mid-half,mid+half,low,high,.085,"#252c33","metal");
+    panel(mid-half+.055,mid+half-.055,low+.055,high-.055,.116,(k+j)%3?"#365967":"#426b7c","glass");
+    panel(mid-.025,mid+.025,low,high,.148,"#252c33","metal");
+    if(full){const h=(low+high)/2;panel(mid-half,mid+half,h-.025,h+.025,.148,"#252c33","metal")}
+   }
+   panel(0,len,Math.max(0,Y-.105),Y,.19,"#777d82","ledge");
+  }
+ }
+ return out.length<=10000?out:[];
+};
 PRPG.residenceFacadePlan=function(b,ring,height,frontage){
+ if(Number(b.osm)===397201294)return PRPG.c5FacadePlan(ring,height,Number(b.fl));
  if(Number(b.osm)===136182168)return PRPG.libraryFacadePlan(ring,height);
  const id=Number(b.osm),rc=id===136242911,community=id===136187755,memorial=id===136188889;
  if(!rc&&!community&&!memorial&&id!==136240952)return [];
@@ -1063,8 +1104,8 @@ function addMemorialClock(T,detail,beams,cache){
  group.userData={schematicDimensions:true,source:"https://postech-brochure.com/img/map_107.jpg",beamCount:beams.length};
  detail.add(group);
 }
-PRPG.residenceFacadeName=id=>Number(id)===136182168?"library-reference-facade":Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
-PRPG.residenceFacadeReference=id=>Number(id)===136182168?{url:"https://www.postech.ac.kr/kor/college-life/digital_library.do",page:null}:Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
+PRPG.residenceFacadeName=id=>Number(id)===397201294?"c5-reference-facade":Number(id)===136182168?"library-reference-facade":Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
+PRPG.residenceFacadeReference=id=>Number(id)===397201294?{url:"https://ifdesign.com/en/winner-ranking/project/postech-c5/171771",page:null}:Number(id)===136182168?{url:"https://www.postech.ac.kr/kor/college-life/digital_library.do",page:null}:Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
 function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor){
  const frontage=Number(b.osm)===136187755?PRPG.communityFrontage(ring,height,b.fl,ground,floor):Number(b.osm)===136188889?PRPG.memorialFrontage(ring,ground,floor):null;
  const plan=PRPG.residenceFacadePlan(b,ring,height,frontage);if(!plan.length)return;
