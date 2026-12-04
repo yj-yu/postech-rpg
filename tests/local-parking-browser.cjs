@@ -10,7 +10,7 @@ const before='const updateNet=PRPG.initMultiplayer(w,{mapSha256});';
 module.exports=async function browserRides(port,manifest,excluded,label='Node'){
  const browsers=[],errors=[];
  const expected={schema:1,mapSha256:manifest.mapSha256,build:manifest.build,count:manifest.parkedOrigins.length};
- const after='const updateNet=PRPG.initMultiplayer(w,{mapSha256,expectedParking:'+JSON.stringify(expected)+',createRides:({send})=>PRPG.createSharedRideBridge(w,{send,parking:true,drive:(dt,d,obstacles)=>PRPG.driveSharedVehicle(w,dt,d,obstacles)})});';
+ const after='const updateNet=PRPG.initMultiplayer(w,{mapSha256,expectedParking:(window.__postechTestParkingIdentity='+JSON.stringify(expected)+'),createRides:({send})=>PRPG.createSharedRideBridge(w,{send,parking:true,drive:(dt,d,obstacles)=>PRPG.driveSharedVehicle(w,dt,d,obstacles)})});';
  let stage='launch';
  try{
   async function open(){
@@ -122,6 +122,58 @@ module.exports=async function browserRides(port,manifest,excluded,label='Node'){
    await b.keyboard.press('e');
   }
   await b.waitForFunction(()=>!__g.world.activeVehicle&&__g.world.avatar.visible);
+  // Use the same live server and stored fictional character, changing only
+  // the fixture's trusted client release. No mocked protocol or server state.
+  stage='reconnect with stale client release';
+  const sockets=[];
+  b.on('websocket',ws=>{
+   if(ws.url()!=='ws://127.0.0.1:'+port+'/ws')return;
+   const observation={authenticated:false,cars:0,poses:0};
+   sockets.push(observation);
+   const decode=payload=>{try{return JSON.parse(payload.toString())}catch{return null}};
+   ws.on('framereceived',({payload})=>{
+    const m=decode(payload),c=m?.parkingCatalog;
+    if(m?.t==='welcome'&&m.you?.id&&m.cars===1&&c?.schema===expected.schema&&c.mapSha256===expected.mapSha256&&c.build===expected.build&&c.count===expected.count)
+     observation.authenticated=true;
+   });
+   ws.on('framesent',({payload})=>{
+    const m=decode(payload);
+    if(m?.t==='car')observation.cars++;
+    if(m?.t==='p')observation.poses++;
+   });
+  });
+  const changedHex=s=>(s[0]==='0'?'1':'0')+s.slice(1);
+  async function reconnect(identity,enabled){
+   const index=sockets.length;
+   await b.evaluate(({identity,endpoint})=>{
+    Object.assign(window.__postechTestParkingIdentity,identity);
+    __g.world.multiplayer.connect(endpoint,1);
+   },{identity,endpoint:'http://127.0.0.1:'+port});
+   await b.waitForFunction(enabled=>{
+    const w=__g.world,n=w.multiplayer;
+    return !!n.you&&n.rides.enabled()===enabled&&!n.rides.recovering()&&!w.activeVehicle&&w.avatar.visible;
+   },enabled);
+   // The ordinary pose proves the authenticated socket is still usable.
+   // Do not print or retain any received account/token payloads.
+   const deadline=Date.now()+12000;
+   while(Date.now()<deadline){
+    const seen=sockets[index];
+    if(seen?.authenticated&&seen.poses>0&&(!enabled||seen.cars>0))break;
+    await new Promise(resolve=>setTimeout(resolve,50));
+   }
+   const seen=sockets[index];
+   assert.equal(sockets.length,index+1,'expected one new real socket');
+   assert.equal(seen?.authenticated,true,'actual server release/authentication not observed');
+   assert(seen.poses>0,'ordinary multiplayer pose missing');
+   if(enabled)assert(seen.cars>0,'matching release must sync rides');
+   else assert.equal(seen.cars,0,'incompatible client must not send car traffic');
+  }
+  await reconnect({...expected,build:changedHex(expected.build)},false);
+  stage='reconnect with stale client map hash';
+  await reconnect({...expected,mapSha256:changedHex(expected.mapSha256)},false);
+  stage='reconnect with restored matching release';
+  await reconnect(expected,true);
+  console.log('Isolated '+label+': stale build/map suppress ride traffic while ordinary authenticated poses continue; exact release restores ride sync');
   assert.equal(errors.length,0,'game page error');
   console.log('Isolated '+label+': two actual Chromium games negotiated donor bridge, claimed mapped seats through keyboard and existing HUD, drove by keyboard, replicated passenger, and recovered after disconnect');
  }catch(e){
