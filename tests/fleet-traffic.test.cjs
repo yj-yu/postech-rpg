@@ -553,3 +553,34 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  assert.equal(JSON.stringify(inputs),snapshot);
  console.log("Short clipped fragments: preserved connectivity, no short seeds, sub-metre rejection and safe bidirectional cruise passed");
 }
+
+/* Class-level eligibility audit counts ways, not directional entries.
+ * This diagnostic never changes the strict or fictional simulation policies. */
+{
+ P.isMotorRoad=t=>["primary","secondary","residential","service"].includes(t);
+ P.roadWidth=t=>t==="residential"?4:8;
+ const road=(t,tags)=>({t,p:[[0,0],[100,0]],traffic_tags:tags});
+ const D={prototype:false,r:[
+  road("primary",{ambiguous:false}),
+  road("primary",{ambiguous:false,access:"private"}),
+  road("secondary",{ambiguous:true}),
+  road("residential",{ambiguous:false,access:"yes",width:"4",oneway:"yes",lanes:"1"}),
+  road("residential",{ambiguous:false}),road("footway",{ambiguous:false}),null
+ ]},before=JSON.stringify(D),review=P.trafficSimulationReview(D);
+ const {byType}=review,sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+ assert.equal(byType.primary.roads,2);assert.equal(byType.primary.simulatedRoads,1);
+ assert.equal(byType.primary.directions,2);assert.equal(byType.primary.rejections["restricted-access"],1);
+ assert.equal(byType.secondary.rejections["missing-or-ambiguous-tags"],1);
+ assert.equal(byType.residential.strictRoads,1);assert.equal(byType.residential.directions,1);
+ assert.equal(byType.residential.rejections["outside-through-road-scope"],1);
+ assert.equal(byType.footway.rejections["outside-through-road-scope"],1);
+ assert.equal(byType["(missing)"].roads,1);
+ assert.equal(Object.values(byType).reduce((n,x)=>n+x.roads,0),D.r.length);
+ assert.equal(Object.values(byType).reduce((n,x)=>n+x.directions,0),review.entries.length);
+ for(const x of Object.values(byType))assert.equal(x.roads,x.strictRoads+x.simulatedRoads+sum(x.rejections));
+ for(const [k,v] of Object.entries(review.rejections))assert.equal(Object.values(byType).reduce((n,x)=>n+(x.rejections[k]||0),0),v);
+ for(const [k,v] of Object.entries(review.assumptions))assert.equal(Object.values(byType).reduce((n,x)=>n+(x.assumptions[k]||0),0),v);
+ assert.equal(JSON.stringify(D),before);
+ assert.equal(Object.keys(P.trafficSimulationReview({prototype:true,r:D.r}).byType).length,0);
+ console.log("Traffic eligibility by road type: strict/simulated/rejected way and direction accounting passed");
+}
