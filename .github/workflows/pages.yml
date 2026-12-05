@@ -62,6 +62,7 @@ jobs:
           node tools/export_student_union_plan.cjs --self-test
           node tools/export_student_union_plan.cjs campus-real.json smoke-output/student-union-plan.json
           blender -b -t 2 --python-exit-code 1 --python tools/model_residence_blender.py -- smoke-output/student-union-plan.json smoke-output/student-union-candidate smoke-output/student-union-candidate
+          python tools/validate_student_union_candidate.py smoke-output/student-union-plan.json smoke-output/student-union-candidate
       - name: Assemble static site with local Three.js
         env:
           POSTECH_SERVER: ${{ vars.POSTECH_SERVER }}
