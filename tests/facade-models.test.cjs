@@ -91,3 +91,20 @@ console.log("Student union staged DEM arrival fit and rejection tests passed");
  assert.equal(P.studentUnionUpperGradePlan(unionRing,12.1,0,()=>20,gradeNode),null);
  assert.equal(P.studentUnionUpperGradePlan(unionRing,12.1,0,()=>NaN,gradeNode),null);
  console.log("Student union staged upper-grade entrance and rejection tests passed");
+
+ // Candidate approach is deliberately rejected if terrain conflicts, even
+ // when the upper-grade facade itself fits.
+ const upperArrival=P.studentUnionUpperArrivalPlan(unionRing,12.1,0,()=>5.4,gradeNode);
+ assert.equal(upperArrival.status,"candidate");
+ assert.equal(upperArrival.parts.length,1);
+ assert(upperArrival.finalStepM<=.17&&upperArrival.finalStepM>0);
+ assert(upperArrival.parts[0].top>upperArrival.parts[0].bottom);
+ const reversedUpperArrival=P.studentUnionUpperArrivalPlan([...unionRing].reverse(),12.1,0,()=>5.4,gradeNode);
+ assert.equal(reversedUpperArrival.status,"candidate");
+ assert(Math.hypot(...upperArrival.parts[0].center.map((x,i)=>x-reversedUpperArrival.parts[0].center[i]))<1e-8);
+ const raisedEnd=(x,z)=>z>244.5?6:5.4;
+ const blockedUpperArrival=P.studentUnionUpperArrivalPlan(unionRing,12.1,0,raisedEnd,gradeNode);
+ assert.equal(blockedUpperArrival.status,"blocked");
+ assert.equal(blockedUpperArrival.parts.length,0);
+ assert.equal(P.studentUnionUpperArrivalPlan(unionRing,12.1,0,()=>5.4,{...gradeNode,osm:1}),null);
+ console.log("Student union upper arrival landing and rejection tests passed");
