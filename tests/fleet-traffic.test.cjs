@@ -763,3 +763,23 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  }
  console.log("Connected spawn preference: both orientations, model offsets, short connector, blocked seam and safe fallback passed");
 }
+
+/* A one-seam route can still strand traffic. Use the existing continuation
+ * decision twice, without weakening geometry or changing donor motion. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const bounds=[-30,-30,180,100],player={x:-20,z:-20},specs=c.FleetSpecs;
+ for(const dir of [1,-1])for(const id of ["avante","pcx"]){
+  const road=(a,b,z)=>({t:"primary",p:dir===1?[[a,z],[b,z]]:[[b,z],[a,z]]});
+  const short=road(0,100,0),dead=road(100,120,0);
+  const long=road(0,100,40),middle=road(100,120,40),tail=road(120,140,40);
+  const entries=[short,dead,long,middle,tail].map(road=>({road,dir,width:12}));
+  const before=JSON.stringify(entries),lane=id==="pcx"?3.4:2.2;
+  const plan=solids=>P.trafficSpawnPlan(entries,[id],specs,solids,bounds,player);
+  assert.equal(plan([])[0].road,long);
+  const blocker={circle:true,x:126,z:40+lane,radius:.5};
+  assert.equal(plan([blocker])[0].road,short);
+  assert.equal(JSON.stringify(entries),before);
+ }
+ console.log("Two-seam spawn preference: both way orientations, car/PCX, blocked second seam and single-seam fallback passed");
+}
