@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const ctx={PRPG:{}};vm.createContext(ctx);vm.runInContext(fs.readFileSync('memes.js','utf8'),ctx);
+const p=ctx.PRPG,words=['pohang-station','pohang-intercity','pohang-cityhall-stop'],visits=['student','admin'],talks=['senior'];
+const check=(w,v,t)=>p.travelFieldProgress(w,v,t);
+assert.equal(check(null,null,null).complete,false);
+assert.equal(check(words,visits,talks).complete,true);
+assert.equal(check(words.slice(0,2),visits,talks).complete,false);
+assert.equal(check(words,['student'],talks).complete,false);
+assert.equal(check(words,visits,['club']).complete,false);
+assert.equal(check([...words,...words],[...visits,...visits],['senior','senior']).counts.words,3);
+assert.equal(check([...words,'foreign'],visits,talks).counts.visits,2);
+assert.equal(check('pohang-station','student','senior').complete,false);
+assert.deepEqual(words,['pohang-station','pohang-intercity','pohang-cityhall-stop']);
+for(const id of words)assert.equal(p.WIKI_LEXICON.filter(row=>row[0]===id).length,1);
+assert.equal(p.WIKI_LEXICON.find(row=>row[0]==='pohang-intercity')[5],'https://www.postech.ac.kr/kor/university-introduction/direction.do');
+console.log('Travel field assignment thresholds, save compatibility and catalogue IDs passed');
