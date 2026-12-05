@@ -846,6 +846,33 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   }
   root.append(source,button("사전으로",book));
  }
+ // Gwanak memes.js dictCard concept, using the existing POSTECH rumor collector.
+ // The existing save and hear() are authoritative; no extra reward or save key.
+ function rumorDexCard(feedback=""){
+  const owner=++reviewGeneration;
+  const records=read("postech.memes.v1"),seen=new Set(Array.isArray(records)?records:[]);
+  const names=new Map(w.D.poi.map(q=>[q.id,q.n]));
+  const got=PRPG.MEMES.filter(m=>seen.has(m.id)),missing=PRPG.MEMES.filter(m=>!seen.has(m.id));
+  const reachable=missing.filter(m=>names.has(m.place)).length;
+  root.replaceChildren(el("h3","캠퍼스 소문 수첩"),
+   el("p","창작 대사 도감 · 실제 학생의 발언이나 사건이 아닙니다. 기존 소문 듣기 기록만 반영합니다."),
+   el("p","수집 "+got.length+"/"+PRPG.MEMES.length+" · 현재 지도에서 남은 수집 "+reachable+"개"));
+  const status=el("p",typeof feedback==="string"?feedback:"");status.setAttribute("role","status");root.append(status);
+  if(typeof hearRumor==="function")root.append(button("근처 소문 듣기",()=>{
+   if(!dialog.open||owner!==reviewGeneration)return;
+   const result=hearRumor();
+   if(result.ok)rumorDexCard(result.text);else status.textContent=result.text;
+  }));
+  for(const m of [...got,...missing]){
+   const row=el("p");
+   if(seen.has(m.id)){
+    row.append(el("strong",m.title),el("span"," · "+m.line+" (창작 대사)"));
+    if(m.source){const a=el("a"," · 소재 참고");a.href=m.source;a.target="_blank";a.rel="noopener noreferrer";row.append(a);}
+   }else row.append(el("span","미수집 · "+(names.get(m.place)||"현재 지도에 해당 장소 없음")));
+   root.append(row);
+  }
+  root.append(button("사전으로",book));
+ }
  function book(){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
@@ -865,6 +892,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const travel=travelProgress();root.append(button(travel.complete?"포항 귀향 길잡이 ✓":"포항 귀향 길잡이",travelCard));
   const friends=PRPG.friendDexProgress(PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi);
   root.append(button(friends.complete?"캠퍼스 친구 수첩 ✓":"캠퍼스 친구 수첩",friendDexCard));
+  root.append(button("캠퍼스 소문 수첩",rumorDexCard));
   const practice=button("취재 복습 (3문제)",()=>review());
   practice.disabled=S.w.length<3;root.append(practice);
   if(practice.disabled)root.append(el("p","낱말 3개 이상을 발견하면 복습할 수 있어요."));
