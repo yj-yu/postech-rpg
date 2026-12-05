@@ -383,3 +383,22 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
   assert.ok(g.find('폭풍의 언덕'));
   console.log('Rumor dex: historic saves, real collection, stale guards and unmapped hints passed');
  }
+
+// Collection-only mode must never retell or write when the nearby pool is exhausted.
+// The legacy life action still permits retelling. Unmapped entries aren't auto-granted.
+{
+ const g=setup({[oldKey]:'["m1","m2","storm-wind","unknown"]'},[],false,[poi[0]]);
+ g.open.click();g.find('캠퍼스 소문 수첩').click();
+ assert.ok(g.find('✓ 현재 지도에서 수집 가능한 소문 완료 · 다른 지도 기록은 보존됩니다.'));
+ g.w.avatar.position={x:0,z:0};
+ const before=g.data.get(oldKey);g.find('근처 소문 듣기').click();
+ assert.ok(g.find('이 근처의 소문은 모두 수집했어요. 다른 장소로 가 보세요.'));
+ assert.equal(g.data.get(oldKey),before);
+ g.dialog.close();g.aside.children.find(e=>e.textContent==='캠퍼스 소문 듣기').click();
+ assert.deepEqual(JSON.parse(g.data.get(oldKey)),JSON.parse(before));
+ assert.ok(g.aside.children.some(e=>e.textContent.includes('78계단 최종 보스')));
+ const complete=setup({[oldKey]:JSON.stringify(['m1','m2','storm-wind'])},[],false,[]);
+ complete.open.click();complete.find('캠퍼스 소문 수첩').click();
+ assert.equal(complete.find('✓ 캠퍼스 소문 수집 완료'),undefined);
+ console.log('Rumor exhaustion: no repeat in dex, legacy retell preserved, unmapped entries not granted');
+}
