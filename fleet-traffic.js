@@ -400,6 +400,38 @@ P.trafficTurnPlan=function(q,entry,fromWidth,spec,radius,solids,bounds){
  return null;
 };
 
+// Review a statically clear fillet against current local vehicle envelopes.
+// Reuse the Gwanak three-circle obstacle adapter; report caller-list indexes,
+// not network IDs. Diagnostic only: no reservation or route swap.
+P.trafficTurnBlockers=function(plan,cars,exclude,radius,bounds){
+ if(!Array.isArray(plan?.points)||plan.points.length<2||
+    !plan.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||
+    !Array.isArray(cars)||!Number.isFinite(radius)||radius<=0||
+    !Array.isArray(bounds)||bounds.length!==4||!bounds.every(Number.isFinite)||
+    typeof P.vehicleObstacles!=="function")return null;
+ // Invalid map bounds are not vehicle contacts, even with an empty fleet.
+ if(!plan.points.every(([x,z])=>P.canStand(x,z,radius,[],bounds)))return null;
+ const blockers=[];
+ for(let index=0;index<cars.length;index++){
+  const c=cars[index];
+  if(c===exclude)continue;
+  if(!c?.g?.position||![c.g.position.x,c.g.position.z,c.radius].every(Number.isFinite)||c.radius<=0)return null;
+  const solids=P.vehicleObstacles([c]);
+  for(let i=0;i<plan.points.length;i++){
+   const [x,z]=plan.points[i];
+   const occupied=!P.canStand(x,z,radius,solids,bounds);
+   let swept=false;
+   if(i){
+    const [px,pz]=plan.points[i-1];
+    const move=P.slideMove(px,pz,x-px,z-pz,radius,solids,bounds);
+    swept=Math.hypot(move.x-x,move.z-z)>1e-7;
+   }
+   if(occupied||swept){blockers.push({index,sample:i,kind:occupied?"occupied":"sweep"});break;}
+  }
+ }
+ return blockers;
+};
+
 // Diagnostic only: Gwanak ambient() changes dir at the endpoint before
 // calculating its lane offset. Record the destination and potential lateral
 // jump. A clear straight sweep is NOT a validated turning manoeuvre.
