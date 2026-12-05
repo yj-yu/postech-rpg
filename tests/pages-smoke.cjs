@@ -993,6 +993,7 @@ async function captureBuildingAudits(page){
  assert(await page.locator('#net-box').isVisible(),'explicit chat open failed');
  assert(await page.locator('#mp-chat-send').isDisabled(),'solo chat must not send');
  assert.equal(await page.locator('#mp-chat-form').count(),1,'chat sheet must use the original form');
+ assert.equal(await page.locator('#mp-chat').getAttribute('enterkeyhint'),'send','native keyboard send hint');
  if(name==='mobile')await assertPortraitChat();
 
  await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');await activate('#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
