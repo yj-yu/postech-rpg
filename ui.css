@@ -98,7 +98,8 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
 }
 
 /* Gwanak ui-phone.js @ 3c4f794be0605ab7da029e70faa433853c29e1d2: directly extracted chat sheet CSS. Reuse sole POSTECH log/form, no second transport. Owner-requested project code reuse. */
-@media (max-width:760px) and (pointer:coarse), (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+/* Match Gwanak Panels.device(): narrow viewports are phone layouts even when a mouse is available. */
+@media (max-width:760px), (orientation:landscape) and (max-height:500px) and (pointer:coarse){
  body{--ph-sr:max(8px,env(safe-area-inset-right,0px));--ph-st:env(safe-area-inset-top,0px);--ph-sb:env(safe-area-inset-bottom,0px)}
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed){display:flex;flex-direction:column;position:fixed;z-index:62;left:0;right:0;bottom:var(--ui-kb,0px);max-height:calc(100% - var(--ui-kb,0px) - var(--ph-st) - 24px);background:#17222cf5;border:1px solid var(--line,#3a4b5c);border-bottom:0;border-radius:18px 18px 0 0;padding:6px 10px calc(8px + var(--ph-sb));box-shadow:0 -10px 40px #000a;color:var(--ink,#f3ecd9);font:14px/1.45 var(--body,system-ui)}
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed)::before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#ffffff40;margin:0 auto 4px;flex:none}
@@ -110,7 +111,7 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form input{flex:1;min-width:0;font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1px solid #ffffff33;background:#0f1820;color:var(--ink,#f3ecd9);padding:0 12px}
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form button{min-width:72px;min-height:44px;font-weight:600;background:var(--amber,#f0b33a);color:#1b2733;border-color:var(--amber,#f0b33a)}
  /* POSTECH panel adapter: existing fold/join actions; desktop unaffected. */
- html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed){box-sizing:border-box;left:0!important;right:0!important;top:auto!important;bottom:var(--ui-kb,0px)!important;width:auto!important;max-width:none!important;max-height:calc(100dvh - var(--ui-kb,0px) - var(--ph-st) - 24px)!important;overflow:auto;transform:none!important;pointer-events:auto}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed){box-sizing:border-box;left:0!important;right:0!important;top:auto!important;bottom:var(--ui-kb,0px)!important;width:auto!important;max-width:none!important;min-width:0!important;margin:0!important;max-height:calc(100dvh - var(--ui-kb,0px) - var(--ph-st) - 24px)!important;overflow:auto;transform:none!important;pointer-events:auto}
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) .postech-chat-body{display:flex;flex-direction:column;min-height:0;overflow:auto}
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-log{height:auto;max-height:42dvh;overflow:auto}
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form select{font-size:16px;min-width:0}

@@ -342,11 +342,41 @@ async function captureBuildingAudits(page){
  await page.locator('#pn-mini').waitFor({state:'visible'});
  assert(await page.locator('#hx-clk').isVisible(),'restored minimap clock hidden');
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+ // Keep both chat orientations in the existing real touch rotation. Later smoke
+ // exercises raw CDP input and expensive WebGL audits; do not add a second rotation there.
+ const chatBounds=()=>page.locator('#net-box').evaluate(el=>{
+   const r=el.getBoundingClientRect(),cs=getComputedStyle(el);
+   return {left:r.left,right:r.right,bottom:r.bottom,w:innerWidth,h:innerHeight,classes:el.className,inline:el.style.cssText,
+    coarse:matchMedia('(pointer:coarse)').matches,touch:navigator.maxTouchPoints,narrow:matchMedia('(max-width:760px)').matches,device:window.Panels?.device(),
+    position:cs.position,cssLeft:cs.left,cssRight:cs.right,cssBottom:cs.bottom,cssWidth:cs.width};
+ });
+ const assertPortraitChat=async()=>{
+  const sheet=await chatBounds();
+  assert(Math.abs(sheet.left)<3&&Math.abs(sheet.right-sheet.w)<3&&Math.abs(sheet.bottom-sheet.h)<3,'portrait chat must be a bottom sheet '+JSON.stringify(sheet));
+ };
+ const openChat=async()=>{await activate('#hx-cat-together');await activate('#dk-chat');assert(await page.locator('#net-box').isVisible());};
+ const rotateTouch=async(width,height)=>{
+  await page.setViewportSize({width,height});
+  try{
+   // Poll by timer rather than the renderer's frame cadence on software WebGL.
+   await page.waitForFunction(({width,height})=>innerWidth===width&&innerHeight===height&&matchMedia('(pointer:coarse)').matches&&matchMedia(width>height?'(orientation:landscape)':'(orientation:portrait)').matches,{width,height},{polling:100,timeout:30000});
+  }catch(err){
+   const state=await page.evaluate(()=>({w:innerWidth,h:innerHeight,coarse:matchMedia('(pointer:coarse)').matches,touch:navigator.maxTouchPoints,orientation:screen.orientation?.type,visualViewport:{w:visualViewport?.width,h:visualViewport?.height}}));
+   throw new Error('Touch viewport rotation did not settle '+JSON.stringify({expected:{width,height},actual:state}),{cause:err});
+  }
+ };
  // Rotate the actual touch game, not an isolated HTML mock. Gwanak phone layout
  // must reserve both thumb zones and keep the original game menu usable.
  if(name==='mobile'){
-  await page.setViewportSize({width:844,height:390});
-  await page.waitForFunction(()=>matchMedia('(orientation:landscape) and (pointer:coarse)').matches);
+  await openChat();
+  await assertPortraitChat();
+  await page.screenshot({path:'smoke-output/mobile-chat-sheet.png'});
+  await rotateTouch(844,390);
+  const sheet=await chatBounds();
+  assert(sheet.left>sheet.w*.35&&sheet.right<=sheet.w&&sheet.w-sheet.right<=20&&Math.abs(sheet.bottom-sheet.h)<3,'landscape chat must be a right sheet '+JSON.stringify(sheet));
+  await page.screenshot({path:'smoke-output/mobile-landscape-chat-sheet.png'});
+  await activate('#hx-chat-fold');
+  assert(!(await page.locator('#mp-chat-form').isVisible()),'landscape chat did not fold');
   const zones=await page.evaluate(()=>{
    const rect=id=>document.getElementById(id).getBoundingClientRect();
    const pad=rect('touch'),act=rect('action'),bar=rect('hx-bar');
@@ -360,8 +390,13 @@ async function captureBuildingAudits(page){
   await page.screenshot({path:'smoke-output/mobile-landscape.png'});
   await activate('#hx-menu');await page.locator('#gm-menu').waitFor({state:'visible'});
   await activate('#gm-x');await page.locator('#gm-menu').waitFor({state:'detached'});
-  await page.setViewportSize({width:390,height:844});
-  await page.waitForFunction(()=>matchMedia('(orientation:portrait)').matches&&document.getElementById('touch').getBoundingClientRect().width>0);
+  await openChat();
+  await rotateTouch(390,844);
+  await assertPortraitChat();
+  await activate('#hx-chat-fold');
+  assert(!(await page.locator('#mp-chat-form').isVisible()),'portrait chat did not fold after rotation');
+  assert(await page.locator('#touch').isVisible(),'touch controls hidden after rotation');
+  console.log('mobile: real chat sheet portrait, landscape and portrait recovery passed');
  }
  await auditRoadGraphics(page,name);
  await require('./fleet-traffic-browser.cjs')(page,name);
@@ -860,11 +895,7 @@ async function captureBuildingAudits(page){
  assert(await page.locator('#net-box').isVisible(),'explicit chat open failed');
  assert(await page.locator('#mp-chat-send').isDisabled(),'solo chat must not send');
  assert.equal(await page.locator('#mp-chat-form').count(),1,'chat sheet must use the original form');
- if(name==='mobile'){
-  const sheet=await page.locator('#net-box').evaluate(el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,bottom:r.bottom,w:innerWidth,h:innerHeight};});
-  assert(Math.abs(sheet.left)<3&&Math.abs(sheet.right-sheet.w)<3&&Math.abs(sheet.bottom-sheet.h)<3,'portrait chat must be a bottom sheet '+JSON.stringify(sheet));
-  await page.screenshot({path:'smoke-output/mobile-chat-sheet.png'});
- }
+ if(name==='mobile')await assertPortraitChat();
 
  await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');await activate('#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
  await activate('#hx-chat-join');assert(await page.locator('#multiplayer').evaluate(d=>d.open));await activate('#multiplayer form[method=dialog] button');
