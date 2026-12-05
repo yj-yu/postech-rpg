@@ -20,6 +20,14 @@
     D.section("settings", "화면", (g, mk) => {
       if ($("settings-open")) g.append(mk("dk-postech-settings", "⚙️", "설정", () => click("settings-open")));
       g.append(mk("dk-layout", "✥", "UI 배치 편집", () => window.Panels?.edit(true)));
+      // Gwanak ui-polish.js @ f1ef1c1279b69762f1bd2ad1b1f91867cdb7c111, renderMore: original Panels.lock() toggle.
+      // The category dock closes after a click; reopening reads the actual persisted lock.
+      if (window.Panels) {
+        const locked = Panels.locked;
+        const b = mk("dk-layout-lock", locked ? "🔒" : "🔓", locked ? "배치 잠금 풀기" : "배치 잠그기", () => { Panels.lock(); });
+        b.setAttribute("aria-pressed", String(locked));
+        g.append(b);
+      }
       g.append(mk("dk-layout-reset", "↺", "UI 배치 처음대로", () => window.Panels?.resetAll()));
     });
     // Gwanak ui-polish.js @ f1ef1c1279b69762f1bd2ad1b1f91867cdb7c111, renderMore / 화면 패널.
