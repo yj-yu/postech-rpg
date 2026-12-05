@@ -72,3 +72,25 @@ console.log('Engineering 1 terrain audit fixture checks passed');
   assert(parent.child.material.every((m,i)=>m===detail.material[i]));
   console.log('Engineering 1 far PBR groups and cache checks passed');
  }
+
+
+// The same conservative dorm foundation calculation is reused for Engineering 1.
+// The floor count is documented; the finished-floor elevation is not surveyed.
+{
+ const building={...b,hs:"default",floor_source:"official"};
+ const footprint=[[0,0],[20,0],[20,10],[0,10]],ground=(x,z)=>x*.3;
+ const p=ctx.PRPG.buildingPlinthPlan(building,footprint,ground,16,0);
+ assert.equal(p.lift,2);
+ assert.equal(p.baseY,2);
+ assert.equal(p.bottom,-.1);
+ assert.equal(p.source,"estimated-dem-plinth");
+ assert.equal(ctx.PRPG.buildingPlinthPlan({...building,hs:"osm"},footprint,ground,16,0),null);
+ assert.equal(ctx.PRPG.buildingPlinthPlan({...building,osm:999},footprint,ground,16,0),null);
+ assert.equal(ctx.PRPG.buildingPlinthPlan({...building,floor_source:"estimated"},footprint,ground,16,0),null);
+ assert.equal(ctx.PRPG.buildingPlinthPlan(building,footprint,()=>0,16,0),null);
+ assert.equal(ctx.PRPG.buildingPlinthPlan(building,footprint,()=>NaN,16,0),null);
+ assert.equal(ctx.PRPG.buildingPlinthPlan(building,footprint.slice().reverse(),ground,16,0).lift,2);
+ const dorm={osm:1,n:"남자 기숙사 12",hs:"default",floor_source:"estimated_official_range",fl:4};
+ assert.equal(JSON.stringify(ctx.PRPG.buildingPlinthPlan(dorm,footprint,ground,16,0)),JSON.stringify(ctx.PRPG.dormPlinthPlan(dorm,footprint,ground,16,0)));
+ console.log("Engineering 1 estimated plinth fixture checks passed");
+}

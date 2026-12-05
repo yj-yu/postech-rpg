@@ -354,6 +354,34 @@ async function captureBuildingAudits(page){
   const sheet=await chatBounds();
   assert(Math.abs(sheet.left)<3&&Math.abs(sheet.right-sheet.w)<3&&Math.abs(sheet.bottom-sheet.h)<3,'portrait chat must be a bottom sheet '+JSON.stringify(sheet));
  };
+ // Emulate only the visualViewport inset on the real touch game: headless Chromium
+ // does not show a native phone keyboard. The original form must move and restore.
+ const assertChatKeyboardInset=async()=>{
+  const samples=await page.evaluate(()=>{
+   const v=window.visualViewport, box=document.getElementById('net-box'), input=document.getElementById('mp-chat');
+   if(!v)throw new Error('visualViewport unavailable');
+   const descriptors=['height','offsetTop'].map(k=>[k,Object.getOwnPropertyDescriptor(v,k)]);
+   const read=()=>({inset:document.documentElement.style.getPropertyValue('--ui-kb'),bottom:box.getBoundingClientRect().bottom,inputBottom:input.getBoundingClientRect().bottom,height:innerHeight});
+   try{
+    Object.defineProperty(v,'height',{configurable:true,get:()=>innerHeight-140});
+    Object.defineProperty(v,'offsetTop',{configurable:true,get:()=>0});
+    v.dispatchEvent(new Event('resize'));const raised=read();
+    Object.defineProperty(v,'offsetTop',{configurable:true,get:()=>20});
+    v.dispatchEvent(new Event('scroll'));const scrolled=read();
+    Object.defineProperty(v,'height',{configurable:true,get:()=>innerHeight});
+    Object.defineProperty(v,'offsetTop',{configurable:true,get:()=>0});
+    v.dispatchEvent(new Event('resize'));return {raised,scrolled,restored:read()};
+   }finally{
+    for(const [k,d] of descriptors){if(d)Object.defineProperty(v,k,d);else delete v[k];}
+    v.dispatchEvent(new Event('resize'));
+   }
+  });
+  for(const [state,inset] of [['raised',140],['scrolled',120],['restored',0]]){
+   const s=samples[state];assert.equal(s.inset,inset+'px','keyboard inset '+state);
+   assert(Math.abs(s.bottom-(s.height-inset))<3,'chat sheet keyboard position '+JSON.stringify(samples));
+   assert(s.inputBottom<=s.bottom+1,'chat input below visible sheet '+JSON.stringify(samples));
+  }
+ };
  const openChat=async()=>{await activate('#hx-cat-together');await activate('#dk-chat');assert(await page.locator('#net-box').isVisible());};
  const rotateTouch=async(width,height)=>{
   await page.setViewportSize({width,height});
@@ -370,10 +398,13 @@ async function captureBuildingAudits(page){
  if(name==='mobile'){
   await openChat();
   await assertPortraitChat();
+  await assertChatKeyboardInset();
+  await assertPortraitChat();
   await page.screenshot({path:'smoke-output/mobile-chat-sheet.png'});
   await rotateTouch(844,390);
   const sheet=await chatBounds();
   assert(sheet.left>sheet.w*.35&&sheet.right<=sheet.w&&sheet.w-sheet.right<=20&&Math.abs(sheet.bottom-sheet.h)<3,'landscape chat must be a right sheet '+JSON.stringify(sheet));
+  await assertChatKeyboardInset();
   await page.screenshot({path:'smoke-output/mobile-landscape-chat-sheet.png'});
   await activate('#hx-chat-fold');
   assert(!(await page.locator('#mp-chat-form').isVisible()),'landscape chat did not fold');
@@ -941,6 +972,34 @@ async function captureBuildingAudits(page){
    await recruit.waitFor({state:'hidden'});
    assert.deepEqual(await fairSnapshot(),afterFair,'opening recruitment mutated existing saves');
    console.log('desktop: club fair real discovery action, four dialogues, persisted recruitment score, badge and modal handoff passed');
+
+   // Science War venue walk: generated map, registered discovery action and real quest UI.
+   // Only avatar position is assisted; no save keys or reward state are seeded.
+   const venueIDs=['sports','gym','library'];
+   for(const id of venueIDs){
+    await page.evaluate(id=>{const w=__g.world,q=w.D.poi.find(p=>p.id===id);if(!q)throw Error('Missing Science War venue '+id);w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);PRPG.interact();if(!PRPG.getVisited().has(id))throw Error('Science War discovery missed '+id);},id);
+   }
+   const venueSave=await page.evaluate(()=>localStorage.getItem('postech.visits.v1'));
+   assert(venueIDs.every(id=>JSON.parse(venueSave).includes(id)),'venue discoveries not persisted');
+   await activate('#hx-quest');
+   await activate(page.locator('#gm-body').getByRole('button',{name:'탐험 수첩',exact:true}));
+   const venueBook=page.locator('#quest-book[open]');
+   await venueBook.waitFor({state:'visible'});
+   const venueRow=venueBook.locator('section').filter({has:page.getByRole('heading',{name:'✓ 포카전 응원길 (3/3)',exact:true})});
+   await venueRow.waitFor({state:'visible'});
+   assert((await venueRow.textContent()).includes('완료 보너스 30 XP'));
+   assert.equal(await venueRow.locator('li').count(),3);
+   assert((await venueRow.locator('li').allTextContents()).every(t=>t.startsWith('✓ ')));
+   assert.equal(await venueRow.getByRole('link',{name:'2026 포카전 공식 일정'}).getAttribute('href'),'https://pokawar.postech.ac.kr/pokawar/index.do');
+   assert.equal(await page.evaluate(()=>localStorage.getItem('postech.visits.v1')),venueSave,'quest viewing mutated visit save');
+   await activate('#quest-book form button');
+   const earnedXP=await page.evaluate(()=>{const visits=PRPG.getVisited();return visits.size*10+PRPG.worldQuestProgress(__g.world,visits).filter(q=>q.complete).reduce((n,q)=>n+q.reward,0);});
+   await page.waitForFunction(x=>document.getElementById('status').textContent.includes('XP '+x+' ·'),earnedXP);
+   await page.evaluate(()=>PRPG.interact());
+   assert.equal(await page.evaluate(()=>localStorage.getItem('postech.visits.v1')),venueSave,'repeat discovery changed visit save');
+   assert((await page.locator('#status').textContent()).includes('XP '+earnedXP+' ·'),'repeat discovery changed XP');
+   console.log('desktop: Science War mapped venues, persisted visits, real quest book, XP and source link passed');
+
 
    console.log('desktop: RC discovery, fictional rumor and community badge passed');
    console.log('desktop: newsroom actual quiz, persisted score and assignment passed');
