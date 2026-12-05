@@ -65,6 +65,77 @@ function validateGLB(buf,row){
  assert.equal(clockTriangles,row.towerBeams*12);
  return {osm:row.osm,bytes:buf.length,triangles:tris,meshes:g.meshes.length,primitives,materials:g.materials.length,clockTriangles};
 }
+// Compare the unpublished student-union portal with its existing procedural reference.
+// Candidate stays outside _site: only the test browser receives its GLB bytes.
+async function auditStudentUnion(page,name){
+ const dir=path.join(output,'student-union-candidate');
+ const plan=JSON.parse(fs.readFileSync(path.join(output,'student-union-plan.json'),'utf8'))[0];
+ const row=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8')).models[0];
+ assert.equal(row.osm,135973505);assert.equal(plan.id,row.osm);
+ assert.equal(row.planVersion,'student-union-portal-candidate-v1');
+ assert.equal(plan.scope,'portal-only-not-runtime');
+ const glb=fs.readFileSync(path.join(dir,row.file));
+ const exported=validateGLB(glb,row);
+ assert.equal(exported.materials,5);
+ const report=await page.evaluate(async ({row,plan,base64})=>{
+  const w=__g.world,T=THREE,b=w.D.b.find(b=>b.osm===row.osm);
+  let shell;w.scene.traverse(o=>{if(o.userData?.osmWayId===row.osm)shell=o});
+  const fallback=shell?.getObjectByName('student-union-glazed-portal');
+  if(!b||!fallback||!fallback.visible||JSON.stringify(b.p)!==JSON.stringify(row.ring)||JSON.stringify(b.c)!==JSON.stringify(row.center)||JSON.stringify(plan.ring)!==JSON.stringify(row.ring)||JSON.stringify(plan.center)!==JSON.stringify(row.center))throw Error('Student union runtime identity mismatch');
+  const height=Math.max(2,Math.min(80,Number(b.h)||8));
+  if(height!==row.height||plan.height!==height||b.fl!==row.floors)throw Error('Student union height mismatch');
+  const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+  const asset=await new Promise((resolve,reject)=>new T.GLTFLoader().parse(bytes.buffer,'',resolve,reject));
+  const detail=asset.scene,oldVisible=fallback.visible;
+  const placement=PRPG.studentUnionPlacement(b.p);
+  const sides=PRPG.facadeGroundAudit(b.p,height,shell.position.y,w.ground);
+  const side=sides.find(s=>Math.hypot(s.candidates[0].target[0]-placement.center[0],s.candidates[0].target[2]-placement.center[1])<1e-6);
+  if(!side||sides.length!==b.p.length||side.candidates.length!==3)throw Error('Missing student union terrain samples');
+  let triangles=0,meshes=0;
+  detail.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,p=g.getAttribute('position'),n=g.getAttribute('normal');
+   if(!p||!n||p.count!==n.count||!p.array.every(Number.isFinite)||!n.array.every(Number.isFinite)||!o.material?.isMeshStandardMaterial)throw Error('Invalid student union mesh');
+   triangles+=(g.index?.count??p.count)/3;meshes++;
+  });
+  if(!meshes||triangles!==row.triangles)throw Error('Student union triangle count mismatch');
+  const camera=w.camera.clone(),shots=[],samples=[];
+  detail.position.set(row.center[0],0,row.center[1]);
+  detail.visible=false;shell.add(detail);
+  try{
+   w.scene.updateMatrixWorld(true);
+   const near=new T.Box3().setFromObject(detail,true),far=new T.Box3().setFromObject(fallback);
+   const bounds=box=>({min:box.min.toArray(),max:box.max.toArray()});
+   // Compare actual exported vertex bounds to the original candidate plan in world coordinates.
+   const points=plan.panels.flatMap(p=>p.vertices).map(([x,y,z])=>shell.localToWorld(new T.Vector3(x,y,z)));
+   const planned=new T.Box3().setFromPoints(points);
+   for(const axis of ['x','y','z'])if(Math.abs(near.min[axis]-planned.min[axis])>.12||Math.abs(near.max[axis]-planned.max[axis])>.12)throw Error('Student union candidate world alignment '+axis);
+   for(const view of side.candidates){
+    camera.position.set(...view.camera);camera.lookAt(...view.target);camera.updateMatrixWorld(true);
+    for(const mode of ['reference','candidate']){
+     fallback.visible=mode==='reference';detail.visible=mode==='candidate';
+     if(fallback.visible===detail.visible)throw Error('Student union double render');
+     w.renderer.render(w.scene,camera);
+     const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+     if(!png.startsWith('data:image/png;base64,'))throw Error('No student union pedestrian screenshot');
+     shots.push({offset:view.offsetM,mode,png:png.slice(22)});
+     samples.push({offset:view.offsetM,mode,calls:info.calls,triangles:info.triangles});
+    }
+   }
+   return {scope:'portal-only-not-runtime',schematic:true,terrainOnly:true,eyeHeightM:1.7,edge:side.edge,sides,near:bounds(near),reference:bounds(far),planned:bounds(planned),triangles,meshes,samples,shots};
+  }finally{fallback.visible=oldVisible;shell.remove(detail);w.renderer.render(w.scene,w.camera);}
+ },{row,plan,base64:glb.toString('base64')});
+ assert.equal(report.shots.length,6);
+ assert.equal(report.triangles,row.triangles);
+ assert.equal(report.eyeHeightM,1.7);
+ for(const side of report.sides){assert.equal(side.candidates.length,3);assert(side.candidates.every(v=>Number.isFinite(v.minGroundClearanceM)&&v.terrainObstructed===(v.minGroundClearanceM<=0)))}
+ for(const shot of report.shots){
+  const bytes=Buffer.from(shot.png,'base64');
+  assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
+  fs.writeFileSync(path.join(output,'student-union-'+name+'-'+shot.offset+'-'+shot.mode+'.png'),bytes);
+ }
+ delete report.shots;
+ fs.writeFileSync(path.join(output,'student-union-pedestrian-'+name+'.json'),JSON.stringify(report,null,2));
+ console.log('Student union staged portal pedestrian audit '+name+' (visual review required, not activation)');
+}
 async function run(){
  fs.mkdirSync(output,{recursive:true});
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
@@ -89,6 +160,7 @@ async function run(){
   try{
    await page.goto('http://localhost:8765/postech-rpg/?title=1&server=off',{waitUntil:'load'});
    await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,{},{timeout:30000});
+   await auditStudentUnion(page,name);
    const report=await page.evaluate(async rows=>{
     const w=__g.world,T=THREE,assets=await w.blenderResidencesReady,start=w.avatar.position.clone(),oldOptions=w.options;
     const results=[],shots=[];
