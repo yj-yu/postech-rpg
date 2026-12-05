@@ -141,3 +141,5 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
 #pn-mini #hx-msp button{flex:1 1 0;min-width:0;padding:0 2px}
 #pn-mini #hx-msp [data-s="spv"]{flex:1.5 1 0;min-width:0}
 #pn-mini #hx-msp button:disabled{opacity:.5;cursor:default}
+
+#pn-mini.pn-min #hx-msp{display:none!important}
