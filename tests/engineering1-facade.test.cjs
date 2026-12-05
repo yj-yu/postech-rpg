@@ -27,3 +27,48 @@ assert(ridge[0].candidates.every(c=>c.terrainObstructed));
 assert(ridge[2].candidates.every(c=>!c.terrainObstructed));
 assert.equal(JSON.stringify(ctx.PRPG.changeupGroundAudit(square,16,0,()=>0)),JSON.stringify(ctx.PRPG.facadeGroundAudit(square,16,0,()=>0)));
 console.log('Engineering 1 terrain audit fixture checks passed');
+
+
+ // The far model keeps exactly the same panel count and geometry budget,
+ // with one contiguous group per Blender PBR material role.
+ {
+  class Geometry {
+   constructor(){this.groups=[];this.attributes={};}
+   setAttribute(k,v){this.attributes[k]=v;}
+   setIndex(v){this.index={array:v,count:v.length};}
+   addGroup(start,count,materialIndex){this.groups.push({start,count,materialIndex});}
+   computeBoundingSphere(){}
+  }
+  class Material {constructor(opts){Object.assign(this,opts);}}
+  class Mesh {constructor(geometry,material){this.geometry=geometry;this.material=material;}}
+  class Attr {constructor(array,size){this.array=array;this.itemSize=size;}}
+  class Color {constructor(){this.r=.2;this.g=.3;this.b=.4;}}
+  const T={BufferGeometry:Geometry,MeshStandardMaterial:Material,Mesh,Float32BufferAttribute:Attr,Color};
+  ctx.window={THREE:T};
+  vm.runInContext(fs.readFileSync('building-geometry.js','utf8'),ctx);
+  ctx.BuildingGeometry=ctx.window.BuildingGeometry;
+  const cache=new Map(),parent={add(o){this.child=o;}};
+  ctx.addResidenceFacade(T,parent,b,b.p,b.h,cache,()=>0,0,null);
+  const detail=parent.child,roles=['wall','glass','metal','ledge'];
+  assert.equal(detail.geometry.index.count,plan.length*6);
+  assert.equal(detail.geometry.attributes.position.array.length,plan.length*12);
+  assert.equal(detail.geometry.groups.length,4);
+  assert.equal(detail.material.length,4);
+  const expected=[[.84,0],[.23,.18],[.38,.42],[.72,.02]];
+  let offset=0;
+  for(let i=0;i<4;i++){
+   const group=detail.geometry.groups[i],mat=detail.material[i];
+   assert.equal(group.start,offset);
+   assert.equal(group.count,plan.filter(p=>p.role===roles[i]).length*6);
+   assert.equal(group.materialIndex,i);
+   assert.equal(mat.roughness,expected[i][0]);
+   assert.equal(mat.metalness,expected[i][1]);
+   assert.equal(mat.vertexColors,true);
+   offset+=group.count;
+  }
+  assert.equal(offset,detail.geometry.index.count);
+  assert.equal(cache.size,4);
+  ctx.addResidenceFacade(T,parent,b,b.p,b.h,cache,()=>0,0,null);
+  assert(parent.child.material.every((m,i)=>m===detail.material[i]));
+  console.log('Engineering 1 far PBR groups and cache checks passed');
+ }
