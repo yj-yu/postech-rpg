@@ -79,7 +79,29 @@ PRPG.MEMES=[
   }
 ];
 PRPG.MEMES.push(...[{"id":"storm-wind","place":"stairs","title":"폭풍의 언덕","line":"친구: 언덕은 오르막인데 바람 저항까지 추가됐어.","source":"https://m.namu.moe/w/포항공과대학교/캠퍼스"},{"id":"festival-stage","place":"jigok","title":"축준위의 밤","line":"무대팀: 조명 테스트는 성공, 이제 케이블 이름표만 찾으면 된다.","source":"https://www.postech.ac.kr/kor/newscenter/postechian_list.do?articleNo=10130&mode=view"},{"id":"gpos-debug","place":"student","title":"게임 개발 동아리","line":"동아리원: 일단 재현 가능한 버그부터 잡자. 이번엔 진짜 마지막 수정!","source":"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"},{"id":"poscat-route","place":"student","title":"최단 경로","line":"동아리원: 최단 거리와 최소 경사, 목적함수를 둘로 나눠야겠다.","source":"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"}]);
-PRPG.initMemes=function(w){const button=document.createElement("button"),out=document.createElement("p");button.textContent="캠퍼스 소문 듣기";button.type="button";out.setAttribute("role","status");document.querySelector("aside").append(button,out);let seen=new Set();const key="postech.memes.v1";function syncSeen(){try{const v=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(v))for(const id of v)if(typeof id==="string")seen.add(id);}catch{}}syncSeen();button.onclick=()=>{if(!w.avatar.visible||w.activeVehicle){out.textContent="차에서 내려 소문을 들어보세요.";return}const p=w.avatar.position;const nearby=new Set(w.D.poi.filter(q=>Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17).map(q=>q.id));const pool=PRPG.MEMES.filter(m=>nearby.has(m.place));if(!pool.length){out.textContent="캠퍼스 장소 가까이에서 소문을 들을 수 있어요.";return}syncSeen();const m=pool.find(x=>!seen.has(x.id))||pool[0];seen.add(m.id);syncSeen();try{localStorage.setItem(key,JSON.stringify([...seen]))}catch{}out.textContent=m.title+" · "+m.line+" (창작 대사) · 수집 "+PRPG.MEMES.filter(row=>seen.has(row.id)).length+"/"+PRPG.MEMES.length;};};
+// Share the existing rumor collection loop with the RC field assignment.
+// The optional target only narrows the nearby pool; it cannot bypass proximity,
+// vehicle guards, existing save merging or the original rumor IDs.
+PRPG.initMemes=function(w){
+ const button=document.createElement("button"),out=document.createElement("p");
+ button.textContent="캠퍼스 소문 듣기";button.type="button";out.setAttribute("role","status");
+ document.querySelector("aside").append(button,out);
+ const seen=new Set(),key="postech.memes.v1";
+ function syncSeen(){try{const v=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(v))for(const id of v)if(typeof id==="string")seen.add(id);}catch{}}
+ syncSeen();
+ function hear(target=null){
+  if(!w.avatar.visible||w.activeVehicle)return {ok:false,text:"차에서 내려 소문을 들어보세요."};
+  const p=w.avatar.position;
+  const nearby=new Set(w.D.poi.filter(q=>Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17).map(q=>q.id));
+  const pool=PRPG.MEMES.filter(m=>nearby.has(m.place)&&(!target||m.id===target));
+  if(!pool.length)return {ok:false,text:target?"RC 장소 가까이에서 세탁 이야기를 들을 수 있어요.":"캠퍼스 장소 가까이에서 소문을 들을 수 있어요."};
+  syncSeen();const m=pool.find(x=>!seen.has(x.id))||pool[0];seen.add(m.id);syncSeen();
+  try{localStorage.setItem(key,JSON.stringify([...seen]));}catch{}
+  return {ok:true,text:m.title+" · "+m.line+" (창작 대사) · 수집 "+PRPG.MEMES.filter(row=>seen.has(row.id)).length+"/"+PRPG.MEMES.length};
+ }
+ button.onclick=()=>{out.textContent=hear().text;};
+ return hear;
+};
 /* Gwanak lexicon.js @ 418e57ccef41361ed286e80d52676f80660093a0:
  * direct word tuple, has/learn/save and conditional discovery loop port.
  * POSTECH adapter: existing POI/visit API, local storage and native dialog.
@@ -408,7 +430,7 @@ PRPG.clubFairTourProgress=function(visited,cast,talks,pois,score){
  ];
  return {steps,targets:friends.targets,complete:steps.every(s=>s.done)};
 };
-PRPG.initCampusLexicon=function(w){
+PRPG.initCampusLexicon=function(w,hearRumor){
  const KEY="postech.lexicon.v1";
  const BROADCAST_KEY="postech.lexicon.broadcast.best.v1", broadcastIds=["pbs","bluepeanuts","zinnia"];
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
@@ -787,16 +809,23 @@ PRPG.initCampusLexicon=function(w){
  }
  // Fictional RC community field assignment; the rumor uses the existing
  // location-based interaction and save, not an invented new minigame.
- function rcCard(){
-  reviewGeneration++;
+ function rcCard(feedback=""){
+  const owner=++reviewGeneration;
   const {counts,complete}=rcProgress();
   const official=el("a","무은재학부 공식 RC 안내");official.href=RC;official.target="_blank";official.rel="noopener noreferrer";
   const wiki=el("a","공개 캠퍼스 위키 참고 (비공식)");wiki.href=WIKI;wiki.target="_blank";wiki.rel="noopener noreferrer";
   root.replaceChildren(el("h3","RC 공동생활 취재 의뢰"),
    el("p","창작 의뢰 · 기숙대학의 공동생활 문화를 알아보고 가상 룸메이트의 세탁 이야기를 수집하세요. 실제 학생의 일화나 생활관 출입 허가가 아닙니다."),
    el("p","생활 사전: RC(생활관 21동), 소셜키친 "+counts.words+"/2"),
-   el("p","RC 세탁 실험 소문 "+counts.rumor+"/1 · 게임의 RC 장소 근처에서 생활 패널의 캠퍼스 소문 듣기를 누르세요."),
-   el("p",complete?"✓ RC 공동생활 취재 완료 · 공동생활 취재 배지 (기존 기록으로 판정)":"진행 중 · 발견과 창작 소문 기록이 자동 반영됩니다."),official,wiki,button("사전으로",book));
+   el("p","RC 세탁 실험 소문 "+counts.rumor+"/1 · 게임의 RC 장소 근처에서 아래 버튼 또는 생활 패널의 캠퍼스 소문 듣기를 이용하세요."),
+   el("p",complete?"✓ RC 공동생활 취재 완료 · 공동생활 취재 배지 (기존 기록으로 판정)":"진행 중 · 발견과 창작 소문 기록이 자동 반영됩니다."),official,wiki);
+  const status=el("p",typeof feedback==="string"?feedback:"");status.setAttribute("role","status");root.append(status);
+  if(typeof hearRumor==="function")root.append(button("RC 세탁 이야기 듣기",()=>{
+   if(!dialog.open||owner!==reviewGeneration)return;
+   const result=hearRumor("rc-laundry");
+   if(result.ok)rcCard(result.text);else status.textContent=result.text;
+  }));
+  root.append(button("사전으로",book));
  }
  // Reuse the Gwanak friend dex's list of met NPCs with native DOM text nodes.
  // Historical conversations remain visible even if a POI disappears on a new map.
@@ -853,4 +882,4 @@ PRPG.initCampusLexicon=function(w){
 };
 
 // Keep existing rumor collection intact; register alongside it in the same life panel.
-{const initMemes=PRPG.initMemes;PRPG.initMemes=function(w){initMemes(w);PRPG.initCampusLexicon(w);};}
+{const initMemes=PRPG.initMemes;PRPG.initMemes=function(w){const hear=initMemes(w);PRPG.initCampusLexicon(w,hear);};}
