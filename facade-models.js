@@ -635,18 +635,25 @@ PRPG.studentUnionAtriumPlan=function(height){
  entryBars.push({a:point(-entryHalf,1.95,entryFront),b:point(entryHalf,1.95,entryFront)});
  return {faces,bars,entryBars,schematic:true,reference:"https://postech-brochure.com/img/map_116.jpg"};
 };
+// Shared schematic frontage transform for runtime and offline Blender.
+PRPG.studentUnionPlacement=function(ring){
+ if(!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))return null;
+ const edge=ring.map((a,i)=>[a,ring[(i+1)%ring.length]]).filter(([a,b])=>Math.hypot(b[0]-a[0],b[1]-a[1])>.01).reduce((best,pair)=>{
+  const score=([a,b])=>Math.hypot((a[0]+b[0])/2+196,(a[1]+b[1])/2-240);
+  return !best||score(pair)<score(best)?pair:best;
+ },null);
+ if(!edge)return null;
+ const [a,b]=edge,angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
+ const center=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+ const inward=(center[0]+195)*(-Math.sin(angle))+(center[1]-252)*Math.cos(angle);
+ return {center,angle,side:inward<0?1:-1};
+};
 function studentUnionEntry(T,ring,height){
  const entrance=new T.Group();entrance.name='student-union-glazed-portal';
- const edge=ring.map((a,i)=>[a,ring[(i+1)%ring.length]]).reduce((best,pair)=>{
-  const score=([a,b])=>Math.hypot((a[0]+b[0])/2+196,(a[1]+b[1])/2-240);
-  return score(pair)<score(best)?pair:best;
- });
- const [a,b]=edge,dx=b[0]-a[0],dz=b[1]-a[1];
- const angle=Math.atan2(dz,dx);
- entrance.position.set((a[0]+b[0])/2,0,(a[1]+b[1])/2);
+ const placement=PRPG.studentUnionPlacement(ring);if(!placement)return entrance;
+ const {center,angle,side}=placement;
+ entrance.position.set(center[0],0,center[1]);
  entrance.rotation.y=-angle;
- const inward=((a[0]+b[0])/2+195)*(-Math.sin(angle))+((a[1]+b[1])/2-252)*Math.cos(angle);
- const side=inward<0?1:-1;
  const glass=landmarkGlazing(T,['#716c70','#434650','#29343e'],3);
  const trim=new T.MeshStandardMaterial({color:0x785d65,roughness:.76});
  function slab(w,h,d,y,z,material){
