@@ -1,0 +1,14 @@
+# PIAI exterior reference (OSM way 136961597)
+Reviewed 2026-12-05. Source references only, no photograph bytes or textures redistributed.
+- Official identity: https://postech.ac.kr/kor/university-introduction/campus_map.do (교육/연구 21).
+- Existing four-floor building-register fact: https://postech.ac.kr/kor/newscenter/notice.do?articleNo=15699&attachNo=8823&mode=download#page=177 (already in campus_facts.py; not a fresh register inspection).
+- Front exterior photograph: https://www.aitimes.com/news/articleView.html?idxno=138045 (2021-05-06; also linked by POSTECH AIoT lab at https://aiot.postech.ac.kr/news/106/). Shows light rectangular wall panels, reddish-brown window frames, grouped horizontal glazing, a low entrance canopy.
+- Second reference: https://www.asiae.co.kr/en/article/2022060723255107838 (2022-06-07; building sign and partial exterior).
+- Observed: visible facade characteristics only. Assumed: all numeric dimensions, colours, cladding composition, exact window subdivision, side/rear elevations and roof edge. No verified entrance azimuth or surveyed threshold; do not add a guessed door location. Do not use these sources as Mapillary observations.
+- Existing Gwanak indexed quad renderer and Blender panel exporter reused, OSM footprint, height and DEM unmodified. Close/far mesh and source .blend pending actual CI export and render audit; no A-complete claim.
+- Next: inspect PR CI logs and artifact, confirm 11 expected assets and desktop/mobile render, review entry orientation and terrain with permitted public evidence; integrate only if clean. No repeated Mapillary query without new coverage evidence.
+
+## 2026-12-05 verification and integration
+- PR CI 47493423872, artifact 15922935622: actual Blender 4.0.2 source header and GLB v2 independently checked; 2,148,128 bytes, 37,472 triangles, five meshes and five materials (four roles), 1,456 panels, four floors. Both desktop and mobile loaded the model and switched LOD; the same camera's scene count dropped by 34,560 triangles. Eight screenshots inspected: they are elevated views, not pedestrian close-ups; lower facade is partly hidden by terrain, and actual entrance/roof/side details remain unverified. No surveyed dimensions or A-complete claim.
+- Mapillary latest artifact 15510131563, run 46687795860: 60 queries, road radius 250 m, search radius 400 m, zero images and empty photo-review.json. Both secret names remain wired; no repeated query or approved photo profile.
+- Integrated nine intervening main commits without changing their files. Next: validate combined CI (including optional Blender and actual smoke logs), then merge PR #191 if current main matches; after release, add pedestrian-level terrain/visibility checks and progress to the next independently evidenced building. Do not invent an entrance orientation.
