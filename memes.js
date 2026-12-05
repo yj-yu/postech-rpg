@@ -377,6 +377,24 @@ PRPG.friendDexProgress=function(cast,talks,pois){
  const hints=targets.map(n=>n.hint),clubMet=met.some(n=>n.id==="club");
  return {met,total:people.length,hints:[...new Set(hints)],targets,clubMet,complete:met.length>=3&&clubMet};
 };
+// Gwanak rpg-life.js CHAINS.fair @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa:
+// adapt student union -> club conversation -> performance area -> four conversations ->
+// final club activity. Reuse the existing POSTECH friend dex and bundleOk adapter.
+// This is a retrospective checklist, not the upstream sequential semester state machine.
+// No actual applications, personal data, inventory, XP, or new storage.
+PRPG.clubFairTourProgress=function(visited,cast,talks,pois,score){
+ const visits=new Set(Array.isArray(visited)?visited:[]);
+ const friends=PRPG.friendDexProgress(cast,talks,pois);
+ const practice=PRPG.clubFieldProgress([],[],score).counts.practice;
+ const steps=[
+  {label:"학생회관 발견",done:visits.has("student")},
+  {label:"동아리 홍보왕과 대화",done:friends.clubMet},
+  {label:"지곡회관 발견",done:visits.has("jigok")},
+  {label:"서로 다른 친구 네 명과 대화 ("+Math.min(friends.met.length,4)+"/4)",done:friends.met.length>=4},
+  {label:"동아리 리크루팅 연습 ("+practice+"/90점)",done:practice>=90}
+ ];
+ return {steps,targets:friends.targets,complete:steps.every(s=>s.done)};
+};
 PRPG.initCampusLexicon=function(w){
  const KEY="postech.lexicon.v1";
  const BROADCAST_KEY="postech.lexicon.broadcast.best.v1", broadcastIds=["pbs","bluepeanuts","zinnia"];
@@ -532,6 +550,25 @@ PRPG.initCampusLexicon=function(w){
    if(!dialog.open||owner!==reviewGeneration||nextLifeAction)return;
    nextLifeAction=opener;dialog.close();
   }));
+ }
+ function fairProgress(){
+  return PRPG.clubFairTourProgress([...(PRPG.getVisited?.()||[])],PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi,read("postech.club.recruit.best.v1"));
+ }
+ function fairCard(){
+  reviewGeneration++;
+  const {steps,targets,complete}=fairProgress();
+  const official=el("a","학교 공식 동아리 안내");official.href=PRPG.CLUB_SOURCE||"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";official.target="_blank";official.rel="noopener noreferrer";
+  const wiki=el("a","공개 동아리 위키 (비공식)");wiki.href="https://d.namu.moe/w/포항공과대학교/동아리";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  const festival=el("a","학교 공식 축제 안내");festival.href=FEST;festival.target="_blank";festival.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","동아리 박람회 순례"),
+   el("p","창작 순례 · 동아리 문화와 공연을 주제로 학생회관과 지곡회관을 둘러보세요. 실제 박람회 일정·장소, 가입 신청 또는 행사 참가 기록이 아닙니다."),
+   el("p","발견은 장소 가까이에서 기존 상호작용 버튼을 누르고, 대화는 생활 패널을 이용하세요. 순서와 상관없이 기존 기록이 반영됩니다."));
+  const list=el("ol");steps.forEach(s=>list.append(el("li",(s.done?"✓ ":"○ ")+s.label)));root.append(list);
+  root.append(el("p",complete?"✓ 박람회 순례 완료 · 박람회 순례자 배지 (기존 기록으로 판정)":"진행 중 · "+steps.filter(s=>s.done).length+"/5 단계"));
+  if(!complete&&targets.length){const hints=el("ul");targets.forEach(n=>hints.append(el("li",n.name+" · "+n.hint)));root.append(el("p","아직 만나지 않은 친구의 지도상 힌트"),hints);}
+  root.append(official,wiki,festival);
+  appendLifeAction("club-recruit-open","리크루팅 연습 열기");
+  root.append(button("사전으로",book));
  }
  function clubCard(){
   reviewGeneration++;
@@ -754,6 +791,7 @@ PRPG.initCampusLexicon=function(w){
   reviewGeneration++;syncWords();
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
   const mission=clubProgress();root.append(button(mission.complete?"동아리 취재 의뢰 ✓":"동아리 취재 의뢰",clubCard));
+  const fair=fairProgress();root.append(button(fair.complete?"동아리 박람회 순례 ✓":"동아리 박람회 순례",fairCard));
   const war=scienceWarProgress();root.append(button(war.complete?"포카전 취재 의뢰 ✓":"포카전 취재 의뢰",scienceWarCard));
   const research=researchProgress();root.append(button(research.complete?"연구 생활 취재 의뢰 ✓":"연구 생활 취재 의뢰",researchCard));
   const basics=researchBasicsProgress();root.append(button(basics.complete?"연구 기본기 취재 의뢰 ✓":"연구 기본기 취재 의뢰",researchBasicsCard));
