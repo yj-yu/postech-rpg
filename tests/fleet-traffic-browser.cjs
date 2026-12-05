@@ -66,6 +66,9 @@ module.exports=async function auditTrafficTransitions(page,name){
   const extended=await page.evaluate(observeFixedStepTraffic,180);
   fs.writeFileSync('smoke-output/traffic-extended-desktop.json',JSON.stringify(extended,null,2)+'\n');
   console.log('Actual OSM extended traffic audit '+JSON.stringify(extended));
+  const terrain=await page.evaluate(observeFixedStepTraffic,{seconds:60,terrain:true});
+  fs.writeFileSync('smoke-output/traffic-terrain-desktop.json',JSON.stringify(terrain,null,2)+'\n');
+  console.log('Actual OSM terrain traffic audit '+JSON.stringify(terrain));
  }
 };
 
@@ -156,7 +159,8 @@ function observeNaturalTraffic(){
 }
 
 // Serialized into Chromium; uses the production fleet update loop off-scene.
-function observeFixedStepTraffic(seconds=60){
+function observeFixedStepTraffic(config=60){
+ const seconds=typeof config==='number'?config:config.seconds,terrain=config?.terrain===true;
  const P=PRPG,w=__g.world,dt=.05,steps=Math.round(seconds/dt);
  const check=(ok,msg)=>{if(!ok)throw Error('OSM fixed-step fleet: '+msg);};
  check(w.D.prototype===false&&w.trafficRoads.length&&w.trafficVehicles.length,'requires real live fleet');
@@ -169,27 +173,40 @@ function observeFixedStepTraffic(seconds=60){
  const isolated={D:w.D,trafficRoads:w.trafficRoads,solids:w.solids,bounds:w.bounds,
   avatar:{position:{x:w.avatar.position.x,z:w.avatar.position.z}},activeVehicle:!!w.activeVehicle,
   scene:{add(){}}};
- // Deliberately use flat speed multiplier and no rendered meshes. This is
- // a deterministic route/collision audit, not a terrain or frame-rate test.
- const models={create:()=>({position:{x:0,z:0}})};
- const pose={CAR:{},mul:()=>1,pose(g,x,z){Object.assign(g.position,{x,z});}};
+ // Preserve the original flat baseline. In terrain mode use the real Gwanak
+ // pose port, actual DEM and model wheel contacts on off-scene clones only.
+ // Backdate each clone's pose timestamp by one simulation step; the donor
+ // still samples performance.now(), so smoothing has minor wall-clock jitter.
+ const models={create:terrain?(...args)=>FleetModels.create(...args):()=>({position:{x:0,z:0}})};
+ const pose=terrain?{...VehPose,pose(g,x,z,yaw,spec){
+  if(g.userData.vp)g.userData.vp.t=performance.now()-dt*1000;
+  const result=VehPose.pose(g,x,z,yaw,spec);
+  check(result&&[result.pitch,result.roll,result.slope,g.position.y].every(Number.isFinite),'nonfinite terrain pose');
+ }}:{CAR:{},mul:()=>1,pose(g,x,z){Object.assign(g.position,{x,z});}};
  const fleet=P.initTrafficFleet(isolated,parked,models,pose);
  check(fleet.cars.length>0,'production spawn returned no cars');
  const roadId=q=>q.road?.osm??null;
  const rows=fleet.cars.map(c=>({id:c.id,initialRoad:roadId(c.traffic),distance:0,
   roadChanges:0,completedTransitions:0,seamlessChanges:0,endpointStallSteps:0,
-  interiorStallSteps:0,maxConsecutiveStallSteps:0}));
+  interiorStallSteps:0,maxConsecutiveStallSteps:0,
+  minSlopeMultiplier:Infinity,maxSlopeMultiplier:-Infinity,uphillSteps:0,downhillSteps:0}));
  const pending=rows.map(()=>null),stalls=rows.map(()=>0);
  const stallEvents=[];
  const start=performance.now();
  for(let i=0;i<steps;i++){
-  const prior=fleet.cars.map(c=>({x:c.traffic.x,z:c.traffic.z,road:c.traffic.road}));
+  const prior=fleet.cars.map(c=>({x:c.traffic.x,z:c.traffic.z,road:c.traffic.road,mul:pose.mul(c.g)}));
   fleet.step(dt);
   fleet.cars.forEach((c,j)=>{
    const q=c.traffic,row=rows[j],a=prior[j],d=Math.hypot(q.x-a.x,q.z-a.z);
    check([q.x,q.z,q.yaw,q.t.s,q.vx,q.vz,c.speed,d].every(Number.isFinite),'nonfinite '+c.id);
    check(q.t.s>=0&&q.t.s<=q.curve.len,'invalid arc '+c.id);
-   check(d<=q.t.v*dt+1e-7&&Math.abs(c.speed*dt-d)<1e-7,'step budget '+c.id);
+   check(Number.isFinite(a.mul)&&a.mul>=.72&&a.mul<=1.12,'slope multiplier '+c.id);
+   const nearPlayer=!isolated.activeVehicle&&Math.hypot(a.x-isolated.avatar.position.x,a.z-isolated.avatar.position.z)<7;
+   check(d<=q.t.v*dt*a.mul*(nearPlayer?.70:1)+1e-7&&Math.abs(c.speed*dt-d)<1e-7,'step budget '+c.id);
+   row.minSlopeMultiplier=Math.min(row.minSlopeMultiplier,a.mul);
+   row.maxSlopeMultiplier=Math.max(row.maxSlopeMultiplier,a.mul);
+   if(a.mul<.999)row.uphillSteps++;
+   if(a.mul>1.001)row.downhillSteps++;
    check(Math.hypot(q.vx*dt-(q.x-a.x),q.vz*dt-(q.z-a.z))<1e-7,'velocity mismatch '+c.id);
    check(c.g.position.x===q.x&&c.g.position.z===q.z,'pose mismatch '+c.id);
    if(d>1e-7)check(P.canStand(q.x,q.z,c.radius,isolated.solids,isolated.bounds),'map penetration '+c.id);
@@ -235,8 +252,9 @@ function observeFixedStepTraffic(seconds=60){
   });
  }
  check(rows.some(row=>row.distance>0),'no movement at all');
+ if(terrain)check(rows.some(row=>row.uphillSteps+row.downhillSteps>0),'real terrain never affected traffic speed');
  check(live()===before,'live NPC state changed');
  return {simulatedSeconds:dt*steps,dt,steps,elapsedMs:Math.round(performance.now()-start),
-  slopeMultiplier:1,parkedCount:parked.length,stallEvents,cars:rows.map((row,j)=>({...row,
+  slopeMultiplier:terrain?'VehPose.mul':1,poseClock:terrain?'off-scene fixed-step approximation':null,parkedCount:parked.length,stallEvents,cars:rows.map((row,j)=>({...row,
    finalRoad:roadId(fleet.cars[j].traffic),transitionPending:!!pending[j]}))};
 }
