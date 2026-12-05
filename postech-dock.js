@@ -22,6 +22,17 @@
       g.append(mk("dk-layout", "✥", "UI 배치 편집", () => window.Panels?.edit(true)));
       g.append(mk("dk-layout-reset", "↺", "UI 배치 처음대로", () => window.Panels?.resetAll()));
     });
+    // Gwanak ui-polish.js @ f1ef1c1279b69762f1bd2ad1b1f91867cdb7c111, renderMore / 화면 패널.
+    // Use its Panels.list()/get().open() contract inside the current category dock.
+    // POSTECH chat has its own explicit open action in "함께"; keep a single chat entry.
+    D.section("settings", "화면 패널", (g, mk) => {
+      if (!window.Panels) return;
+      for (const p of Panels.list()) {
+        if (p.id === "chat" || (!p.canClose && !p.min) || (!p.closed && !p.min)) continue;
+        const x = mk("dk-panel-open-" + p.id, p.icon || "▣", `${p.title}, ${p.closed ? "닫힘 → 열기" : "접힘 → 펼치기"}`, () => { Panels.get(p.id).open(); });
+        g.append(x);
+      }
+    });
   };
   wait();
 })();
