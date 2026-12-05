@@ -416,13 +416,20 @@ async function captureBuildingAudits(page){
    }finally{await page.keyboard.up('w')}
    await page.waitForFunction(()=>!PRPG.keys.has('KeyW'));
  }else await touchMove(page,initial);
- await activate('#hx-quest');assert(await page.locator('#gm-menu').isVisible());
- // The selected tab must be focused before the next touch/click, not by a delayed timer.
- assert(await page.locator('#gmt-quests').evaluate(el=>document.activeElement===el),'quest tab focus not established');
- await activate(page.locator('#gm-body').getByRole('button',{name:'탐험 수첩',exact:true}));
- await page.locator('#quest-book[open]').waitFor({state:'visible'});
- assert(await page.locator('#gm-menu').count()===0,'quest book should replace menu');
- await activate('#quest-book form button');assert(!(await page.locator('#quest-book').evaluate(d=>d.open)));
+ // Exercise the real menu -> native quest dialog handoff more than once on
+ // touch devices. Never replace a lost tap with an injected DOM click.
+ for(let cycle=0;cycle<(name==='mobile'?2:1);cycle++){
+  await activate('#hx-quest');assert(await page.locator('#gm-menu').isVisible());
+  assert(await page.locator('#gmt-quests').evaluate(el=>document.activeElement===el),'quest tab focus not established');
+  await activate(page.locator('#gm-body').getByRole('button',{name:'탐험 수첩',exact:true}));
+  try{await page.locator('#quest-book[open]').waitFor({state:'visible'});}
+  catch(err){
+   const state=await page.evaluate(()=>({menu:!!document.getElementById('gm-menu'),questOpen:document.getElementById('quest-book')?.open,active:document.activeElement?.id,paused:__g.world.uiPaused,viewport:[innerWidth,innerHeight]}));
+   throw new Error('Quest book handoff failed '+JSON.stringify({cycle,state}),{cause:err});
+  }
+  assert(await page.locator('#gm-menu').count()===0,'quest book should replace menu');
+  await activate('#quest-book form button');assert(!(await page.locator('#quest-book').evaluate(d=>d.open)));
+ }
  await activate('#hx-life');await activate('#letter-open');assert(await page.locator('#player-letter').evaluate(d=>d.open));
  await activate('#player-letter form button');assert(!(await page.locator('#player-letter').evaluate(d=>d.open)));
  // Campus-life browser regression: use the actual generated map and real UI.
@@ -898,6 +905,43 @@ async function captureBuildingAudits(page){
    assert.equal(await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1')),threeTalks);
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: friend dex reads three actual NPC conversations, badge and no save mutation');
+   // Club fair: call the existing registered discovery action at each mapped POI.
+   // Positions are test-assisted; no visit/talk/score save is seeded.
+   for(const id of ['student','jigok']){
+    await page.evaluate(id=>{const w=__g.world,q=w.D.poi.find(p=>p.id===id);if(!q)throw Error('Missing fair POI '+id);w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);PRPG.interact();if(!PRPG.getVisited().has(id))throw Error('Discovery action missed '+id);},id);
+   }
+   const fairSnapshot=()=>page.evaluate(()=>['postech.visits.v1','postech.npc.talk.v1','postech.club.recruit.best.v1'].map(k=>localStorage.getItem(k)));
+   const beforeFair=await fairSnapshot();
+   await openMission('동아리 박람회 순례');
+   assert((await lex.textContent()).includes('진행 중 · 4/5 단계'),'fair should require a fourth contact');
+   assert.deepEqual(await fairSnapshot(),beforeFair,'viewing fair mutated existing saves');
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   const fourth=await page.evaluate(()=>{
+    const w=__g.world,seen=new Set(JSON.parse(localStorage.getItem('postech.npc.talk.v1')||'[]'));
+    for(const c of PRPG.CAMPUS_CAST){
+     if(seen.has(c[0]))continue;
+     const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);
+     if(npc){w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);return {id:c[0],name:c[1]};}
+    }
+    throw Error('No fourth unvisited fictional NPC spawned');
+   });
+   const fourthTalk=page.locator('#side').getByRole('button',{name:fourth.name+'와 대화',exact:true});
+   await fourthTalk.waitFor({state:'visible'});await activate(fourthTalk);
+   const afterFair=await fairSnapshot();
+   assert(JSON.parse(afterFair[1]).includes(fourth.id),'fourth genuine dialogue missing');
+   assert.equal(new Set(JSON.parse(afterFair[1])).size,new Set(JSON.parse(beforeFair[1])).size+1);
+   await openMission('동아리 박람회 순례 ✓');
+   assert((await lex.textContent()).includes('박람회 순례 완료 · 박람회 순례자 배지'));
+   assert.equal(await lex.locator('ol li').count(),5);
+   assert((await lex.locator('ol li').allTextContents()).every(t=>t.startsWith('✓ ')));
+   assert.deepEqual(await fairSnapshot(),afterFair,'fair badge mutated existing saves');
+   await activate(lex.getByRole('button',{name:'리크루팅 연습 열기',exact:true}));
+   await recruit.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false,'fair modal still open');
+   await activate(recruit.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+   await recruit.waitFor({state:'hidden'});
+   assert.deepEqual(await fairSnapshot(),afterFair,'opening recruitment mutated existing saves');
+   console.log('desktop: club fair real discovery action, four dialogues, persisted recruitment score, badge and modal handoff passed');
+
    console.log('desktop: RC discovery, fictional rumor and community badge passed');
    console.log('desktop: newsroom actual quiz, persisted score and assignment passed');
   }
