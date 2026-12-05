@@ -428,13 +428,18 @@ async function run(){
        }
       }
       if(row.osm===136189135){
+       const mapped=w.D.b.find(b=>b.osm===row.osm),base=Math.min(...row.ring.map(p=>w.ground(...p)));
+       const expected=PRPG.buildingPlinthPlan(mapped,row.ring,w.ground,row.height,base);
+       const actual=o.detail.parent.userData.plinth??null;
+       if(JSON.stringify(expected)!==JSON.stringify(actual)||Math.abs(y-(expected?.baseY??base))>1e-6)throw Error('Engineering 1 estimated foundation placement');
+       const baseline=PRPG.facadeGroundAudit(row.ring,row.height,base,w.ground);
        const sides=PRPG.facadeGroundAudit(row.ring,row.height,y,w.ground);
-       if(sides.length!==row.ring.length||!sides.every(s=>s.candidates.length===3))throw Error('Invalid Engineering 1 ground audit');
+       if(sides.length!==row.ring.length||!sides.every(s=>s.candidates.length===3)||baseline.length!==sides.length)throw Error('Invalid Engineering 1 ground audit');
        // Select the two longest facade edges for screenshots; record all edges.
        // These are terrain-only diagnostics, not surveyed entrances or clear walking routes.
        const length=i=>Math.hypot(row.ring[(i+1)%row.ring.length][0]-row.ring[i][0],row.ring[(i+1)%row.ring.length][1]-row.ring[i][1]);
        const selected=sides.slice().sort((a,b)=>length(b.edge)-length(a.edge)||a.edge-b.edge).slice(0,2);
-       groundView={schematic:true,terrainOnly:true,eyeHeightM:1.7,sides,screenshotEdges:selected.map(s=>s.edge)};
+       groundView={schematic:true,terrainOnly:true,eyeHeightM:1.7,estimatedPlinth:actual,baselineBlocked:baseline.flatMap(s=>s.candidates).filter(c=>c.terrainObstructed).length,currentBlocked:sides.flatMap(s=>s.candidates).filter(c=>c.terrainObstructed).length,sides,screenshotEdges:selected.map(s=>s.edge)};
        for(const s of selected){
         const view=s.candidates[1],side='ground-edge-'+s.edge;
         camera.position.set(...view.camera);camera.lookAt(...view.target);camera.updateMatrixWorld(true);

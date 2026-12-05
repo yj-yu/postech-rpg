@@ -10,8 +10,15 @@ PRPG.heightSampler=function(D){
 PRPG.dormPlinthPlan=function(b,ring,ground,height,baseY){
  if(b.hs!=="default"||b.floor_source!=="estimated_official_range"||
     !/^(남자|여자) 기숙사 [0-9]+$/.test(b.n||"")||
-    !Number.isInteger(b.fl)||b.fl<3||b.fl>5||!Number.isFinite(height)||height<=0||
-    !Number.isFinite(baseY)||ring.length<3)return null;
+    !Number.isInteger(b.fl)||b.fl<3||b.fl>5)return null;
+ return PRPG.estimatedPlinthPlan(b,ring,ground,height,baseY);
+};
+// Shared visual foundation calculation, directly reused for the steep
+// Engineering 1 footprint. The official register establishes four floors,
+// not finished-floor elevation. Do not lift buildings with measured heights.
+PRPG.estimatedPlinthPlan=function(b,ring,ground,height,baseY){
+ if(!Number.isInteger(b.fl)||b.fl<1||!Number.isFinite(height)||height<=0||
+    !Number.isFinite(baseY)||!Array.isArray(ring)||ring.length<3||typeof ground!=="function")return null;
  const step=height/b.fl,ys=[];
  for(let i=0;i<ring.length;i++){
   const a=ring[i],end=ring[(i+1)%ring.length],len=Math.hypot(end[0]-a[0],end[1]-a[1]);
@@ -32,6 +39,12 @@ PRPG.dormPlinthPlan=function(b,ring,ground,height,baseY){
  if(lift<.5)return null;
  const bottom=Math.min(baseY,ys[0])-.1;
  return {baseY:baseY+lift,bottom,lift,source:"estimated-dem-plinth"};
+};
+PRPG.buildingPlinthPlan=function(b,ring,ground,height,baseY){
+ if(Number(b.osm)===136189135&&b.hs==="default"&&b.floor_source==="official"&&b.fl===4){
+  return PRPG.estimatedPlinthPlan(b,ring,ground,height,baseY);
+ }
+ return PRPG.dormPlinthPlan(b,ring,ground,height,baseY);
 };
 PRPG.validRealMap=D=>!D.prototype&&Array.isArray(D.origin)&&D.origin.length===2&&D.origin.every(Number.isFinite)&&Array.isArray(D.bounds)&&D.bounds.length===4&&D.bounds.every(Number.isFinite)&&D.bounds[2]>D.bounds[0]&&D.bounds[3]>D.bounds[1]&&Number.isInteger(D.hm?.n)&&D.hm.n>=2&&D.hm.n<=256&&D.hm.v?.length===D.hm.n**2&&D.hm.v.every(Number.isFinite)&&D.b?.length>10&&D.r?.length>10;
 // Cut only the mapped pond out of the coarse visual terrain. All terrain
@@ -1581,7 +1594,7 @@ PRPG.buildRealWorld=function(D,canvas){
  }
  const posplexTreads=[];
  for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),originalFloor=Math.min(...ys);
-  const plinth=PRPG.dormPlinthPlan(b,ring,ground,height,originalFloor),floor=plinth?.baseY??originalFloor;
+  const plinth=PRPG.buildingPlinthPlan(b,ring,ground,height,originalFloor),floor=plinth?.baseY??originalFloor;
   const isJigok = b.osm === 136173360;
   let facade = isJigok ? {...b, mat: b.mat || "brick", col: b.col || "#845b4e"}
     : Number(b.osm)===136182168 ? {...b, fl:6} : b;
@@ -1605,6 +1618,7 @@ PRPG.buildRealWorld=function(D,canvas){
    // The same Gwanak shell footprint is used for the windowless foundation.
    // Its top cap sits inside the occupied building and no OSM ID is duplicated.
    const foundation=new T.Mesh(BuildingGeometry.shell(ring,floor-plinth.bottom,false),mat(0x88827a));
+   // Keep the established mesh name for existing whole-campus audit consumers.
    foundation.name="dorm-estimated-plinth";
    foundation.position.y=plinth.bottom;
    foundation.userData.parentOsmWayId=b.osm;
