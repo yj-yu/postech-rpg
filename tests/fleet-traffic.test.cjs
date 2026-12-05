@@ -851,3 +851,29 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
  }
  console.log("Turn fillet review: 87.47/90 degrees, both turn signs and orientations, donor steering radius, collision/bounds/width/connectivity and no mutation passed");
 }
+
+/* Attribute a clear fillet's dynamic obstruction to individual local bodies,
+ * using the same donor collision circles as runtime. No route or pose mutation. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const spec=c.FleetSpecs.avante,radius=Math.hypot(spec.length/2,spec.width/2)+.1,bounds=[-100,-100,100,100];
+ for(const dir of [1,-1])for(const sign of [1,-1]){
+  const from={t:"primary",p:[[-60,0],[0,0]]},to={t:"primary",p:[[0,0],[0,60*sign]]};
+  if(dir===-1){from.p.reverse();to.p.reverse();}
+  const curve=P.trafficRoute(from.p),q={id:"avante",road:from,curve,x:0,z:2.2,yaw:Math.PI/2,t:{s:dir===1?curve.len:0,dir,lane:2.2,v:10}};
+  const plan=P.trafficTurnPlan(q,{road:to,dir,width:18},18,spec,radius,[],bounds);
+  assert(plan);
+  const car=(p,heading=0)=>({g:{position:{x:p[0],z:p[1]}},heading,radius,visual:{spec}});
+  const own=car(plan.points[0]),parked=car(plan.points[Math.floor(plan.points.length/2)]),far=car([-80,-80]);
+  const tail=car(plan.points.at(-1),Math.PI/2),cars=[own,parked,far,tail];
+  const before=JSON.stringify([q,plan.points,cars]);
+  const hits=P.trafficTurnBlockers(plan,cars,own,radius,bounds);
+  assert(hits);assert.equal(JSON.stringify(hits.map(h=>h.index)),"[1,3]");
+  assert(hits.every(h=>Number.isInteger(h.sample)&&h.sample>=0&&h.sample<plan.points.length));
+  assert.equal(JSON.stringify(P.trafficTurnBlockers(plan,[own,far],own,radius,bounds)),"[]");
+  assert.equal(P.trafficTurnBlockers(plan,[{g:{position:{x:NaN,z:0}},radius}],null,radius,bounds),null);
+  assert.equal(P.trafficTurnBlockers(plan,[],null,radius,[-1,-1,1,1]),null);
+  assert.equal(JSON.stringify([q,plan.points,cars]),before);
+ }
+ console.log("Turn blocker review: both directions and signs, donor envelopes, self-exclusion, multiple blockers, invalid inputs and no mutation passed");
+}
