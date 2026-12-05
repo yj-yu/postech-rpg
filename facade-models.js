@@ -625,7 +625,15 @@ PRPG.studentUnionAtriumPlan=function(height){
   const t=i/roofCourses,y=eave+(top-eave)*t,z=front+(back-front)*t;
   add(point(left,y,z),point(right,y,z));
  }
- return {faces,bars,schematic:true,reference:"https://postech-brochure.com/img/map_116.jpg"};
+ // Brochure shows a framed lower entry distinct from the upper curtain wall.
+ // Divisions and transom height are approximate; no dimensions are surveyed.
+ const entryBars=[],entryHalf=3.35,entryBottom=.21,entryTop=2.51,entryFront=2.38;
+ for(let i=0;i<=4;i++){
+  const x=-entryHalf+2*entryHalf*i/4;
+  entryBars.push({a:point(x,entryBottom,entryFront),b:point(x,entryTop,entryFront)});
+ }
+ entryBars.push({a:point(-entryHalf,1.95,entryFront),b:point(entryHalf,1.95,entryFront)});
+ return {faces,bars,entryBars,schematic:true,reference:"https://postech-brochure.com/img/map_116.jpg"};
 };
 function studentUnionEntry(T,ring,height){
  const entrance=new T.Group();entrance.name='student-union-glazed-portal';
@@ -651,23 +659,28 @@ function studentUnionEntry(T,ring,height){
  const plan=PRPG.studentUnionAtriumPlan(height);
  if(!plan)return entrance;
  const surface=new T.MeshStandardMaterial({color:0x788990,roughness:.28,metalness:.12,side:T.DoubleSide});
+ // The roof appears lighter than the vertical glazing in the brochure.
+ // This is a stylized PBR tint, not a measured optical specification.
+ const roofGlass=new T.MeshStandardMaterial({color:0xb1bcc0,roughness:.34,metalness:.08,side:T.DoubleSide});
  const vertices=plan.faces.flatMap(face=>face.flatMap(([x,y,z])=>[x,y,side*z]));
  const geo=new T.BufferGeometry();
  geo.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
  geo.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);geo.computeVertexNormals();
- const atrium=new T.Mesh(geo,surface);atrium.name="student-union-sloped-glazing";
+ geo.addGroup(0,6,0);geo.addGroup(6,6,1);
+ const atrium=new T.Mesh(geo,[surface,roofGlass]);atrium.name="student-union-sloped-glazing";
  atrium.userData={schematic:true,reference:plan.reference};entrance.add(atrium);
  // Reuse the existing instanced pipe transform pattern, with square mullions.
- const mullions=new T.InstancedMesh(new T.BoxGeometry(.075,1,.075),trim,plan.bars.length);
+ const bars=plan.bars.concat(plan.entryBars);
+ const mullions=new T.InstancedMesh(new T.BoxGeometry(.075,1,.075),trim,bars.length);
  const transform=new T.Object3D(),up=new T.Vector3(0,1,0);
- for(let i=0;i<plan.bars.length;i++){
-  const {a,b}=plan.bars[i],start=new T.Vector3(a[0],a[1],side*a[2]),end=new T.Vector3(b[0],b[1],side*b[2]);
+ for(let i=0;i<bars.length;i++){
+  const {a,b}=bars[i],start=new T.Vector3(a[0],a[1],side*a[2]),end=new T.Vector3(b[0],b[1],side*b[2]);
   const direction=end.clone().sub(start);
   transform.position.copy(start).add(end).multiplyScalar(.5);
   transform.scale.set(1,direction.length(),1);transform.quaternion.setFromUnitVectors(up,direction.normalize());
   transform.updateMatrix();mullions.setMatrixAt(i,transform.matrix);
  }
  mullions.name="student-union-atrium-mullions";mullions.instanceMatrix.needsUpdate=true;entrance.add(mullions);
- entrance.userData.architectureReference={url:plan.reference,documented:["vertical glazed atrium","sloping glazed roof","burgundy mullions","pale stone base"],schematic:["dimensions","bay counts","mapped edge placement"]};
+ entrance.userData.architectureReference={url:plan.reference,documented:["vertical glazed atrium","sloping glazed roof","burgundy mullions","pale stone base","framed lower entry"],schematic:["dimensions","bay counts","mapped edge placement"]};
  return entrance;
 }

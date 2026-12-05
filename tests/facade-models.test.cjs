@@ -44,3 +44,12 @@ assert(atrium.bars.every(({a,b})=>Math.hypot(...a.map((x,i)=>x-b[i]))>0));
 assert.equal(P.studentUnionAtriumPlan(NaN),null);
 assert.equal(P.studentUnionAtriumPlan(8),null);
 console.log("Student union schematic sloped atrium plan passed");
+
+// Lower entry has its own framing, separated from upper glazing.
+assert.equal(atrium.entryBars.length,6);
+assert(atrium.entryBars.every(({a,b})=>a.concat(b).every(Number.isFinite)));
+assert(atrium.entryBars.every(({a,b})=>a[1]<atrium.faces[0][0][1]&&b[1]<atrium.faces[0][0][1]));
+assert(atrium.entryBars.every(({a,b})=>a[2]>atrium.faces[0][0][2]&&b[2]>atrium.faces[0][0][2]));
+assert.equal(atrium.entryBars.filter(({a,b})=>a[0]===b[0]).length,5);
+assert.equal(atrium.entryBars.filter(({a,b})=>a[1]===b[1]).length,1);
+console.log("Student union lower entry framing passed");
