@@ -89,13 +89,16 @@ PRPG.initMemes=function(w){
  const seen=new Set(),key="postech.memes.v1";
  function syncSeen(){try{const v=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(v))for(const id of v)if(typeof id==="string")seen.add(id);}catch{}}
  syncSeen();
- function hear(target=null){
+ function hear(target=null,unheardOnly=false){
   if(!w.avatar.visible||w.activeVehicle)return {ok:false,text:"차에서 내려 소문을 들어보세요."};
   const p=w.avatar.position;
   const nearby=new Set(w.D.poi.filter(q=>Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17).map(q=>q.id));
   const pool=PRPG.MEMES.filter(m=>nearby.has(m.place)&&(!target||m.id===target));
   if(!pool.length)return {ok:false,text:target?"RC 장소 가까이에서 세탁 이야기를 들을 수 있어요.":"캠퍼스 장소 가까이에서 소문을 들을 수 있어요."};
-  syncSeen();const m=pool.find(x=>!seen.has(x.id))||pool[0];seen.add(m.id);syncSeen();
+  syncSeen();const fresh=pool.find(x=>!seen.has(x.id));
+  // The collection book is discovery-only; the original life action may retell.
+  if(unheardOnly&&!fresh)return {ok:false,text:"이 근처의 소문은 모두 수집했어요. 다른 장소로 가 보세요."};
+  const m=fresh||pool[0];seen.add(m.id);syncSeen();
   try{localStorage.setItem(key,JSON.stringify([...seen]));}catch{}
   return {ok:true,text:m.title+" · "+m.line+" (창작 대사) · 수집 "+PRPG.MEMES.filter(row=>seen.has(row.id)).length+"/"+PRPG.MEMES.length};
  }
@@ -857,10 +860,12 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   root.replaceChildren(el("h3","캠퍼스 소문 수첩"),
    el("p","창작 대사 도감 · 실제 학생의 발언이나 사건이 아닙니다. 기존 소문 듣기 기록만 반영합니다."),
    el("p","수집 "+got.length+"/"+PRPG.MEMES.length+" · 현재 지도에서 남은 수집 "+reachable+"개"));
+  if(!missing.length)root.append(el("p","✓ 캠퍼스 소문 수집 완료"));
+  else if(!reachable)root.append(el("p","✓ 현재 지도에서 수집 가능한 소문 완료 · 다른 지도 기록은 보존됩니다."));
   const status=el("p",typeof feedback==="string"?feedback:"");status.setAttribute("role","status");root.append(status);
   if(typeof hearRumor==="function")root.append(button("근처 소문 듣기",()=>{
    if(!dialog.open||owner!==reviewGeneration)return;
-   const result=hearRumor();
+   const result=hearRumor(null,true);
    if(result.ok)rumorDexCard(result.text);else status.textContent=result.text;
   }));
   for(const m of [...got,...missing]){
