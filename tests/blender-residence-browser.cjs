@@ -89,6 +89,8 @@ async function auditStudentUnion(page,name){
   const detail=asset.scene,oldVisible=fallback.visible;
   const placement=PRPG.studentUnionPlacement(b.p);
   const sides=PRPG.facadeGroundAudit(b.p,height,shell.position.y,w.ground);
+  const arrival=PRPG.studentUnionArrivalPlan(b.p,height,shell.position.y,w.ground);
+  if(!arrival||!Number.isFinite(arrival.buriedM))throw Error('Student union arrival contact audit unavailable');
   const side=sides.find(s=>Math.hypot(s.candidates[0].target[0]-placement.center[0],s.candidates[0].target[2]-placement.center[1])<1e-6);
   if(!side||sides.length!==b.p.length||side.candidates.length!==3)throw Error('Missing student union terrain samples');
   let triangles=0,meshes=0;
@@ -120,10 +122,41 @@ async function auditStudentUnion(page,name){
      samples.push({offset:view.offsetM,mode,calls:info.calls,triangles:info.triangles});
     }
    }
-   return {scope:'portal-only-not-runtime',schematic:true,terrainOnly:true,eyeHeightM:1.7,edge:side.edge,sides,near:bounds(near),reference:bounds(far),planned:bounds(planned),triangles,meshes,samples,shots};
+   // Staged preview only: instanced tread boxes reuse the POSPLEX/78-stair
+   // rendering convention. The approach is not added to walking collision.
+   if(arrival.status==='candidate'){
+    const preview=new T.Group(),p=arrival.proposal,pose=new T.Object3D();
+    const stone=new T.MeshStandardMaterial({color:0xc6b9ad,roughness:.94});
+    const parts=[p.landing,...p.treads],steps=new T.InstancedMesh(new T.BoxGeometry(1,1,1),stone,parts.length);
+    parts.forEach((t,i)=>{
+     pose.position.set(t.center[0],(t.top+t.bottom)/2,t.center[1]);
+     pose.rotation.y=-placement.angle;pose.scale.set(t.width,t.top-t.bottom,t.depth);pose.updateMatrix();steps.setMatrixAt(i,pose.matrix);
+    });
+    preview.add(steps);
+    let rampGeo,rampMat;
+    if(p.ramp){
+     const ramp=p.ramp,xyz=(a,y)=>[a[0],y,a[1]];
+     const a=xyz(ramp.innerLeft,ramp.top),b=xyz(ramp.innerRight,ramp.top),c=xyz(ramp.outerRight,ramp.end),d=xyz(ramp.outerLeft,ramp.end);
+     rampGeo=new T.BufferGeometry();
+     rampGeo.setAttribute('position',new T.Float32BufferAttribute([...a,...b,...c,...a,...c,...d],3));rampGeo.computeVertexNormals();
+     rampMat=new T.MeshStandardMaterial({color:0xd1c9bd,roughness:.94,side:T.DoubleSide});
+     preview.add(new T.Mesh(rampGeo,rampMat));
+    }
+    w.scene.add(preview);detail.position.y=arrival.lift;fallback.visible=false;detail.visible=true;
+    try{
+     for(const view of side.candidates){
+      camera.position.set(...view.camera);camera.lookAt(view.target[0],view.target[1]+arrival.lift,view.target[2]);
+      w.renderer.render(w.scene,camera);const png=w.renderer.domElement.toDataURL('image/png');
+      shots.push({offset:view.offsetM,mode:'arrival-candidate',png:png.slice(22)});
+     }
+    }finally{w.scene.remove(preview);detail.position.y=0;steps.geometry.dispose();stone.dispose();rampGeo?.dispose();rampMat?.dispose();}
+   }
+   return {scope:'portal-only-not-runtime',schematic:true,terrainOnly:true,eyeHeightM:1.7,edge:side.edge,sides,arrival,near:bounds(near),reference:bounds(far),planned:bounds(planned),triangles,meshes,samples,shots};
   }finally{fallback.visible=oldVisible;shell.remove(detail);w.renderer.render(w.scene,w.camera);}
  },{row,plan,base64:glb.toString('base64')});
- assert.equal(report.shots.length,6);
+ assert.equal(report.shots.length,report.arrival.status==='candidate'?9:6);
+ assert.equal(report.arrival.scope,'visual-candidate-only');
+ assert.equal(Boolean(report.arrival.proposal),report.arrival.status==='candidate');
  assert.equal(report.triangles,row.triangles);
  assert.equal(report.eyeHeightM,1.7);
  for(const side of report.sides){assert.equal(side.candidates.length,3);assert(side.candidates.every(v=>Number.isFinite(v.minGroundClearanceM)&&v.terrainObstructed===(v.minGroundClearanceM<=0)))}
