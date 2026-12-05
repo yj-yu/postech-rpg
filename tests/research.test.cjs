@@ -6,14 +6,14 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  const key="postech.research.v1";
  function tab(){
   const elements={};
-  function el(){return {children:[],textContent:"",open:false,append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes},addEventListener(){},focus(){},showModal(){this.open=true}}}
+  function el(){return {children:[],textContent:"",open:false,append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes},addEventListener(){},focus(){},showModal(){this.open=true},close(){this.open=false}}}
   const document={createElement:el,getElementById(id){return elements[id]??=el()}};
   const context={PRPG:{keys:new Set()},document,window:{addEventListener(){}},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}};
   load(source,context);
   for(const fn of ["initPage8Game","initGpuGame","initReviewerGame"])context.PRPG[fn]=()=>{};
   context.PRPG.initResearchGames({avatar:{position:{x:0,z:0},visible:true},D:{poi:[{id:"research",c:[0,0]}]}});
   const root=elements["research-content"];
-  return {open(){elements["research-open"].onclick()},root,play(index,choices){root.children[index+1].onclick();for(const choice of choices)root.children[choice+2].onclick()},menu(){root.children[1].onclick()}};
+  return {open(){elements["research-open"].onclick()},close(){elements["research-games"].close()},root,play(index,choices){root.children[index+1].onclick();for(const choice of choices)root.children[choice+2].onclick()},menu(){root.children[1].onclick()}};
  }
  const a=tab(),b=tab();
  a.open();b.open();
@@ -35,6 +35,18 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  assert.equal(JSON.parse(store.get(key)).ethics,3);
  assert.equal(JSON.parse(store.get(key)).gpu,3);
  assert.equal(JSON.parse(store.get(key)).review,3);
+ // Detached buttons must never answer a new card or write after close.
+ const guard=tab();guard.open();const menuButton=guard.root.children[1];menuButton.onclick();
+ const answer=guard.root.children[2];answer.onclick();const question2=guard.root.children;
+ answer.onclick();menuButton.onclick();assert.equal(guard.root.children,question2);
+ assert.match(question2[0].textContent,/2\/3/);
+ const nextAnswer=question2[3];guard.close();const before=store.get(key);nextAnswer.onclick();
+ assert.equal(guard.root.children,question2);assert.equal(store.get(key),before);
+ guard.open();guard.root.children[1].onclick();const reopened=guard.root.children;
+ nextAnswer.onclick();assert.equal(guard.root.children,reopened);
+ reopened[2].onclick();guard.root.children[3].onclick();guard.root.children[4].onclick();
+ const oldReplay=guard.root.children[2];oldReplay.onclick();const replay=guard.root.children;
+ oldReplay.onclick();assert.equal(guard.root.children,replay);assert.match(replay[0].textContent,/1\/3/);
  }
 
 checkSharedQuizRecords(fs.readFileSync("research-games.js","utf8"),(source,context)=>{vm.createContext(context);vm.runInContext(source,context)},assert);
