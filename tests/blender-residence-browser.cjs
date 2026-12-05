@@ -141,6 +141,17 @@ async function run(){
       if(row.osm===136189135){
        const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.engineering1FacadePlan(mapped,row.ring,row.height);
        if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||row.floors!==4||!['wall','glass','metal','ledge'].every(role=>plan.some(p=>p.role===role)))throw Error('Engineering 1 plan/export mismatch');
+       const roles=['wall','glass','metal','ledge'],far=o.fallback,groups=far.geometry.groups;
+       const nearMaterials=[];
+       o.detail.traverse(x=>{if(x.isMesh)nearMaterials.push(x.material)});
+       if(!Array.isArray(far.material)||far.material.length!==4||groups.length!==4)throw Error('Engineering 1 far PBR grouping');
+       let offset=0;
+       roles.forEach((role,i)=>{
+        const m=far.material[i],near=nearMaterials.find(n=>Math.abs(n.roughness-m.roughness)<=1e-6&&Math.abs(n.metalness-m.metalness)<=1e-6),g=groups[i];
+        if(!near||!m.vertexColors||Math.abs(m.roughness-near.roughness)>1e-6||Math.abs(m.metalness-near.metalness)>1e-6||g.start!==offset||g.materialIndex!==i||g.count!==plan.filter(p=>p.role===role).length*6)throw Error('Engineering 1 PBR mismatch '+role);
+        offset+=g.count;
+       });
+       if(offset!==far.geometry.index.count)throw Error('Engineering 1 far PBR group coverage');
       }
       if(row.osm===942763731){
        const plan=PRPG.changeupDetailPlan(row.ring,row.height);
