@@ -1365,19 +1365,34 @@ PRPG.residenceFacadeReference=id=>Number(id)===136189135?{url:"https://postech.a
 function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor,libraryCenter){
  const frontage=Number(b.osm)===136187755?PRPG.communityFrontage(ring,height,b.fl,ground,floor):Number(b.osm)===136188889?PRPG.memorialFrontage(ring,ground,floor):Number(b.osm)===136179047?PRPG.posplexFrontage(ring,height,ground,floor):null;
  const plan=PRPG.residenceFacadePlan(b,ring,height,frontage,libraryCenter);if(!plan.length)return;
- const out=BuildingGeometry.acc(true),colors=new Map();
- for(const p of plan){
-  if(!colors.has(p.colour))colors.set(p.colour,new T.Color(p.colour));
-  const c=colors.get(p.colour);
-  const v=(x,y)=>[p.a[0]+p.ux*x+p.nx*p.depth,y,p.a[1]+p.uz*x+p.nz*p.depth,p.nx,0,p.nz,0,0,c.r,c.g,c.b];
-  BuildingGeometry.quad(out,v(p.x1,p.y1),v(p.x2,p.y1),v(p.x2,p.y2),v(p.x1,p.y2));
+ // Keep the original indexed quad mesh, but match the Blender PBR roles for
+ // Engineering 1. Four contiguous groups bound the far LOD to four draws;
+ // vertex colours retain the exact same sRGB-to-linear Three.js conversion.
+ const engineering=Number(b.osm)===136189135;
+ const specs={wall:[.84,0],glass:[.23,.18],metal:[.38,.42],ledge:[.72,.02]};
+ const roles=engineering?Object.keys(specs):["default"];
+ const out=BuildingGeometry.acc(true),colors=new Map(),groups=[],materials=[];
+ for(const role of roles){
+  const start=out.indices.length;
+  for(const p of plan){
+   if(engineering&&p.role!==role)continue;
+   if(!colors.has(p.colour))colors.set(p.colour,new T.Color(p.colour));
+   const c=colors.get(p.colour);
+   const v=(x,y)=>[p.a[0]+p.ux*x+p.nx*p.depth,y,p.a[1]+p.uz*x+p.nz*p.depth,p.nx,0,p.nz,0,0,c.r,c.g,c.b];
+   BuildingGeometry.quad(out,v(p.x1,p.y1),v(p.x2,p.y1),v(p.x2,p.y2),v(p.x1,p.y2));
+  }
+  const count=out.indices.length-start;if(!count)continue;
+  const key=engineering?"engineering1-pbr-"+role:"residence-photo-reference-material";
+  const [roughness,metalness]=engineering?specs[role]:[.75,0];
+  if(!cache.has(key))cache.set(key,new T.MeshStandardMaterial({vertexColors:true,roughness,metalness}));
+  groups.push({start,count,materialIndex:materials.length});
+  materials.push(cache.get(key));
  }
  const geo=new T.BufferGeometry();
  geo.setAttribute("position",new T.Float32BufferAttribute(out.p,3));geo.setAttribute("normal",new T.Float32BufferAttribute(out.n,3));
  geo.setAttribute("color",new T.Float32BufferAttribute(out.c,3));geo.setIndex(out.indices);geo.computeBoundingSphere();
- const key="residence-photo-reference-material";
- if(!cache.has(key))cache.set(key,new T.MeshStandardMaterial({vertexColors:true,roughness:.75}));
- const detail=new T.Mesh(geo,cache.get(key));detail.name=PRPG.residenceFacadeName(b.osm);
+ if(engineering)for(const g of groups)geo.addGroup(g.start,g.count,g.materialIndex);
+ const detail=new T.Mesh(geo,engineering?materials:materials[0]);detail.name=PRPG.residenceFacadeName(b.osm);
  detail.userData={source:PRPG.residenceFacadeReference(b.osm).url,page:PRPG.residenceFacadeReference(b.osm).page,schematicDimensions:true,panelCount:plan.length};
  if(Number(b.osm)===136189135)detail.userData.planVersion=PRPG.engineering1DetailVersion;
  if(frontage){
