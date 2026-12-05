@@ -216,3 +216,6 @@ print('buildings', len(out_b), 'in campus', sum(b['in'] for b in out_b), 'named'
 print('roads', len(rs), 'areas', len(ar), 'poi', len(po), 'bounds', [x0, z0, x1, z1], 'elev', min(hm), max(hm))
 print(collections.Counter(b['k'] for b in out_b if b['in']))
 print('size', os.path.getsize(os.path.join(ROOT, 'campus-real.json')))
+if (CFG.get('overrides_osm') or CFG.get('add_buildings')) and os.path.exists(os.path.join(ROOT, 'tools', 'apply_names.py')):
+    import subprocess, sys
+    subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'apply_names.py')], check=True)
