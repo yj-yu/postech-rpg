@@ -38,6 +38,11 @@ def role(p):
     return "wall"
 
 def panel_box(p,center):
+    # Explicit eight-corner solids for sloping glass and angled mullions.
+    if "vertices" in p:
+        vertices=p["vertices"]
+        assert len(vertices)==8 and all(len(v)==3 and all(math.isfinite(n) for n in v) for v in vertices)
+        return [(x-center[0],-(z-center[1]),y) for x,y,z in vertices]
     # Preserve the source facade layout. Wall panels are very thin; separate
     # window glass/frame/sills have real depth and chamfered edges.
     depth=p["depth"];r=role(p)
