@@ -354,6 +354,34 @@ async function captureBuildingAudits(page){
   const sheet=await chatBounds();
   assert(Math.abs(sheet.left)<3&&Math.abs(sheet.right-sheet.w)<3&&Math.abs(sheet.bottom-sheet.h)<3,'portrait chat must be a bottom sheet '+JSON.stringify(sheet));
  };
+ // Emulate only the visualViewport inset on the real touch game: headless Chromium
+ // does not show a native phone keyboard. The original form must move and restore.
+ const assertChatKeyboardInset=async()=>{
+  const samples=await page.evaluate(()=>{
+   const v=window.visualViewport, box=document.getElementById('net-box'), input=document.getElementById('mp-chat');
+   if(!v)throw new Error('visualViewport unavailable');
+   const descriptors=['height','offsetTop'].map(k=>[k,Object.getOwnPropertyDescriptor(v,k)]);
+   const read=()=>({inset:document.documentElement.style.getPropertyValue('--ui-kb'),bottom:box.getBoundingClientRect().bottom,inputBottom:input.getBoundingClientRect().bottom,height:innerHeight});
+   try{
+    Object.defineProperty(v,'height',{configurable:true,get:()=>innerHeight-140});
+    Object.defineProperty(v,'offsetTop',{configurable:true,get:()=>0});
+    v.dispatchEvent(new Event('resize'));const raised=read();
+    Object.defineProperty(v,'offsetTop',{configurable:true,get:()=>20});
+    v.dispatchEvent(new Event('scroll'));const scrolled=read();
+    Object.defineProperty(v,'height',{configurable:true,get:()=>innerHeight});
+    Object.defineProperty(v,'offsetTop',{configurable:true,get:()=>0});
+    v.dispatchEvent(new Event('resize'));return {raised,scrolled,restored:read()};
+   }finally{
+    for(const [k,d] of descriptors){if(d)Object.defineProperty(v,k,d);else delete v[k];}
+    v.dispatchEvent(new Event('resize'));
+   }
+  });
+  for(const [state,inset] of [['raised',140],['scrolled',120],['restored',0]]){
+   const s=samples[state];assert.equal(s.inset,inset+'px','keyboard inset '+state);
+   assert(Math.abs(s.bottom-(s.height-inset))<3,'chat sheet keyboard position '+JSON.stringify(samples));
+   assert(s.inputBottom<=s.bottom+1,'chat input below visible sheet '+JSON.stringify(samples));
+  }
+ };
  const openChat=async()=>{await activate('#hx-cat-together');await activate('#dk-chat');assert(await page.locator('#net-box').isVisible());};
  const rotateTouch=async(width,height)=>{
   await page.setViewportSize({width,height});
@@ -370,10 +398,13 @@ async function captureBuildingAudits(page){
  if(name==='mobile'){
   await openChat();
   await assertPortraitChat();
+  await assertChatKeyboardInset();
+  await assertPortraitChat();
   await page.screenshot({path:'smoke-output/mobile-chat-sheet.png'});
   await rotateTouch(844,390);
   const sheet=await chatBounds();
   assert(sheet.left>sheet.w*.35&&sheet.right<=sheet.w&&sheet.w-sheet.right<=20&&Math.abs(sheet.bottom-sheet.h)<3,'landscape chat must be a right sheet '+JSON.stringify(sheet));
+  await assertChatKeyboardInset();
   await page.screenshot({path:'smoke-output/mobile-landscape-chat-sheet.png'});
   await activate('#hx-chat-fold');
   assert(!(await page.locator('#mp-chat-form').isVisible()),'landscape chat did not fold');
