@@ -76,3 +76,23 @@ console.log("Residence reference facade and roof plans passed");
  assert.equal(P.residenceFacadeName(136179047),"posplex-reference-facade");
  console.log("POSPLEX reference facade: material roles, portal, sign zone and bounds",panels.length);
 }
+
+ // PIAI: independent cladding / grouped glazing geometry; only exterior
+ // characteristics visible in public photos, not a surveyed elevation.
+ {
+ const shape=[[0,0],[42,0],[42,18],[0,18]],b={osm:136961597,fl:4},h=16,snapshot=JSON.stringify(shape);
+ const p=P.residenceFacadePlan(b,shape,h);
+ assert(p.length>100&&p.length<=10000);
+ assert.equal(JSON.stringify(shape),snapshot);
+ assert.equal(P.residenceFacadeName(b.osm),"piai-reference-facade");
+ assert.equal(P.piaiDetailVersion,"piai-cladding-window-groups-v1");
+ assert.equal(new Set(p.map(x=>x.role)).size,4);
+ for(const part of ["cladding","vertical-joint","horizontal-joint","window-frame","glazing","mullion","window-sill","roof-edge"])assert(p.some(x=>x.part===part));
+ for(const x of p){assert([x.x1,x.x2,x.y1,x.y2,x.depth,x.nx,x.nz].every(Number.isFinite));assert(x.x1>=0&&x.x2>x.x1&&x.y1>=0&&x.y2>x.y1&&x.y2<=h);assert(Math.abs(Math.hypot(x.nx,x.nz)-1)<1e-8)}
+ assert(p.filter(x=>x.part==="glazing"&&x.a[1]===0&&x.nz===-1).length>0);
+ assert.equal(P.piaiFacadePlan({osm:999},shape,h).length,0);
+ assert.equal(P.piaiFacadePlan(b,[[0,0],[1,0],[2,0]],h).length,0);
+ assert.equal(P.piaiFacadePlan(b,shape,NaN).length,0);
+ assert.notEqual(JSON.stringify(p),JSON.stringify(P.engineering1FacadePlan({osm:136189135,fl:4},shape,h)));
+ console.log("PIAI facade plan passed");
+ }
