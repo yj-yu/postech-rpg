@@ -936,6 +936,19 @@ async function captureBuildingAudits(page){
    await openMission('RC 공동생활 취재 의뢰 ✓');
    assert((await lex.textContent()).includes('RC 공동생활 취재 완료 · 공동생활 취재 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   // Read the RC rumor in the actual collection notebook, then collect another
+   // using the real location-based callback without leaving the dialog.
+   await openMission('캠퍼스 소문 수첩');
+   assert((await lex.textContent()).includes('RC 세탁 실험'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   await page.evaluate(()=>{const w=__g.world,q=w.D.poi.find(p=>p.id==='stairs');if(!q)throw Error('stairs POI missing');w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);});
+   await openMission('캠퍼스 소문 수첩');
+   await activate(lex.getByRole('button',{name:'근처 소문 듣기',exact:true}));
+   assert.equal(await lex.evaluate(d=>d.open),true);
+   assert(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.memes.v1')||'[]').some(id=>['m1','m2','storm-wind'].includes(id))));
+   assert((await lex.textContent()).includes('(창작 대사)'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: rumor dex reads actual RC collection and hears a nearby rumor');
    // The friend dex must read genuine earlier NPC interactions, not grant or rewrite them.
    const oldTalks=await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1'));
    const friendButton=async()=>{await activate(lexButton);await lex.waitFor({state:'visible'});await activate(lex.getByRole('button',{name:/^캠퍼스 친구 수첩(?: ✓)?$/}));};
