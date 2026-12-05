@@ -43,6 +43,10 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  const suggest=document.createElement("div");suggest.id="hx-sug";suggest.innerHTML='<button type="button" class="hx-r" title="건의함" aria-label="건의함">💡</button>';suggest.firstChild.onclick=()=>window.open("https://github.com/yj-yu/postech-rpg/issues/new","_blank","noopener");document.body.append(suggest);
  const chat=document.createElement("section");chat.id="net-box";chat.className="panel";chat.innerHTML='<div class="ui-chathead"><b>💬 채팅</b> <button type="button" id="hx-chat-join">함께하기</button> <button type="button" id="hx-chat-fold">−</button></div><div class="postech-chat-body"></div>';document.body.append(chat);chat.querySelector(".postech-chat-body").append($("mp-chat-log"),$("mp-chat-form"));$("hx-chat-join").onclick=()=>click("b-multi");$("hx-chat-fold").onclick=()=>chat.classList.toggle("chat-fold");if(matchMedia("(max-width:760px)").matches)chat.classList.add("chat-fold");
  if(window.Panels){Panels.make(hud,{id:"hud",title:"상태판",icon:"📊",handle:head,min:true,close:false,defMin:{desk:false,phone:true}});Panels.make(tracker,{id:"tracker",title:"목표",icon:"🎯",handle:tracker.querySelector(".qh"),min:true,close:true,defMin:{desk:false,phone:true}});Panels.make(chat,{id:"chat",title:"채팅",icon:"💬",handle:chat.querySelector(".ui-chathead"),min:true,close:true})}
+ // Gwanak ui-phone.js @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa: keep the keyboard up when sending.
+ // Reuse the existing POSTECH form submit handler; only suppress pointer focus transfer while composing.
+ const chatInput=$("mp-chat"),send=$("mp-chat-send");chatInput.setAttribute("enterkeyhint","send");
+ send.addEventListener("pointerdown",e=>{if(document.activeElement===chatInput)e.preventDefault();});
  // Gwanak ui-phone.js @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa: original visualViewport keyboard inset and focus recovery.
  // POSTECH adapter: only focus-scroll the existing chat form, not unrelated dialogs.
  const isOn=()=>window.Panels?.device()==="phone";

@@ -1000,6 +1000,39 @@ async function captureBuildingAudits(page){
    assert((await page.locator('#status').textContent()).includes('XP '+earnedXP+' ·'),'repeat discovery changed XP');
    console.log('desktop: Science War mapped venues, persisted visits, real quest book, XP and source link passed');
 
+   // Pohang travel: real mapped discovery and actual senior conversation; no seeded saves.
+   for(const id of ['student','admin']){
+    await page.evaluate(id=>{const w=__g.world,q=w.D.poi.find(p=>p.id===id);if(!q)throw Error('Missing travel POI '+id);w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);PRPG.interact();if(!PRPG.getVisited().has(id))throw Error('Travel discovery missed '+id);},id);
+   }
+   const travelKeys=['postech.visits.v1','postech.npc.talk.v1','postech.lexicon.v1'];
+   const travelSnapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),travelKeys);
+   const seniorAlready=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.npc.talk.v1')||'[]').includes('senior'));
+   await openMission(seniorAlready?'포항 귀향 길잡이 ✓':'포항 귀향 길잡이');
+   assert((await lex.textContent()).includes('포항시청 간이승강장 3/3'));
+   assert((await lex.textContent()).includes('캠퍼스 장소 발견 2/2'));
+   assert((await lex.textContent()).includes('계단 마스터 선배와 대화 '+(seniorAlready?'1/1':'0/1')));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   if(!seniorAlready){
+    const senior=await page.evaluate(()=>{
+     const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]==='senior');
+     const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);
+     if(!npc)throw Error('Travel senior NPC not spawned');
+     w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);return c[1];
+    });
+    const talk=page.locator('#side').getByRole('button',{name:senior+'와 대화',exact:true});
+    await talk.waitFor({state:'visible'});await activate(talk);
+   }
+   const travelBefore=await travelSnapshot();
+   assert(JSON.parse(travelBefore[1]).includes('senior'));
+   assert(['pohang-station','pohang-intercity','pohang-cityhall-stop'].every(id=>JSON.parse(travelBefore[2]).w.includes(id)));
+   await openMission('포항 귀향 길잡이 ✓');
+   assert((await lex.textContent()).includes('귀향 취재 완료 · 포항 길잡이 배지'));
+   assert.equal(await lex.getByRole('link',{name:'학교 공식 오시는 길'}).getAttribute('href'),'https://www.postech.ac.kr/kor/university-introduction/direction.do');
+   assert.deepEqual(await travelSnapshot(),travelBefore,'travel badge mutated existing saves');
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: Pohang travel discovery, senior dialogue, badge and preserved records passed');
+
+
 
    console.log('desktop: RC discovery, fictional rumor and community badge passed');
    console.log('desktop: newsroom actual quiz, persisted score and assignment passed');
@@ -1021,6 +1054,7 @@ async function captureBuildingAudits(page){
  assert(await page.locator('#net-box').isVisible(),'explicit chat open failed');
  assert(await page.locator('#mp-chat-send').isDisabled(),'solo chat must not send');
  assert.equal(await page.locator('#mp-chat-form').count(),1,'chat sheet must use the original form');
+ assert.equal(await page.locator('#mp-chat').getAttribute('enterkeyhint'),'send','native keyboard send hint');
  if(name==='mobile')await assertPortraitChat();
 
  await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');await activate('#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
