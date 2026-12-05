@@ -323,6 +323,21 @@ async function captureBuildingAudits(page){
  if(name==='mobile')assert(await page.locator('#qn-tracker .pn-chipl').textContent().then(t=>t.includes('목표')),'mobile goal chip must remain visible');
  assert(layout.bar.b>layout.height*.8,'dock not at bottom');
  assert(await page.locator('#hx-clk').textContent()!=='--:--','clock not updated');
+ // Verify the original Gwanak help sheet with real dock actions; key descriptions are not fake buttons.
+ await page.screenshot({path:'smoke-output/'+name+'-hud-start.png'});
+ await activate('#hx-help');
+ const help=page.locator('#hx-help-ov');
+ assert(await help.isVisible(),'help sheet not visible');
+ assert.equal(await help.locator('.hx-keys dt').count(),16,'help key descriptions missing');
+ assert.equal(await help.locator('button').count(),1,'non-actionable help rows must not be buttons');
+ await page.screenshot({path:'smoke-output/'+name+'-help.png'});
+ if(name==='desktop'){
+  await page.keyboard.press('Escape');assert.equal(await help.count(),0,'Escape did not close help');
+  assert.equal(await page.locator('#gm-menu').count(),0,'Escape opened underlying menu');
+  await page.keyboard.press('F1');assert(await help.isVisible(),'F1 failed to open help');
+ }
+ await activate(help.getByRole('button',{name:'닫기',exact:true}));assert.equal(await help.count(),0,'close button failed');
+
  await activate('#hx-settings');assert(await page.locator('#game-options').evaluate(d=>d.open));
  await page.locator('#graphics-quality').selectOption('low');assert.equal(await page.evaluate(()=>__g.world.options.quality),'low');
  await page.locator('#building-labels').uncheck();assert.equal(await page.evaluate(()=>__g.world.options.labels),false);

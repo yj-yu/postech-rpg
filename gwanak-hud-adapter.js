@@ -4,7 +4,36 @@ PRPG.initGwanakPolish=function(w){
  const $=id=>document.getElementById(id),click=id=>{const b=$(id);if(b){b.click();return true}return false},snd=()=>{};
  function overlay(id,title,items){let el=$(id);if(el)el.remove();el=document.createElement("div");el.id=id;el.className="ui-ov";el.setAttribute("role","dialog");el.setAttribute("aria-label",title);const sheet=document.createElement("div");sheet.className="ui-sheet";sheet.style.width="min(420px,100%)";const head=document.createElement("div");head.className="ui-head";const h=document.createElement("h2");h.textContent=title;const x=document.createElement("button");x.type="button";x.className="ui-x";x.setAttribute("aria-label","닫기");x.textContent="✕";x.onclick=()=>el.remove();head.append(h,x);const body=document.createElement("div");body.className="ui-body";for(const [label,fn] of items){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>{el.remove();fn()};body.append(b)}sheet.append(head,body);el.append(sheet);el.onclick=e=>{if(e.target===el)el.remove()};document.body.append(el)}
  function more(){overlay("hx-more-ov","더보기",[["⚙ 설정",()=>click("settings-open")],["🎥 시점 변경 (V)",()=>click("view-mode")],["📒 탐험 수첩",()=>click("quest-open")],["🔬 연구실 미니게임",()=>click("research-open")],["🌐 함께하기",()=>click("b-multi")],["💬 채팅",()=>{const chat=$("net-box");chat.hidden=false;chat.classList.add("chat-requested");chat.classList.remove("chat-fold");window.Panels?.get("chat")?.open()}],["📋 생활",()=>click("sideToggle")],["✥ UI 배치 편집 (F2)",()=>window.Panels?.edit(true)],["↺ UI 배치 초기화",()=>window.Panels?.resetAll()],["💌 개발자 편지",()=>click("letter-open")],["💡 건의함",()=>window.open("https://github.com/yj-yu/postech-rpg/issues/new","_blank","noopener")]])}
- function help(){overlay("hx-help-ov","조작 도움말",[["WASD / 방향키 · 이동",()=>{}],["Shift · 달리기",()=>{}],["E · 상호작용 / 승하차",()=>{}],["Space · 차량 제동",()=>{}],["Tab · 메뉴 / M · 지도 / O · 설정",()=>{}],["F2 · UI 배치",()=>window.Panels?.edit(true)]])}
+ // Gwanak ui-polish.js @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa: original help sheet, hx-keys sections and dl markup.
+ // POSTECH: keep unique overlay id (hx-help is already the dock button), list only implemented controls.
+ const K=(...k)=>k.map(x=>`<kbd>${x}</kbd>`).join(" ");
+ let helpEl=null,helpFocus=null;
+ function closeHelp(){if(!helpEl)return;helpEl.remove();helpEl=null;if(helpFocus?.isConnected&&helpFocus.getClientRects().length)helpFocus.focus();helpFocus=null;}
+ function help(){
+  if(helpEl){closeHelp();return}
+  if(document.querySelector("dialog[open]")||w.uiPaused)return;
+  PRPG.keys.clear();helpFocus=document.activeElement;
+  helpEl=document.createElement("div");helpEl.id="hx-help-ov";helpEl.className="ui-ov";helpEl.setAttribute("role","dialog");helpEl.setAttribute("aria-label","단축키 도움말");
+  const g=[["🚶 움직이기",[[K("W","A","S","D"),"걷기 (방향키도 됨)"],[K("Shift"),"달리기 (누르고 있기)"],["드래그, 휠","시점 돌리기, 거리"]]],
+    ["🖐 행동",[[K("E"),"상호작용 / 승하차"],[K("W/S","A/D","Space"),"가속과 후진, 조향, 제동"],[K("V"),"시점 변경"]]],
+    ["📒 창",[[K("Tab"),"게임 메뉴"],[K("Q"),"퀘스트"],[K("C"),"캐릭터"],[K("M"),"캠퍼스 지도"],[K("O"),"설정"]]],
+    ["⏱ 시간",[[K("[")+" "+K("]"),"게임 시계 느리게, 빠르게"],[K("0"),"정지, 재생"]]],
+    ["🖥 화면",[[K("F2"),"UI 배치 편집(패널 옮기기)"],[K("F1"),"이 도움말"],[K("Esc"),"도움말 닫기"]]]];
+  helpEl.innerHTML=`<div class="ui-sheet"><div class="ui-head"><h2>⌨️ 조작 한눈에</h2><span class="sp"></span><button type="button" class="ui-x" aria-label="닫기">✕</button></div><div class="ui-body">
+      <div class="hx-keys">${g.map(([h,rows])=>`<section><h3>${h}</h3><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("")}</dl></section>`).join("")}</div>
+      <section><h3>📱 휴대폰</h3><p class="note" style="font-size:12.5px">왼쪽 아래 조이스틱으로 걷기, 오른쪽 승하차 버튼으로 상호작용, 아래 줄에서 메뉴와 설정을 열 수 있어요. 드래그로 시점을 돌리고 두 손가락으로 확대</p></section></div></div>`;
+  document.body.appendChild(helpEl);helpEl.addEventListener("click",e=>{if(e.target===helpEl)closeHelp();});helpEl.querySelector(".ui-x").onclick=closeHelp;
+  helpEl.querySelector(".ui-x").focus();
+ }
+ // Prevent the underlying global menu/movement shortcuts from reacting while this sheet is open.
+ addEventListener("keydown",e=>{
+  if(e.code==="F1"&&!e.repeat&&!document.querySelector("dialog[open]")&&!w.uiPaused){e.preventDefault();e.stopImmediatePropagation();help();return;}
+  if(!helpEl)return;
+  e.stopImmediatePropagation();
+  if(e.code==="Escape"){e.preventDefault();closeHelp();}
+  else if(e.code==="Tab"){e.preventDefault();helpEl.querySelector(".ui-x").focus();}
+  else if(!["Enter","Space","ArrowUp","ArrowDown","PageUp","PageDown","Home","End"].includes(e.code))e.preventDefault();
+ },true);
 function buildBar(){if($("hx-bar"))return;const bar=document.createElement("nav");bar.id="hx-bar";bar.setAttribute("aria-label","행동 버튼");
   const items=[
     ["hx-menu","☰","메뉴","Tab",()=>window.GameMenu.open("char"),"게임 메뉴"],
@@ -54,7 +83,7 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  if(window.visualViewport){visualViewport.addEventListener("resize",kb);visualViewport.addEventListener("scroll",kb);}
  document.addEventListener("focusin",e=>{if(!isOn())return;const t=e.target;if(!t||!t.closest("#net-box")||!/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;kb();setTimeout(()=>{kb();try{t.scrollIntoView({block:"nearest"});}catch(_){}},350);});
  kb();
- addEventListener("keydown",e=>{if(e.code==="F1"){e.preventDefault();help()}if(e.code==="Escape"){for(const id of ["hx-more-ov","hx-help-ov"])$(id)?.remove()}});
+ addEventListener("keydown",e=>{if(e.code==="Escape")$("hx-more-ov")?.remove()});
  let sig="",last=-Infinity;return t=>{updateRideControls();if(t-last<400)return;last=t;const v=PRPG.getVisited(),qs=PRPG.worldQuestProgress(w,v),next=qs.filter(q=>!q.complete&&!q.blocked).slice(0,3),k=next.map(q=>q.name+q.count).join("|");if(k!==sig){sig=k;const list=$("postech-target-list");list.replaceChildren();for(const [i,q] of next.entries()){const row=document.createElement("div");row.className="qr"+(i===0?" on":"");const ic=document.createElement("span");ic.className="ic";ic.textContent="📖";const tx=document.createElement("div");tx.className="tx";const title=document.createElement("div");title.className="t";title.textContent=q.name;const sub=document.createElement("div");sub.className="s";sub.textContent=q.story;const count=document.createElement("div");count.className="m";count.textContent=q.count+"/"+q.places.length+" · "+q.reward+" XP";tx.append(title,sub,count);const b=document.createElement("button");b.className="go";b.textContent="▶";b.onclick=()=>window.GameMenu.open("quests");row.append(ic,tx,b);list.append(row)}if(!next.length)list.textContent=qs.some(q=>q.blocked)?"현재 방문 가능한 탐험 목표 완료 · 추가 장소 준비 중":"탐험 목표 완료"}}
 };
 // Gwanak vehicles.js @ cf860ea41a9c9d088c0c49df9fe13c69fdb3938f (nearby, passengerAvailable, toggleNearby, actionLabel).

@@ -16,5 +16,54 @@
     3
   ],
   "campus_relation": null,
-  "campus_way": null
+  "campus_way": null,
+  "overrides_osm": {
+    "631011010": {
+      "n": "RIST포항산업과학연구원 1실험동",
+      "en": "RIST Research Institute of Industrial Science & Technology, Lab Building 1",
+      "k": "lab"
+    },
+    "631011008": {
+      "n": "RIST포항산업과학연구원 2실험동",
+      "en": "RIST Research Institute of Industrial Science & Technology, Lab Building 2",
+      "k": "lab"
+    },
+    "631011014": {
+      "n": "RIST포항산업과학연구원 3실험동",
+      "en": "RIST Research Institute of Industrial Science & Technology, Lab Building 3",
+      "k": "lab"
+    },
+    "631011012": {
+      "n": "RIST포항산업과학연구원 4실험동",
+      "en": "RIST Research Institute of Industrial Science & Technology, Lab Building 4",
+      "k": "lab"
+    },
+    "631011018": {
+      "n": "RIST포항산업과학연구원 5실험동",
+      "en": "RIST Research Institute of Industrial Science & Technology, Lab Building 5",
+      "k": "lab"
+    },
+    "631011016": {
+      "n": "RIST포항산업과학연구원 6실험동",
+      "en": "RIST Research Institute of Industrial Science & Technology, Lab Building 6",
+      "k": "lab"
+    },
+    "631011021": {
+      "n": "RIST포항산업과학연구원 7실험동",
+      "en": "RIST Research Institute of Industrial Science & Technology, Lab Building 7",
+      "k": "lab"
+    },
+    "631011019": {
+      "n": "RIST포항산업과학연구원 8실험동",
+      "en": "RIST Research Institute of Industrial Science & Technology, Lab Building 8",
+      "k": "lab"
+    },
+    "468571906": {
+      "n": "남자 기숙사 19",
+      "en": "Male Dormitory 19 (north wing)",
+      "k": "dorm",
+      "fl": 5
+    }
+  },
+  "_overrides_osm_note": "2026-12-05 카카오맵 건물 표기로 확인. RIST 실험동 1, 2, 5~8은 표기 그대로, 3과 4는 배치 순서로 추정(4실험동 자리에는 입주 기업 표기만 있음). 468571906은 생활관 19동 표기가 걸친 북쪽 동."
 }
