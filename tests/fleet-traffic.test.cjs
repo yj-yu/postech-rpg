@@ -783,3 +783,36 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  }
  console.log("Two-seam spawn preference: both way orientations, car/PCX, blocked second seam and single-seam fallback passed");
 }
+
+/* Donor reversal destination review must not move or turn the body. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const spec=c.FleetSpecs.avante,radius=Math.hypot(spec.length/2,spec.width/2)+.1;
+ const bounds=[-30,-30,130,50];
+ for(const dir of [1,-1]){
+  const road={osm:1,t:"primary",p:[[0,0],[100,0]],traffic_tags:{oneway:"no"}};
+  const curve=P.trafficRoute(road.p),s=dir===1?curve.len:0,x=dir===1?100:0;
+  const q={id:"avante",road,curve,x,z:2.2*dir,yaw:dir*Math.PI/2,t:{dir,s,lane:2.2,v:10}};
+  const turn={osm:2,t:"primary",p:[[x,0],[x,30]]};
+  const remote={osm:3,t:"primary",p:[[x+2,0],[x+2,30]]};
+  const entries=[{road,dir,width:10},{road,dir:-dir,width:10},
+   {road:turn,dir:1,width:10},{road:remote,dir:1,width:10}];
+  const before=JSON.stringify([q,entries]);
+  const review=P.trafficEndpointReview(q,entries,spec,radius,[],bounds);
+  assert.equal(review.candidates.length,2);
+  const reverse=review.candidates.find(e=>e.sameRoad);
+  near(reverse.headingDegrees,180);near(reverse.laneGap,4.4);
+  assert(reverse.widthFits&&reverse.targetClear&&reverse.straightSweepClear);
+  near(review.candidates.find(e=>!e.sameRoad).headingDegrees,90);
+  const obstacle={circle:true,x,z:0,radius:.2};
+  const blocked=P.trafficEndpointReview(q,entries,spec,.4,[obstacle],bounds).candidates.find(e=>e.sameRoad);
+  assert(blocked.targetClear);assert.equal(blocked.straightSweepClear,false);
+  assert.equal(P.trafficEndpointReview(q,[entries[0]],spec,radius,[],bounds).candidates.length,0);
+  const source={...road,p:[[-50,0],[150,0]]};
+  const clipped=P.trafficEndpointReview(q,entries.map(e=>e.road===road?{...e,sourceRoad:source}:e),spec,radius,[],bounds);
+  assert(clipped.clipped&&clipped.candidates.find(e=>e.sameRoad).clipped);
+  assert.equal(JSON.stringify([q,entries]),before);
+ }
+ assert.equal(P.trafficEndpointReview(null,[],spec,radius,[],bounds),null);
+ console.log("Endpoint review: both orientations, 4.4m donor jump, perpendicular candidate, swept blocker and clipped provenance passed");
+}
