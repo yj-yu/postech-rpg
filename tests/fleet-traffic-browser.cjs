@@ -63,6 +63,9 @@ module.exports=async function auditTrafficTransitions(page,name){
   const fixed=await page.evaluate(observeFixedStepTraffic);
   fs.writeFileSync('smoke-output/traffic-fixed-step-desktop.json',JSON.stringify(fixed,null,2)+'\n');
   console.log('Actual OSM fixed-step traffic audit '+JSON.stringify(fixed));
+  const extended=await page.evaluate(observeFixedStepTraffic,180);
+  fs.writeFileSync('smoke-output/traffic-extended-desktop.json',JSON.stringify(extended,null,2)+'\n');
+  console.log('Actual OSM extended traffic audit '+JSON.stringify(extended));
  }
 };
 
@@ -153,8 +156,8 @@ function observeNaturalTraffic(){
 }
 
 // Serialized into Chromium; uses the production fleet update loop off-scene.
-function observeFixedStepTraffic(){
- const P=PRPG,w=__g.world,dt=.05,steps=1200;
+function observeFixedStepTraffic(seconds=60){
+ const P=PRPG,w=__g.world,dt=.05,steps=Math.round(seconds/dt);
  const check=(ok,msg)=>{if(!ok)throw Error('OSM fixed-step fleet: '+msg);};
  check(w.D.prototype===false&&w.trafficRoads.length&&w.trafficVehicles.length,'requires real live fleet');
  // Snapshot current map, parked positions and pedestrian. Re-seed with the
@@ -177,6 +180,7 @@ function observeFixedStepTraffic(){
   roadChanges:0,completedTransitions:0,seamlessChanges:0,endpointStallSteps:0,
   interiorStallSteps:0,maxConsecutiveStallSteps:0}));
  const pending=rows.map(()=>null),stalls=rows.map(()=>0);
+ const stallEvents=[];
  const start=performance.now();
  for(let i=0;i<steps;i++){
   const prior=fleet.cars.map(c=>({x:c.traffic.x,z:c.traffic.z,road:c.traffic.road}));
@@ -205,12 +209,30 @@ function observeFixedStepTraffic(){
     if(q.t.s===(q.t.dir===1?q.curve.len:0)&&!q.cruiseTarget)row.endpointStallSteps++;
     else row.interiorStallSteps++;
     row.maxConsecutiveStallSteps=Math.max(row.maxConsecutiveStallSteps,stalls[j]);
+    // Attribute a sustained stop once, after five simulated seconds. Probe
+    // cloned endpoint records only; separate static topology from fleet occupancy.
+    if(stalls[j]===Math.round(5/dt)){
+     const endpoint=q.t.s===(q.t.dir===1?q.curve.len:0)&&!q.cruiseTarget;
+     const event={id:c.id,road:roadId(q),atSeconds:(i+1)*dt,arc:q.t.s,dir:q.t.dir,endpoint};
+     if(endpoint){
+      const probe=solids=>{
+       const clone={...q,t:{...q.t}},reasons={};
+       const eligible=P.trafficContinue(clone,isolated.trafficRoads,c.visual.spec,c.radius,solids,isolated.bounds,reasons);
+       return {eligible,to:eligible?roadId(clone):null,reasons};
+      };
+      event.static=probe(isolated.solids);
+      const occupied=isolated.solids.concat(P.vehicleObstacles(parked.concat(fleet.cars),c));
+      if(!isolated.activeVehicle)occupied.push({circle:true,x:isolated.avatar.position.x,z:isolated.avatar.position.z,radius:.65});
+      event.occupied=probe(occupied);
+     }
+     stallEvents.push(event);
+    }
    }else stalls[j]=0;
   });
  }
  check(rows.some(row=>row.distance>0),'no movement at all');
  check(live()===before,'live NPC state changed');
  return {simulatedSeconds:dt*steps,dt,steps,elapsedMs:Math.round(performance.now()-start),
-  slopeMultiplier:1,parkedCount:parked.length,cars:rows.map((row,j)=>({...row,
+  slopeMultiplier:1,parkedCount:parked.length,stallEvents,cars:rows.map((row,j)=>({...row,
    finalRoad:roadId(fleet.cars[j].traffic),transitionPending:!!pending[j]}))};
 }
