@@ -53,3 +53,26 @@ assert(atrium.entryBars.every(({a,b})=>a[2]>atrium.faces[0][0][2]&&b[2]>atrium.f
 assert.equal(atrium.entryBars.filter(({a,b})=>a[0]===b[0]).length,5);
 assert.equal(atrium.entryBars.filter(({a,b})=>a[1]===b[1]).length,1);
 console.log("Student union lower entry framing passed");
+
+
+// Synthetic slopes exercise staged approach fit, rejection and winding.
+const unionRing=[[-201,240],[-191,240],[-191,230],[-201,230]];
+const unionGround=(x,z)=>.6-(z-240-2.38)*.2;
+const arrival=P.studentUnionArrivalPlan(unionRing,13,0,unionGround);
+assert(arrival&&arrival.schematic&&arrival.buriedM>0);
+assert.equal(arrival.scope,"visual-candidate-only");
+assert.equal(arrival.status,"candidate");
+assert(arrival.proposal.treads.length>0);
+assert(arrival.proposal.treads.every(t=>t.top>t.bottom&&t.depth>=.25&&t.depth<=.95));
+assert.equal(arrival.proposal.rampFit,false);
+assert.equal(arrival.proposal.ramp,null);
+const reverseArrival=P.studentUnionArrivalPlan([...unionRing].reverse(),13,0,unionGround);
+assert(Math.abs(arrival.lift-reverseArrival.lift)<1e-8);
+assert(Math.abs(arrival.rise-reverseArrival.rise)<1e-8);
+assert(arrival.proposal.treads.every((t,i)=>Math.hypot(t.center[0]-reverseArrival.proposal.treads[i].center[0],t.center[1]-reverseArrival.proposal.treads[i].center[1])<1e-8));
+const highArrival=P.studentUnionArrivalPlan(unionRing,8.5,0,()=>4);
+assert.equal(highArrival.status,"blocked");assert.equal(highArrival.reason,"roof-or-lift-limit");
+assert.equal(highArrival.proposal,null);
+assert.equal(P.studentUnionArrivalPlan(unionRing,13,0,()=>NaN),null);
+assert.equal(P.studentUnionArrivalPlan([],13,0,()=>0),null);
+console.log("Student union staged DEM arrival fit and rejection tests passed");
