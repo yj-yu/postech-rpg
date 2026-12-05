@@ -58,6 +58,12 @@ module.exports=async function auditTrafficTransitions(page,name){
  const natural=await page.evaluate(observeNaturalTraffic);
  fs.writeFileSync('smoke-output/traffic-natural-'+name+'.json',JSON.stringify(natural,null,2)+'\n');
  console.log('Actual OSM natural traffic audit '+name+' '+JSON.stringify(natural));
+ // One bounded 60s fixed-step route audit, independent of CI rendering speed.
+ if(name==='desktop'){
+  const fixed=await page.evaluate(observeFixedStepTraffic);
+  fs.writeFileSync('smoke-output/traffic-fixed-step-desktop.json',JSON.stringify(fixed,null,2)+'\n');
+  console.log('Actual OSM fixed-step traffic audit '+JSON.stringify(fixed));
+ }
 };
 
 // Serialized by Playwright; browser globals are intentionally resolved in the page.
@@ -144,4 +150,67 @@ function observeNaturalTraffic(){
   timer=setTimeout(()=>finish(),12500);
   raf=requestAnimationFrame(sample);
  });
+}
+
+// Serialized into Chromium; uses the production fleet update loop off-scene.
+function observeFixedStepTraffic(){
+ const P=PRPG,w=__g.world,dt=.05,steps=1200;
+ const check=(ok,msg)=>{if(!ok)throw Error('OSM fixed-step fleet: '+msg);};
+ check(w.D.prototype===false&&w.trafficRoads.length&&w.trafficVehicles.length,'requires real live fleet');
+ // Snapshot current map, parked positions and pedestrian. Re-seed with the
+ // actual production constructor; never re-route or advance a live NPC.
+ const live=()=>JSON.stringify(w.trafficVehicles.map(c=>[c.id,c.traffic.road?.osm,c.traffic.x,c.traffic.z,c.traffic.yaw,c.traffic.t.s]));
+ const before=live();
+ const parked=w.vehicles.map(c=>({heading:c.heading,radius:c.radius,visual:{spec:c.visual.spec},
+  g:{position:{x:c.g.position.x,z:c.g.position.z}}}));
+ const isolated={D:w.D,trafficRoads:w.trafficRoads,solids:w.solids,bounds:w.bounds,
+  avatar:{position:{x:w.avatar.position.x,z:w.avatar.position.z}},activeVehicle:!!w.activeVehicle,
+  scene:{add(){}}};
+ // Deliberately use flat speed multiplier and no rendered meshes. This is
+ // a deterministic route/collision audit, not a terrain or frame-rate test.
+ const models={create:()=>({position:{x:0,z:0}})};
+ const pose={CAR:{},mul:()=>1,pose(g,x,z){Object.assign(g.position,{x,z});}};
+ const fleet=P.initTrafficFleet(isolated,parked,models,pose);
+ check(fleet.cars.length>0,'production spawn returned no cars');
+ const roadId=q=>q.road?.osm??null;
+ const rows=fleet.cars.map(c=>({id:c.id,initialRoad:roadId(c.traffic),distance:0,
+  roadChanges:0,completedTransitions:0,seamlessChanges:0,endpointStallSteps:0,
+  interiorStallSteps:0,maxConsecutiveStallSteps:0}));
+ const pending=rows.map(()=>null),stalls=rows.map(()=>0);
+ const start=performance.now();
+ for(let i=0;i<steps;i++){
+  const prior=fleet.cars.map(c=>({x:c.traffic.x,z:c.traffic.z,road:c.traffic.road}));
+  fleet.step(dt);
+  fleet.cars.forEach((c,j)=>{
+   const q=c.traffic,row=rows[j],a=prior[j],d=Math.hypot(q.x-a.x,q.z-a.z);
+   check([q.x,q.z,q.yaw,q.t.s,q.vx,q.vz,c.speed,d].every(Number.isFinite),'nonfinite '+c.id);
+   check(q.t.s>=0&&q.t.s<=q.curve.len,'invalid arc '+c.id);
+   check(d<=q.t.v*dt+1e-7&&Math.abs(c.speed*dt-d)<1e-7,'step budget '+c.id);
+   check(Math.hypot(q.vx*dt-(q.x-a.x),q.vz*dt-(q.z-a.z))<1e-7,'velocity mismatch '+c.id);
+   check(c.g.position.x===q.x&&c.g.position.z===q.z,'pose mismatch '+c.id);
+   if(d>1e-7)check(P.canStand(q.x,q.z,c.radius,isolated.solids,isolated.bounds),'map penetration '+c.id);
+   row.distance+=d;
+   if(pending[j]&&q.cruiseTarget!==pending[j]){
+    check(q.t.s===pending[j].s&&Math.hypot(q.x-pending[j].x,q.z-pending[j].z)<1e-7,'unfinished transition '+c.id);
+    row.completedTransitions++;pending[j]=null;
+   }
+   if(q.road!==a.road){
+    row.roadChanges++;
+    check(!pending[j],'overlapping transition '+c.id);
+    pending[j]=q.cruiseTarget??null;
+    if(!pending[j])row.seamlessChanges++;
+   }
+   if(d<=1e-7&&q.road===a.road){
+    stalls[j]++;
+    if(q.t.s===(q.t.dir===1?q.curve.len:0)&&!q.cruiseTarget)row.endpointStallSteps++;
+    else row.interiorStallSteps++;
+    row.maxConsecutiveStallSteps=Math.max(row.maxConsecutiveStallSteps,stalls[j]);
+   }else stalls[j]=0;
+  });
+ }
+ check(rows.some(row=>row.distance>0),'no movement at all');
+ check(live()===before,'live NPC state changed');
+ return {simulatedSeconds:dt*steps,dt,steps,elapsedMs:Math.round(performance.now()-start),
+  slopeMultiplier:1,parkedCount:parked.length,cars:rows.map((row,j)=>({...row,
+   finalRoad:roadId(fleet.cars[j].traffic),transitionPending:!!pending[j]}))};
 }

@@ -290,6 +290,15 @@ PRPG.researchFieldProgress=function(words,page8,reviewer){
  const b={need:{words:2,page8:200,reviewer:10}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Existing Gwanak rpg-life.js bundleOk adapter: count only known perfect quiz records.
+// Separate optional badge, not a requirement for any existing research assignment.
+PRPG.researchBasicsProgress=function(words,records){
+ const seen=new Set(Array.isArray(words)?words:[]);
+ const quizzes=["ethics","paper","gpu","review"].map(id=>({id,score:Number.isInteger(records?.[id])&&records[id]>=0&&records[id]<=3?records[id]:0}));
+ const counts={words:["pal","library"].filter(id=>seen.has(id)).length,quizzes:quizzes.filter(q=>q.score===3).length};
+ const b={need:{words:2,quizzes:4}};
+ return {counts,quizzes,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 // Direct Gwanak rpg-life.js bundleOk threshold pattern, d6d3a5a54e8fc8cbb0406fd35c4ca8f2189d7f10.
 // Reuse discovered festival/club words and existing snack-game record; no new keys or rewards.
 PRPG.festivalFieldProgress=function(words,snack){
@@ -483,6 +492,10 @@ PRPG.initCampusLexicon=function(w){
   syncWords();
   return PRPG.researchFieldProgress(S.w,read("postech.research.page8.best.v1"),read("postech.research.reviewer.best.v1"));
  }
+ function researchBasicsProgress(){
+  syncWords();
+  return PRPG.researchBasicsProgress(S.w,read("postech.research.v1"));
+ }
  function festivalProgress(){
   syncWords();
   return PRPG.festivalFieldProgress(S.w,read("postech.festival.snack.best.v1"));
@@ -562,6 +575,24 @@ PRPG.initCampusLexicon=function(w){
    el("p",complete?"✓ 연구 생활 취재 완료 · 연구 소통 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·연습 기록이 자동 반영됩니다."),source,wiki);
   appendLifeAction("page8-open","8쪽 맞추기 연습 열기");
   appendLifeAction("reviewer-open","리뷰어 답장 연습 열기");
+  root.append(button("사전으로",book));
+ }
+ // Official ethics guidance is factual; the training and badge are entirely fictional.
+ function researchBasicsCard(){
+  reviewGeneration++;
+  const {counts,quizzes,complete}=researchBasicsProgress();
+  const ethics=el("a","학교 공식 연구윤리 안내");ethics.href="https://postech.ac.kr/kor/usage-guide/research_ethics.do";ethics.target="_blank";ethics.rel="noopener noreferrer";
+  const infra=el("a","학교 공식 연구인프라 안내");infra.href="https://postech.ac.kr/kor/research-industry-academia/research_infrastructure.do";infra.target="_blank";infra.rel="noopener noreferrer";
+  const wiki=el("a","포항가속기연구소 공개 위키 (비공식)");wiki.href="https://ko.wikipedia.org/wiki/포항가속기연구소";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  const names={ethics:"재현성 수호자",paper:"논문 8쪽의 기적",gpu:"GPU 예약 전쟁",review:"리뷰어 2의 답장"};
+  root.replaceChildren(el("h3","연구 기본기 취재 의뢰"),
+   el("p","창작 의뢰 · 학교는 연구 전 과정의 진실성을 강조합니다. 이 게임의 퀴즈와 배지는 실제 연구윤리 교육, 평가, 자격 또는 시설 이용 허가가 아닙니다."),
+   el("p","생활 사전: 포항가속기연구소, 박태준학술정보관 "+counts.words+"/2"),
+   el("p","연구 기본기 퀴즈 만점 "+counts.quizzes+"/4"));
+  const list=el("ul");quizzes.forEach(q=>list.append(el("li",names[q.id]+" · "+q.score+"/3")));root.append(list,
+   el("p",complete?"✓ 연구 기본기 취재 완료 · 연구 기본기 배지 (기존 기록으로 판정)":"진행 중 · 연구동, 공학관 또는 학술정보관 가까이에서 도보로 퀴즈를 풀어 보세요."),
+   ethics,infra,wiki);
+  appendLifeAction("research-open","연구실 미니게임 열기");
   root.append(button("사전으로",book));
  }
  function festivalCard(){
@@ -725,6 +756,7 @@ PRPG.initCampusLexicon=function(w){
   const mission=clubProgress();root.append(button(mission.complete?"동아리 취재 의뢰 ✓":"동아리 취재 의뢰",clubCard));
   const war=scienceWarProgress();root.append(button(war.complete?"포카전 취재 의뢰 ✓":"포카전 취재 의뢰",scienceWarCard));
   const research=researchProgress();root.append(button(research.complete?"연구 생활 취재 의뢰 ✓":"연구 생활 취재 의뢰",researchCard));
+  const basics=researchBasicsProgress();root.append(button(basics.complete?"연구 기본기 취재 의뢰 ✓":"연구 기본기 취재 의뢰",researchBasicsCard));
   const festival=festivalProgress();root.append(button(festival.complete?"해맞이한마당 부스 취재 의뢰 ✓":"해맞이한마당 부스 취재 의뢰",festivalCard));
   const team=teamProgress();root.append(button(team.complete?"친구들과 단합대회 취재 의뢰 ✓":"친구들과 단합대회 취재 의뢰",teamCard));
   const anniversary=anniversaryProgress();root.append(button(anniversary.complete?"개교 40주년 추억 취재 의뢰 ✓":"개교 40주년 추억 취재 의뢰",anniversaryCard));
