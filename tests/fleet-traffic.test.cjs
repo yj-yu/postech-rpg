@@ -903,6 +903,12 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
   const before=[q.x,q.z,q.yaw];
   assert.equal(P.trafficTurnStep(q,.05,radius,[block],bounds).state,"yielding");
   assert.deepEqual([q.x,q.z,q.yaw],before);
+  // A new obstacle can enter after the car has already committed to the arc.
+  assert.equal(P.trafficTurnStep(q,.05,radius,[],bounds).state,"turning");
+  const mid=[q.x,q.z,q.yaw,q.turn.progress,q.t.s],future=plan.curve.at(Math.min(plan.curve.len,q.turn.progress+radius+.15));
+  const moving={circle:true,x:future.x,z:future.z,radius:.1};
+  assert.equal(P.trafficTurnStep(q,.1,radius,[moving],bounds).state,"blocked");
+  assert.deepEqual([q.x,q.z,q.yaw,q.turn.progress,q.t.s],mid);
   for(let i=0;i<300&&q.turn;i++){
    const x=q.x,z=q.z,yaw=q.yaw;
    const result=P.trafficTurnStep(q,.05,radius,[],bounds);
@@ -915,4 +921,19 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
   near(q.x,plan.points.at(-1)[0]);near(q.z,plan.points.at(-1)[1]);
  }
  console.log("Turn approach/yield/resume: both signs and orientations, bounded motion, static straight preference and route swap passed");
+}
+
+/* NPC wheels use actual displacement and +Z yaw; do not steer while yielding. */
+{
+ for(const id of ["avante","pcx"]){
+  const spec=c.FleetSpecs[id],limit=spec.kind==="moto"?.56:.46;
+  for(const sign of [-1,1]){
+   near(P.trafficWheelSteer(spec,{front:1,rear:-1},.2,sign*.02),sign*Math.atan(.2));
+   near(P.trafficWheelSteer(spec,{front:1,rear:-1},.2,sign*2),sign*limit);
+   assert.equal(P.trafficWheelSteer(spec,null,0,sign*.02),0);
+   assert.equal(P.trafficWheelSteer(spec,null,.2,sign*0),0);
+   assert(P.trafficWheelSteer(spec,null,.2,sign*.02)*sign>0);
+  }
+ }
+ console.log("NPC wheel steering: both signs, measured wheelbase, fallback, clamp and stationary reset passed");
 }
