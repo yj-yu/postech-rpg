@@ -476,8 +476,18 @@ async function captureBuildingAudits(page){
   await openChat();
   await rotateTouch(390,844);
   await assertPortraitChat();
+  const chatInput=page.locator('#mp-chat');
+  await chatInput.focus();
+  await chatInput.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',isComposing:true,bubbles:true,cancelable:true})));
+  assert(await chatInput.isVisible(),'IME Escape closed the chat');
+  await page.keyboard.press('Escape');
+  assert(!(await page.locator('#mp-chat-form').isVisible()),'mobile Escape did not fold chat');
+  assert(!(await chatInput.evaluate(el=>document.activeElement===el)),'folded chat retained input focus');
+  assert.equal(await page.locator('#gm-menu').count(),0,'chat Escape opened game menu');
+  await openChat();await chatInput.focus();
   await activate('#hx-chat-fold');
   assert(!(await page.locator('#mp-chat-form').isVisible()),'portrait chat did not fold after rotation');
+  assert(!(await chatInput.evaluate(el=>document.activeElement===el)),'chat fold retained input focus');
   assert(await page.locator('#touch').isVisible(),'touch controls hidden after rotation');
   console.log('mobile: real chat sheet portrait, landscape and portrait recovery passed');
  }
