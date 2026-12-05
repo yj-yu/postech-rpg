@@ -155,30 +155,37 @@ async function auditStudentUnion(page,name){
    const node=w.D.fx?.find(n=>n.osm===1494285192);
    const grade=PRPG.studentUnionUpperGradePlan(b.p,height,shell.position.y,w.ground,node);
    const upper=PRPG.studentUnionUpperGradePreview(T,b.p,height,shell.position.y,w.ground,node);
+   const upperArrival=PRPG.studentUnionUpperArrivalPlan(b.p,height,shell.position.y,w.ground,node);
+   const upperArrivalMesh=PRPG.studentUnionUpperArrivalPreview(T,upperArrival,placement);
+   if(Boolean(upperArrivalMesh)!==(upperArrival?.status==='candidate'))throw Error('Upper arrival preview identity mismatch');
    if(Boolean(grade)!==Boolean(upper))throw Error('Upper grade preview identity mismatch');
    if(upper){
     shell.add(upper);detail.visible=false;fallback.visible=false;
+    if(upperArrivalMesh){upperArrivalMesh.visible=false;w.scene.add(upperArrivalMesh);}
     try{
      w.scene.updateMatrixWorld(true);
      const box=new T.Box3().setFromObject(upper,true);
      if(box.max.y>shell.position.y+height-.1||grade.threshold<arrival.doorGround.max)throw Error('Upper grade envelope or threshold failed');
      for(const view of side.candidates){
       camera.position.set(...view.camera);camera.lookAt(placement.center[0],grade.threshold+1.6,placement.center[1]);camera.updateMatrixWorld(true);
-      for(const mode of ['upper-grade-reference','upper-grade-candidate']){
+      for(const mode of ['upper-grade-reference','upper-grade-candidate',...(upperArrivalMesh?['upper-arrival-candidate']:[])]){
        fallback.visible=mode==='upper-grade-reference';upper.visible=!fallback.visible;
+       if(upperArrivalMesh)upperArrivalMesh.visible=mode==='upper-arrival-candidate';
        w.renderer.render(w.scene,camera);const png=w.renderer.domElement.toDataURL('image/png');
        shots.push({offset:view.offsetM,mode,png:png.slice(22)});
       }
      }
     }finally{
      shell.remove(upper);
+     if(upperArrivalMesh){w.scene.remove(upperArrivalMesh);upperArrivalMesh.geometry.dispose();upperArrivalMesh.material.dispose();}
      upper.traverse(o=>{o.geometry?.dispose();for(const m of (Array.isArray(o.material)?o.material:[o.material])){m?.map?.dispose();m?.dispose();}});
     }
    }
-   return {scope:'portal-only-not-runtime',schematic:true,terrainOnly:true,eyeHeightM:1.7,edge:side.edge,sides,arrival,upperGrade:grade,near:bounds(near),reference:bounds(far),planned:bounds(planned),triangles,meshes,samples,shots};
+   return {scope:'portal-only-not-runtime',schematic:true,terrainOnly:true,eyeHeightM:1.7,edge:side.edge,sides,arrival,upperGrade:grade,upperArrival,near:bounds(near),reference:bounds(far),planned:bounds(planned),triangles,meshes,samples,shots};
   }finally{fallback.visible=oldVisible;shell.remove(detail);w.renderer.render(w.scene,w.camera);}
  },{row,plan,base64:glb.toString('base64')});
- assert.equal(report.shots.length,(report.arrival.status==='candidate'?9:6)+(report.upperGrade?6:0));
+ assert.equal(report.shots.length,(report.arrival.status==='candidate'?9:6)+(report.upperGrade?6:0)+(report.upperArrival?.status==='candidate'?3:0));
+ if(report.upperArrival){assert.equal(report.upperArrival.scope,'upper-arrival-preview-only');assert.equal(Boolean(report.upperArrival.parts.length),report.upperArrival.status==='candidate');}
  if(report.upperGrade){assert.equal(report.upperGrade.scope,'upper-grade-preview-only');assert.equal(report.upperGrade.entranceOsm,1494285192);assert(report.upperGrade.upperScale>=.60&&report.upperGrade.upperScale<=1);}
  assert.equal(report.arrival.scope,'visual-candidate-only');
  assert.equal(Boolean(report.arrival.proposal),report.arrival.status==='candidate');
