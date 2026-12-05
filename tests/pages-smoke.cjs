@@ -905,6 +905,43 @@ async function captureBuildingAudits(page){
    assert.equal(await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1')),threeTalks);
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: friend dex reads three actual NPC conversations, badge and no save mutation');
+   // Club fair: call the existing registered discovery action at each mapped POI.
+   // Positions are test-assisted; no visit/talk/score save is seeded.
+   for(const id of ['student','jigok']){
+    await page.evaluate(id=>{const w=__g.world,q=w.D.poi.find(p=>p.id===id);if(!q)throw Error('Missing fair POI '+id);w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);PRPG.interact();if(!PRPG.getVisited().has(id))throw Error('Discovery action missed '+id);},id);
+   }
+   const fairSnapshot=()=>page.evaluate(()=>['postech.visits.v1','postech.npc.talk.v1','postech.club.recruit.best.v1'].map(k=>localStorage.getItem(k)));
+   const beforeFair=await fairSnapshot();
+   await openMission('동아리 박람회 순례');
+   assert((await lex.textContent()).includes('진행 중 · 4/5 단계'),'fair should require a fourth contact');
+   assert.deepEqual(await fairSnapshot(),beforeFair,'viewing fair mutated existing saves');
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   const fourth=await page.evaluate(()=>{
+    const w=__g.world,seen=new Set(JSON.parse(localStorage.getItem('postech.npc.talk.v1')||'[]'));
+    for(const c of PRPG.CAMPUS_CAST){
+     if(seen.has(c[0]))continue;
+     const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);
+     if(npc){w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);return {id:c[0],name:c[1]};}
+    }
+    throw Error('No fourth unvisited fictional NPC spawned');
+   });
+   const fourthTalk=page.locator('#side').getByRole('button',{name:fourth.name+'와 대화',exact:true});
+   await fourthTalk.waitFor({state:'visible'});await activate(fourthTalk);
+   const afterFair=await fairSnapshot();
+   assert(JSON.parse(afterFair[1]).includes(fourth.id),'fourth genuine dialogue missing');
+   assert.equal(new Set(JSON.parse(afterFair[1])).size,new Set(JSON.parse(beforeFair[1])).size+1);
+   await openMission('동아리 박람회 순례 ✓');
+   assert((await lex.textContent()).includes('박람회 순례 완료 · 박람회 순례자 배지'));
+   assert.equal(await lex.locator('ol li').count(),5);
+   assert((await lex.locator('ol li').allTextContents()).every(t=>t.startsWith('✓ ')));
+   assert.deepEqual(await fairSnapshot(),afterFair,'fair badge mutated existing saves');
+   await activate(lex.getByRole('button',{name:'리크루팅 연습 열기',exact:true}));
+   await recruit.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false,'fair modal still open');
+   await activate(recruit.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+   await recruit.waitFor({state:'hidden'});
+   assert.deepEqual(await fairSnapshot(),afterFair,'opening recruitment mutated existing saves');
+   console.log('desktop: club fair real discovery action, four dialogues, persisted recruitment score, badge and modal handoff passed');
+
    console.log('desktop: RC discovery, fictional rumor and community badge passed');
    console.log('desktop: newsroom actual quiz, persisted score and assignment passed');
   }
