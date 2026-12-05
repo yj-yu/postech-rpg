@@ -134,3 +134,12 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
 #hud #stat>.row>span:first-child{white-space:nowrap}
 #hud #status,#hud #vehicle-status{min-width:0;overflow-wrap:anywhere}
 #hud #vehicle-status{grid-column:2;color:var(--muted);font-size:11px}
+
+/* Direct Gwanak mini clock controls: separate row preserves the existing gear/lobby header.
+   The panel manager hides the row on minimize; narrow screens retain all three controls. */
+#pn-mini #hx-msp{display:flex;align-items:center;justify-content:center;margin:0;gap:2px;min-width:0}
+#pn-mini #hx-msp button{flex:1 1 0;min-width:0;padding:0 2px}
+#pn-mini #hx-msp [data-s="spv"]{flex:1.5 1 0;min-width:0}
+#pn-mini #hx-msp button:disabled{opacity:.5;cursor:default}
+
+#pn-mini.pn-min #hx-msp{display:none!important}
