@@ -244,6 +244,11 @@ PRPG.WIKI_LEXICON=[
 // https://d.namu.moe/w/포항공과대학교/동아리 (jazz), https://d.namu.moe/w/포항공과대학교/교육·연구 (PAL),
 // https://www.namu.moe/w/포항공과대학교/주변지역 (station). Hints are game discovery points, not facility locations.
 PRPG.WIKI_LEXICON.push(...[["zinnia","백일홍","포스텍의 교화로, 학교는 학자의 인내와 끈기를 상징한다고 설명한다.","친구: 꽃처럼 꾸준히 연구하자.",["nobel","admin","jigok"],"https://postech.ac.kr/kor/university-introduction/symbol.do"],["pbs","PBS","학생 자치 언론기구 중 방송을 담당하는 조직.","가상 방송부원: 마이크 체크, 오늘도 캠퍼스에서 생중계!",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],["bluepeanuts","BLUE PEANUTS","공식 동아리 목록에 있는 재즈 연주 동아리.","가상 연주자: 실험은 재현하고 연주는 즉흥으로.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],["pal","포항가속기연구소","방사광을 활용한 연구기관으로 PLS-Ⅱ와 PAL-XFEL을 운영한다.","가상 연구원: 오늘의 빛은 실험 데이터로 남긴다.",["research"],"https://www.postech.ac.kr/kor/research-industry-academia/research_infrastructure.do"],["pohang-station","포항역","캠퍼스 밖의 KTX 교통 거점. 학교의 공식 오시는 길에도 안내되어 있다.","친구: 집에 갈 열차 시간부터 확인하자.",["student","admin"],"https://picl.postech.ac.kr/picl/direction.do"]]);
+// Official directions and surrounding-area wiki, verified 2026-12-05.
+// Off-campus transport facts are discovered at campus hints, not represented as mapped stations.
+PRPG.WIKI_LEXICON.push(
+ ["pohang-intercity","포항시외버스터미널","학교 공식 오시는 길에서 시외버스 이용 시 안내하는 교통 거점.","가상 친구: 시간표 확인부터 하고 출발하자.",["admin","student"],"https://www.postech.ac.kr/kor/university-introduction/direction.do"],
+ ["pohang-cityhall-stop","포항시청 간이승강장","학교 공식 안내에 소개된 고속버스 승하차 지점.","가상 친구: 예매할 때 정류장 이름을 한번 더 확인하자.",["admin"],"https://www.postech.ac.kr/kor/university-introduction/direction.do"]);
 // Gwanak rpg-life.js bundleOk pattern: derive completion from existing collected IDs.
 // No reward mutations or new storage keys; older collections can count immediately.
 const POSTECH_FIELD_NOTES=[["캠퍼스 문화 취재",["pbs","bluepeanuts","zinnia"]],["연구와 귀향 취재",["pal","pohang-station"]]];
@@ -368,6 +373,14 @@ PRPG.rcFieldProgress=function(words,rumors){
 // Gwanak rpg-life.js dexCard("friends") @ 7557e7685b16b7b0d9787c1cfc2889825899dd5f.
 // Adapt its NPC filter to POSTECH's existing fictional cast and saved dialogue IDs.
 // No invented affinity, birthday, gifts, XP, network writes or new save keys.
+// Existing local bundleOk adapter: count prior discoveries and fictional NPC conversations,
+// never grant XP or create a separate persistent record. The route is entirely on campus.
+PRPG.travelFieldProgress=function(words,visited,talks){
+ const seen=new Set(Array.isArray(words)?words:[]),walk=new Set(Array.isArray(visited)?visited:[]),met=new Set(Array.isArray(talks)?talks:[]);
+ const counts={words:["pohang-station","pohang-intercity","pohang-cityhall-stop"].filter(id=>seen.has(id)).length,visits:["student","admin"].filter(id=>walk.has(id)).length,talk:met.has("senior")?1:0};
+ const b={need:{words:3,visits:2,talk:1}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 PRPG.friendDexProgress=function(cast,talks,pois){
  const seen=new Set(Array.isArray(talks)?talks:[]);
  const names=new Map((Array.isArray(pois)?pois:[]).map(p=>[p.id,p.n]));
@@ -550,6 +563,23 @@ PRPG.initCampusLexicon=function(w){
    if(!dialog.open||owner!==reviewGeneration||nextLifeAction)return;
    nextLifeAction=opener;dialog.close();
   }));
+ }
+ function travelProgress(){
+  syncWords();
+  return PRPG.travelFieldProgress(S.w,[...(PRPG.getVisited?.()||[])],read("postech.npc.talk.v1"));
+ }
+ function travelCard(){
+  reviewGeneration++;
+  const {counts,complete}=travelProgress();
+  const official=el("a","학교 공식 오시는 길");official.href="https://www.postech.ac.kr/kor/university-introduction/direction.do";official.target="_blank";official.rel="noopener noreferrer";
+  const wiki=el("a","공개 주변지역 위키 (비공식)");wiki.href="https://m.namu.moe/w/포항공과대학교/주변지역";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  const hints=["student","admin"].map(id=>w.D.poi.find(p=>p.id===id)?.n).filter(Boolean);
+  root.replaceChildren(el("h3","포항 귀향 길잡이"),el("p","창작 취재 · 캠퍼스 안에서 귀향 교통편을 조사하고 가상 선배에게 인사하세요. 실제 교통시설 방문, 승차권 예매 또는 NPC의 실제 교통 조언은 아닙니다. 운행 정보는 공식 안내에서 확인하세요."),
+   el("p","생활 사전: 포항역, 포항시외버스터미널, 포항시청 간이승강장 "+counts.words+"/3"),
+   el("p","캠퍼스 장소 발견 "+counts.visits+"/2 · "+(hints.join(" / ")||"현재 지도에 표시되지 않음")),
+   el("p","계단 마스터 선배와 대화 "+counts.talk+"/1"),
+   el("p",complete?"✓ 귀향 취재 완료 · 포항 길잡이 배지 (기존 기록으로 판정)":"진행 중 · 장소 상호작용과 생활 패널의 대화 버튼을 이용하세요."),
+   official,wiki,button("사전으로",book));
  }
  function fairProgress(){
   return PRPG.clubFairTourProgress([...(PRPG.getVisited?.()||[])],PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi,read("postech.club.recruit.best.v1"));
@@ -803,6 +833,7 @@ PRPG.initCampusLexicon=function(w){
   const broadcast=broadcastProgress();root.append(button(broadcast.complete?"캠퍼스 방송 취재 의뢰 ✓":"캠퍼스 방송 취재 의뢰",broadcastCard));
   const orientation=orientationProgress();root.append(button(orientation.complete?"새내기 미션투어 취재 의뢰 ✓":"새내기 미션투어 취재 의뢰",orientationCard));
   const rc=rcProgress();root.append(button(rc.complete?"RC 공동생활 취재 의뢰 ✓":"RC 공동생활 취재 의뢰",rcCard));
+  const travel=travelProgress();root.append(button(travel.complete?"포항 귀향 길잡이 ✓":"포항 귀향 길잡이",travelCard));
   const friends=PRPG.friendDexProgress(PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi);
   root.append(button(friends.complete?"캠퍼스 친구 수첩 ✓":"캠퍼스 친구 수첩",friendDexCard));
   const practice=button("취재 복습 (3문제)",()=>review());
