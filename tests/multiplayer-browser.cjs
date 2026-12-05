@@ -97,7 +97,10 @@ async function run(){
   await a.waitForTimeout(1500);await b.bringToFront();
   await b.waitForFunction(({id,p})=>{const remote=__g.world.multiplayer.peers.get(id);return remote&&Math.hypot(remote.x-p.x,remote.z-p.z)<0.25},{id:identity.id,p:moved});
   stage='chat through visible HUD';await chatPanel(a);await chatPanel(b);await a.bringToFront();
-  await a.locator('#mp-chat').fill('브라우저 연결 검사');await a.locator('#mp-chat-send').click();
+  const chatInput=a.locator('#mp-chat');
+  await chatInput.fill('브라우저 연결 검사');await a.locator('#mp-chat-send').click();
+  assert(await chatInput.evaluate(el=>document.activeElement===el),'sending must not steal focus from chat input');
+  assert.equal(await chatInput.inputValue(),'','sent chat input did not clear');
   await b.waitForFunction(()=>document.getElementById('mp-chat-log').textContent.includes('브라우저 연결 검사'));
   stage='visit and persist on server';
   // Arrange a real mapped POI away from parked cars, then use the real E key.
