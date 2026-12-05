@@ -710,11 +710,44 @@ PRPG.studentUnionArrivalPlan=function(ring,height,baseY,ground){
  return report;
 };
 
-function studentUnionEntry(T,ring,height){
+// Preview only: mapped entrance/footway support the existing frontage, but
+// neither OSM nor the brochure provides a surveyed finished-floor elevation.
+PRPG.studentUnionUpperGradePlan=function(ring,height,baseY,ground,node){
+ const arrival=PRPG.studentUnionArrivalPlan(ring,height,baseY,ground);
+ if(!arrival||!node||node.osm!==1494285192||node.k!=="entrance"||
+    !Array.isArray(node.c)||node.c.length!==2||!node.c.every(Number.isFinite))return null;
+ const {center,angle,side}=arrival.placement,c=Math.cos(angle),s=Math.sin(angle);
+ const dx=node.c[0]-center[0],dz=node.c[1]-center[1];
+ const along=dx*c+dz*s,outward=side*(-dx*s+dz*c);
+ const area=ring.reduce((sum,p,i)=>{const q=ring[(i+1)%ring.length];return sum+p[0]*q[1]-q[0]*p[1]},0);
+ if(Math.abs(area)<.01||side!==-Math.sign(area)||Math.abs(along)>3.35||outward<2.38||outward>8)return null;
+ if(arrival.lift<.5||arrival.lift>6)return null;
+ const original=PRPG.studentUnionAtriumPlan(height),top=Math.max(...original.faces.flat().map(p=>p[1]));
+ // Preserve the full lower entry and its granite base. Fit only the upper
+ // glazing into the existing shell roof envelope; no terrain/collision edits.
+ const cap=Math.min(top,height-.20-arrival.lift),scale=(cap-2.8)/(top-2.8);
+ if(scale<.60||scale>1)return null;
+ const point=([x,y,z])=>[x,y<=2.8?y:2.8+(y-2.8)*scale,z];
+ const plan={...original,faces:original.faces.map(face=>face.map(point)),
+  bars:original.bars.map(({a,b})=>({a:point(a),b:point(b)}))};
+ return {scope:"upper-grade-preview-only",schematic:true,reference:original.reference,
+  entranceOsm:node.osm,alongM:along,outwardM:outward,lift:arrival.lift,
+  threshold:arrival.threshold,topWorld:baseY+arrival.lift+cap,upperScale:scale,
+  stairStatus:"unverified-dem-does-not-establish-stairs",plan};
+};
+PRPG.studentUnionUpperGradePreview=function(T,ring,height,baseY,ground,node){
+ const grade=PRPG.studentUnionUpperGradePlan(ring,height,baseY,ground,node);
+ if(!grade)return null;
+ const group=studentUnionEntry(T,ring,height,grade);
+ group.name="student-union-upper-grade-preview";group.userData.grade=grade;
+ return group;
+};
+
+function studentUnionEntry(T,ring,height,grade=null){
  const entrance=new T.Group();entrance.name='student-union-glazed-portal';
  const placement=PRPG.studentUnionPlacement(ring);if(!placement)return entrance;
  const {center,angle,side}=placement;
- entrance.position.set(center[0],0,center[1]);
+ entrance.position.set(center[0],grade?.lift??0,center[1]);
  entrance.rotation.y=-angle;
  const glass=landmarkGlazing(T,['#716c70','#434650','#29343e'],3);
  const trim=new T.MeshStandardMaterial({color:0x785d65,roughness:.76});
@@ -725,7 +758,7 @@ function studentUnionEntry(T,ring,height){
  const stone=new T.MeshStandardMaterial({color:0xcbb8aa,roughness:.9});
  slab(8.3,2.8,2.2,1.40,1.12,stone);
  slab(6.7,2.3,.14,1.36,2.28,glass);
- const plan=PRPG.studentUnionAtriumPlan(height);
+ const plan=grade?.plan??PRPG.studentUnionAtriumPlan(height);
  if(!plan)return entrance;
  const surface=new T.MeshStandardMaterial({color:0x788990,roughness:.28,metalness:.12,side:T.DoubleSide});
  // The roof appears lighter than the vertical glazing in the brochure.

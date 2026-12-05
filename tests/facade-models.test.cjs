@@ -76,3 +76,18 @@ assert.equal(highArrival.proposal,null);
 assert.equal(P.studentUnionArrivalPlan(unionRing,13,0,()=>NaN),null);
 assert.equal(P.studentUnionArrivalPlan([],13,0,()=>0),null);
 console.log("Student union staged DEM arrival fit and rejection tests passed");
+
+ // Upper-grade candidate keeps lower entry dimensions and existing roof limit.
+ const gradeNode={osm:1494285192,k:"entrance",c:[-196,245]};
+ const grade=P.studentUnionUpperGradePlan(unionRing,12.1,0,()=>5.4,gradeNode);
+ assert(grade&&grade.scope==="upper-grade-preview-only"&&grade.schematic);
+ assert(grade.lift>5&&grade.upperScale>=.60&&grade.upperScale<1);
+ assert(grade.topWorld<=12.1-.19);
+ assert.deepEqual(grade.plan.entryBars,P.studentUnionAtriumPlan(12.1).entryBars);
+ const flipped=P.studentUnionUpperGradePlan([...unionRing].reverse(),12.1,0,()=>5.4,gradeNode);
+ assert(flipped&&Math.abs(flipped.lift-grade.lift)<1e-8);
+ assert.equal(P.studentUnionUpperGradePlan(unionRing,12.1,0,()=>5.4,{...gradeNode,c:[-196,235]}),null);
+ assert.equal(P.studentUnionUpperGradePlan(unionRing,12.1,0,()=>5.4,{...gradeNode,osm:1}),null);
+ assert.equal(P.studentUnionUpperGradePlan(unionRing,12.1,0,()=>20,gradeNode),null);
+ assert.equal(P.studentUnionUpperGradePlan(unionRing,12.1,0,()=>NaN,gradeNode),null);
+ console.log("Student union staged upper-grade entrance and rejection tests passed");
