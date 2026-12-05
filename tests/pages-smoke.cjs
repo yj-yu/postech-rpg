@@ -336,6 +336,19 @@ async function captureBuildingAudits(page){
   assert(await page.locator('#postech-target-list').isVisible(),'goal restore failed');
  }
  assert(await page.locator('#hx-clk').textContent()!=='--:--','clock not updated');
+ // Gwanak mini clock actions use the same local clock as the original HUD.
+ const miniSpeed=page.locator('#hx-msp');
+ assert(await miniSpeed.isVisible(),'mini clock speed row missing');
+ await activate('#hx-msp [data-s="spUp"]');
+ await page.waitForFunction(()=>__g.world.clock.speed===2&&document.querySelector('#hx-msp [data-s="spv"]').textContent==='×2');
+ await activate('#hx-msp [data-s="spDn"]');
+ await page.waitForFunction(()=>__g.world.clock.speed===1);
+ await activate('#hx-msp [data-s="spDn"]');
+ await page.waitForFunction(()=>__g.world.clock.speed===0.5&&document.querySelector('#hx-msp [data-s="spv"]').textContent==='×½');
+ await activate('#hx-msp [data-s="spv"]');
+ await page.waitForFunction(()=>__g.world.clock.speed===1&&document.querySelector('#hx-msp [data-s="spv"]').textContent==='×1');
+ const speedFit=await miniSpeed.evaluate(el=>{const p=el.getBoundingClientRect();return [...el.querySelectorAll('button')].every(b=>{const q=b.getBoundingClientRect();return q.width>0&&q.left>=p.left-1&&q.right<=p.right+1;});});
+ assert(speedFit,'mini clock buttons overflow their row');
  // Verify the original Gwanak help sheet with real dock actions; key descriptions are not fake buttons.
  await page.screenshot({path:'smoke-output/'+name+'-hud-start.png'});
  await activate('#hx-help');
