@@ -243,16 +243,19 @@ P.trafficCruiseStep=function(q,curve,dt,radius,solids,bounds,options={}){
  if(t.taken||t.skidding||q.rejoin){delete q.cruiseTarget;return result("detached");}
  if(!dt||options?.running===false||!t.v||!slope)return result("paused");
  dt=Math.min(dt,.1);
- const travel=t.v*(options?.nearPlayer?.70:1)*dt*slope;
+ const stop=options?.stopS??(t.dir===1?curve.len:0),cap=options?.speedLimit??Infinity;
+ if(!Number.isFinite(stop)||stop<0||stop>curve.len||(stop-t.s)*t.dir<0||!(cap>=0))return result("invalid");
+ const travel=Math.min(t.v*(options?.nearPlayer?.70:1)*slope,cap)*dt;
+ if(!travel)return result("paused");
  if(!q.cruiseTarget){
-  const s=clamp(t.s+t.dir*travel,0,curve.len);
+  const s=clamp(t.s+t.dir*travel,Math.min(t.s,stop),Math.max(t.s,stop));
   if(s===t.s)return result("endpoint");
   const p=curve.at(s),fx=p.dx*t.dir,fz=p.dz*t.dir;
   q.cruiseTarget={s,dir:t.dir,x:p.x-fz*t.lane,z:p.z+fx*t.lane,yaw:Math.atan2(fx,fz)};
  }
  const p=q.cruiseTarget;
  if(p.dir!==t.dir||![p.s,p.x,p.z,p.yaw].every(Number.isFinite)||
-    p.s<0||p.s>curve.len||(p.s-t.s)*t.dir<0){delete q.cruiseTarget;return result("invalid");}
+    p.s<0||p.s>curve.len||(p.s-t.s)*t.dir<0||(stop-p.s)*t.dir<0){delete q.cruiseTarget;return result("invalid");}
  const distance=Math.hypot(p.x-q.x,p.z-q.z),k=Math.min(1,travel/Math.max(.000001,distance));
  const dx=(p.x-q.x)*k,dz=(p.z-q.z)*k;
  if(!P.canStand(q.x,q.z,radius,solids,bounds))return result("blocked");
@@ -430,6 +433,72 @@ P.trafficTurnBlockers=function(plan,cars,exclude,radius,bounds){
   }
  }
  return blockers;
+};
+
+// POSTECH split-way adapter using the existing Gwanak steering-limited
+// fillet. Prefer static straight continuations; no U-turns.
+P.trafficSelectTurn=function(q,entries,spec,radius,staticSolids,bounds){
+ const t=q.t,curve=q.curve;
+ if(q.road.displayPath||q.cruiseTarget||q.turn||t.taken||t.skidding||q.rejoin)return null;
+ const endS=t.dir===1?curve.len:0,remaining=(endS-t.s)*t.dir;
+ if(remaining>25||remaining<=0)return null;
+ const end=curve.at(endS),fx=end.dx*t.dir,fz=end.dz*t.dir;
+ const probe={...q,x:end.x-fz*t.lane,z:end.z+fx*t.lane,yaw:Math.atan2(fx,fz),t:{...t,s:endS}};
+ if(P.trafficContinue({...probe,t:{...probe.t}},entries,spec,radius,staticSolids,bounds))return null;
+ const from=entries.filter(e=>e.road===q.road&&e.dir===t.dir);
+ if(from.length!==1)return null;
+ let best=null;
+ for(const entry of entries){
+  const plan=P.trafficTurnPlan(probe,entry,from[0].width,spec,radius,staticSolids,bounds);
+  if(!plan||(plan.startS-t.s)*t.dir<0)continue;
+  if(!best||plan.curve.len<best.plan.curve.len)best={entry,plan,progress:0,next:P.trafficRoute(entry.road.p)};
+ }
+ return best;
+};
+
+// Brake toward the tangent, yield before entering an occupied arc and
+// sweep the circumscribed body in bounded substeps. Swap roads only on exit.
+P.trafficTurnStep=function(q,dt,radius,solids,bounds,options={}){
+ const turn=q.turn,t=q.t,plan=turn?.plan;
+ const result=(state,distance=0)=>({state,distance});
+ if(!plan||!(dt>0)||!Number.isFinite(dt)||t.taken||t.skidding||q.rejoin)return result("invalid");
+ dt=Math.min(dt,.1);
+ const remaining=(plan.startS-t.s)*t.dir;
+ if(remaining>1e-7)return P.trafficCruiseStep(q,q.curve,dt,radius,solids,bounds,{...options,stopS:plan.startS,
+  speedLimit:Math.sqrt(plan.speed*plan.speed+6*remaining)});
+ if(remaining< -1e-7||q.cruiseTarget)return result("invalid");
+ const at=plan.curve.at(turn.progress);
+ if(Math.hypot(q.x-at.x,q.z-at.z)>1e-6)return result("blocked");
+ const clear=(a,b)=>{
+  if(!P.canStand(a.x,a.z,radius,solids,bounds)||!P.canStand(b.x,b.z,radius,solids,bounds))return false;
+  const m=P.slideMove(a.x,a.z,b.x-a.x,b.z-a.z,radius,solids,bounds);
+  return Math.hypot(m.x-b.x,m.z-b.z)<=1e-7;
+ };
+ if(turn.progress===0){
+  let a=at;
+  for(const [x,z] of plan.points){const b={x,z};if(!clear(a,b))return result("yielding");a=b;}
+ }
+ const slope=options.slope??1;
+ if(!Number.isFinite(slope)||slope<0||slope>2)return result("invalid");
+ const travel=plan.speed*Math.min(1,slope)*(options.nearPlayer?.70:1)*dt;
+ if(!travel||options.running===false)return result("paused");
+ const nextS=Math.min(plan.curve.len,turn.progress+travel),count=Math.ceil((nextS-turn.progress)/.2);
+ let a=at,distance=0;
+ for(let i=1;i<=count;i++){
+  const b=plan.curve.at(turn.progress+(nextS-turn.progress)*i/count);
+  if(!clear(a,b))return result("blocked");
+  distance+=Math.hypot(b.x-a.x,b.z-a.z);a=b;
+ }
+ const from=q.curve.at(plan.startS),to=turn.next.at(plan.endS);
+ const y0=Math.atan2(from.dx*t.dir,from.dz*t.dir),y1=Math.atan2(to.dx*plan.dir,to.dz*plan.dir);
+ const delta=Math.atan2(Math.sin(y1-y0),Math.cos(y1-y0)),target=y0+delta*nextS/plan.curve.len;
+ q.x=a.x;q.z=a.z;q.yaw+=Math.atan2(Math.sin(target-q.yaw),Math.cos(target-q.yaw));t.yaw=q.yaw;
+ turn.progress=nextS;
+ if(nextS===plan.curve.len){
+  q.road=turn.entry.road;q.curve=turn.next;t.s=plan.endS;t.dir=plan.dir;t.lane=plan.lane;
+  delete q.turn;delete q.turnCheckedRoad;return result("turned",distance);
+ }
+ return result("turning",distance);
 };
 
 // Diagnostic only: Gwanak ambient() changes dir at the endpoint before
@@ -624,9 +693,14 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
     if(stopped||k.done)delete q.kick;
    }else if(q.t.skidding)P.trafficRejoinStep(q,q.curve,dt,c.radius,solids,w.bounds);
    else {
-    const result=P.trafficCruiseStep(q,q.curve,dt,c.radius,solids,w.bounds,{
-     nearPlayer:!w.activeVehicle&&Math.hypot(q.x-p.x,q.z-p.z)<7,slope:pose.mul?.(c.g)??1
-    });
+    if(!q.turn&&!q.cruiseTarget&&q.turnCheckedRoad!==q.road&&
+       (q.t.dir===1?q.curve.len-q.t.s:q.t.s)<=25){
+     q.turnCheckedRoad=q.road;
+     q.turn=P.trafficSelectTurn(q,w.trafficRoads,c.visual.spec,c.radius,w.solids,w.bounds)||undefined;
+    }
+    const options={nearPlayer:!w.activeVehicle&&Math.hypot(q.x-p.x,q.z-p.z)<7,slope:pose.mul?.(c.g)??1};
+    const result=q.turn?P.trafficTurnStep(q,dt,c.radius,solids,w.bounds,options):
+     P.trafficCruiseStep(q,q.curve,dt,c.radius,solids,w.bounds,options);
     if(result.state==="endpoint")P.trafficContinue(q,w.trafficRoads,c.visual.spec,c.radius,solids,w.bounds);
    }
    // Actual world velocity, not desired route speed: blocked cars are stationary.
@@ -638,7 +712,7 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
   if(!cars.includes(c)||!kick||![kick.vx,kick.vz,kick.spin].every(Number.isFinite))return false;
   const q=c.traffic;
   if(!q.t.skidding){q.startX=q.x;q.startZ=q.z;}
-  q.t.skidding=true;delete q.rejoin;delete q.cruiseTarget;q.kick={...kick};
+  q.t.skidding=true;delete q.rejoin;delete q.cruiseTarget;delete q.turn;delete q.turnCheckedRoad;q.kick={...kick};
   q.vx=kick.vx;q.vz=kick.vz;return true;
  }
  return {cars,step,detach};
