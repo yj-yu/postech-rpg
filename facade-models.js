@@ -417,8 +417,8 @@ PRPG.changeupDetailPlan=function(ring,height){
 };
 
 // Schematic pedestrian viewpoints only. Do not alter DEM or infer actual door direction.
-PRPG.changeupGroundAudit=function changeupGroundAudit(ring,height,baseY,ground){
- if(!Array.isArray(ring)||ring.length!==4||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3||!Number.isFinite(baseY)||typeof ground!=="function")return [];
+PRPG.facadeGroundAudit=function facadeGroundAudit(ring,height,baseY,ground){
+ if(!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3||!Number.isFinite(baseY)||typeof ground!=="function")return [];
  const area=ring.reduce((s,p,i)=>{const q=ring[(i+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
  if(Math.abs(area)<.01)return [];
  const sides=[];
@@ -447,6 +447,9 @@ PRPG.changeupGroundAudit=function changeupGroundAudit(ring,height,baseY,ground){
  }
  return sides;
 };
+
+// Preserve the original four-edge contract for CHANGeUP.
+PRPG.changeupGroundAudit=(ring,height,baseY,ground)=>Array.isArray(ring)&&ring.length===4?PRPG.facadeGroundAudit(ring,height,baseY,ground):[];
 
 function changeupLandmark(T, ring, height) {
  const [a,b,c,d]=ring;

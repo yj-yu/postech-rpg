@@ -28,6 +28,14 @@ class CampusFactsTests(unittest.TestCase):
     def test_c5_above_ground_floors_only(self):
         self.assertEqual(fallback_floors('C5', 'C5', {}, 4, '397201294'), (7, {'floor_source': 'official', 'floor_source_url': C5_SOURCE}))
         self.assertEqual(fallback_floors('융합연구동 C5', '', {}, 4, 397201294)[0], 7)
+    def test_official_register_exact_way_and_name(self):
+        for name, en, way in [('제1공학관', 'Science Building 1', 136189135), ('인공지능연구원', 'POSTECH Institute of Artificial Intelligence', 136961597)]:
+            floors, provenance = fallback_floors(name, en, {}, 3, way)
+            self.assertEqual(floors, 4)
+            self.assertEqual(provenance['floor_source'], 'official')
+            self.assertTrue(provenance['floor_source_url'].endswith('#page=177'))
+            self.assertEqual(fallback_floors(name, en, {}, 3, 1), (3, {}))
+            self.assertEqual(fallback_floors(name, 'Annex', {}, 3, way), (3, {}))
     def test_reported_floors_need_way_and_name(self):
         self.assertEqual(fallback_floors('포스텍 철강대학원', 'Graduate Institute of Ferrous Technology', {}, 4, 137110020)[0], 5)
         self.assertEqual(fallback_floors('바이오오픈이노베이션센터', '', {}, 4, '136186601')[1]['floor_source'], 'published_report')

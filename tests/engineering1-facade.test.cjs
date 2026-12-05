@@ -1,0 +1,29 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ctx={PRPG:{}};vm.createContext(ctx);vm.runInContext(fs.readFileSync('real-world.js','utf8'),ctx);
+const b={osm:136189135,fl:4,h:15.8,p:[[-4.1,337.4],[-49.5,375.3],[-55.4,380.1],[-51.5,384.9],[-61.1,392.3],[-57.6,396.3],[-51.7,402.9],[-5.8,364.6],[8.9,352.3]]};
+const plan=ctx.PRPG.engineering1FacadePlan(b,b.p,b.h);
+assert.equal(plan.length,1254);
+assert.equal(plan.filter(p=>p.role==='glass').length,480);
+assert.equal(new Set(plan.map(p=>p.role)).size,4);
+assert.equal(ctx.PRPG.engineering1FacadePlan({...b,osm:1},b.p,b.h).length,0);
+assert.equal(ctx.PRPG.engineering1FacadePlan(b,[[0,0],[1,0],[2,0]],b.h).length,0);
+assert.equal(ctx.PRPG.engineering1FacadePlan(b,b.p.slice().reverse(),b.h).length,plan.length);
+assert(plan.every(q=>q.y1>=0&&q.y2<=b.h&&q.x1>=0&&q.x2>q.x1&&q.depth>0&&Math.abs(Math.hypot(q.nx,q.nz)-1)<1e-6));
+assert.equal(JSON.stringify(ctx.PRPG.residenceFacadePlan(b,b.p,b.h)),JSON.stringify(plan));
+assert.equal(ctx.PRPG.residenceFacadeName(b.osm),'engineering1-reference-facade');
+console.log('Engineering 1 OSM fixture facade checks passed');
+
+// Reuse CHANGeUP's terrain-only pedestrian diagnostic for the actual nine-edge fixture.
+vm.runInContext(fs.readFileSync('facade-models.js','utf8'),ctx);
+const audit=ctx.PRPG.facadeGroundAudit(b.p,b.h,0,()=>0);
+assert.equal(audit.length,b.p.length);
+assert(audit.every(s=>s.candidates.length===3&&s.candidates.every(c=>c.camera[1]===1.7&&!c.terrainObstructed)));
+assert.equal(ctx.PRPG.facadeGroundAudit(b.p.slice().reverse(),b.h,0,()=>0).length,b.p.length);
+assert.equal(ctx.PRPG.facadeGroundAudit(b.p,b.h,0,()=>NaN).length,0);
+assert.equal(ctx.PRPG.changeupGroundAudit(b.p,b.h,0,()=>0).length,0);
+const square=[[0,0],[10,0],[10,10],[0,10]];
+const ridge=ctx.PRPG.facadeGroundAudit(square,16,0,(x,z)=>z< -2&&z> -7?10:0);
+assert(ridge[0].candidates.every(c=>c.terrainObstructed));
+assert(ridge[2].candidates.every(c=>!c.terrainObstructed));
+assert.equal(JSON.stringify(ctx.PRPG.changeupGroundAudit(square,16,0,()=>0)),JSON.stringify(ctx.PRPG.facadeGroundAudit(square,16,0,()=>0)));
+console.log('Engineering 1 terrain audit fixture checks passed');
