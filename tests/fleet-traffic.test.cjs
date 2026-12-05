@@ -877,3 +877,42 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
  }
  console.log("Turn blocker review: both directions and signs, donor envelopes, self-exclusion, multiple blockers, invalid inputs and no mutation passed");
 }
+
+/* Live turn adapter: approach, yield, resume, and swap only after exit. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const spec=c.FleetSpecs.avante,radius=Math.hypot(spec.length/2,spec.width/2)+.1,bounds=[-100,-100,100,100];
+ for(const dir of [1,-1])for(const sign of [1,-1]){
+  const from={t:"primary",p:[[-60,0],[0,0]]},to={t:"primary",p:[[0,0],[0,60*sign]]};
+  if(dir===-1){from.p.reverse();to.p.reverse();}
+  const curve=P.trafficRoute(from.p),s=dir===1?40:20;
+  const q={id:"avante",road:from,curve,x:-20,z:2.2,yaw:Math.PI/2,t:{s,dir,lane:2.2,v:10}};
+  const entries=[{road:from,dir,width:18},{road:to,dir,width:18}];
+  const straight={t:"primary",p:dir===1?[[0,0],[60,0]]:[[60,0],[0,0]]};
+  assert.equal(P.trafficSelectTurn(q,[...entries,{road:straight,dir,width:18}],spec,radius,[],bounds),null);
+  q.turn=P.trafficSelectTurn(q,entries,spec,radius,[],bounds);assert(q.turn);
+  const plan=q.turn.plan;
+  for(let i=0;i<300&&Math.abs(q.t.s-plan.startS)>1e-7;i++){
+   const x=q.x,z=q.z;
+   const result=P.trafficTurnStep(q,.05,radius,[],bounds);
+   assert.equal(result.state,"driving");assert(Math.hypot(q.x-x,q.z-z)<=.5+1e-7);
+   assert.equal(q.road,from);
+  }
+  near(q.t.s,plan.startS);
+  const b=plan.points[Math.floor(plan.points.length*.75)],block={circle:true,x:b[0],z:b[1],radius:.1};
+  const before=[q.x,q.z,q.yaw];
+  assert.equal(P.trafficTurnStep(q,.05,radius,[block],bounds).state,"yielding");
+  assert.deepEqual([q.x,q.z,q.yaw],before);
+  for(let i=0;i<300&&q.turn;i++){
+   const x=q.x,z=q.z,yaw=q.yaw;
+   const result=P.trafficTurnStep(q,.05,radius,[],bounds);
+   assert(["turning","turned"].includes(result.state),result.state);
+   assert(Math.hypot(q.x-x,q.z-z)<=.2+1e-7);
+   assert(Math.abs(q.yaw-yaw)<=.1);
+   assert(P.canStand(q.x,q.z,radius,[],bounds));
+  }
+  assert.equal(q.turn,undefined);assert.equal(q.road,to);near(q.t.s,plan.endS);
+  near(q.x,plan.points.at(-1)[0]);near(q.z,plan.points.at(-1)[1]);
+ }
+ console.log("Turn approach/yield/resume: both signs and orientations, bounded motion, static straight preference and route swap passed");
+}
