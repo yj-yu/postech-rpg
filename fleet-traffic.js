@@ -338,6 +338,68 @@ P.trafficContinue=function(q,entries,spec,radius,solids,bounds,audit=null){
  return true;
 };
 
+// POSTECH OSM seam adapter for the Gwanak continuous route and steering.
+// Plan only: no live route swap, reversal, or map change. Require a shared
+// endpoint and straight approaches over the fillet, using donor steering.
+P.trafficTurnPlan=function(q,entry,fromWidth,spec,radius,solids,bounds){
+ const t=q?.t,curve=q?.curve,road=entry?.road,dir=entry?.dir;
+ if(!q?.road||!curve||!t||!road||road===q.road||road.tu||road.displayPath||
+    q.road.tu||q.road.displayPath||!P.isMotorRoad?.(road.t)||!P.isMotorRoad?.(q.road.t)||
+    typeof P.vehicleHeading!=="function"||!(dir===1||dir===-1)||!(t.dir===1||t.dir===-1)||
+    t.s!==(t.dir===1?curve.len:0)||!Array.isArray(solids)||!Array.isArray(bounds)||bounds.length!==4||
+    ![t.lane,fromWidth,entry.width,spec?.width,spec?.length,radius,...bounds].every(Number.isFinite)||
+    t.lane<0||Math.min(fromWidth,entry.width,spec.width,spec.length,radius)<=0)return null;
+ const next=P.trafficRoute(road.p),lane=entry.lane===0?0:q.id==="pcx"?3.4:2.2;
+ if(!next||lane!==t.lane||lane+spec.width/2+.2>Math.min(fromWidth,entry.width)/2)return null;
+ const end=curve.at(t.s),s=dir===1?0:next.len,p=next.at(s);
+ if(Math.hypot(p.x-end.x,p.z-end.z)>1e-6)return null;
+ const fx=end.dx*t.dir,fz=end.dz*t.dir,nx=p.dx*dir,nz=p.dz*dir;
+ const cross=fx*nz-fz*nx,dot=clamp(fx*nx+fz*nz,-1,1),angle=Math.acos(dot);
+ // Straight/shallow connections remain with trafficContinue; no U-turns.
+ if(angle<=Math.acos(.98)||angle>Math.PI*.6||Math.abs(cross)<1e-7)return null;
+ const ax=end.x-fz*lane,az=end.z+fx*lane,bx=p.x-nz*lane,bz=p.z+nx*lane;
+ const along=((bx-ax)*nz-(bz-az)*nx)/cross;
+ const ix=ax+fx*along,iz=az+fz*along;
+ const exitAlong=(ix-bx)*nx+(iz-bz)*nz;
+ const yawRate=Math.abs(P.vehicleHeading(0,1,4,1,spec));
+ if(!(yawRate>0&&Number.isFinite(yawRate)))return null;
+ const minRadius=4/yawRate,sign=Math.sign(cross),laneMargin=spec.width/2+.2;
+ // Centerline containment in the two road ribbons with lateral margin.
+ // Collision separately uses the existing full circular body envelope.
+ const segmentDistance=(x,z,a,b)=>{
+  const dx=b.x-a.x,dz=b.z-a.z,k=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);
+  return Math.hypot(x-a.x-k*dx,z-a.z-k*dz);
+ };
+ for(const R of [minRadius,minRadius*1.15,minRadius*1.3]){
+  const d=R*Math.tan(angle/2),approach=d-along,exit=d+exitAlong;
+  if(approach<=0||exit<=0||approach>Math.min(25,curve.len)||exit>Math.min(25,next.len))continue;
+  const startS=t.s-t.dir*approach,endS=s+dir*exit;
+  const a=curve.at(startS),b=next.at(endS);
+  // Arc length equals chord length only on a straight approach.
+  if(Math.hypot(a.x-end.x+fx*approach,a.z-end.z+fz*approach)>1e-6||
+     Math.hypot(b.x-p.x-nx*exit,b.z-p.z-nz*exit)>1e-6)continue;
+  const x0=ix-fx*d,z0=iz-fz*d,x1=ix+nx*d,z1=iz+nz*d;
+  const cx=x0-sign*fz*R,cz=z0+sign*fx*R,theta=Math.atan2(z0-cz,x0-cx);
+  const count=Math.ceil(R*angle/.2),points=[];
+  let safe=true;
+  for(let i=0;i<=count;i++){
+   const v=theta+sign*angle*i/count;
+   const x=i===0?x0:i===count?x1:cx+R*Math.cos(v),z=i===0?z0:i===count?z1:cz+R*Math.sin(v);
+   if(!P.canStand(x,z,radius,solids,bounds)||
+      (segmentDistance(x,z,a,end)+laneMargin>fromWidth/2&&
+       segmentDistance(x,z,p,b)+laneMargin>entry.width/2)){safe=false;break;}
+   if(i){
+    const last=points[i-1],move=P.slideMove(last[0],last[1],x-last[0],z-last[1],radius,solids,bounds);
+    if(Math.hypot(move.x-x,move.z-z)>1e-7){safe=false;break;}
+   }
+   points.push([x,z]);
+  }
+  if(!safe)continue;
+  return {startS,endS,dir,lane,radius:R,points,curve:P.trafficRoute(points),speed:4};
+ }
+ return null;
+};
+
 // Diagnostic only: Gwanak ambient() changes dir at the endpoint before
 // calculating its lane offset. Record the destination and potential lateral
 // jump. A clear straight sweep is NOT a validated turning manoeuvre.
@@ -365,7 +427,9 @@ P.trafficEndpointReview=function(q,entries,spec,radius,solids,bounds){
   const widthFits=lane+spec.width/2+.2<=e.width/2;
   const targetClear=P.canStand(x,z,radius,solids,bounds);
   const sweep=P.slideMove(q.x,q.z,x-q.x,z-q.z,radius,solids,bounds);
+  const turn=matching.length===1?P.trafficTurnPlan(q,e,matching[0].width,spec,radius,solids,bounds):null;
   candidates.push({road:e.sourceRoad?.osm??e.road.osm??null,dir:e.dir,
+   turnPlan:turn?{startS:turn.startS,endS:turn.endS,radius:turn.radius,length:turn.curve.len,samples:turn.points.length,speed:turn.speed}:null,
    sameRoad:e.road===q.road,clipped:!!e.sourceRoad,
    assumptions:(e.assumptions||[]).slice(),oneway:(e.sourceRoad||e.road).traffic_tags?.oneway??null,
    headingDegrees:Math.acos(clamp(fx*nx+fz*nz,-1,1))*180/Math.PI,

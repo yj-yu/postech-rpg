@@ -816,3 +816,38 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
  assert.equal(P.trafficEndpointReview(null,[],spec,radius,[],bounds),null);
  console.log("Endpoint review: both orientations, 4.4m donor jump, perpendicular candidate, swept blocker and clipped provenance passed");
 }
+
+/* Gwanak steering-limited, swept arc candidate; review only, no route swap. */
+vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
+{
+ P.isMotorRoad=t=>t==="primary";
+ const spec=c.FleetSpecs.avante,radius=Math.hypot(spec.length/2,spec.width/2)+.1,bounds=[-100,-100,100,100];
+ for(const dir of [1,-1])for(const sign of [1,-1])for(const degrees of [87.47,90]){
+  const angle=sign*degrees*Math.PI/180;
+  const from={t:"primary",p:[[-60,0],[0,0]]},to={t:"primary",p:[[0,0],[60*Math.cos(angle),60*Math.sin(angle)]]};
+  if(dir===-1){from.p.reverse();to.p.reverse();}
+  const curve=P.trafficRoute(from.p),q={id:"avante",road:from,curve,x:0,z:2.2,yaw:Math.PI/2,t:{s:dir===1?curve.len:0,dir,lane:2.2,v:10}};
+  const entry={road:to,dir,width:18},entries=[{road:from,dir,width:18},entry];
+  const before=JSON.stringify([q,entries]);
+  const plan=P.trafficTurnPlan(q,entry,18,spec,radius,[],bounds);
+  assert(plan,"wide turn rejected");
+  const first=plan.points[0],last=plan.points.at(-1),a=curve.at(plan.startS),b=P.trafficRoute(to.p).at(plan.endS);
+  assert(Math.hypot(first[0]-(a.x-a.dz*dir*2.2),first[1]-(a.z+a.dx*dir*2.2))<1e-6);
+  assert(Math.hypot(last[0]-(b.x-b.dz*dir*2.2),last[1]-(b.z+b.dx*dir*2.2))<1e-6);
+  assert(plan.radius>=4/Math.abs(P.vehicleHeading(0,1,4,1,spec)));
+  for(let i=1;i<plan.points.length;i++){
+   assert(Math.hypot(plan.points[i][0]-plan.points[i-1][0],plan.points[i][1]-plan.points[i-1][1])<=.2+1e-7);
+   assert(P.canStand(...plan.points[i],radius,[],bounds));
+  }
+  const diagnostic=P.trafficEndpointReview(q,entries,spec,radius,[],bounds);
+  assert(diagnostic.candidates[0].turnPlan);
+  assert.equal(diagnostic.candidates[0].turnPlan.radius,plan.radius);
+  assert.equal(P.trafficTurnPlan(q,entry,18,spec,radius,[{x0:-100,x1:100,z0:-100,z1:100}],bounds),null);
+  assert.equal(P.trafficTurnPlan(q,{...entry,width:3},18,spec,radius,[],bounds),null);
+  assert.equal(P.trafficTurnPlan(q,{...entry,road:{t:"primary",p:[[1,1],[60,60]]}},18,spec,radius,[],bounds),null);
+  assert.equal(P.trafficTurnPlan(q,entry,18,spec,radius,[],[-1,-1,1,1]),null);
+  assert.equal(P.trafficTurnPlan(q,{road:from,dir:-dir,width:18},18,spec,radius,[],bounds),null);
+  assert.equal(JSON.stringify([q,entries]),before);
+ }
+ console.log("Turn fillet review: 87.47/90 degrees, both turn signs and orientations, donor steering radius, collision/bounds/width/connectivity and no mutation passed");
+}
