@@ -322,6 +322,19 @@ async function captureBuildingAudits(page){
  if(name==='desktop')assert(layout.goal.x+layout.goal.w/2>layout.width/2,'desktop goals not on right');else assert(layout.goal.x+layout.goal.w/2<layout.width/2&&layout.goal.h<50,'mobile goals should collapse into a compact left chip');
  if(name==='mobile')assert(await page.locator('#qn-tracker .pn-chipl').textContent().then(t=>t.includes('목표')),'mobile goal chip must remain visible');
  assert(layout.bar.b>layout.height*.8,'dock not at bottom');
+ // Native Gwanak panel controls must not compete with POSTECH's chat-sheet fold.
+ assert.equal(await page.locator('#qn-tracker .pn-minb').count(),1,'one goal minimize control');
+ assert.equal(await page.locator('#postech-target-fold').count(),0,'duplicate goal fold control');
+ assert.equal(await page.locator('#net-box .pn-minb').count(),0,'duplicate chat minimize control');
+ assert.equal(await page.locator('#hx-chat-fold').count(),1,'chat sheet fold control missing');
+ if(name==='desktop'){
+  const lines=await page.evaluate(()=>{const count=selector=>{const r=document.createRange();r.selectNodeContents(document.querySelector(selector));return r.getClientRects().length};return {title:count('#hx-hudhead h1'),xp:count('#stat>.row>span:first-child')}});
+  assert.deepEqual(lines,{title:1,xp:1},'HUD title/XP label must not wrap');
+  await activate('#qn-tracker .pn-minb');
+  assert(!(await page.locator('#postech-target-list').isVisible()),'goal minimize failed');
+  await activate('#qn-tracker .pn-minb');
+  assert(await page.locator('#postech-target-list').isVisible(),'goal restore failed');
+ }
  assert(await page.locator('#hx-clk').textContent()!=='--:--','clock not updated');
  // Verify the original Gwanak help sheet with real dock actions; key descriptions are not fake buttons.
  await page.screenshot({path:'smoke-output/'+name+'-hud-start.png'});
