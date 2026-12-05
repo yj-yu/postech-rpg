@@ -334,6 +334,12 @@ async function captureBuildingAudits(page){
   assert(!(await page.locator('#postech-target-list').isVisible()),'goal minimize failed');
   await activate('#qn-tracker .pn-minb');
   assert(await page.locator('#postech-target-list').isVisible(),'goal restore failed');
+  await activate('#qn-tracker .pn-xb');
+  await page.locator('#qn-tracker').waitFor({state:'hidden'});
+  await activate('#hx-cat-settings');
+  await activate('#dk-panel-open-tracker');
+  await page.locator('#dk-panel').waitFor({state:'hidden'});
+  assert(await page.locator('#postech-target-list').isVisible(),'closed goal panel not restored from settings dock');
  }
  assert(await page.locator('#hx-clk').textContent()!=='--:--','clock not updated');
  // Gwanak mini clock actions use the same local clock as the original HUD.
@@ -378,10 +384,15 @@ async function captureBuildingAudits(page){
  await page.locator('#pn-mini').waitFor({state:'hidden'});
  await activate('#hx-cat-settings');await activate('#dk-postech-settings');
  assert(!(await minimapToggle.isChecked()),'closed minimap state was not reflected in settings');
- await minimapToggle.check();
  await activate('#game-options form button');
+ await activate('#hx-cat-settings');
+ await activate('#dk-panel-open-mini');
+ await page.locator('#dk-panel').waitFor({state:'hidden'});
  await page.locator('#pn-mini').waitFor({state:'visible'});
  assert(await page.locator('#hx-clk').isVisible(),'restored minimap clock hidden');
+ await activate('#hx-settings');
+ assert(await minimapToggle.isChecked(),'dock panel recovery must update minimap setting');
+ await activate('#game-options form button');
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
  // Keep both chat orientations in the existing real touch rotation. Later smoke
  // exercises raw CDP input and expensive WebGL audits; do not add a second rotation there.
