@@ -338,6 +338,47 @@ P.trafficContinue=function(q,entries,spec,radius,solids,bounds,audit=null){
  return true;
 };
 
+// Diagnostic only: Gwanak ambient() changes dir at the endpoint before
+// calculating its lane offset. Record the destination and potential lateral
+// jump. A clear straight sweep is NOT a validated turning manoeuvre.
+P.trafficEndpointReview=function(q,entries,spec,radius,solids,bounds){
+ const t=q?.t,curve=q?.curve;
+ if(!q?.road||!t||!curve||!Array.isArray(entries)||!Array.isArray(solids)||
+    !Array.isArray(bounds)||bounds.length!==4||!bounds.every(Number.isFinite)||
+    ![q.x,q.z,t.s,t.lane,spec?.width,radius].every(Number.isFinite)||
+    !(t.dir===1||t.dir===-1)||t.s!==(t.dir===1?curve.len:0)||
+    t.lane<0||spec.width<=0||radius<=0)return null;
+ const end=curve.at(t.s),fx=end.dx*t.dir,fz=end.dz*t.dir;
+ const clearance=(x,z)=>Math.min(x-bounds[0],bounds[2]-x,z-bounds[1],bounds[3]-z)-radius;
+ const matching=entries.filter(e=>e?.road===q.road&&e.dir===t.dir);
+ const candidates=[];
+ for(const e of entries){
+  if(!e?.road||e.road.tu||e.road.displayPath||!P.isMotorRoad?.(e.road.t)||
+     !(e.dir===1||e.dir===-1)||!Number.isFinite(e.width)||e.width<=0||
+     (e.road===q.road&&e.dir===t.dir))continue;
+  const next=P.trafficRoute(e.road.p);
+  if(!next||next.len<1)continue;
+  const p=next.at(e.dir===1?0:next.len);
+  if(Math.hypot(p.x-end.x,p.z-end.z)>1e-6)continue;
+  const nx=p.dx*e.dir,nz=p.dz*e.dir,lane=e.lane===0?0:q.id==="pcx"?3.4:2.2;
+  const x=p.x-nz*lane,z=p.z+nx*lane;
+  const widthFits=lane+spec.width/2+.2<=e.width/2;
+  const targetClear=P.canStand(x,z,radius,solids,bounds);
+  const sweep=P.slideMove(q.x,q.z,x-q.x,z-q.z,radius,solids,bounds);
+  candidates.push({road:e.sourceRoad?.osm??e.road.osm??null,dir:e.dir,
+   sameRoad:e.road===q.road,clipped:!!e.sourceRoad,
+   assumptions:(e.assumptions||[]).slice(),oneway:(e.sourceRoad||e.road).traffic_tags?.oneway??null,
+   headingDegrees:Math.acos(clamp(fx*nx+fz*nz,-1,1))*180/Math.PI,
+   laneGap:Math.hypot(x-q.x,z-q.z),widthFits,targetClear,
+   straightSweepClear:targetClear&&P.canStand(q.x,q.z,radius,solids,bounds)&&
+    Math.hypot(sweep.x-x,sweep.z-z)<=1e-7,
+   targetBoundsClearance:clearance(x,z)});
+ }
+ return {clipped:matching.some(e=>!!e.sourceRoad),
+  oneway:(matching[0]?.sourceRoad||q.road).traffic_tags?.oneway??null,
+  bodyBoundsClearance:clearance(q.x,q.z),candidates};
+};
+
 // Gwanak assets.js @ 474cec6bf2ba263a7f415f3ec35d6e37c0e66c10:
 // reuse the model catalogue, alternating directions, speeds and lane offsets.
 // POSTECH requires reviewed {road,dir,width} entries, not just a road class.
