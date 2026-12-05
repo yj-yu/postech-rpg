@@ -6,6 +6,32 @@ PRPG.initGwanakUI=function(w){
  let titleEl=null,pauseEl=null,menuEl=null,cur="char",menuSpeed=null;
  function hideTitle(){if(titleEl){titleEl.remove();titleEl=null;G.setSpeed(1)}}
  function resume(){if(pauseEl){pauseEl.remove();pauseEl=null;G.setSpeed(1)}}
+ // Share the existing captured touch path with the quest-book handoff. The
+ // scrolling book keeps pan-y; a canceled or moved gesture is never a tap.
+ function bindMenuTouchAction(button,action,touchAction){
+  button.style.touchAction=touchAction;
+  let pointer=null;
+  button.addEventListener("pointerdown",e=>{
+    if(e.pointerType!=="touch")return;
+    if(!e.isPrimary||e.button!==0){pointer=null;return;}
+    pointer={id:e.pointerId,x:e.clientX,y:e.clientY};
+    e.preventDefault();
+    button.setPointerCapture(e.pointerId);
+  });
+  button.addEventListener("pointermove",e=>{
+    if(pointer?.id===e.pointerId&&Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>12)pointer=null;
+  });
+  const cancel=e=>{if(pointer?.id===e.pointerId)pointer=null;};
+  button.addEventListener("pointercancel",cancel);
+  button.addEventListener("lostpointercapture",cancel);
+  button.addEventListener("pointerup",e=>{
+    if(e.pointerType!=="touch")return;
+    const start=pointer;pointer=null;
+    if(!start||start.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12)return;
+    if(!button.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
+    e.preventDefault();e.stopPropagation();action();
+  });
+ }
  function go(id){close();hideTitle();$(id).click()}
 function open(tab){if(titleEl)hideTitle();if(pauseEl)resume(true);tab=TABS.some(t=>t.id===tab)?tab:"char";
   if(!menuEl){menuEl=document.createElement("div");menuEl.id="gm-menu";menuEl.className="gm-ov";menuEl.setAttribute("role","dialog");menuEl.setAttribute("aria-label","게임 메뉴");
@@ -17,28 +43,7 @@ function open(tab){if(titleEl)hideTitle();if(pauseEl)resume(true);tab=TABS.some(
     // Touch uses a captured primary pointer instead of relying on a delayed
     // compatibility click/touchend after the browser has handled a gesture.
     // Keep ordinary click for mouse, keyboard and assistive technology.
-    closeButton.style.touchAction="none";
-    let closePointer=null;
-    closeButton.addEventListener("pointerdown",e=>{
-      if(e.pointerType!=="touch")return;
-      if(!e.isPrimary||e.button!==0){closePointer=null;return;}
-      closePointer={id:e.pointerId,x:e.clientX,y:e.clientY};
-      e.preventDefault();
-      closeButton.setPointerCapture(e.pointerId);
-    });
-    closeButton.addEventListener("pointermove",e=>{
-      if(closePointer?.id===e.pointerId&&Math.hypot(e.clientX-closePointer.x,e.clientY-closePointer.y)>12)closePointer=null;
-    });
-    const cancelClose=e=>{if(closePointer?.id===e.pointerId)closePointer=null;};
-    closeButton.addEventListener("pointercancel",cancelClose);
-    closeButton.addEventListener("lostpointercapture",cancelClose);
-    closeButton.addEventListener("pointerup",e=>{
-      if(e.pointerType!=="touch")return;
-      const start=closePointer;closePointer=null;
-      if(!start||start.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12)return;
-      if(!closeButton.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
-      e.preventDefault();e.stopPropagation();close();
-    });
+    bindMenuTouchAction(closeButton,close,"none");
     menuEl.querySelectorAll(".gm-tabs button").forEach(b=>b.onclick=()=>{snd("click");show(b.dataset.t);});
     menuEl.querySelector(".gm-tabs").addEventListener("keydown",e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp"&&e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;e.preventDefault();e.stopPropagation();
       const i=TABS.findIndex(t=>t.id===cur),d=(e.key==="ArrowDown"||e.key==="ArrowRight")?1:-1;const n=TABS[(i+d+TABS.length)%TABS.length].id;show(n);$("gmt-"+n).focus();});
@@ -57,7 +62,7 @@ const btn=(label,fn,pri)=>{const b=document.createElement("button");b.type="butt
 
  const R={
  char(body){const v=PRPG.getVisited(),qs=PRPG.worldQuestProgress(w,v),xp=v.size*10+qs.filter(q=>q.complete).reduce((s,q)=>s+q.reward,0),level=1+Math.floor(xp/100);body.innerHTML='<div class="gm-id"><div class="gm-avatar">🎓</div><div><div class="nm">'+E(w.multiplayer?.you?.name||"포스텍 학생")+'</div><div class="meta">Lv '+level+' · '+xp+' XP</div><div class="gm-xp"><i style="width:'+(xp%100)+'%"></i></div></div></div><div class="gm-sec"><h3>캠퍼스 탐험</h3><dl class="gm-kv"><dt>방문 장소</dt><dd>'+v.size+'/'+w.D.poi.length+'</dd><dt>완료 퀘스트</dt><dd>'+qs.filter(q=>q.complete).length+'/'+qs.filter(q=>!q.blocked).length+(qs.some(q=>q.blocked)?' (준비 중 '+qs.filter(q=>q.blocked).length+')':'')+'</dd></dl></div>';body.append(btn("캠퍼스 지도",()=>{close();openMap()},true));},
- quests(body){for(const q of PRPG.worldQuestProgress(w,PRPG.getVisited()).sort((a,b)=>Number(a.blocked)-Number(b.blocked))){const row=document.createElement("div");row.className="gm-q"+(q.complete?" done":"");row.innerHTML='<span class="ck">'+(q.complete?"✓":"")+'</span><div><div class="t">'+E(q.name)+'</div><div class="src">'+E(q.story)+' · '+q.count+'/'+q.places.length+(q.blocked?' · 지도 연결 준비 중':'')+'</div><div class="pg"><i style="width:'+(100*q.count/q.places.length)+'%"></i></div></div>';body.append(row)}body.append(btn("탐험 수첩",()=>go("quest-open"),true))},
+ quests(body){for(const q of PRPG.worldQuestProgress(w,PRPG.getVisited()).sort((a,b)=>Number(a.blocked)-Number(b.blocked))){const row=document.createElement("div");row.className="gm-q"+(q.complete?" done":"");row.innerHTML='<span class="ck">'+(q.complete?"✓":"")+'</span><div><div class="t">'+E(q.name)+'</div><div class="src">'+E(q.story)+' · '+q.count+'/'+q.places.length+(q.blocked?' · 지도 연결 준비 중':'')+'</div><div class="pg"><i style="width:'+(100*q.count/q.places.length)+'%"></i></div></div>';body.append(row)}const openQuest=()=>{if(menuEl)go("quest-open")};const questButton=btn("탐험 수첩",openQuest,true);bindMenuTouchAction(questButton,openQuest,"pan-y");body.append(questButton)},
  campus(body){body.append(btn("생활 패널",()=>{close();$("side").hidden=false},true),btn("연구실 미니게임",()=>go("research-open")),btn("플레이어에게 보내는 편지",()=>go("letter-open")));const l=document.createElement("a");l.href="https://github.com/yj-yu/postech-rpg/issues/new";l.target="_blank";l.rel="noopener noreferrer";l.textContent="건의함";body.append(document.createElement("p"),l)},
  lobby(body){body.append(btn("멀티플레이 로비",()=>go("b-multi"),true));const p=document.createElement("p");p.className="note";p.textContent=w.multiplayer?.you?"온라인 연결됨":"POSTECH 전용 서버 연결 후 함께 플레이할 수 있습니다.";body.append(p)},
  settings(body){body.append(btn("화면 · 카메라 · 계절 · 날씨",()=>go("settings-open"),true))}
