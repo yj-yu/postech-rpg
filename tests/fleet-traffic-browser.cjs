@@ -195,14 +195,14 @@ function observeFixedStepTraffic(config=60){
  check(fleet.cars.length>0,'production spawn returned no cars');
  const roadId=q=>q.road?.osm??null;
  const rows=fleet.cars.map(c=>({id:c.id,initialRoad:roadId(c.traffic),distance:0,
-  roadChanges:0,completedTransitions:0,seamlessChanges:0,endpointStallSteps:0,
+  roadChanges:0,completedTransitions:0,seamlessChanges:0,turnStarts:0,completedTurns:0,turnStallSteps:0,turnDistance:0,endpointStallSteps:0,
   interiorStallSteps:0,maxConsecutiveStallSteps:0,
   minSlopeMultiplier:Infinity,maxSlopeMultiplier:-Infinity,uphillSteps:0,downhillSteps:0}));
  const pending=rows.map(()=>null),stalls=rows.map(()=>0);
  const stallEvents=[];
  const start=performance.now();
  for(let i=0;i<steps;i++){
-  const prior=fleet.cars.map(c=>({x:c.traffic.x,z:c.traffic.z,road:c.traffic.road,mul:pose.mul(c.g)}));
+  const prior=fleet.cars.map(c=>({x:c.traffic.x,z:c.traffic.z,road:c.traffic.road,turn:c.traffic.turn,mul:pose.mul(c.g)}));
   fleet.step(dt);
   fleet.cars.forEach((c,j)=>{
    const q=c.traffic,row=rows[j],a=prior[j],d=Math.hypot(q.x-a.x,q.z-a.z);
@@ -219,6 +219,13 @@ function observeFixedStepTraffic(config=60){
    check(c.g.position.x===q.x&&c.g.position.z===q.z,'pose mismatch '+c.id);
    if(d>1e-7)check(P.canStand(q.x,q.z,c.radius,isolated.solids,isolated.bounds),'map penetration '+c.id);
    row.distance+=d;
+   if(!a.turn&&q.turn)row.turnStarts++;
+   if(a.turn&&(a.turn.progress>0||q.road!==a.road))row.turnDistance+=d;
+   if(a.turn&&q.road!==a.road){
+    check(!q.turn&&q.road===a.turn.entry.road&&q.t.s===a.turn.plan.endS,'unfinished curve turn '+c.id);
+    check(Math.hypot(q.x-a.turn.plan.points.at(-1)[0],q.z-a.turn.plan.points.at(-1)[1])<1e-7,'curve turn exit mismatch '+c.id);
+    row.completedTurns++;
+   }
    if(pending[j]&&q.cruiseTarget!==pending[j]){
     check(q.t.s===pending[j].s&&Math.hypot(q.x-pending[j].x,q.z-pending[j].z)<1e-7,'unfinished transition '+c.id);
     row.completedTransitions++;pending[j]=null;
@@ -227,10 +234,11 @@ function observeFixedStepTraffic(config=60){
     row.roadChanges++;
     check(!pending[j],'overlapping transition '+c.id);
     pending[j]=q.cruiseTarget??null;
-    if(!pending[j])row.seamlessChanges++;
+    if(!pending[j]&&!a.turn)row.seamlessChanges++;
    }
    if(d<=1e-7&&q.road===a.road){
     stalls[j]++;
+    if(q.turn)row.turnStallSteps++;
     if(q.t.s===(q.t.dir===1?q.curve.len:0)&&!q.cruiseTarget)row.endpointStallSteps++;
     else row.interiorStallSteps++;
     row.maxConsecutiveStallSteps=Math.max(row.maxConsecutiveStallSteps,stalls[j]);
@@ -238,7 +246,8 @@ function observeFixedStepTraffic(config=60){
     // cloned endpoint records only; separate static topology from fleet occupancy.
     if(stalls[j]===Math.round(5/dt)){
      const endpoint=q.t.s===(q.t.dir===1?q.curve.len:0)&&!q.cruiseTarget;
-     const event={id:c.id,road:roadId(q),atSeconds:(i+1)*dt,arc:q.t.s,dir:q.t.dir,endpoint};
+     const event={id:c.id,road:roadId(q),atSeconds:(i+1)*dt,arc:q.t.s,dir:q.t.dir,endpoint,
+      turn:q.turn?{to:q.turn.entry.road.osm??null,progress:q.turn.progress,length:q.turn.plan.curve.len}:null};
      if(endpoint){
       const probe=solids=>{
        const clone={...q,t:{...q.t}},reasons={};
@@ -264,5 +273,5 @@ function observeFixedStepTraffic(config=60){
  check(live()===before,'live NPC state changed');
  return {simulatedSeconds:dt*steps,dt,steps,elapsedMs:Math.round(performance.now()-start),
   slopeMultiplier:terrain?'VehPose.mul':1,poseClock:terrain?'off-scene fixed-step approximation':null,parkedCount:parked.length,stallEvents,cars:rows.map((row,j)=>({...row,
-   finalRoad:roadId(fleet.cars[j].traffic),transitionPending:!!pending[j]}))};
+   finalRoad:roadId(fleet.cars[j].traffic),turnPending:!!fleet.cars[j].traffic.turn,transitionPending:!!pending[j]}))};
 }
