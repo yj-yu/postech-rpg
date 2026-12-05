@@ -1,0 +1,64 @@
+"""Validate the staged student-union portal independently of Blender.
+Usage: python tools/validate_student_union_candidate.py smoke-output/student-union-plan.json smoke-output/student-union-candidate
+Not a full building or a runtime/visual verification.
+"""
+import json
+import math
+import struct
+import sys
+from pathlib import Path
+
+
+def validate(plan, manifest, raw, blend):
+    assert plan['id'] == 135973505 and plan['scope'] == 'portal-only-not-runtime'
+    assert len(plan['panels']) == 35
+    assert sum(p['part'].endswith('mullion') for p in plan['panels']) == 31
+    assert len(manifest['models']) == 1
+    model = manifest['models'][0]
+    assert model['osm'] == plan['id'] and model['center'] == plan['center']
+    assert model['ring'] == plan['ring'] and model['planVersion'] == plan['planVersion']
+    assert model['status'] == 'reference-informed-schematic'
+    assert model['panels'] == len(plan['panels']) and model['bytes'] == len(raw)
+    assert blend.startswith(b'BLENDER')
+    magic, version, size, json_size, kind = struct.unpack_from('<4sIIII', raw)
+    assert (magic, version, size, kind) == (b'glTF', 2, len(raw), 0x4E4F534A)
+    gltf = json.loads(raw[20:20 + json_size])
+    assert not gltf.get('images') and not gltf.get('textures'), 'Unexpected photo or texture'
+    assert all(not any(k in n for k in ('matrix', 'translation', 'rotation', 'scale')) for n in gltf['nodes']), 'Unexpected node transform'
+    primitives = [p for m in gltf['meshes'] for p in m['primitives']]
+    assert len(gltf['meshes']) == 5 and len(gltf['materials']) == 5
+    assert all(p.get('mode', 4) == 4 for p in primitives)
+    triangles = sum(gltf['accessors'][p['indices']]['count'] // 3 for p in primitives)
+    assert triangles == model['triangles'] and 0 < triangles <= 5000
+    assert all('pbrMetallicRoughness' in m for m in gltf['materials'])
+    vertices = [(x-plan['center'][0], y, z-plan['center'][1]) for p in plan['panels'] for x,y,z in p['vertices']]
+    accessors = [gltf['accessors'][p['attributes']['POSITION']] for p in primitives]
+    bounds = [[min(a['min'][i] for a in accessors), max(a['max'][i] for a in accessors)] for i in range(3)]
+    expected = [[min(v[i] for v in vertices), max(v[i] for v in vertices)] for i in range(3)]
+    assert all(math.isfinite(v) for row in bounds+expected for v in row)
+    error = max(abs(a-b) for row, target in zip(bounds, expected) for a,b in zip(row,target))
+    assert error <= .02, f'Portal local bounds drift: {error:.3f}m'
+    return {'triangles': triangles, 'bounds': bounds, 'maxBoundsErrorM': error, 'scope': plan['scope']}
+
+
+def main():
+    plan_path, directory = map(Path, sys.argv[1:])
+    plans = json.loads(plan_path.read_text(encoding='utf-8'))
+    assert len(plans) == 1
+    manifest = json.loads((directory/'manifest.json').read_text(encoding='utf-8'))
+    raw = (directory/'135973505.glb').read_bytes()
+    blend = (directory/'135973505.blend').read_bytes()[:12]
+    print('STUDENT_UNION_CANDIDATE', json.dumps(validate(plans[0], manifest, raw, blend)))
+    # Regression: a one-metre plan drift with unchanged identity must be rejected.
+    shifted = dict(plans[0], panels=[dict(p, vertices=[[x+1,y,z] for x,y,z in p['vertices']]) for p in plans[0]['panels']])
+    try:
+        validate(shifted, manifest, raw, blend)
+    except AssertionError as e:
+        assert 'bounds drift' in str(e)
+    else:
+        raise AssertionError('Shifted portal accepted')
+    print('Student union shifted-plan regression passed')
+
+
+if __name__ == '__main__':
+    main()

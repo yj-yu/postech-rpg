@@ -55,6 +55,14 @@ jobs:
           git show HEAD:models/blender-buildings/manifest.json > models/blender-buildings/manifest.json
           rm -f models/blender-buildings/{136242911.glb,136240952.glb,136187755.glb,136188889.glb,136182168.glb,397201294.glb,136961863.glb,136179047.glb,942763731.glb,136189135.glb,136961597.glb}
           rm -rf smoke-output/blender-export
+      # Artifact only: do not publish or activate portal GLB until reviewed.
+      - name: Build staged student union portal candidate
+        if: steps.blender-models.outcome == 'success'
+        run: |
+          node tools/export_student_union_plan.cjs --self-test
+          node tools/export_student_union_plan.cjs campus-real.json smoke-output/student-union-plan.json
+          blender -b -t 2 --python-exit-code 1 --python tools/model_residence_blender.py -- smoke-output/student-union-plan.json smoke-output/student-union-candidate smoke-output/student-union-candidate
+          python tools/validate_student_union_candidate.py smoke-output/student-union-plan.json smoke-output/student-union-candidate
       - name: Assemble static site with local Three.js
         env:
           POSTECH_SERVER: ${{ vars.POSTECH_SERVER }}

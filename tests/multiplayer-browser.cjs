@@ -89,6 +89,10 @@ async function run(){
   const other=await b.evaluate(()=>__g.world.multiplayer.you.id);assert(identity.id!==other,'characters must differ');
   const ta=await a.evaluate(()=>__g.world.clock.epoch()),tb=await b.evaluate(()=>__g.world.clock.epoch());
   assert(Math.abs(ta-tb)<120000,'shared game clocks disagree');
+  for(const page of [a,b]){
+   await page.waitForFunction(()=>[...document.querySelectorAll('#hx-msp [data-s]')].length===3&&[...document.querySelectorAll('#hx-msp [data-s]')].every(b=>b.disabled)&&document.querySelector('#hx-msp [data-s="spv"]').textContent==='×1');
+   assert.equal(await page.evaluate(()=>__g.world.clock.speed),1,'shared clock must stay ×1');
+  }
   stage='keyboard movement and remote pose';await a.bringToFront();
   const initial=await a.evaluate(()=>({x:__g.world.avatar.position.x,z:__g.world.avatar.position.z}));
   await a.keyboard.down('w');try{await a.waitForFunction(p=>Math.hypot(__g.world.avatar.position.x-p.x,__g.world.avatar.position.z-p.z)>0.7,initial)}finally{await a.keyboard.up('w')}
