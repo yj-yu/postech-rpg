@@ -355,3 +355,31 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  assert.ok(travel.find('계단 마스터 선배와 대화 0/1'));
  console.log('Pohang travel: actual discovery adapter, dialogue gate, corrupt record and no extra writes passed');
 }
+
+ // Rumor dex: actual collector, historic records, locked titles, unmapped POIs,
+ // stale actions, driving guard, and no new save key.
+ {
+  const g=setup({[oldKey]:'["m1","m1","unknown"]'});
+  g.open.click();g.find('캠퍼스 소문 수첩').click();
+  assert.ok(g.find('수집 1/15 · 현재 지도에서 남은 수집 6개'));
+  assert.ok(g.find('78계단 최종 보스'));assert.equal(g.find('78공고의 추억'),undefined);
+  assert.ok(g.find('미수집 · 현재 지도에 해당 장소 없음'));
+  const stale=g.find('근처 소문 듣기');stale.click();
+  assert.ok(g.find('캠퍼스 장소 가까이에서 소문을 들을 수 있어요.'));
+  assert.equal(g.data.get(oldKey),'["m1","m1","unknown"]');
+  g.find('사전으로').click();g.w.avatar.position={x:0,z:0};stale.click();
+  assert.equal(g.data.get(oldKey),'["m1","m1","unknown"]');
+  g.find('캠퍼스 소문 수첩').click();const act=g.find('근처 소문 듣기');
+  g.w.activeVehicle={};act.click();assert.ok(g.find('차에서 내려 소문을 들어보세요.'));
+  g.w.activeVehicle=null;act.click();
+  assert.ok(g.find('78공고의 추억'));assert.ok(g.find('수집 2/15 · 현재 지도에서 남은 수집 5개'));
+  assert.deepEqual(JSON.parse(g.data.get(oldKey)),['m1','unknown','m2']);
+  act.click();assert.deepEqual(JSON.parse(g.data.get(oldKey)),['m1','unknown','m2']);
+  g.find('근처 소문 듣기').click();assert.ok(g.find('폭풍의 언덕'));
+  assert.deepEqual(JSON.parse(g.data.get(oldKey)),['m1','unknown','m2','storm-wind']);
+  assert.deepEqual([...g.data.keys()],[oldKey]);
+  g.dialog.close();g.open.click();g.find('캠퍼스 소문 수첩').click();
+  assert.ok(g.find('수집 3/15 · 현재 지도에서 남은 수집 4개'));
+  assert.ok(g.find('폭풍의 언덕'));
+  console.log('Rumor dex: historic saves, real collection, stale guards and unmapped hints passed');
+ }

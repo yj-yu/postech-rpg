@@ -69,6 +69,14 @@ module.exports=async function auditTrafficTransitions(page,name){
   const terrain=await page.evaluate(observeFixedStepTraffic,{seconds:60,terrain:true});
   fs.writeFileSync('smoke-output/traffic-terrain-desktop.json',JSON.stringify(terrain,null,2)+'\n');
   console.log('Actual OSM terrain traffic audit '+JSON.stringify(terrain));
+  // Compare the same 180s horizon with the donor's slope/pose calculation.
+  // Keep the flat and 60s baselines; stalls are observations, not pass claims.
+  const terrainExtended=await page.evaluate(observeFixedStepTraffic,{seconds:180,terrain:true});
+  assert.equal(terrainExtended.steps,extended.steps);
+  assert.deepEqual(terrainExtended.cars.map(c=>[c.id,c.initialRoad]),extended.cars.map(c=>[c.id,c.initialRoad]));
+  fs.writeFileSync('smoke-output/traffic-terrain-extended-desktop.json',JSON.stringify(terrainExtended,null,2)+'\n');
+  console.log('Actual OSM terrain extended traffic audit '+JSON.stringify(terrainExtended));
+
  }
 };
 
