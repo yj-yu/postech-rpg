@@ -648,6 +648,68 @@ PRPG.studentUnionPlacement=function(ring){
  const inward=(center[0]+195)*(-Math.sin(angle))+(center[1]-252)*Math.cos(angle);
  return {center,angle,side:inward<0?1:-1};
 };
+
+// Official brochure map_116 shows exterior stairs, a pale stone landing,
+// rails and a sloping strip on the viewer's right. No surveyed dimensions.
+// Stage a portal/arrival candidate against the actual DEM; never move the
+// existing shell, alter terrain, or infer real accessibility from this fit.
+PRPG.studentUnionArrivalPlan=function(ring,height,baseY,ground){
+ const placement=PRPG.studentUnionPlacement(ring),portal=PRPG.studentUnionAtriumPlan(height);
+ if(!placement||!portal||!Number.isFinite(baseY)||typeof ground!=="function")return null;
+ const {center,angle,side}=placement,c=Math.cos(angle),s=Math.sin(angle);
+ // Viewer-right and outward; invariant under reversal of the selected edge.
+ const point=(x,z)=>[center[0]+side*(c*x-s*z),center[1]+side*(s*x+c*z)];
+ const bottom=Math.min(...portal.entryBars.flatMap(b=>[b.a[1],b.b[1]]));
+ const front=Math.max(...portal.entryBars.flatMap(b=>[b.a[2],b.b[2]]));
+ const roof=Math.max(...portal.faces.flat().map(p=>p[1]));
+ const sampled=(x0,x1,z0,z1)=>{
+  const values=[];
+  for(let i=0,n=Math.max(1,Math.ceil((x1-x0)*2));i<=n;i++)
+   for(let j=0,m=Math.max(1,Math.ceil((z1-z0)*2));j<=m;j++)
+    values.push(ground(...point(x0+(x1-x0)*i/n,z0+(z1-z0)*j/m)));
+  return values.every(Number.isFinite)?{min:Math.min(...values),max:Math.max(...values)}:null;
+ };
+ const door=sampled(-3.35,3.35,front,front+.1);
+ const landing=sampled(-3.35,3.35,front,front+1.2);
+ const approach=sampled(-3.35,1.55,front+7.2,front+7.3);
+ if(!door||!landing||!approach)return null;
+ const threshold=Math.max(baseY+bottom,landing.max+.14),lift=threshold-(baseY+bottom);
+ const rise=threshold-(approach.max+.04),run=6;
+ const report={scope:"visual-candidate-only",schematic:true,reference:portal.reference,
+  documented:["broad exterior stairs","pale stone landing","metal rails","right-side sloping strip"],
+  estimated:["orientation","elevations","widths","stair count","ramp geometry"],
+  doorGround:door,landingGround:landing,approachGround:approach,
+  currentThreshold:baseY+bottom,buriedM:Math.max(0,door.max-baseY-bottom),
+  threshold,lift,rise,front,placement,status:"blocked",reason:null,proposal:null};
+ if(lift>3||roof+lift>height-.15){report.reason="roof-or-lift-limit";return report;}
+ if(rise<.16||rise>3){report.reason="approach-rise-out-of-range";return report;}
+ const count=Math.ceil(rise/.17),depth=run/count;
+ if(depth<.25||depth>.95){report.reason="tread-depth-out-of-range";return report;}
+ const treads=[];
+ for(let i=0;i<count;i++){
+  const z0=front+1.2+i*depth,z1=z0+depth,top=threshold-i*rise/count;
+  const g=sampled(-3.35,1.55,z0,z1);
+  if(!g)return null;
+  if(g.max>top-.025){report.reason="terrain-intersects-treads";return report;}
+  treads.push({center:point(-.9,(z0+z1)/2),width:4.9,depth,top,bottom:g.min-.08});
+ }
+ // Straight ramp feasibility is independent of the stair fit. A rejected
+ // ramp never becomes an implicit claim that the real route is accessible.
+ const rampEnd=sampled(1.65,3.15,front+7.2,front+7.3);
+ if(!rampEnd)return null;
+ const rampRise=threshold-rampEnd.max-.04,rampSlope=rampRise/run;
+ let rampClear=rampRise>=0&&rampSlope<=1/12;
+ for(let i=0;i<12;i++){
+  const z0=front+1.2+i*.5,z1=z0+.5,g=sampled(1.65,3.15,z0,z1);
+  if(!g)return null;
+  if(g.max>threshold-(i+1)*rampRise/12-.025)rampClear=false;
+ }
+ report.status="candidate";
+ report.proposal={treads,landing:{center:point(0,front+.6),width:6.7,depth:1.2,top:threshold,bottom:landing.min-.08},
+  rampFit:rampClear,rampSlope,ramp:rampClear?{innerLeft:point(1.65,front+1.2),innerRight:point(3.15,front+1.2),outerLeft:point(1.65,front+7.2),outerRight:point(3.15,front+7.2),top:threshold,end:threshold-rampRise}:null};
+ return report;
+};
+
 function studentUnionEntry(T,ring,height){
  const entrance=new T.Group();entrance.name='student-union-glazed-portal';
  const placement=PRPG.studentUnionPlacement(ring);if(!placement)return entrance;
