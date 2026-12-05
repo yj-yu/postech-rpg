@@ -124,3 +124,13 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed){left:auto!important;right:var(--ph-sr)!important;width:min(460px,60vw)!important}
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-log{max-height:35dvh}
 }
+
+/* POSTECH DOM adapter: Gwanak header uses one title and native panel controls.
+   Build metadata and the local fleet status must not squeeze the Korean XP label. */
+#hud #hx-hudhead{flex-wrap:wrap}
+#hud #hx-hudhead h1{white-space:nowrap;flex:0 0 auto}
+#hud #hx-hudhead #build-version{order:1;flex:0 0 100%;overflow-wrap:anywhere}
+#hud #stat>.row{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 8px;align-items:start}
+#hud #stat>.row>span:first-child{white-space:nowrap}
+#hud #status,#hud #vehicle-status{min-width:0;overflow-wrap:anywhere}
+#hud #vehicle-status{grid-column:2;color:var(--muted);font-size:11px}
