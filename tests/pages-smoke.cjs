@@ -416,13 +416,20 @@ async function captureBuildingAudits(page){
    }finally{await page.keyboard.up('w')}
    await page.waitForFunction(()=>!PRPG.keys.has('KeyW'));
  }else await touchMove(page,initial);
- await activate('#hx-quest');assert(await page.locator('#gm-menu').isVisible());
- // The selected tab must be focused before the next touch/click, not by a delayed timer.
- assert(await page.locator('#gmt-quests').evaluate(el=>document.activeElement===el),'quest tab focus not established');
- await activate(page.locator('#gm-body').getByRole('button',{name:'탐험 수첩',exact:true}));
- await page.locator('#quest-book[open]').waitFor({state:'visible'});
- assert(await page.locator('#gm-menu').count()===0,'quest book should replace menu');
- await activate('#quest-book form button');assert(!(await page.locator('#quest-book').evaluate(d=>d.open)));
+ // Exercise the real menu -> native quest dialog handoff more than once on
+ // touch devices. Never replace a lost tap with an injected DOM click.
+ for(let cycle=0;cycle<(name==='mobile'?2:1);cycle++){
+  await activate('#hx-quest');assert(await page.locator('#gm-menu').isVisible());
+  assert(await page.locator('#gmt-quests').evaluate(el=>document.activeElement===el),'quest tab focus not established');
+  await activate(page.locator('#gm-body').getByRole('button',{name:'탐험 수첩',exact:true}));
+  try{await page.locator('#quest-book[open]').waitFor({state:'visible'});}
+  catch(err){
+   const state=await page.evaluate(()=>({menu:!!document.getElementById('gm-menu'),questOpen:document.getElementById('quest-book')?.open,active:document.activeElement?.id,paused:__g.world.uiPaused,viewport:[innerWidth,innerHeight]}));
+   throw new Error('Quest book handoff failed '+JSON.stringify({cycle,state}),{cause:err});
+  }
+  assert(await page.locator('#gm-menu').count()===0,'quest book should replace menu');
+  await activate('#quest-book form button');assert(!(await page.locator('#quest-book').evaluate(d=>d.open)));
+ }
  await activate('#hx-life');await activate('#letter-open');assert(await page.locator('#player-letter').evaluate(d=>d.open));
  await activate('#player-letter form button');assert(!(await page.locator('#player-letter').evaluate(d=>d.open)));
  // Campus-life browser regression: use the actual generated map and real UI.
