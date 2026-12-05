@@ -224,6 +224,10 @@ function observeFixedStepTraffic(seconds=60){
       const occupied=isolated.solids.concat(P.vehicleObstacles(parked.concat(fleet.cars),c));
       if(!isolated.activeVehicle)occupied.push({circle:true,x:isolated.avatar.position.x,z:isolated.avatar.position.z,radius:.65});
       event.occupied=probe(occupied);
+      event.endpointReview={
+       static:P.trafficEndpointReview(q,isolated.trafficRoads,c.visual.spec,c.radius,isolated.solids,isolated.bounds),
+       occupied:P.trafficEndpointReview(q,isolated.trafficRoads,c.visual.spec,c.radius,occupied,isolated.bounds)
+      };
      }
      stallEvents.push(event);
     }
