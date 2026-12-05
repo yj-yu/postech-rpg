@@ -11,9 +11,9 @@ const poi=[{id:'stairs',n:'78계단',c:[0,0]},{id:'pond',n:'지곡연못',c:[100
 const key='postech.lexicon.v1',oldKey='postech.memes.v1';
 // The expanded wiki catalogue deliberately unlocks additional words at existing POIs.
 const studentWords=['storm','pokajun','saejun','chukjun','gpos','marcus','poscat','plus','cheero','atlas','starlovers','pbs','bluepeanuts','pohang-station'];
-function setup(values={},visited=[],withRecruit=false,mapPoi=poi){const data=new Map(Object.entries(values)),aside=new El('aside'),body=new El('body'),message=new El('p');let clears=0;
+function setup(values={},visited=[],withRecruit=false,mapPoi=poi,cast=[]){const data=new Map(Object.entries(values)),aside=new El('aside'),body=new El('body'),message=new El('p');let clears=0;
  const w={avatar:{visible:true,position:{x:999,z:999}},D:{poi:mapPoi}};
- const PRPG={keys:{clear(){clears++}},getVisited:()=>new Set(visited)};
+ const PRPG={keys:{clear(){clears++}},getVisited:()=>new Set(visited),CAMPUS_CAST:cast};
  const recruit=new El('button');recruit.id='club-recruit-open';let launches=0;recruit.onclick=()=>{assert.equal(dialog.open,false);launches++;};
  const science=new El('button'),penalty=new El('button');science.id='science-war-open';penalty.id='penalty-open';
  const warLaunches=[];for(const b of [science,penalty])b.onclick=()=>{assert.equal(dialog.open,false);warLaunches.push(b.id);};
@@ -298,4 +298,26 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  old.data.set(oldKey,'{bad');old.find('사전으로').click();old.find('RC 공동생활 취재 의뢰').click();
  assert.ok(old.find('진행 중 · 발견과 창작 소문 기록이 자동 반영됩니다.'));
  console.log('RC community assignment: real discovery and rumor callback, retroactive completion, corrupt record and no extra writes passed');
+}
+
+// Gwanak fair-tour checklist: actual visit API, known distinct NPC IDs and existing
+// recruitment record. Historical saves count, repeated or unknown IDs do not.
+{
+ const cast=[['club','동아리 홍보왕','student'],['senior','선배','stairs'],['walker','산책 친구','pond'],['fresh','새내기','student']];
+ const visited=['student'],talkKey='postech.npc.talk.v1',scoreKey='postech.club.recruit.best.v1';
+ const map=[...poi,{id:'jigok',n:'지곡회관',c:[400,0]}];
+ const game=setup({[talkKey]:JSON.stringify(['club','club','unknown','senior','walker']),[scoreKey]:'89'},visited,true,map,cast);
+ game.open.click();game.find('동아리 박람회 순례').click();
+ assert.ok(game.find('✓ 학생회관 발견'));assert.ok(game.find('○ 지곡회관 발견'));
+ assert.ok(game.find('○ 서로 다른 친구 네 명과 대화 (3/4)'));
+ assert.ok(game.find('○ 동아리 리크루팅 연습 (89/90점)'));
+ assert.ok(game.find('진행 중 · 2/5 단계'));assert.ok(game.find('새내기 · 학생회관'));
+ game.find('리크루팅 연습 열기').click();assert.equal(game.launches,1);
+ visited.push('jigok');game.data.set(talkKey,JSON.stringify(['club','senior','walker','fresh','unknown','club']));game.data.set(scoreKey,'90');
+ game.open.click();const before=JSON.stringify([...game.data]);game.find('동아리 박람회 순례 ✓').click();
+ assert.ok(game.find('✓ 박람회 순례 완료 · 박람회 순례자 배지 (기존 기록으로 판정)'));
+ assert.equal(JSON.stringify([...game.data]),before);
+ game.dialog.close();game.data.set(scoreKey,'99999');game.open.click();game.find('동아리 박람회 순례').click();
+ assert.ok(game.find('○ 동아리 리크루팅 연습 (0/90점)'));assert.ok(game.find('진행 중 · 4/5 단계'));
+ console.log('Club fair: actual visit API, distinct cast, score bounds, native handoff and no save mutations passed');
 }
