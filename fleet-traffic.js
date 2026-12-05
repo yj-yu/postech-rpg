@@ -656,6 +656,14 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6,au
 };
 // Local NPCs are not shared parked rides. No network IDs or storage changes.
 // Without eligible simulation road metadata, no traffic is created.
+// Same displacement/heading wheelbase formula as fleet-adapter.js, but NPC
+// model roots face +Z directly, so forward travel and NPC yaw share signs.
+P.trafficWheelSteer=function(spec,contact,distance,deltaYaw){
+ if(!(distance>.001)||!Number.isFinite(distance)||!Number.isFinite(deltaYaw)||!deltaYaw)return 0;
+ const angle=spec.kind==="moto"?.56:.46;
+ const wb=contact?contact.front-contact.rear:spec.length*(spec.kind==="moto"?.66:.61);
+ return Number.isFinite(wb)&&wb>0?clamp(Math.atan(wb*deltaYaw/distance),-angle,angle):0;
+};
 P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
  const cars=[];
  if(!w||w.D?.prototype||!Array.isArray(parked)||!Array.isArray(w.trafficRoads)||
@@ -663,11 +671,11 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
   return {cars,step(){},detach(){return false;}};
  const seeds=P.trafficSpawnPlan(w.trafficRoads,FleetSpawn.trafficModels(8),FleetSpecs,
   w.solids.concat(P.vehicleObstacles(parked)),w.bounds,w.avatar.position);
- function place(c,dt,distance){
+ function place(c,dt,distance,steer=0){
   const q=c.traffic,s=c.visual.spec;
   c.heading=Math.PI-q.yaw;
   pose.pose(c.g,q.x,q.z,q.yaw,{...pose.CAR,wb:s.length*.6,tr:s.width*.85,y0:.2,rk:s.kind==="moto"?0:1});
-  models.poseWheels?.(c.g,distance,0);
+  models.poseWheels?.(c.g,distance,steer);
   c.speed=dt>0?distance/dt:0;
  }
  for(const q of seeds){
@@ -683,7 +691,8 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
   for(const c of cars){
    const q=c.traffic,p=w.avatar.position,solids=w.solids.concat(P.vehicleObstacles(parked.concat(cars),c));
    if(!w.activeVehicle)solids.push({circle:true,x:p.x,z:p.z,radius:.65});
-   const x=q.x,z=q.z;
+   const x=q.x,z=q.z,yaw=q.yaw;
+   let curved=false;
    if(q.kick){
     // Donor moveSkids uses rendered bounce state for airborne friction.
     const k=P.vehicleSkidStep(q.kick,dt,isAirborne(c.g)),next=P.slideMove(q.x,q.z,k.dx,k.dz,c.radius,solids,w.bounds);
@@ -701,11 +710,13 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
     const options={nearPlayer:!w.activeVehicle&&Math.hypot(q.x-p.x,q.z-p.z)<7,slope:pose.mul?.(c.g)??1};
     const result=q.turn?P.trafficTurnStep(q,dt,c.radius,solids,w.bounds,options):
      P.trafficCruiseStep(q,q.curve,dt,c.radius,solids,w.bounds,options);
+    curved=result.state==="turning"||result.state==="turned";
     if(result.state==="endpoint")P.trafficContinue(q,w.trafficRoads,c.visual.spec,c.radius,solids,w.bounds);
    }
    // Actual world velocity, not desired route speed: blocked cars are stationary.
    q.vx=(q.x-x)/dt;q.vz=(q.z-z)/dt;
-   place(c,dt,Math.hypot(q.x-x,q.z-z));
+   const distance=Math.hypot(q.x-x,q.z-z),delta=Math.atan2(Math.sin(q.yaw-yaw),Math.cos(q.yaw-yaw));
+   place(c,dt,distance,curved?P.trafficWheelSteer(c.visual.spec,c.g.userData?.wheelContact,distance,delta):0);
   }
  }
  function detach(c,kick){
