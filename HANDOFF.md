@@ -7,6 +7,7 @@ Initial standalone prototype follows KAIST module boundaries, not a direct port.
 
 ## 브랜치와 PR 정리(2026-12-06 사용자 방침)
 - 작업 브랜치와 PR은 끝나면 바로 정리한다. main에 들어간 브랜치는 원격에서 지우고, 반영했거나 그만둔 PR은 바로 닫는다(열린 PR 브랜치와 다른 세션이 쓰는 중인 브랜치는 그대로). 클라우드 세션은 프록시가 브랜치 삭제를 막으므로(HTTP 403) 지울 브랜치를 `/mnt/project-files/branch-cleanup/pending.tsv`(저장소, 브랜치, SHA)에 적고 사용자에게 알린다.
+- 인수인계 문서는 다음 AI가 읽기 부담 없게 짧게 유지한다. 끝난 할 일과 지난 기록은 그때그때 지우거나 `docs/archive/`로 옮기고, HANDOFF.md와 ACTIVE-WORK.md에는 지금 상태, 지킬 규칙, 다음 할 일만 둔다.
 
 ## Second prototype iteration
 Added standalone vehicle driving/exit, speed HUD and five timed activity interactions. These are prototypes, not direct upstream ports. No collision, traffic AI, wanted system or multiplayer yet. Synthetic campus remains default. Map tooling outputs a separate file pending renderer migration.
