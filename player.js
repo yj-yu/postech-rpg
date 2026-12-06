@@ -20,7 +20,7 @@
   stick={x:x/scale,z:z/scale,run:Boolean(run)};
   recordInput(now());
  };
- function readInput(){return {x:stick.x+Number(keys.has("KeyD"))-Number(keys.has("KeyA")),z:stick.z+Number(keys.has("KeyS"))-Number(keys.has("KeyW")),run:stick.run||sprintSource!==null||keys.has("ShiftLeft")||keys.has("ShiftRight")}}
+ function readInput(){return {x:stick.x+Number(keys.has("KeyD"))-Number(keys.has("KeyA")),z:stick.z+Number(keys.has("KeyS"))-Number(keys.has("KeyW")),run:stick.run||Math.hypot(stick.x,stick.z)>.95||sprintSource!==null||keys.has("ShiftLeft")||keys.has("ShiftRight")}}
  // KAIST player.js frame input.run; use the same keyboard/stick sprint state for the visual gait.
  PRPG.isFootRunning=()=>readInput().run;
  function resetFootInput(){changes.length=0;footInput=readInput();lastEnd=null}
