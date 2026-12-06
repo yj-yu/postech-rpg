@@ -360,7 +360,10 @@ with sync_playwright() as p:
     return P.canStand(p.x,p.z,.65,w.solids.concat(P.vehicleObstacles(w.vehicles.concat(w.trafficVehicles))),w.bounds);
    }"""),'unsafe production exit'
    assert not page_errors,page_errors
-   (ROOT/'smoke-output'/('vehicle-live-'+mode+'.json')).write_text(json.dumps({'selected':selected,'start':start,'driven':driven,'status':'production-entry-drive-exit-observed'},indent=2)+'\\n')
+   report=ROOT/'smoke-output'/('vehicle-live-'+mode+'.json')
+   payload={'selected':selected,'start':start,'driven':driven,'status':'production-entry-drive-exit-observed'}
+   report.write_text(json.dumps(payload,indent=2,allow_nan=False)+'\n',encoding='utf-8')
+   assert json.loads(report.read_text(encoding='utf-8'))==payload,'invalid production vehicle audit JSON'
    print('Live production drive',mode,json.dumps(driven))
    page.close()
  browser.close()
