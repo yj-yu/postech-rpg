@@ -470,3 +470,28 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  assert.deepEqual(JSON.parse(legacy.data.get(oldKey)),['festival-stage','m3']);
  console.log('Festival encore: legacy badge, mapped rumor, proximity, stale card, existing activity stamp, no additional keys passed');
 }
+
+
+// Pond postcard reuses the actual rumor collector and existing activity/dialogue saves.
+{
+ const talk='postech.npc.talk.v1',act='postech.activities.v1',map=[{id:'pond',n:'지곡연못',c:[100,0]}];
+ const p=setup({[oldKey]:'["legacy"]',[talk]:'["walker","walker"]'},['pond'],false,map);
+ p.open.click();p.find('지곡연못에서 보내는 엽서').click();
+ assert.ok(p.find('첫 장면: 지곡연못 생활 사전 1/1'));
+ assert.ok(p.find('두 번째 장면: 지곡 산책 친구와 대화 1/1'));
+ const stale=p.find('포항 바람 이야기 듣기');stale.click();assert.equal(p.data.get(oldKey),'["legacy"]');
+ p.find('사전으로').click();p.w.avatar.position={x:100,z:0};stale.click();assert.equal(p.data.get(oldKey),'["legacy"]');
+ p.find('지곡연못에서 보내는 엽서').click();p.w.activeVehicle={};p.find('포항 바람 이야기 듣기').click();assert.equal(p.data.get(oldKey),'["legacy"]');
+ p.w.activeVehicle=null;p.find('포항 바람 이야기 듣기').click();
+ assert.deepEqual(JSON.parse(p.data.get(oldKey)),['legacy','m5']);assert.equal(p.find('포항 바람 이야기 듣기').disabled,true);
+ assert.equal(p.find('✓ 엽서 완성 · 지곡 산책 친구 배지 (기존 기록으로 판정)'),undefined);
+ p.data.set(act,'["pond","legacy"]');p.find('사전으로').click();const before=[...p.data.entries()];
+ p.find('지곡연못에서 보내는 엽서 ✓').click();assert.ok(p.find('✓ 엽서 완성 · 지곡 산책 친구 배지 (기존 기록으로 판정)'));
+ assert.deepEqual([...p.data.entries()],before);
+ const restored=setup(Object.fromEntries(before),[],false,[]);restored.open.click();restored.find('지곡연못에서 보내는 엽서 ✓').click();
+ assert.ok(restored.find('✓ 엽서 완성 · 지곡 산책 친구 배지 (기존 기록으로 판정)'));
+ assert.equal(restored.find('포항 바람 이야기 듣기').disabled,true);
+ restored.data.set(talk,'{"walker":true}');restored.find('사전으로').click();restored.find('지곡연못에서 보내는 엽서').click();
+ assert.ok(restored.find('두 번째 장면: 지곡 산책 친구와 대화 0/1'));
+ console.log('Pond postcard: proximity, stale action, driving guard, legacy activity, restored records and no new save keys passed');
+}

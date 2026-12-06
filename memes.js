@@ -446,6 +446,15 @@ PRPG.stageFieldProgress=function(words,visited,talks,rumors,photo){
  const b={need:{words:3,visits:2,talk:1,rumor:1,photo:300}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Reuse the already ported bundleOk adapter and existing rumor/activity/NPC saves.
+// A fictional postcard route, inspired by Gwanak rpg-story.js letterhome.
+// No mail, user-written text, reward mutation or new save format.
+PRPG.pondPostcardProgress=function(words,talks,rumors,activities){
+ const set=v=>new Set(Array.isArray(v)?v:[]);
+ const counts={word:set(words).has("pond")?1:0,talk:set(talks).has("walker")?1:0,rumor:set(rumors).has("m5")?1:0,activity:set(activities).has("pond")?1:0};
+ const b={need:{word:1,talk:1,rumor:1,activity:1}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 PRPG.initCampusLexicon=function(w,hearRumor){
  const KEY="postech.lexicon.v1";
  const BROADCAST_KEY="postech.lexicon.broadcast.best.v1", broadcastIds=["pbs","bluepeanuts","zinnia"];
@@ -618,6 +627,34 @@ PRPG.initCampusLexicon=function(w,hearRumor){
    el("p","계단 마스터 선배와 대화 "+counts.talk+"/1"),
    el("p",complete?"✓ 귀향 취재 완료 · 포항 길잡이 배지 (기존 기록으로 판정)":"진행 중 · 장소 상호작용과 생활 패널의 대화 버튼을 이용하세요."),
    official,wiki,button("사전으로",book));
+ }
+ function postcardProgress(){
+  syncWords();
+  return PRPG.pondPostcardProgress(S.w,read("postech.npc.talk.v1"),read("postech.memes.v1"),read("postech.activities.v1"));
+ }
+ function postcardCard(feedback=""){
+  const owner=++reviewGeneration,{counts,complete}=postcardProgress();
+  const place=w.D.poi.find(p=>p.id==="pond");
+  const official=el("a","학교 공식 캠퍼스 지도");official.href=MAP;official.target="_blank";official.rel="noopener noreferrer";
+  const wiki=el("a","공개 캠퍼스 위키 (비공식)");wiki.href=WIKI;wiki.target="_blank";wiki.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","지곡연못에서 보내는 엽서"),
+   el("p","창작 이야기 · 고향 친구에게 보낼 가상의 엽서를 완성하세요. 실제 우편 발송, 사진 촬영이나 학생 정보 수집은 하지 않습니다."),
+   el("p","첫 장면: 지곡연못 생활 사전 "+counts.word+"/1"),
+   el("p","두 번째 장면: 지곡 산책 친구와 대화 "+counts.talk+"/1"),
+   el("p","세 번째 장면: 포항 바람 소문 "+counts.rumor+"/1 · 연못 가까이에서 듣기"),
+   el("p","마지막 장면: 연못 산책 활동 도장 "+counts.activity+"/1 · 연못 근처에서 생활 패널의 활동 시작 버튼을 다섯 번 눌러요."),
+   el("p","게임 내 장소: "+(place?.n||"현재 지도에 연못이 표시되지 않음 · 이전 기록은 유지")),
+   el("p",complete?"✓ 엽서 완성 · 지곡 산책 친구 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·대화·소문·활동 기록이 자동 반영됩니다."));
+  if(complete)root.append(el("p","창작 엽서: 바람이 불어도 연못 한 바퀴, 친구와 나눈 인사 한마디. 오늘의 캠퍼스를 기억할게."));
+  const status=el("p",typeof feedback==="string"?feedback:"");status.setAttribute("role","status");root.append(status);
+  if(typeof hearRumor==="function"){
+   const hear=button("포항 바람 이야기 듣기",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=hearRumor("m5",true);
+    if(result.ok)postcardCard(result.text);else status.textContent=result.text;
+   });hear.disabled=!!counts.rumor||!place;root.append(hear);
+  }
+  root.append(official,wiki,button("사전으로",book));
  }
  function fairProgress(){
   return PRPG.clubFairTourProgress([...(PRPG.getVisited?.()||[])],PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi,read("postech.club.recruit.best.v1"));
@@ -953,6 +990,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const orientation=orientationProgress();root.append(button(orientation.complete?"새내기 미션투어 취재 의뢰 ✓":"새내기 미션투어 취재 의뢰",orientationCard));
   const rc=rcProgress();root.append(button(rc.complete?"RC 공동생활 취재 의뢰 ✓":"RC 공동생활 취재 의뢰",rcCard));
   const travel=travelProgress();root.append(button(travel.complete?"포항 귀향 길잡이 ✓":"포항 귀향 길잡이",travelCard));
+  const postcard=postcardProgress();root.append(button(postcard.complete?"지곡연못에서 보내는 엽서 ✓":"지곡연못에서 보내는 엽서",postcardCard));
   const friends=PRPG.friendDexProgress(PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi);
   root.append(button(friends.complete?"캠퍼스 친구 수첩 ✓":"캠퍼스 친구 수첩",friendDexCard));
   root.append(button("캠퍼스 소문 수첩",rumorDexCard));
