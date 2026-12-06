@@ -36,11 +36,13 @@ PRPG.initGwanakPolish=function(w){
   else if(e.code==="Tab"){e.preventDefault();helpEl.querySelector(".ui-x").focus();}
   else if(!["Enter","Space","ArrowUp","ArrowDown","PageUp","PageDown","Home","End"].includes(e.code))e.preventDefault();
  },true);
+// Gwanak ui-polish.js (blob 5fdcad3f271af8433ed9d387862632d08a063c41): original quest toggle.
+function openQuests(){const GM=window.GameMenu;if(!GM)return;if(GM.isOpen&&GM.tab==="quests")GM.close();else GM.open("quests");}
 function buildBar(){if($("hx-bar"))return;const bar=document.createElement("nav");bar.id="hx-bar";bar.setAttribute("aria-label","행동 버튼");
   const items=[
     ["hx-menu","☰","메뉴","Tab",()=>window.GameMenu.open("char"),"게임 메뉴"],
     ["hx-map","🗺️","지도","M",()=>window.__ui.openMap(),"캠퍼스 지도"],
-    ["hx-quest","📜","퀘스트","Q",()=>window.GameMenu.open("quests"),"퀘스트 수첩"],
+    ["hx-quest","📜","퀘스트","Q",openQuests,"퀘스트 수첩"],
     ["hx-char","🎓","캐릭터","C",()=>window.GameMenu.open("char"),"캐릭터 정보"],
     ["hx-life","📅","생활","",()=>click("sideToggle"),"캠퍼스 생활"],
     ["hx-multi","🌐","함께하기","",()=>click("b-multi"),"멀티플레이 로비"],

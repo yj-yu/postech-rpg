@@ -564,10 +564,22 @@ async function captureBuildingAudits(page){
    }finally{await page.keyboard.up('w')}
    await page.waitForFunction(()=>!PRPG.keys.has('KeyW'));
  }else await touchMove(page,initial);
+ // Gwanak quests shortcut toggles the same book; switching from another tab opens quests.
+ if(name==="desktop"){
+  await page.keyboard.press("c");await page.locator("#gm-menu").waitFor({state:"visible"});
+  assert.equal(await page.evaluate(()=>GameMenu.tab),"char");
+  await page.keyboard.press("q");await page.waitForFunction(()=>GameMenu.isOpen&&GameMenu.tab==="quests");
+  assert.equal(await page.locator("#gmt-quests").getAttribute("aria-selected"),"true");
+  await page.keyboard.press("q");await page.locator("#gm-menu").waitFor({state:"detached"});
+  assert.equal(await page.evaluate(()=>GameMenu.isOpen),false);
+  await page.keyboard.press("q");await page.waitForFunction(()=>GameMenu.isOpen&&GameMenu.tab==="quests");
+  await page.keyboard.press("q");await page.locator("#gm-menu").waitFor({state:"detached"});
+ }
  // Exercise the real menu -> native quest dialog handoff more than once on
  // touch devices. Never replace a lost tap with an injected DOM click.
  for(let cycle=0;cycle<(name==='mobile'?2:1);cycle++){
   await activate('#hx-quest');assert(await page.locator('#gm-menu').isVisible());
+  assert(await page.evaluate(()=>GameMenu.isOpen&&GameMenu.tab==='quests'),'quest dock did not open actual quest tab');
   assert(await page.locator('#gmt-quests').evaluate(el=>document.activeElement===el),'quest tab focus not established');
   await activate(page.locator('#gm-body').getByRole('button',{name:'탐험 수첩',exact:true}));
   try{await page.locator('#quest-book[open]').waitFor({state:'visible'});}
