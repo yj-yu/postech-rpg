@@ -17,6 +17,16 @@
       if ($("letter-open")) g.append(mk("dk-letter", "💌", "개발자 편지", () => click("letter-open")));
       g.append(mk("dk-idea", "💡", "건의함", () => window.open("https://github.com/yj-yu/postech-rpg/issues/new", "_blank", "noopener")));
     });
+    // Gwanak ui-polish.js @ f1ef1c1279b69762f1bd2ad1b1f91867cdb7c111, renderMore: game-speed sp0 proxy.
+    // The existing clock owns pause/resume, including the online authority guard.
+    D.section("settings", "게임 속도", (g, mk) => {
+      const src = $("sp0");
+      if (!src) return;
+      const b = mk("dk-clock-pause", "⏯", src.textContent, () => { click("sp0"); });
+      b.disabled = src.disabled;
+      b.setAttribute("aria-pressed", String(src.classList.contains("on")));
+      g.append(b);
+    });
     D.section("settings", "화면", (g, mk) => {
       if ($("settings-open")) g.append(mk("dk-postech-settings", "⚙️", "설정", () => click("settings-open")));
       g.append(mk("dk-layout", "✥", "UI 배치 편집", () => window.Panels?.edit(true)));
