@@ -115,13 +115,24 @@ console.log("Student union staged DEM arrival fit and rejection tests passed");
  assert.equal(connector.status,"candidate");
  assert(connector.vertices.length>0&&connector.vertices.length%9===0);
  assert(connector.vertices.every(Number.isFinite));
+ assert(connector.skirtVertices.length>0&&connector.skirtVertices.length%18===0);
+ assert(connector.skirtVertices.every(Number.isFinite));
+ const topKeys=new Set(Array.from({length:connector.vertices.length/3},(_,i)=>connector.vertices.slice(i*3,i*3+3).join(",")));
+ for(let j=0;j<connector.skirtVertices.length;j+=18){
+  const points=Array.from({length:6},(_,i)=>connector.skirtVertices.slice(j+i*3,j+i*3+3));
+  assert.equal(new Set(points.filter(p=>topKeys.has(p.join(","))).map(p=>p.join(","))).size,2);
+  assert.equal(new Set(points.filter(p=>p[1]<5.4).map(p=>p.join(","))).size,2);
+  assert(points.every(p=>topKeys.has(p.join(","))||Math.abs(p[1]-5.36)<1e-9));
+ }
+ assert.equal(connector.skirtVertices.length/9,4*Math.ceil(connector.lengthM/.20));
  assert(connector.maxFillM<=.8&&connector.maxVisualGrade<=.35);
  assert.equal(connector.roadIds.join(","),"123");
  const revConnector=P.studentUnionPathLandingPlan([...unionRing].reverse(),12.1,0,()=>5.4,gradeNode,[road]);
  assert.equal(revConnector.status,"candidate");
  assert(Math.abs(connector.maxFillM-revConnector.maxFillM)<1e-9);
+ assert.equal(revConnector.skirtVertices.length,connector.skirtVertices.length);
  for(const bad of [[],[{...road,tu:1}],[{...road,t:"steps"}],[{...road,p:[[-206,245],[-186,245]]}]]){
   const rejected=P.studentUnionPathLandingPlan(unionRing,12.1,0,()=>5.4,gradeNode,bad);
-  assert.equal(rejected.reason,"no-mapped-surface-path");assert.equal(rejected.vertices.length,0);
+  assert.equal(rejected.reason,"no-mapped-surface-path");assert.equal(rejected.vertices.length,0);assert.equal(rejected.skirtVertices.length,0);
  }
  console.log("Student union mapped path landing and disconnected-way regression passed");
