@@ -432,7 +432,24 @@ async function captureBuildingAudits(page){
  await activate('#hx-settings');assert(await page.locator('#game-options').evaluate(d=>d.open));
  await page.locator('#graphics-quality').selectOption('low');assert.equal(await page.evaluate(()=>__g.world.options.quality),'low');
  await page.locator('#building-labels').uncheck();assert.equal(await page.evaluate(()=>__g.world.options.labels),false);
- await page.locator('#building-labels').check();await activate('#game-options form button');
+ await page.locator('#building-labels').check();
+ // Donor camera controls: use the real settings and the actual pointer path, then restore defaults.
+ const sensitivity=page.locator('#camera-sensitivity'),invX=page.locator('#camera-invert-x'),invY=page.locator('#camera-invert-y');
+ await sensitivity.press('End');await invX.check();await invY.check();
+ assert.equal(await page.locator('#camera-sensitivity-value').textContent(),'200%');
+ assert.deepEqual(await page.evaluate(()=>__g.world.camK()),[-2,-2]);
+ assert.deepEqual(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('postech.options.v1'));return [s.camSens,s.camInvX,s.camInvY]}),[2,true,true]);
+ await activate('#game-options form button');
+ const canvasPoint=await page.evaluate(()=>{for(const y of [.45,.5,.55,.6])for(const x of [.4,.5,.6]){const p={x:Math.round(innerWidth*x),y:Math.round(innerHeight*y)};if([p,{x:p.x+10,y:p.y+10}].every(q=>document.elementFromPoint(q.x,q.y)?.id==='view'))return p;}return null;});
+ assert(canvasPoint,'camera drag canvas obstructed');
+ const orbit=()=>page.evaluate(()=>[__g.world.view.yaw,__g.world.view.pitch]);
+ const beforeOrbit=await orbit();
+ const drag=async(a,b)=>{if(name==='desktop'){await page.mouse.move(a.x,a.y);await page.mouse.down();try{await page.mouse.move(b.x,b.y);}finally{await page.mouse.up();}}else{const c=await page.context().newCDPSession(page);try{await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a]});await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[b]});}finally{try{await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await c.detach();}}}};
+ const endOrbit={x:canvasPoint.x+10,y:canvasPoint.y+10};await drag(canvasPoint,endOrbit);
+ const changedOrbit=await orbit();assert(Math.abs(changedOrbit[0]-beforeOrbit[0]-.1)<.001,'inverted yaw drag');assert(Math.abs(changedOrbit[1]-Math.max(.05,beforeOrbit[1]-.08))<.001,'inverted pitch drag');
+ await drag(endOrbit,canvasPoint);
+ await activate('#hx-settings');await invX.uncheck();await invY.uncheck();await sensitivity.press('Home');for(let i=0;i<7;i++)await sensitivity.press('ArrowRight');
+ assert.deepEqual(await page.evaluate(()=>__g.world.camK()),[1,1]);await activate('#game-options form button');
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
  // Direct Gwanak visibility setting must recover the panel even when its own gear is hidden.
  await activate('#hx-settings');
