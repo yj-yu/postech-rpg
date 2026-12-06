@@ -79,6 +79,10 @@ PRPG.MEMES=[
   }
 ];
 PRPG.MEMES.push(...[{"id":"storm-wind","place":"stairs","title":"폭풍의 언덕","line":"친구: 언덕은 오르막인데 바람 저항까지 추가됐어.","source":"https://m.namu.moe/w/포항공과대학교/캠퍼스"},{"id":"festival-stage","place":"jigok","title":"축준위의 밤","line":"무대팀: 조명 테스트는 성공, 이제 케이블 이름표만 찾으면 된다.","source":"https://www.postech.ac.kr/kor/newscenter/postechian_list.do?articleNo=10130&mode=view"},{"id":"gpos-debug","place":"student","title":"게임 개발 동아리","line":"동아리원: 일단 재현 가능한 버그부터 잡자. 이번엔 진짜 마지막 수정!","source":"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"},{"id":"poscat-route","place":"student","title":"최단 경로","line":"동아리원: 최단 거리와 최소 경사, 목적함수를 둘로 나눠야겠다.","source":"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"}]);
+// Match the festival activity's real-map fallback without changing legacy rumor IDs.
+PRPG.rumorPlace=function(m,poi){
+ return m.place==="festival"&&!poi.some(q=>q.id==="festival")?"jigok":m.place;
+};
 // Share the existing rumor collection loop with the RC field assignment.
 // The optional target only narrows the nearby pool; it cannot bypass proximity,
 // vehicle guards, existing save merging or the original rumor IDs.
@@ -93,7 +97,7 @@ PRPG.initMemes=function(w){
   if(!w.avatar.visible||w.activeVehicle)return {ok:false,text:"차에서 내려 소문을 들어보세요."};
   const p=w.avatar.position;
   const nearby=new Set(w.D.poi.filter(q=>Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17).map(q=>q.id));
-  const pool=PRPG.MEMES.filter(m=>nearby.has(m.place)&&(!target||m.id===target));
+  const pool=PRPG.MEMES.filter(m=>nearby.has(PRPG.rumorPlace(m,w.D.poi))&&(!target||m.id===target));
   if(!pool.length)return {ok:false,text:target==="rc-laundry"?"RC 장소 가까이에서 세탁 이야기를 들을 수 있어요.":target==="festival-stage"?"지곡회관 가까이에서 무대 이야기를 들을 수 있어요.":"캠퍼스 장소 가까이에서 소문을 들을 수 있어요."};
   syncSeen();const fresh=pool.find(x=>!seen.has(x.id));
   // The collection book is discovery-only; the original life action may retell.
@@ -717,6 +721,9 @@ PRPG.initCampusLexicon=function(w,hearRumor){
  function stageCard(feedback=""){
   const owner=++reviewGeneration;
   const {counts,complete}=stageProgress();
+  const activities=read("postech.activities.v1"),rumors=read("postech.memes.v1");
+  const cheer=Array.isArray(activities)&&activities.includes("festival"),cheerRumor=Array.isArray(rumors)&&rumors.includes("m3");
+  const cheerPlace=PRPG.rumorPlace({place:"festival"},w.D.poi),cheerName=w.D.poi.find(p=>p.id===cheerPlace)?.n;
   const official=el("a","학교 공식 축제 안내");official.href=FEST;official.target="_blank";official.rel="noopener noreferrer";
   const clubs=el("a","학교 공식 동아리 안내");clubs.href="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";clubs.target="_blank";clubs.rel="noopener noreferrer";
   const wiki=el("a","공개 동아리 위키 (비공식)");wiki.href="https://d.namu.moe/w/포항공과대학교/동아리";wiki.target="_blank";wiki.rel="noopener noreferrer";
@@ -737,6 +744,18 @@ PRPG.initCampusLexicon=function(w,hearRumor){
    });hear.disabled=counts.rumor===1;root.append(hear);
   }
   appendLifeAction("group-photo-open","단체 사진 연습 열기");
+  // Optional encore: old rehearsal badge remains earned; existing stamps/rumors are read only.
+  root.append(el("h3","앵콜 · 응원단과 함께"),
+   el("p","창작 추가 의뢰 · "+(cheerName||"현재 지도에 응원 장소 없음")+" 근처에서 생활 패널의 활동 시작으로 응원 박수 5회를 연습하고 응원 소문을 발견하세요."),
+   el("p","응원 활동 도장 "+(cheer?1:0)+"/1 · 응원 소문 "+(cheerRumor?1:0)+"/1"),
+   el("p",complete&&cheer&&cheerRumor?"✓ 앵콜 완료 · 응원단 친구 배지 (기존 기록으로 판정)":"앵콜 진행 중 · 무대 리허설과 응원 활동, 소문 발견을 모두 완료하세요."));
+  if(typeof hearRumor==="function"){
+   const hear=button("응원 소문 듣기",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=hearRumor("m3",true);
+    if(result.ok)stageCard(result.text);else status.textContent=result.text;
+   });hear.disabled=cheerRumor;root.append(hear);
+  }
   root.append(button("사전으로",book));
  }
  function teamCard(){
@@ -894,7 +913,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const records=read("postech.memes.v1"),seen=new Set(Array.isArray(records)?records:[]);
   const names=new Map(w.D.poi.map(q=>[q.id,q.n]));
   const got=PRPG.MEMES.filter(m=>seen.has(m.id)),missing=PRPG.MEMES.filter(m=>!seen.has(m.id));
-  const reachable=missing.filter(m=>names.has(m.place)).length;
+  const reachable=missing.filter(m=>names.has(PRPG.rumorPlace(m,w.D.poi))).length;
   root.replaceChildren(el("h3","캠퍼스 소문 수첩"),
    el("p","창작 대사 도감 · 실제 학생의 발언이나 사건이 아닙니다. 기존 소문 듣기 기록만 반영합니다."),
    el("p","수집 "+got.length+"/"+PRPG.MEMES.length+" · 현재 지도에서 남은 수집 "+reachable+"개"));
@@ -911,7 +930,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
    if(seen.has(m.id)){
     row.append(el("strong",m.title),el("span"," · "+m.line+" (창작 대사)"));
     if(m.source){const a=el("a"," · 소재 참고");a.href=m.source;a.target="_blank";a.rel="noopener noreferrer";row.append(a);}
-   }else row.append(el("span","미수집 · "+(names.get(m.place)||"현재 지도에 해당 장소 없음")));
+   }else row.append(el("span","미수집 · "+(names.get(PRPG.rumorPlace(m,w.D.poi))||"현재 지도에 해당 장소 없음")));
    root.append(row);
   }
   root.append(button("사전으로",book));
