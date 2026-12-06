@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../activities.js'),'utf8');
+function setup(poi,saved='[]'){
+ let time=0;const data=new Map([['postech.activities.v1',saved]]),elements=[];
+ const PRPG={},document={createElement:()=>({setAttribute(){}}),querySelector:()=>({append(...nodes){elements.push(...nodes)}})};
+ const w={D:{poi},avatar:{visible:true,position:{x:0,z:0}}};
+ vm.runInNewContext(source,{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},performance:{now:()=>time}});
+ for(const name of ['ClubRecruit','GroupPhoto','UmbrellaPractice','ScienceWar','PenaltyPractice','FestivalSnack','RelayPractice'])PRPG['init'+name]=()=>{};
+ PRPG.initActivities(w);
+ const [button,status]=elements;
+ return {w,data,status,click:()=>button.onclick(),tick:n=>{time+=n}};
+}
+const key='postech.activities.v1',jigok={id:'jigok',c:[0,0]},pond={id:'pond',c:[10,0]},festival={id:'festival',c:[200,0]};
+const g=setup([pond,jigok],'["legacy-id"]');
+for(let i=0;i<4;i++)g.click();
+assert.match(g.status.textContent,/응원 박수 · 4\/5/);
+g.w.activeVehicle={};g.click();g.w.activeVehicle=null;g.click();
+assert.match(g.status.textContent,/1\/5/);assert.equal(g.data.get(key),'["legacy-id"]');
+g.tick(7001);g.click();assert.match(g.status.textContent,/1\/5/);
+g.data.set(key,'["legacy-id","sports"]');
+for(let i=0;i<4;i++)g.click();
+assert.deepEqual(JSON.parse(g.data.get(key)),['legacy-id','sports','festival']);
+assert.match(g.status.textContent,/축제 응원 완료! 활동 도장 2\/5/);
+g.w.avatar.position.x=10;for(let i=0;i<5;i++)g.click();
+assert.deepEqual(JSON.parse(g.data.get(key)),['legacy-id','sports','festival','pond']);
+const h=setup([jigok,festival],'{"bad":true}');h.click();assert.match(h.status.textContent,/도보/);
+h.w.avatar.position.x=200;for(let i=0;i<5;i++)h.click();
+assert.deepEqual(JSON.parse(h.data.get(key)),['festival']);
+const k=setup([jigok]);for(let i=0;i<4;i++)k.click();k.w.avatar.position.x=99;k.click();k.w.avatar.position.x=0;k.click();
+assert.match(k.status.textContent,/1\/5/);assert.equal(k.data.get(key),'[]');
+console.log('Mapped festival activity: real Jigok fallback, legacy marker, nearest POI, vehicle/time reset, old keys and external record merge passed');
