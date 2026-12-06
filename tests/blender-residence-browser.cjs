@@ -18,7 +18,7 @@ function validateManifest(m){
   if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
   if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-ribbon-schematic-v1');
   if(r.osm===136961597)assert.equal(r.planVersion,'piai-cladding-window-groups-v1');
-  if(r.osm===136961695)assert.equal(r.planVersion,'lg-granite-stepped-glazing-v1');
+  if(r.osm===136961695)assert.equal(r.planVersion,'lg-granite-stepped-glazing-v2');
   if(r.osm===136186601)assert.equal(r.planVersion,'boic-curtainwall-v3');
   assert.equal(r.towerBeams,r.osm===136188889?68:0,'clock beam manifest mismatch');
   if(r.osm===136187755||r.osm===136188889||r.osm===136179047||r.osm===136186601){
@@ -63,7 +63,7 @@ function validateGLB(buf,row){
  }
  if(row.osm===136961695){
   // Baseline main 813f014: 47,272 triangles, 2,721,296 bytes; keep
-  // all 1,662 closed panel solids and all five PBR material groups.
+  // all surviving closed panel solids and all five PBR material groups.
   assert(tris>=row.panels*12,'LG Research lost solid facade panels');
   assert(tris<=40000,'LG Research repeated-frame triangle budget exceeded');
   assert(buf.length<=2400000,'LG Research GLB byte budget exceeded');
@@ -353,8 +353,16 @@ async function run(){
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('BOIC far PBR material groups');
       }
       if(row.osm===136961695){
-       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.lgResearchFacadePlan(mapped,row.ring,row.height);
+       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.lgResearchFacadePlan(mapped,row.ring,row.height,w.ground,y);
        if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!['granite-cladding','atrium-glazing','corner-glazing','ribbon-window','roof-edge'].every(part=>plan.some(p=>p.part===part)))throw Error('LG research plan/export mismatch');
+       // Verify actual DEM contact with denser independent sampling than the plan.
+       for(const p of plan.filter(p=>p.role==='glass'||p.role==='metal'||p.part==='sill')){
+        const n=Math.max(1,Math.ceil((p.x2-p.x1)/.05));
+        for(let k=0;k<=n;k++)for(const d of [Math.max(.008,p.depth-.11),p.depth]){
+         const x=p.x1+(p.x2-p.x1)*k/n;
+         if(y+p.y1<w.ground(p.a[0]+p.ux*x+p.nx*d,p.a[1]+p.uz*x+p.nz*d))throw Error('LG research buried glazing '+p.edge+' '+p.part);
+        }
+       }
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('LG research far PBR material groups');
       }
       if(row.osm===136961597){

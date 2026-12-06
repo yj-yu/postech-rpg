@@ -1302,7 +1302,7 @@ PRPG.boicFacadePlan=function(b,ring,height,frontage){
 // do not establish current colours, exact bay widths, or entrance orientation.
 // Reuse the PIAI indexed-panel emitter, Gwanak shell and Blender PBR exporter.
 // Keep the OSM shell, height, footprint and collision; this is a facade overlay.
-PRPG.lgResearchDetailVersion="lg-granite-stepped-glazing-v1";
+PRPG.lgResearchDetailVersion="lg-granite-stepped-glazing-v2";
 PRPG.lgResearchAtriumEdges=function(ring){
  if(!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))return [];
  const edges=ring.map((a,i)=>{const q=ring[(i+1)%ring.length],dx=q[0]-a[0],dz=q[1]-a[1];return {i,dx,dz,len:Math.hypot(dx,dz)}});
@@ -1313,7 +1313,7 @@ PRPG.lgResearchAtriumEdges=function(ring){
  return edges.filter(e=>e.len>=Math.max(8,axis.len*.30)&&Math.abs(e.dx*axis.dx+e.dz*axis.dz)/(e.len*axis.len)<.30)
   .sort((a,b)=>b.len-a.len||a.i-b.i).slice(0,2).map(e=>e.i);
 };
-PRPG.lgResearchFacadePlan=function(b,ring,height){
+PRPG.lgResearchFacadePlan=function(b,ring,height,ground,baseY){
  if(Number(b?.osm)!==136961695||!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3||height>80)return [];
  const area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
  if(!Number.isFinite(area)||Math.abs(area)<.01)return [];
@@ -1330,6 +1330,18 @@ PRPG.lgResearchFacadePlan=function(b,ring,height){
    out.push({a:[...a],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour,role,part,edge:i});
   }
   function glazing(l,r,lo,hi,kind){
+   // DEM-only grade contact: retain the storey head and original bay width.
+   // The continuous granite wall remains where glazing would be buried.
+   // Use the existing terrain sampler, not a new finished-floor estimate.
+   if(typeof ground==="function"&&Number.isFinite(baseY)){
+    const n=Math.max(1,Math.ceil((r-l)/.25));let grade=-Infinity;
+    for(let k=0;k<=n;k++)for(const d of [.05,.115,.18]){
+     const x=l+(r-l)*k/n,g=ground(a[0]+ux*x+nx*d,a[1]+uz*x+nz*d)-baseY;
+     if(!Number.isFinite(g))return;
+     grade=Math.max(grade,g);
+    }
+    lo=Math.max(lo,grade+.12);
+   }
    if(r-l<.45||hi-lo<.35)return;
    panel(l,r,lo,hi,.085,frame,"metal",kind+"-frame");
    const n=Math.max(1,Math.min(24,Math.round((r-l)/1.45))),w=(r-l-.14)/n;
@@ -1367,8 +1379,8 @@ PRPG.lgResearchFacadePlan=function(b,ring,height){
  return out.length<=10000?out:[];
 };
 
-PRPG.residenceFacadePlan=function(b,ring,height,frontage,libraryCenter){
- if(Number(b.osm)===136961695)return PRPG.lgResearchFacadePlan(b,ring,height);
+PRPG.residenceFacadePlan=function(b,ring,height,frontage,libraryCenter,ground,baseY){
+ if(Number(b.osm)===136961695)return PRPG.lgResearchFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136186601)return PRPG.boicFacadePlan(b,ring,height,frontage);
  if(Number(b.osm)===136961597)return PRPG.piaiFacadePlan(b,ring,height);
  if(Number(b.osm)===136189135)return PRPG.engineering1FacadePlan(b,ring,height);
@@ -1570,7 +1582,7 @@ PRPG.residenceFacadeName=id=>Number(id)===136961695?"lg-research-reference-facad
 PRPG.residenceFacadeReference=id=>Number(id)===136961695?{url:"https://masilwide.smilecast.co.kr/Image/backissues/V34-362.compressed.pdf#page=37",page:37}:Number(id)===136186601?{url:"https://brochure.postech.ac.kr/sub/theFirst.php",page:null}:Number(id)===136961597?{url:"https://www.aitimes.com/news/articleView.html?idxno=138045",page:null}:Number(id)===136189135?{url:"https://postech.ac.kr/kor/newscenter/notice.do?articleNo=15699&attachNo=8823&mode=download#page=177",page:177}:Number(id)===942763731?{url:"https://postech-brochure.com/img/map_112.jpg",page:null}:Number(id)===136179047?{url:"https://www.postech.ac.kr/kor/college-life/popsplex.do",page:null}:Number(id)===136961863?{url:"https://adm-iu.postech.ac.kr/user/comm/menu/9a5a815c64cbd043ee4096a973bf82c5/content/index.do",page:null}:Number(id)===397201294?{url:"https://ifdesign.com/en/winner-ranking/project/postech-c5/171771",page:null}:Number(id)===136182168?{url:"https://www.postech.ac.kr/kor/college-life/digital_library.do",page:null}:Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
 function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor,libraryCenter){
  const frontage=Number(b.osm)===136187755?PRPG.communityFrontage(ring,height,b.fl,ground,floor):Number(b.osm)===136188889?PRPG.memorialFrontage(ring,ground,floor):Number(b.osm)===136179047?PRPG.posplexFrontage(ring,height,ground,floor):Number(b.osm)===136186601?PRPG.boicPortalPlan(b,ring,height,ground,floor):null;
- const plan=PRPG.residenceFacadePlan(b,ring,height,frontage,libraryCenter);if(!plan.length)return;
+ const plan=PRPG.residenceFacadePlan(b,ring,height,frontage,libraryCenter,ground,floor);if(!plan.length)return;
  // Keep the original indexed quad mesh, but match the Blender PBR roles for
  // Engineering 1. Four contiguous groups bound the far LOD to four draws;
  // vertex colours retain the exact same sRGB-to-linear Three.js conversion.
