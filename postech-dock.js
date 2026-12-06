@@ -26,6 +26,15 @@
       b.disabled = src.disabled;
       b.setAttribute("aria-pressed", String(src.classList.contains("on")));
       g.append(b);
+      // Gwanak ui-polish.js (blob 5fdcad3f271af8433ed9d387862632d08a063c41), renderMore:
+      // spDn/spv/spUp proxies. Reopening this category refreshes the real speed label.
+      for (const [id, icon, label] of [["spDn", "◀", "느리게"], ["spv", "⏱", $("spv")?.textContent || "×1"], ["spUp", "▶", "빠르게"]]) {
+        const source = $(id);
+        if (!source) continue;
+        const button = mk("dk-clock-" + id, icon, label, () => click(id));
+        button.disabled = source.disabled;
+        g.append(button);
+      }
     });
     D.section("settings", "화면", (g, mk) => {
       if ($("settings-open")) g.append(mk("dk-postech-settings", "⚙️", "설정", () => click("settings-open")));
