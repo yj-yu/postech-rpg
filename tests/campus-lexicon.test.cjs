@@ -402,3 +402,34 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  assert.equal(complete.find('✓ 캠퍼스 소문 수집 완료'),undefined);
  console.log('Rumor exhaustion: no repeat in dex, legacy retell preserved, unmapped entries not granted');
 }
+
+// Stage rehearsal: existing discovery + NPC + targeted rumor + direct-port photo game.
+// The targeted action checks distance, vehicle and stale card, and never grants new keys.
+{
+ const visits=['student'],talkKey='postech.npc.talk.v1',photoKey='postech.group.photo.best.v1';
+ const map=[{id:'student',n:'학생회관',c:[100,0]},{id:'jigok',n:'지곡회관',c:[200,0]}];
+ const g=setup({[oldKey]:'["m1"]'},visits,true,map);
+ g.open.click();g.find('해맞이한마당 무대 리허설').click();
+ assert.ok(g.find('생활 사전: 축준위, CHEERO, BLUE PEANUTS 3/3'));
+ assert.ok(g.find('장소 발견 1/2 · 학생회관 / 지곡회관'));
+ const stale=g.find('무대 이야기 듣기');stale.click();
+ assert.ok(g.find('지곡회관 가까이에서 무대 이야기를 들을 수 있어요.'));
+ assert.equal(g.data.get(oldKey),'["m1"]');
+ g.find('사전으로').click();g.w.avatar.position={x:200,z:0};stale.click();
+ assert.equal(g.data.get(oldKey),'["m1"]');
+ g.find('해맞이한마당 무대 리허설').click();
+ g.w.activeVehicle={};g.find('무대 이야기 듣기').click();
+ assert.ok(g.find('차에서 내려 소문을 들어보세요.'));
+ g.w.activeVehicle=null;g.find('무대 이야기 듣기').click();
+ assert.deepEqual(JSON.parse(g.data.get(oldKey)),['m1','festival-stage']);
+ assert.equal(g.find('무대 이야기 듣기').disabled,true);
+ g.find('단체 사진 연습 열기').click();assert.equal(g.photoLaunches,1);
+ visits.push('jigok');g.data.set(talkKey,'["club","club"]');g.data.set(photoKey,'300');
+ g.open.click();const before=[...g.data.entries()];g.find('해맞이한마당 무대 리허설 ✓').click();
+ assert.ok(g.find('✓ 무대 리허설 완료 · 공연 준비 배지 (기존 기록으로 판정)'));
+ assert.deepEqual([...g.data.entries()],before);
+ g.data.set(photoKey,'301');g.find('사전으로').click();g.find('해맞이한마당 무대 리허설').click();
+ assert.ok(g.find('단체 사진 최고 0/300점'));
+ assert.ok(g.find('학교 공식 축제 안내').href.endsWith('festival.do'));
+ console.log('Stage rehearsal: discovered facts, targeted rumor, stale guard, photo handoff, historical records and no new save keys passed');
+}
