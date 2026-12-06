@@ -1,0 +1,16 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const c={PRPG:{}};vm.createContext(c);vm.runInContext(fs.readFileSync("real-world.js","utf8"),c);
+const P=c.PRPG,b={osm:136186601,fl:4},ring=[[0,0],[40,0],[40,18],[0,18]],height=16;
+const snapshot=JSON.stringify(ring),panels=P.residenceFacadePlan(b,ring,height);
+assert.equal(JSON.stringify(ring),snapshot);
+assert(panels.length>100&&panels.length<=10000);
+assert.equal(new Set(panels.map(p=>p.role)).size,4);
+for(const part of ["curtain-pane","mullion","transom","cladding","roof-edge","entry-header"])assert(panels.some(p=>p.part===part));
+for(const p of panels)assert([p.x1,p.x2,p.y1,p.y2,p.depth,p.nx,p.nz].every(Number.isFinite)&&p.x1>=0&&p.x2>p.x1&&p.y1>=0&&p.y2>p.y1&&p.y2<=height&&p.depth<=.29&&Math.abs(Math.hypot(p.nx,p.nz)-1)<1e-9);
+assert.equal(P.boicFacadePlan(b,[...ring].reverse(),height).length,panels.length);
+assert.equal(P.boicFacadePlan({...b,osm:1},ring,height).length,0);
+assert.equal(P.boicFacadePlan(b,[[0,0],[1,0],[2,0]],height).length,0);
+assert.equal(P.boicFacadePlan(b,ring,NaN).length,0);
+assert.equal(P.residenceFacadeName(b.osm),"boic-reference-facade");
+assert.equal(P.residenceFacadeReference(b.osm).url,"https://brochure.postech.ac.kr/sub/theFirst.php");
+console.log("BOIC facade bounds, winding, roles, identity and provenance passed",panels.length);
