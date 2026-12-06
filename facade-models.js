@@ -735,6 +735,61 @@ PRPG.studentUnionUpperGradePlan=function(ring,height,baseY,ground,node){
   threshold:arrival.threshold,topWorld:baseY+arrival.lift+cap,upperScale:scale,
   stairStatus:"unverified-dem-does-not-establish-stairs",plan};
 };
+// Brochure map_116 shows stone entry stairs, rails and a separate sloping
+// strip. This candidate fits only the game DEM to the mapped entrance node;
+// real stair count, materials dimensions and accessibility are unverified.
+PRPG.studentUnionUpperArrivalPlan=function(ring,height,baseY,ground,node){
+ const grade=PRPG.studentUnionUpperGradePlan(ring,height,baseY,ground,node);
+ if(!grade)return null;
+ const {center,angle,side}=PRPG.studentUnionPlacement(ring),c=Math.cos(angle),s=Math.sin(angle);
+ const point=(x,z)=>[center[0]+side*(c*x-s*z),center[1]+side*(s*x+c*z)];
+ const front=2.38,end=grade.outwardM,threshold=grade.threshold;
+ const report={scope:"upper-arrival-preview-only",schematic:true,reference:grade.reference,
+  status:"blocked",reason:null,threshold,end,parts:[],stairCount:0};
+ const reject=reason=>({...report,reason,parts:[],stairCount:0});
+ if(end-front<1.2)return reject("insufficient-landing-length");
+ const sample=(x0,x1,z0,z1)=>{
+  let min=Infinity,max=-Infinity;
+  const nx=Math.max(1,Math.ceil((x1-x0)*4)),nz=Math.max(1,Math.ceil((z1-z0)*4));
+  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
+   const y=ground(...point(x0+(x1-x0)*i/nx,z0+(z1-z0)*j/nz));
+   if(!Number.isFinite(y))return null;min=Math.min(min,y);max=Math.max(max,y);
+  }return {min,max};
+ };
+ const edge=sample(-3.35,3.35,end,end+.1);
+ if(!edge)return reject("missing-terrain");
+ const rise=threshold-edge.max;
+ if(rise<.025||rise>1.2||edge.max-edge.min>.25)return reject("approach-height-out-of-range");
+ const steps=Math.max(1,Math.ceil(rise/.17)),riser=rise/steps;
+ const landingEnd=steps===1?end:front+1.2;
+ const depth=steps===1?0:(end-landingEnd)/(steps-1);
+ if(steps>1&&(depth<.30||depth>.95||riser<.10))return reject("tread-dimensions-out-of-range");
+ const add=(z0,z1,top)=>{
+  const g=sample(-3.35,3.35,z0,z1);
+  if(!g||g.max>top-.02||top-g.min>1.2)return false;
+  report.parts.push({center:point(0,(z0+z1)/2),width:6.7,depth:z1-z0,top,bottom:g.min-.06});
+  return true;
+ };
+ if(!add(front,landingEnd,threshold))return reject("landing-terrain-conflict");
+ for(let i=1;i<steps;i++)if(!add(landingEnd+(i-1)*depth,landingEnd+i*depth,threshold-i*riser))return reject("tread-terrain-conflict");
+ report.status="candidate";report.stairCount=steps-1;report.finalStepM=riser;
+ return report;
+};
+// Preview-only instanced stone surfaces, using the existing arrival tread
+// rendering convention. No source photo pixels, runtime or collision change.
+PRPG.studentUnionUpperArrivalPreview=function(T,report,placement){
+ if(!report||report.status!=="candidate"||!report.parts.length)return null;
+ const mesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({color:0xc6b9ad,roughness:.94}),report.parts.length);
+ const pose=new T.Object3D();
+ report.parts.forEach((t,i)=>{
+  pose.position.set(t.center[0],(t.top+t.bottom)/2,t.center[1]);
+  pose.rotation.y=-placement.angle;pose.scale.set(t.width,t.top-t.bottom,t.depth);
+  pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);
+ });
+ mesh.instanceMatrix.needsUpdate=true;mesh.name="student-union-upper-arrival-preview";
+ return mesh;
+};
+
 PRPG.studentUnionUpperGradePreview=function(T,ring,height,baseY,ground,node){
  const grade=PRPG.studentUnionUpperGradePlan(ring,height,baseY,ground,node);
  if(!grade)return null;
