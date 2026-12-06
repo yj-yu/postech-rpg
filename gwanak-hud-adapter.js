@@ -84,6 +84,15 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  const foldChat=()=>{blurChat();chat.classList.add("chat-fold");};
  $("hx-chat-join").onclick=()=>{blurChat();click("b-multi");};$("hx-chat-fold").onclick=()=>{if(chat.classList.contains("chat-fold"))chat.classList.remove("chat-fold");else foldChat();};if(matchMedia("(max-width:760px)").matches)chat.classList.add("chat-fold");
  if(window.Panels){Panels.make(hud,{id:"hud",title:"상태판",icon:"📊",handle:head,min:true,close:false,defMin:{desk:false,phone:true}});Panels.make(tracker,{id:"tracker",title:"목표",icon:"🎯",handle:tracker.querySelector(".qh"),min:true,close:true,defMin:{desk:false,phone:true}});Panels.make(chat,{id:"chat",title:"채팅",icon:"💬",handle:chat.querySelector(".ui-chathead"),min:false,close:true,onClose:blurChat})}
+ // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: buildChat button; no duplicate chat transport or unimplemented unread badge.
+ const L=(ko,en)=>ko;
+ let btn=null;
+ function buildChat(){if(btn)return;
+  btn=document.createElement("button");btn.type="button";btn.id="ph-chatbtn";btn.setAttribute("aria-label",L("채팅 열기","Open chat"));btn.title=L("채팅","Chat");btn.innerHTML=`<span aria-hidden="true">💬</span>`;
+  btn.setAttribute("aria-controls","net-box");
+  btn.onclick=()=>{chat.hidden=false;chat.classList.add("chat-requested");chat.classList.remove("chat-fold");window.Panels?.get("chat")?.open();};document.body.appendChild(btn);
+ }
+ buildChat();
  // Gwanak ui-phone.js @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa: keep the keyboard up when sending.
  // Reuse the existing POSTECH form submit handler; only suppress pointer focus transfer while composing.
  const chatInput=$("mp-chat"),send=$("mp-chat-send");chatInput.setAttribute("enterkeyhint","send");
