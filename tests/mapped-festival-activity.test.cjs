@@ -8,7 +8,7 @@ function setup(poi,saved='[]'){
  for(const name of ['ClubRecruit','GroupPhoto','UmbrellaPractice','ScienceWar','PenaltyPractice','FestivalSnack','RelayPractice'])PRPG['init'+name]=()=>{};
  PRPG.initActivities(w);
  const [button,status]=elements;
- return {w,data,status,click:()=>button.onclick(),tick:n=>{time+=n}};
+ return {w,data,status,click:()=>button.onclick(),target:id=>PRPG.advanceCampusActivity(w,id),wrongWorld:()=>PRPG.advanceCampusActivity({}, "pond"),tick:n=>{time+=n}};
 }
 const key='postech.activities.v1',jigok={id:'jigok',c:[0,0]},pond={id:'pond',c:[10,0]},festival={id:'festival',c:[200,0]};
 const g=setup([pond,jigok],'["legacy-id"]');
@@ -29,3 +29,17 @@ assert.deepEqual(JSON.parse(h.data.get(key)),['festival']);
 const k=setup([jigok]);for(let i=0;i<4;i++)k.click();k.w.avatar.position.x=99;k.click();k.w.avatar.position.x=0;k.click();
 assert.match(k.status.textContent,/1\/5/);assert.equal(k.data.get(key),'[]');
 console.log('Mapped festival activity: real Jigok fallback, legacy marker, nearest POI, vehicle/time reset, old keys and external record merge passed');
+
+const p=setup([jigok,pond],'["legacy"]');
+assert.equal(p.wrongWorld(),null);assert.equal(p.target('invalid'),null);
+p.target('pond');assert.match(p.status.textContent,/추억 사진 기록 · 1\/5/);
+p.w.activeVehicle={};p.target('pond');p.w.activeVehicle=null;
+p.target('pond');assert.match(p.status.textContent,/1\/5/);
+p.tick(7001);p.target('pond');assert.match(p.status.textContent,/1\/5/);
+p.w.avatar.position.x=100;p.target('pond');p.w.avatar.position.x=10;
+p.target('pond');assert.match(p.status.textContent,/1\/5/);
+p.data.set(key,'["legacy","sports"]');
+for(let i=0;i<4;i++)p.click();
+assert.deepEqual(JSON.parse(p.data.get(key)),['legacy','sports','pond']);
+assert.match(p.status.textContent,/연못 산책 완료/);
+console.log('Targeted pond: exact POI, shared progress, stale world, vehicle/time/distance reset and save merge passed');
