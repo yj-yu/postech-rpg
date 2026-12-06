@@ -736,7 +736,7 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
    const q=c.traffic,p=w.avatar.position,solids=w.solids.concat(P.vehicleObstacles(parked.concat(cars),c));
    if(!w.activeVehicle)solids.push({circle:true,x:p.x,z:p.z,radius:.65});
    const x=q.x,z=q.z,yaw=q.yaw;
-   let curved=false;
+   let steering=false;
    if(q.kick){
     // Donor moveSkids uses rendered bounce state for airborne friction.
     const k=P.vehicleSkidStep(q.kick,dt,isAirborne(c.g)),next=P.slideMove(q.x,q.z,k.dx,k.dz,c.radius,solids,w.bounds);
@@ -754,7 +754,9 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
     const options={nearPlayer:!w.activeVehicle&&Math.hypot(q.x-p.x,q.z-p.z)<7,slope:pose.mul?.(c.g)??1};
     const result=q.turn?P.trafficTurnStep(q,dt,c.radius,solids,w.bounds,options):
      P.trafficCruiseStep(q,q.curve,dt,c.radius,solids,w.bounds,options);
-    curved=result.state==="turning"||result.state==="turned";
+    // Reuse the KAIST displacement/yaw wheel formula on ordinary OSM bends too.
+    // Skid/rejoin stay unsteered; blocked/paused frames reset the wheels.
+    steering=result.state==="driving"||result.state==="endpoint"||result.state==="turning"||result.state==="turned";
     if(result.state==="endpoint"&&!P.trafficContinue(q,w.trafficRoads,c.visual.spec,c.radius,solids,w.bounds)){
      q.exitRetry=(q.exitRetry||0)-dt;
      if(q.exitRetry<=0){
@@ -775,7 +777,7 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
    // Actual world velocity, not desired route speed: blocked cars are stationary.
    q.vx=(q.x-x)/dt;q.vz=(q.z-z)/dt;
    const distance=Math.hypot(q.x-x,q.z-z),delta=Math.atan2(Math.sin(q.yaw-yaw),Math.cos(q.yaw-yaw));
-   place(c,dt,distance,curved?P.trafficWheelSteer(c.visual.spec,c.g.userData?.wheelContact,distance,delta):0);
+   place(c,dt,distance,steering?P.trafficWheelSteer(c.visual.spec,c.g.userData?.wheelContact,distance,delta):0);
   }
  }
  function detach(c,kick){
