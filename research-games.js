@@ -75,12 +75,13 @@ PRPG.initPage8Game=function(w){
   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
  });open.id="page8-open";document.querySelector("aside").append(open);
  const record=score=>{syncBest();best=PRPG.page8Best(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}};
- function menu(){game=null;++epoch;syncBest();root.replaceChildren(el("p","최고 "+best+"/300점"+(best>=200?" · 편집 도장":"")),button("투고 준비 시작",start));}
+ function menu(){game=null;const owner=++epoch;syncBest();root.replaceChildren(el("p","최고 "+best+"/300점"+(best>=200?" · 편집 도장":"")),button("투고 준비 시작",()=>{if(dialog.open&&epoch===owner)start()}));}
  function start(){if(!dialog.open||game&&!game.state.over)return;game=PRPG.makePage8Game(Math.random,record,best);game.start();render();}
  function render(){
   const token=++epoch,st=game.state,live=()=>dialog.open&&epoch===token;
   if(st.over){
-   root.replaceChildren(el("h3","투고 연습 결과 "+st.score+"/300점"),el("p",st.result),el("p","최고 "+best+"점"+(st.score>=200?" · 편집 도장 획득!":"")),button("다시 도전",start),button("연습 메뉴",menu));return;
+   const retry=button("다시 도전",()=>{if(live())start()});
+   root.replaceChildren(el("h3","투고 연습 결과 "+st.score+"/300점"),el("p",st.result),el("p","최고 "+best+"점"+(st.score>=200?" · 편집 도장 획득!":"")),retry,button("연습 메뉴",()=>{if(live())menu()}));retry.focus();return;
   }
   const status=el("p");status.setAttribute("role","status");
   const group=el("div");group.setAttribute("role","group");group.setAttribute("aria-label","편집할 항목");
