@@ -99,7 +99,8 @@ async function auditStudentUnion(page,name){
    triangles+=(g.index?.count??p.count)/3;meshes++;
   });
   if(!meshes||triangles!==row.triangles)throw Error('Student union triangle count mismatch');
-  const camera=w.camera.clone(),shots=[],samples=[];
+  const camera=w.camera.clone(),shots=[],samples=[],sideViews=[];
+  let pathSeams=null;
   detail.position.set(row.center[0],0,row.center[1]);
   detail.visible=false;shell.add(detail);
   try{
@@ -181,6 +182,41 @@ async function auditStudentUnion(page,name){
        shots.push({offset:view.offsetM,mode,png:png.slice(22)});
       }
      }
+     // Dedicated oblique side views, with a constant camera and upper portal
+     // in both frames. Only the stone connector is toggled.
+     if(pathLandingMesh){
+      const {center:edgeCenter,angle,side:edgeSide}=placement,c=Math.cos(angle),s=Math.sin(angle);
+      const front=2.38,end=grade.outwardM,eps=1e-5;
+      const seam={sill:new Set(),road:new Set(),sillError:0,roadError:0};
+      for(let i=0;i<pathLanding.vertices.length;i+=3){
+       const [x,y,z]=pathLanding.vertices.slice(i,i+3),out=edgeSide*(-s*(x-edgeCenter[0])+c*(z-edgeCenter[1]));
+       if(Math.abs(out-front)<eps){seam.sill.add(x.toFixed(6)+','+z.toFixed(6));seam.sillError=Math.max(seam.sillError,Math.abs(y-grade.threshold));}
+       if(Math.abs(out-end)<eps){const g=w.ground(x,z);if(!Number.isFinite(g))throw Error('Mapped path missing seam terrain');seam.road.add(x.toFixed(6)+','+z.toFixed(6));seam.roadError=Math.max(seam.roadError,Math.abs(y-g-.11));}
+      }
+      const expected=Math.ceil(pathLanding.widthM/.20)+1;
+      pathSeams={sillVertices:seam.sill.size,roadVertices:seam.road.size,expected,sillErrorM:seam.sillError,roadErrorM:seam.roadError};
+      if(seam.sill.size!==expected||seam.road.size!==expected||seam.sillError>eps||seam.roadError>eps)throw Error('Mapped path connector seam mismatch');
+      const center=new T.Box3().setFromObject(pathLandingMesh,true).getCenter(new T.Vector3());
+      fallback.visible=false;upper.visible=true;if(upperArrivalMesh)upperArrivalMesh.visible=false;
+      for(const sign of [-1,1]){
+       const x=center.x+sign*c*4.5-edgeSide*s*1.2,z=center.z+sign*s*4.5+edgeSide*c*1.2,g=w.ground(x,z);
+       if(!Number.isFinite(g))throw Error('Mapped path side camera terrain unavailable');
+       camera.position.set(x,g+1.7,z);camera.lookAt(center);camera.updateMatrixWorld(true);
+       let clearance=Infinity;
+       for(let i=0;i<20;i++){
+        const t=i/20,p=camera.position.clone().lerp(center,t),ground=w.ground(p.x,p.z);
+        if(!Number.isFinite(ground))throw Error('Mapped path side ray terrain unavailable');
+        clearance=Math.min(clearance,p.y-ground);
+       }
+       const offset=sign<0?'side-left':'side-right';
+       sideViews.push({offset,camera:camera.position.toArray(),target:center.toArray(),minTerrainClearanceM:clearance});
+       for(const visible of [false,true]){
+        pathLandingMesh.visible=visible;w.renderer.render(w.scene,camera);
+        const png=w.renderer.domElement.toDataURL('image/png');
+        shots.push({offset,mode:visible?'mapped-path-side-candidate':'mapped-path-side-reference',png:png.slice(22)});
+       }
+      }
+     }
     }finally{
      shell.remove(upper);
      if(pathLandingMesh){w.scene.remove(pathLandingMesh);pathLandingMesh.geometry.dispose();pathLandingMesh.material.dispose();}
@@ -188,10 +224,15 @@ async function auditStudentUnion(page,name){
      upper.traverse(o=>{o.geometry?.dispose();for(const m of (Array.isArray(o.material)?o.material:[o.material])){m?.map?.dispose();m?.dispose();}});
     }
    }
-   return {scope:'portal-only-not-runtime',schematic:true,terrainOnly:true,eyeHeightM:1.7,edge:side.edge,sides,arrival,upperGrade:grade,upperArrival,pathLanding,near:bounds(near),reference:bounds(far),planned:bounds(planned),triangles,meshes,samples,shots};
+   return {scope:'portal-only-not-runtime',schematic:true,terrainOnly:true,eyeHeightM:1.7,edge:side.edge,sides,arrival,upperGrade:grade,upperArrival,pathLanding,near:bounds(near),reference:bounds(far),planned:bounds(planned),triangles,meshes,samples,sideViews,pathSeams,shots};
   }finally{fallback.visible=oldVisible;shell.remove(detail);w.renderer.render(w.scene,w.camera);}
  },{row,plan,base64:glb.toString('base64')});
- assert.equal(report.shots.length,(report.arrival.status==='candidate'?9:6)+(report.upperGrade?6:0)+(report.upperArrival?.status==='candidate'?3:0)+(report.pathLanding?.status==='candidate'?3:0));
+ assert.equal(report.shots.length,(report.arrival.status==='candidate'?9:6)+(report.upperGrade?6:0)+(report.upperArrival?.status==='candidate'?3:0)+(report.pathLanding?.status==='candidate'?7:0));
+ if(report.pathLanding?.status==='candidate'){
+  assert.equal(report.sideViews.length,2);assert.equal(report.pathSeams.sillVertices,report.pathSeams.expected);assert.equal(report.pathSeams.roadVertices,report.pathSeams.expected);
+  assert(report.pathSeams.sillErrorM<=1e-5&&report.pathSeams.roadErrorM<=1e-5);
+  assert(report.sideViews.every(v=>v.camera.every(Number.isFinite)&&v.target.every(Number.isFinite)&&Number.isFinite(v.minTerrainClearanceM)));
+ }else{assert.equal(report.sideViews.length,0);assert.equal(report.pathSeams,null);}
  if(report.upperArrival){assert.equal(report.upperArrival.scope,'upper-arrival-preview-only');assert.equal(Boolean(report.upperArrival.parts.length),report.upperArrival.status==='candidate');}
  if(report.pathLanding){assert.equal(report.pathLanding.scope,'mapped-path-landing-preview-only');assert.equal(Boolean(report.pathLanding.vertices.length),report.pathLanding.status==='candidate');if(report.pathLanding.status==='candidate'){assert(report.pathLanding.roadIds.length>0);assert(report.pathLanding.vertices.every(Number.isFinite));assert(report.pathLanding.skirtVertices.length>0&&report.pathLanding.skirtVertices.length%18===0&&report.pathLanding.skirtVertices.every(Number.isFinite));assert(report.pathLanding.maxVisualGrade<=.35);}}
  if(report.upperGrade){assert.equal(report.upperGrade.scope,'upper-grade-preview-only');assert.equal(report.upperGrade.entranceOsm,1494285192);assert(report.upperGrade.upperScale>=.60&&report.upperGrade.upperScale<=1);}
