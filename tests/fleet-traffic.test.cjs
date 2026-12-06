@@ -979,3 +979,41 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
  }
  console.log("Artificial boundary replacement: clipped ends, both orientations, safe seed, real junction and visibility guards passed");
 }
+
+/* Actual NPC fleet integration: KAIST-style wheel steering on normal OSM
+ * bends, both way orders and both turn signs. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ for(const dir of [1,-1])for(const sign of [1,-1]){
+  const pts=[[0,0],[100,0],[200,sign*30]];
+  if(dir===-1)pts.reverse();
+  const road={t:"primary",p:pts},bounds=[-30,-100,250,100],wheels=[];
+  const models={create:()=>({position:{x:0,y:0,z:0},rotation:{y:0},userData:{wheelContact:{front:1,rear:-1}}}),
+   occupant(){},poseWheels(g,d,steer){wheels.push({d,steer});}};
+  const pose={CAR:{},mul:()=>1,pose(g,x,z,yaw){Object.assign(g.position,{x,z});g.rotation.y=yaw;}};
+  const w={D:{prototype:false},trafficRoads:[{road,dir,width:12,lane:0}],bounds,solids:[],
+   avatar:{position:{x:-20,z:-80}},scene:{add(){}}};
+  const fleet=P.initTrafficFleet(w,[],models,pose),car=fleet.cars[0];assert(car);
+  fleet.cars.splice(1);
+  const q=car.traffic,curve=q.curve;
+  function reset(s){
+   q.t.s=dir===1?s:curve.len-s;
+   const p=curve.at(q.t.s);q.x=p.x;q.z=p.z;q.yaw=Math.atan2(p.dx*dir,p.dz*dir);
+   q.t.yaw=q.yaw;q.t.v=10;delete q.cruiseTarget;
+   pose.pose(car.g,q.x,q.z,q.yaw);
+  }
+  reset(90);fleet.step(.1);near(wheels.at(-1).steer,0);near(wheels.at(-1).d,1);
+  reset(99.7);
+  const before={x:q.x,z:q.z,yaw:q.yaw},expected={...q,t:{...q.t}};
+  assert.equal(P.trafficCruiseStep(expected,curve,.1,car.radius,[],bounds).state,"driving");
+  fleet.step(.1);
+  const wheel=wheels.at(-1);
+  near(q.x,expected.x);near(q.z,expected.z);near(q.yaw,expected.yaw);
+  near(wheel.d,Math.hypot(q.x-before.x,q.z-before.z));
+  assert(wheel.steer*sign<0,"normal bend must steer in the actual yaw direction");
+  near(wheel.steer,P.trafficWheelSteer(car.visual.spec,car.g.userData.wheelContact,wheel.d,q.yaw-before.yaw));
+  w.solids=[{x0:-30,x1:250,z0:-100,z1:100}];
+  fleet.step(.1);near(wheels.at(-1).d,0);near(wheels.at(-1).steer,0);
+ }
+ console.log("NPC fleet normal bends: both turn signs and way orders, exact pose, straight and blocked wheels passed");
+}
