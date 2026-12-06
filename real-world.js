@@ -1229,7 +1229,7 @@ PRPG.piaiFacadePlan=function(b,ring,height){
 // schematic; no bridge or surveyed stair/entrance location is asserted.
 // Preserve mapped footprint, height and levels; use the existing indexed
 // Gwanak geometry and shared Blender PBR exporter for both LODs.
-PRPG.boicDetailVersion="boic-curtainwall-v1";
+PRPG.boicDetailVersion="boic-curtainwall-v2";
 PRPG.boicFacadePlan=function(b,ring,height){
  if(Number(b?.osm)!==136186601||!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3||height>80)return [];
  const area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
@@ -1240,10 +1240,23 @@ PRPG.boicFacadePlan=function(b,ring,height){
  for(let i=0;i<ring.length;i++){
   const a=ring[i],q=ring[(i+1)%ring.length],len=lengths[i];if(len<.15)continue;
   const ux=(q[0]-a[0])/len,uz=(q[1]-a[1])/len,nx=sign*uz,nz=-sign*ux;
-  function panel(x1,x2,y1,y2,depth,colour,role,part){
+  // Keep curtain glazing and metal outside the schematic entry surround.
+  // Both the far quad mesh and near Blender solids use this same plan.
+  const entry=i===front&&len>=8?{m:len/2,w:Math.min(3,len*.16),h:Math.min(2.8,story*.85)}:null;
+  function emit(x1,x2,y1,y2,depth,colour,role,part){
    x1=Math.max(0,x1);x2=Math.min(len,x2);y1=Math.max(0,y1);y2=Math.min(height,y2);
    if(x2-x1<.025||y2-y1<.025)return;
    out.push({a:[...a],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour,role,part});
+  }
+  function panel(x1,x2,y1,y2,depth,colour,role,part){
+   if(!entry||!["glazing-frame","curtain-pane","mullion","transom"].includes(part)){
+    emit(x1,x2,y1,y2,depth,colour,role,part);return;
+   }
+   const left=entry.m-entry.w-.13,right=entry.m+entry.w+.13,top=entry.h+.22;
+   if(x2<=left||x1>=right||y1>=top){emit(x1,x2,y1,y2,depth,colour,role,part);return}
+   emit(x1,x2,Math.max(y1,top),y2,depth,colour,role,part);
+   emit(x1,Math.min(x2,left),y1,Math.min(y2,top),depth,colour,role,part);
+   emit(Math.max(x1,right),x2,y1,Math.min(y2,top),depth,colour,role,part);
   }
   panel(0,len,0,height,.032,"#d3d5d6","wall","cladding");
   if(len>=2.8){
@@ -1258,8 +1271,8 @@ PRPG.boicFacadePlan=function(b,ring,height){
    for(let j=0;j<=rows;j++){const y=bottom+j*dy;panel(left,right,y-.025,y+.025,.15,"#b1babc","metal","transom")}
    // A shallow portal representation on an inferred edge, not a physical
    // canopy or access ramp. Keep the projection inside the LOD bounds budget.
-   if(i===front&&len>=8){
-    const m=len/2,w=Math.min(3,len*.16),h=Math.min(2.8,story*.85);
+   if(entry){
+    const {m,w,h}=entry;
     panel(m-w,m+w,0,h,.16,"#324c55","glass","schematic-entry");
     panel(m-w-.13,m-w,0,h+.22,.22,"#d3d5d6","wall","entry-jamb");
     panel(m+w,m+w+.13,0,h+.22,.22,"#d3d5d6","wall","entry-jamb");
