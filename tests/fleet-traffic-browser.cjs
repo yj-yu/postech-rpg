@@ -60,6 +60,9 @@ module.exports=async function auditTrafficTransitions(page,name){
  console.log('Actual OSM natural traffic audit '+name+' '+JSON.stringify(natural));
  // One bounded 60s fixed-step route audit, independent of CI rendering speed.
  if(name==='desktop'){
+  const boundary=await page.evaluate(auditBoundaryReplacement);
+  fs.writeFileSync('smoke-output/traffic-boundary-fixture-desktop.json',JSON.stringify(boundary,null,2)+'\n');
+  console.log('Actual OSM forced boundary fixture '+JSON.stringify(boundary));
   const fixed=await page.evaluate(observeFixedStepTraffic);
   fs.writeFileSync('smoke-output/traffic-fixed-step-desktop.json',JSON.stringify(fixed,null,2)+'\n');
   console.log('Actual OSM fixed-step traffic audit '+JSON.stringify(fixed));
@@ -79,6 +82,77 @@ module.exports=async function auditTrafficTransitions(page,name){
 
  }
 };
+
+function auditBoundaryReplacement(){
+ const P=PRPG,w=__g.world,id="modely",spec=FleetSpecs[id],radius=Math.hypot(spec.length/2,spec.width/2)+.1;
+ const check=(ok,msg)=>{if(!ok)throw Error("OSM boundary fixture: "+msg);};
+ check(!w.D.prototype&&w.camera&&w.trafficVehicles.length,"missing actual map/camera/fleet");
+ const live=()=>JSON.stringify(w.trafficVehicles.map(c=>[c.id,c.traffic.x,c.traffic.z,c.traffic.t.s]));
+ const before=live(),parked=w.vehicles.map(c=>({heading:c.heading,radius:c.radius,visual:{spec:c.visual.spec},g:{position:{x:c.g.position.x,z:c.g.position.z}}}));
+ const baseSolids=w.solids.concat(P.vehicleObstacles(parked)),entries=w.trafficRoads;
+ const [xmin,zmin,xmax,zmax]=w.bounds;
+ let fixture=null;
+ // This is a forced endpoint on the actual map, not a natural live drive.
+ // Clone the game's projection; search a bounded set of valid observer positions.
+ for(const e of entries){
+  if(String(e.sourceRoad?.osm??e.road.osm)!=="1008019442"||e.dir!==1||!e.sourceRoad)continue;
+  const curve=P.trafficRoute(e.road.p),s=curve.len,p=curve.at(s),lane=e.lane===0?0:2.2;
+  const q={id,road:e.road,curve,radius,x:p.x-p.dz*lane,z:p.z+p.dx*lane,yaw:Math.atan2(p.dx,p.dz),t:{s,dir:1,lane,v:10}};
+  if(!P.canStand(q.x,q.z,radius,baseSolids,w.bounds)||P.trafficContinue({...q,t:{...q.t}},entries,spec,radius,baseSolids,w.bounds))continue;
+  for(const fx of [.12,.3,.5,.7,.88]){
+   for(const fz of [.12,.3,.5,.7,.88]){
+    const player={x:xmin+(xmax-xmin)*fx,z:zmin+(zmax-zmin)*fz};
+    const norm=Math.hypot(player.x-q.x,player.z-q.z);
+    if(norm<120||!P.canStand(player.x,player.z,.65,baseSolids,w.bounds))continue;
+    const dx=(player.x-q.x)/norm,dz=(player.z-q.z)/norm;
+    const camera=w.camera.clone();
+    camera.position.set(player.x-8*dx,w.camera.position.y,player.z-8*dz);
+    camera.lookAt(player.x+10*dx,camera.position.y-2,player.z+10*dz);
+    camera.updateMatrixWorld(true);
+    const v=camera.getWorldDirection(new THREE.Vector3());
+    const view={x:camera.position.x,z:camera.position.z,dx:v.x,dz:v.z};
+    const solids=baseSolids.concat({circle:true,x:player.x,z:player.z,radius:.65});
+    const seed=P.trafficBoundaryReplacement(q,entries,FleetSpecs,solids,w.bounds,player,view);
+    if(!seed)continue;
+    fixture={q,player,camera,view,solids,seed};break;
+   }
+   if(fixture)break;
+  }
+  if(fixture)break;
+ }
+ check(fixture,"no eligible hidden exit/seed found for real road 1008019442");
+ const {q,player,camera,view,solids,seed}=fixture;
+ check(!P.trafficBoundaryReplacement(q,entries,FleetSpecs,solids,w.bounds,player,{...view,dx:-view.dx,dz:-view.dz}),"visible-facing exit was recycled");
+ check(!P.trafficBoundaryReplacement(q,entries,FleetSpecs,solids,w.bounds,{x:q.x,z:q.z},view),"near-player exit was recycled");
+ const isolated={D:w.D,trafficRoads:entries,solids:w.solids,bounds:w.bounds,avatar:{position:player},activeVehicle:false,camera,scene:{add(){}}};
+ const fleet=P.initTrafficFleet(isolated,parked,FleetModels,VehPose);
+ const g=FleetModels.create(id,undefined,true),c={id,g,radius,heading:Math.PI-q.yaw,speed:0,visual:{spec},traffic:q};
+ VehPose.pose(g,q.x,q.z,q.yaw,{...VehPose.CAR,wb:spec.length*.6,tr:spec.width*.85,y0:.2,rk:1});
+ fleet.cars.splice(0,fleet.cars.length,c);
+ const fromY=g.position.y;
+ const frustum=new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ const hidden=(x,y,z)=>!frustum.intersectsSphere(new THREE.Sphere(new THREE.Vector3(x,y,z),radius+2));
+ check(hidden(q.x,fromY,q.z),"departure inside cloned frustum");
+ fleet.step(.05);
+ const next=c.traffic;
+ check(next!==q&&next.id===id&&next.t.v===q.t.v,"production loop did not recycle with preserved identity and speed");
+ check(Math.hypot(next.x-seed.x,next.z-seed.z)<1e-7,"loop destination differs from candidate");
+ check(c.speed===0&&next.vx===0&&next.vz===0,"recycle injected motion");
+ check(hidden(next.x,g.position.y,next.z)&&P.canStand(next.x,next.z,radius,solids,w.bounds),"destination visible or occupied");
+ const destination=[next.x,next.z];let travel=0;
+ for(let i=0;i<20;i++){
+  const x=c.traffic.x,z=c.traffic.z;
+  if(g.userData.vp)g.userData.vp.t=performance.now()-50;
+  fleet.step(.05);
+  const d=Math.hypot(c.traffic.x-x,c.traffic.z-z);
+  check(c.traffic===next&&d<=next.t.v*.05*1.12+1e-7,"unexpected replacement or step budget");
+  check(P.canStand(c.traffic.x,c.traffic.z,radius,solids,w.bounds),"post-recycle collision");
+  travel+=d;
+ }
+ check(travel>0,"no driving after recycle");
+ check(live()===before,"live NPC state changed");
+ return {from:q.road.osm,to:next.road.osm,departure:[q.x,q.z],destination,player,view,travel,forced:true};
+}
 
 // Serialized by Playwright; browser globals are intentionally resolved in the page.
 function observeNaturalTraffic(){
