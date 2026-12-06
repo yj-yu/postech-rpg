@@ -24,21 +24,26 @@ PRPG.initActivities=function(w){
  // festival guide locates the central stage at Jigok; this is fictional
  // cheering practice, not an actual event or venue visit.
  // https://www.postech.ac.kr/kor/college-life/festival.do
- function nearest(){
+ function nearest(requested){
   const p=w.avatar.position,hasFestival=w.D.poi.some(q=>q.id==="festival");
   return w.D.poi.map(q=>({q,id:!hasFestival&&q.id==="jigok"?"festival":q.id,d:Math.hypot(q.c[0]-p.x,q.c[1]-p.z)}))
-   .filter(x=>Object.hasOwn(games,x.id)&&x.d<17).sort((a,b)=>a.d-b.d)[0];
+   .filter(x=>Object.hasOwn(games,x.id)&&(!requested||x.id===requested)&&x.d<17).sort((a,b)=>a.d-b.d)[0];
  }
  const reset=()=>{current=null;count=0;deadline=0;};
- b.onclick=()=>{
-  const hit=nearest();
-  if(!hit||!w.avatar.visible||w.activeVehicle){reset();out.textContent="활동 장소에서 도보로 참여하세요. 축제 응원은 축제 장소 또는 지도에 연결된 지곡회관에서 연습할 수 있어요.";return;}
+ // Share the same activity state and save with targeted life cards.
+ function advance(requested){
+  const hit=nearest(requested);
+  if(!hit||!w.avatar.visible||w.activeVehicle){reset();out.textContent="활동 장소에서 도보로 참여하세요. 축제 응원은 축제 장소 또는 지도에 연결된 지곡회관에서 연습할 수 있어요.";if(requested==="pond")out.textContent="지곡연못 가까이에서 도보로 참여하세요.";return {completed:false,text:out.textContent};}
   const {id}=hit,now=performance.now();
   if(current!==id||now>deadline){current=id;count=0;deadline=now+7000;}
   count++;out.textContent=games[id][1]+" · "+count+"/5";
-  if(count>=5){sync();done.add(id);try{localStorage.setItem(key,JSON.stringify([...done]))}catch{}
+  const completed=count>=5;
+  if(completed){sync();done.add(id);try{localStorage.setItem(key,JSON.stringify([...done]))}catch{}
    out.textContent=games[id][0]+" 완료! 활동 도장 "+Object.keys(games).filter(k=>done.has(k)).length+"/5";reset();}
- };
+  return {completed,text:out.textContent};
+ }
+ b.onclick=()=>advance();
+ PRPG.advanceCampusActivity=(world,id)=>world===w&&Object.hasOwn(games,id)?advance(id):null;
 };
 
 /* Direct core port: Gwanak campushappen.js recruitGame @ 7b7544ff41358e95502694bce69e1754aaf8ef1c.
