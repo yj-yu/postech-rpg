@@ -642,7 +642,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
    el("p","첫 장면: 지곡연못 생활 사전 "+counts.word+"/1"),
    el("p","두 번째 장면: 지곡 산책 친구와 대화 "+counts.talk+"/1"),
    el("p","세 번째 장면: 포항 바람 소문 "+counts.rumor+"/1 · 연못 가까이에서 듣기"),
-   el("p","마지막 장면: 연못 산책 활동 도장 "+counts.activity+"/1 · 연못 근처에서 생활 패널의 활동 시작 버튼을 다섯 번 눌러요."),
+   el("p","마지막 장면: 연못 산책 활동 도장 "+counts.activity+"/1 · 연못 근처에서 산책 기록을 7초 안에 다섯 번 남겨요."),
    el("p","게임 내 장소: "+(place?.n||"현재 지도에 연못이 표시되지 않음 · 이전 기록은 유지")),
    el("p",complete?"✓ 엽서 완성 · 지곡 산책 친구 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·대화·소문·활동 기록이 자동 반영됩니다."));
   if(complete)root.append(el("p","창작 엽서: 바람이 불어도 연못 한 바퀴, 친구와 나눈 인사 한마디. 오늘의 캠퍼스를 기억할게."));
@@ -653,6 +653,14 @@ PRPG.initCampusLexicon=function(w,hearRumor){
     const result=hearRumor("m5",true);
     if(result.ok)postcardCard(result.text);else status.textContent=result.text;
    });hear.disabled=!!counts.rumor||!place;root.append(hear);
+  }
+  if(typeof PRPG.advanceCampusActivity==="function"){
+   const walk=button("연못 산책 기록 남기기",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=PRPG.advanceCampusActivity(w,"pond");
+    if(!result)return;
+    if(result.completed)postcardCard(result.text);else status.textContent=result.text;
+   });walk.disabled=!!counts.activity||!place;root.append(walk);
   }
   root.append(official,wiki,button("사전으로",book));
  }
