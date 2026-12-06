@@ -310,6 +310,7 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
   const from=dir===1?road:next,to=dir===1?next:road;
   const q=cruising(1,100,P.trafficRoute(from.p));
   q.road=from;q.curve=P.trafficRoute(from.p);q.id="avante";
+  q.turnCheckedRoad=from;q.exitRetry=1.5;
   const pos=[q.x,q.z,q.yaw],entry={road:to,dir:-1,width:8};
   for(const bad of [{...entry,dir:1},{...entry,width:4},
    {...entry,road:{t:"primary",p:[[200,0],[100.01,0]]}},
@@ -318,8 +319,10 @@ console.log("Reviewed route spawn, catalogue, fleet adapter, wheel travel and sk
    assert.equal(P.trafficContinue(q,[bad],spec,1,[],bounds),false);
   assert.equal(P.trafficContinue(q,[entry],spec,1,[{circle:true,x:q.x+dir*3,z:q.z,radius:.6}],bounds),false);
   assert.equal(q.road,from);assert.deepEqual([q.x,q.z,q.yaw],pos);
+  assert.equal(q.turnCheckedRoad,from);near(q.exitRetry,1.5);
   assert(P.trafficContinue(q,[entry],spec,1,[],bounds));
   assert.equal(q.road,to);assert.equal(q.t.dir,-1);near(q.t.s,100);
+  assert.equal(q.turnCheckedRoad,undefined);assert.equal(q.exitRetry,undefined);
   assert.deepEqual([q.x,q.z,q.yaw],pos);
   const step=P.trafficCruiseStep(q,q.curve,.1,1,[],bounds);
   assert.equal(step.state,"driving");near(step.distance,1);near(q.x,100+dir);
@@ -1002,7 +1005,9 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
    q.t.yaw=q.yaw;q.t.v=10;delete q.cruiseTarget;
    pose.pose(car.g,q.x,q.z,q.yaw);
   }
-  reset(90);fleet.step(.1);near(wheels.at(-1).steer,0);near(wheels.at(-1).d,1);
+  reset(90);const observations=[];const observe=(c,event)=>{assert.equal(c,car);observations.push(event);};
+  fleet.step(.1,observe);near(wheels.at(-1).steer,0);near(wheels.at(-1).d,1);
+  assert.deepEqual(observations.at(-1),{state:"driving",distance:1,routeChanged:false});
   reset(99.7);
   const before={x:q.x,z:q.z,yaw:q.yaw},expected={...q,t:{...q.t}};
   assert.equal(P.trafficCruiseStep(expected,curve,.1,car.radius,[],bounds).state,"driving");
@@ -1013,7 +1018,8 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
   assert(wheel.steer*sign<0,"normal bend must steer in the actual yaw direction");
   near(wheel.steer,P.trafficWheelSteer(car.visual.spec,car.g.userData.wheelContact,wheel.d,q.yaw-before.yaw));
   w.solids=[{x0:-30,x1:250,z0:-100,z1:100}];
-  fleet.step(.1);near(wheels.at(-1).d,0);near(wheels.at(-1).steer,0);
+  fleet.step(.1,observe);near(wheels.at(-1).d,0);near(wheels.at(-1).steer,0);
+  assert.deepEqual(observations.at(-1),{state:"blocked",distance:0,routeChanged:false});
  }
  console.log("NPC fleet normal bends: both turn signs and way orders, exact pose, straight and blocked wheels passed");
 }
