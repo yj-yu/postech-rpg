@@ -143,3 +143,11 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
 #pn-mini #hx-msp button:disabled{opacity:.5;cursor:default}
 
 #pn-mini.pn-min #hx-msp{display:none!important}
+
+/* Gwanak ui-polish.js @ 3365589be279bdf36c92b5545a6fc77186d2ede6, CSS2 immersion. POSTECH IDs and explicit HUD scope preserve credits, dialogs and movement. */
+#hx-immx{display:none;position:fixed;z-index:9;top:calc(8px + env(safe-area-inset-top,0px));width:40px;height:36px;padding:0;border-radius:10px;background:#17222cd0;border:1px solid var(--line);color:var(--ink);font-size:16px;place-items:center}
+body.hx-imm>:is(#hud,#pn-mini,#qn-tracker,#hx-bar,#net-box,#hx-sug,#side,#ui-minicap){visibility:hidden!important}
+body.hx-imm #hx-immx{display:grid;visibility:visible!important;right:calc(14px + env(safe-area-inset-right,0px));background:#17222c99}
+html body.hx-imm #action,html body.hx-imm #touch{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+body.hx-imm #hx-move{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+body.hx-imm #hx-move>:not(#hx-vh){visibility:hidden!important}

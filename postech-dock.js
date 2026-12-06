@@ -6,6 +6,11 @@
   window.SCHOOL = window.SCHOOL || { id: "postech", short: ["포스텍", "POSTECH"] };
   window.SCHOOL.colors = window.SCHOOL.colors || { main: "#c80150", accent: "#f0b33a" };
   window.SCHOOL.ui = Object.assign({ cats: { char: "me", life: "me", side: "me", multi: "together", help: "settings" } }, window.SCHOOL.ui || {});
+  // Gwanak ui-polish.js @ 3365589be279bdf36c92b5545a6fc77186d2ede6: imm / immBtn, adapted to the existing category dock.
+  // POSTECH retains map attribution and interaction hints; no two-finger gesture (reserved for camera).
+  function imm(on){if(on===undefined)on=!document.body.classList.contains("hx-imm");document.body.classList.toggle("hx-imm",on);const b=$("hx-immx");if(b){b.setAttribute("aria-pressed",String(on));if(on)b.focus({preventScroll:true});else $("hx-cat-settings")?.focus({preventScroll:true});}}
+  function immBtn(){if($("hx-immx"))return;const b=document.createElement("button");b.type="button";b.id="hx-immx";b.textContent="⛶";b.title="몰입 모드 끄기";b.setAttribute("aria-label","몰입 모드 끄기");b.setAttribute("aria-pressed","false");b.onclick=()=>imm();document.body.appendChild(b);}
+  immBtn();
   const wait = () => {
     const D = window.CampusDock; if (!D) return setTimeout(wait, 300);
     D.section("play", "캠퍼스 놀이", (g, mk) => {
@@ -41,6 +46,7 @@
     });
     D.section("settings", "화면", (g, mk) => {
       if ($("settings-open")) g.append(mk("dk-postech-settings", "⚙️", "설정", () => click("settings-open")));
+      g.append(mk("dk-immersive", "⛶", "몰입 모드", () => imm(true)));
       g.append(mk("dk-layout", "✥", "UI 배치 편집", () => window.Panels?.edit(true)));
       // Gwanak ui-polish.js @ f1ef1c1279b69762f1bd2ad1b1f91867cdb7c111, renderMore: original Panels.lock() toggle.
       // The category dock closes after a click; reopening reads the actual persisted lock.
