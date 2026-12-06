@@ -341,6 +341,20 @@ async function captureBuildingAudits(page){
   await page.locator('#dk-panel').waitFor({state:'hidden'});
   assert(await page.locator('#postech-target-list').isVisible(),'closed goal panel not restored from settings dock');
  }
+ // Original Gwanak panel lock, accessible via the visible settings dock on both devices.
+ const initiallyLocked=await page.evaluate(()=>Panels.locked);
+ await activate('#hx-cat-settings');
+ const lock=page.locator('#dk-layout-lock');
+ assert.equal(await lock.getAttribute('aria-pressed'),String(initiallyLocked));
+ await activate('#dk-layout-lock');
+ await page.locator('#dk-panel').waitFor({state:'hidden'});
+ await page.waitForFunction(v=>Panels.locked===v&&document.body.classList.contains('pn-lock')===v&&JSON.parse(localStorage.getItem('postech.panels.v1')||'{}').lock===v,!initiallyLocked);
+ await activate('#hx-cat-settings');
+ assert.equal(await lock.getAttribute('aria-pressed'),String(!initiallyLocked));
+ assert((await lock.textContent()).includes(initiallyLocked?'배치 잠그기':'배치 잠금 풀기'),'panel lock label did not reflect state');
+ await activate('#dk-layout-lock');
+ await page.locator('#dk-panel').waitFor({state:'hidden'});
+ await page.waitForFunction(v=>Panels.locked===v&&document.body.classList.contains('pn-lock')===v&&JSON.parse(localStorage.getItem('postech.panels.v1')||'{}').lock===v,initiallyLocked);
  assert(await page.locator('#hx-clk').textContent()!=='--:--','clock not updated');
  // Gwanak mini clock actions use the same local clock as the original HUD.
  const miniSpeed=page.locator('#hx-msp');
