@@ -381,6 +381,8 @@ async function captureBuildingAudits(page){
   await page.keyboard.press('Escape');assert.equal(await help.count(),0,'Escape did not close help');
   assert.equal(await page.locator('#gm-menu').count(),0,'Escape opened underlying menu');
   await page.keyboard.press('F1');assert(await help.isVisible(),'F1 failed to open help');
+  await page.keyboard.press('Escape');assert.equal(await help.count(),0);
+  await page.keyboard.press('Shift+Slash');assert(await help.isVisible(),'question mark failed to open help');
  }
  await activate(help.getByRole('button',{name:'닫기',exact:true}));assert.equal(await help.count(),0,'close button failed');
 
@@ -492,6 +494,13 @@ async function captureBuildingAudits(page){
   await assertPortraitChat();
   const chatInput=page.locator('#mp-chat');
   await chatInput.focus();
+  await chatInput.fill('');
+  await page.keyboard.press('Shift+Slash');
+  assert.equal(await chatInput.inputValue(),'?', 'help shortcut intercepted chat punctuation');
+  await page.keyboard.press('F1');
+  assert.equal(await help.count(),0,'help stole chat input focus');
+  assert(await chatInput.evaluate(el=>document.activeElement===el),'chat lost focus');
+  await chatInput.fill('');
   await chatInput.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',isComposing:true,bubbles:true,cancelable:true})));
   assert(await chatInput.isVisible(),'IME Escape closed the chat');
   await page.keyboard.press('Escape');

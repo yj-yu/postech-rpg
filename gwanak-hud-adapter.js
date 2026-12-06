@@ -18,16 +18,18 @@ PRPG.initGwanakPolish=function(w){
     ["🖐 행동",[[K("E"),"상호작용 / 승하차"],[K("W/S","A/D","Space"),"가속과 후진, 조향, 제동"],[K("V"),"시점 변경"]]],
     ["📒 창",[[K("Tab"),"게임 메뉴"],[K("Q"),"퀘스트"],[K("C"),"캐릭터"],[K("M"),"캠퍼스 지도"],[K("O"),"설정"]]],
     ["⏱ 시간",[[K("[")+" "+K("]"),"게임 시계 느리게, 빠르게"],[K("0"),"정지, 재생"]]],
-    ["🖥 화면",[[K("F2"),"UI 배치 편집(패널 옮기기)"],[K("F1"),"이 도움말"],[K("Esc"),"도움말 닫기"]]]];
+    ["🖥 화면",[[K("F2"),"UI 배치 편집(패널 옮기기)"],[K("?","F1"),"이 도움말"],[K("Esc"),"도움말 닫기"]]]];
   helpEl.innerHTML=`<div class="ui-sheet"><div class="ui-head"><h2>⌨️ 조작 한눈에</h2><span class="sp"></span><button type="button" class="ui-x" aria-label="닫기">✕</button></div><div class="ui-body">
       <div class="hx-keys">${g.map(([h,rows])=>`<section><h3>${h}</h3><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("")}</dl></section>`).join("")}</div>
       <section><h3>📱 휴대폰</h3><p class="note" style="font-size:12.5px">왼쪽 아래 조이스틱으로 걷기, 오른쪽 승하차 버튼으로 상호작용, 아래 줄에서 메뉴와 설정을 열 수 있어요. 드래그로 시점을 돌리고 두 손가락으로 확대</p></section></div></div>`;
   document.body.appendChild(helpEl);helpEl.addEventListener("click",e=>{if(e.target===helpEl)closeHelp();});helpEl.querySelector(".ui-x").onclick=closeHelp;
   helpEl.querySelector(".ui-x").focus();
  }
+ // Gwanak ui-polish.js @ f1ef1c1279b69762f1bd2ad1b1f91867cdb7c111: original typing guard and ?, F1 help shortcut.
+ const typing=t=>t&&(/INPUT|TEXTAREA|SELECT/.test(t.tagName)||t.isContentEditable);
  // Prevent the underlying global menu/movement shortcuts from reacting while this sheet is open.
  addEventListener("keydown",e=>{
-  if(e.code==="F1"&&!e.repeat&&!document.querySelector("dialog[open]")&&!w.uiPaused){e.preventDefault();e.stopImmediatePropagation();help();return;}
+  if((e.key==="?"||e.key==="F1")&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&!typing(e.target)&&!e.repeat&&!document.querySelector("dialog[open]")&&!w.uiPaused&&!window.Panels?.editing){e.preventDefault();e.stopImmediatePropagation();help();return;}
   if(!helpEl)return;
   e.stopImmediatePropagation();
   if(e.code==="Escape"){e.preventDefault();closeHelp();}
