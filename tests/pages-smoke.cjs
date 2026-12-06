@@ -369,6 +369,28 @@ async function captureBuildingAudits(page){
  await page.waitForFunction(()=>__g.world.clock.speed===1&&document.querySelector('#hx-msp [data-s="spv"]').textContent==='×1');
  const speedFit=await miniSpeed.evaluate(el=>{const p=el.getBoundingClientRect();return [...el.querySelectorAll('button')].every(b=>{const q=b.getBoundingClientRect();return q.width>0&&q.left>=p.left-1&&q.right<=p.right+1;});});
  assert(speedFit,'mini clock buttons overflow their row');
+ // Gwanak renderMore pause/resume: the settings dock works even when the HUD is folded.
+ await activate('#hx-msp [data-s="spUp"]');
+ await page.waitForFunction(()=>__g.world.clock.speed===2);
+ await activate('#hx-cat-settings');
+ const pauseClock=page.locator('#dk-clock-pause');
+ assert(await pauseClock.isEnabled(),'solo clock pause unavailable');
+ assert.equal(await pauseClock.getAttribute('aria-pressed'),'false');
+ assert((await pauseClock.textContent()).includes('정지'));
+ await activate('#dk-clock-pause');
+ await page.locator('#dk-panel').waitFor({state:'hidden'});
+ await page.waitForFunction(()=>__g.world.clock.speed===0);
+ const stopped=await page.evaluate(async()=>{const clock=__g.world.clock,a=clock.epoch();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return a===clock.epoch();});
+ assert(stopped,'paused clock continued advancing');
+ await activate('#hx-cat-settings');
+ assert.equal(await pauseClock.getAttribute('aria-pressed'),'true');
+ assert((await pauseClock.textContent()).includes('재생'));
+ await activate('#dk-clock-pause');
+ await page.locator('#dk-panel').waitFor({state:'hidden'});
+ await page.waitForFunction(()=>__g.world.clock.speed===2);
+ await activate('#hx-msp [data-s="spv"]');
+ await page.waitForFunction(()=>__g.world.clock.speed===1);
+
  // Verify the original Gwanak help sheet with real dock actions; key descriptions are not fake buttons.
  await page.screenshot({path:'smoke-output/'+name+'-hud-start.png'});
  await activate('#hx-help');
