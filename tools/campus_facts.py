@@ -20,7 +20,8 @@ _REPORTED = {
     "136961597": ({"인공지능연구원", "postechinstituteofartificialintelligence"}, 4, "official", BUILDING_REGISTER_2025),
     "137110020": ({"포스텍철강대학원", "graduateinstituteofferroustechnology"}, 5, "published_report", TIMES + "4395"),
     "353251166": ({"포항금속소재산업진흥원", "pomia"}, 3, "published_report", TIMES + "4602"),
-    "136186601": ({"바이오오픈이노베이션센터", "bioopeninnovationcenter"}, 3, "published_report", TIMES + "20776"),
+    # 2019 groundbreaking report said 3 floors; 2020 completion report confirms 4.
+    "136186601": ({"바이오오픈이노베이션센터", "bioopeninnovationcenter"}, 4, "published_report", "https://www.yna.co.kr/view/AKR20201126051700053"),
     "137109713": ({"한국로봇융합연구원", "koreainstituteofrobotandconvergence"}, 4, "published_report", TIMES + "3524"),
     "135973462": ({"포스코국제관", "poscointernationalcenter"}, 5, "published_report", TIMES + "1647"),
     "631011000": ({"화학관"}, 4, "community_wiki", NAMU_CAMPUS),

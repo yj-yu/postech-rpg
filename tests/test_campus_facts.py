@@ -38,7 +38,8 @@ class CampusFactsTests(unittest.TestCase):
             self.assertEqual(fallback_floors(name, 'Annex', {}, 3, way), (3, {}))
     def test_reported_floors_need_way_and_name(self):
         self.assertEqual(fallback_floors('포스텍 철강대학원', 'Graduate Institute of Ferrous Technology', {}, 4, 137110020)[0], 5)
-        self.assertEqual(fallback_floors('바이오오픈이노베이션센터', '', {}, 4, '136186601')[1]['floor_source'], 'published_report')
+        self.assertEqual(fallback_floors('바이오오픈이노베이션센터', '', {}, 9, '136186601'), (4, {'floor_source': 'published_report', 'floor_source_url': 'https://www.yna.co.kr/view/AKR20201126051700053'}))
+        self.assertEqual(fallback_floors('unrelated building', '', {}, 9, '136186601'), (9, {}))
         self.assertEqual(fallback_floors('화학관', '', {}, 4, 631011000), (4, {'floor_source': 'community_wiki', 'floor_source_url': fallback_floors('화학관', '', {}, 4, 631011000)[1]['floor_source_url']}))
         self.assertEqual(fallback_floors('생명과학관', '', {}, 4, 1), (4, {}))
         self.assertEqual(fallback_floors('다른 건물', '', {}, 4, 631011001), (4, {}))
