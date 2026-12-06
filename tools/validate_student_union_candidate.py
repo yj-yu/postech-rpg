@@ -12,6 +12,19 @@ from pathlib import Path
 def validate(plan, manifest, raw, blend):
     assert plan['id'] == 135973505 and plan['scope'] == 'portal-only-not-runtime'
     assert len(plan['panels']) == 35
+    assert plan['planVersion'] in ('student-union-portal-candidate-v1', 'student-union-upper-portal-candidate-v1')
+    if plan['planVersion'] == 'student-union-upper-portal-candidate-v1':
+        grade = plan['grade']
+        assert grade['entranceOsm'] == 1494285192
+        assert .5 <= grade['lift'] <= 6 and .60 <= grade['upperScale'] <= 1
+        assert grade['stairStatus'] == 'unverified-dem-does-not-establish-stairs'
+        assert math.isclose(grade['threshold'], grade['baseY'] + grade['lift'] + .21, abs_tol=1e-6)
+        stone = next(p for p in plan['panels'] if p['part'] == 'stone-base')
+        assert math.isclose(min(v[1] for v in stone['vertices']), grade['lift'], abs_tol=1e-6)
+        assert math.isclose(max(v[1] for v in stone['vertices']), grade['lift'] + 2.8, abs_tol=1e-6)
+        assert max(v[1] for p in plan['panels'] for v in p['vertices']) <= plan['height'] - .15
+    else:
+        assert 'grade' not in plan
     assert sum(p['part'].endswith('mullion') for p in plan['panels']) == 31
     assert len(manifest['models']) == 1
     model = manifest['models'][0]
