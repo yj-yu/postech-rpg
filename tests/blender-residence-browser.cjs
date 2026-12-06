@@ -160,6 +160,7 @@ async function auditStudentUnion(page,name){
    const pathLanding=PRPG.studentUnionPathLandingPlan(b.p,height,shell.position.y,w.ground,node,w.D.r);
    const pathLandingMesh=PRPG.studentUnionPathLandingPreview(T,pathLanding);
    if(Boolean(pathLandingMesh)!==(pathLanding?.status==='candidate'))throw Error('Mapped path landing preview identity mismatch');
+   if(pathLandingMesh&&pathLandingMesh.geometry.getAttribute('position').count!==(pathLanding.vertices.length+pathLanding.skirtVertices.length)/3)throw Error('Mapped path skirt mesh mismatch');
    if(Boolean(upperArrivalMesh)!==(upperArrival?.status==='candidate'))throw Error('Upper arrival preview identity mismatch');
    if(Boolean(grade)!==Boolean(upper))throw Error('Upper grade preview identity mismatch');
    if(upper){
@@ -192,7 +193,7 @@ async function auditStudentUnion(page,name){
  },{row,plan,base64:glb.toString('base64')});
  assert.equal(report.shots.length,(report.arrival.status==='candidate'?9:6)+(report.upperGrade?6:0)+(report.upperArrival?.status==='candidate'?3:0)+(report.pathLanding?.status==='candidate'?3:0));
  if(report.upperArrival){assert.equal(report.upperArrival.scope,'upper-arrival-preview-only');assert.equal(Boolean(report.upperArrival.parts.length),report.upperArrival.status==='candidate');}
- if(report.pathLanding){assert.equal(report.pathLanding.scope,'mapped-path-landing-preview-only');assert.equal(Boolean(report.pathLanding.vertices.length),report.pathLanding.status==='candidate');if(report.pathLanding.status==='candidate'){assert(report.pathLanding.roadIds.length>0);assert(report.pathLanding.vertices.every(Number.isFinite));assert(report.pathLanding.maxVisualGrade<=.35);}}
+ if(report.pathLanding){assert.equal(report.pathLanding.scope,'mapped-path-landing-preview-only');assert.equal(Boolean(report.pathLanding.vertices.length),report.pathLanding.status==='candidate');if(report.pathLanding.status==='candidate'){assert(report.pathLanding.roadIds.length>0);assert(report.pathLanding.vertices.every(Number.isFinite));assert(report.pathLanding.skirtVertices.length>0&&report.pathLanding.skirtVertices.length%18===0&&report.pathLanding.skirtVertices.every(Number.isFinite));assert(report.pathLanding.maxVisualGrade<=.35);}}
  if(report.upperGrade){assert.equal(report.upperGrade.scope,'upper-grade-preview-only');assert.equal(report.upperGrade.entranceOsm,1494285192);assert(report.upperGrade.upperScale>=.60&&report.upperGrade.upperScale<=1);}
  assert.equal(report.arrival.scope,'visual-candidate-only');
  assert.equal(Boolean(report.arrival.proposal),report.arrival.status==='candidate');
