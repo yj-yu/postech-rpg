@@ -19,12 +19,21 @@ PRPG.initView=function(w){
  for(const type of ["pointerup","pointercancel","lostpointercapture"])cv.addEventListener(type,e=>points.delete(e.pointerId));
  cv.addEventListener("wheel",e=>{e.preventDefault();cam.dist=clamp(cam.dist*Math.exp(clamp(e.deltaY,-500,500)*.001),4,90);chase={}},{passive:false});
  addEventListener("keydown",e=>{if(e.code==="KeyV"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.matches?.("input,textarea,select,[contenteditable=true]"))cycle()});
- addEventListener("blur",()=>points.clear());document.addEventListener("visibilitychange",()=>{if(document.hidden)points.clear()});
+ const clearViewInput=()=>points.clear();
+ addEventListener("blur",clearViewInput);addEventListener("pagehide",clearViewInput);
+ // Rotation can move the touch controls without blurring the page or ending a pointer.
+ // Use physical screen orientation, not viewport resize (the mobile keyboard resizes it).
+ if (typeof screen !== "undefined" && screen.orientation?.addEventListener) {
+   screen.orientation.addEventListener("change", clearViewInput);
+ } else {
+   addEventListener("orientationchange", clearViewInput);
+ }
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)clearViewInput()});
  return (dt,driving)=>{
  const vehicle=driving?w.activeVehicle:null;if(vehicle!==lastVehicle){chase={};lastVehicle=vehicle;}
  freeLook=Math.max(0,freeLook-dt);const following=vehicle&&w.options?.follow!==false&&!points.size&&!freeLook;
  if(following){const delta=-vehicle.heading-cam.yaw;cam.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*3.5);}const p=w.avatar.position,travel=Math.hypot(p.x-px,p.z-pz);px=p.x;pz=p.z;
- if(w.student){amount+=((travel>.005&&!driving?1:0)-amount)*(1-Math.exp(-dt*12));phase+=travel*2.1;PRPG.humanGait(w.student,phase,PRPG.keys.has("ShiftLeft")||PRPG.keys.has("ShiftRight"),false,amount);}
+ if(w.student){amount+=((travel>.005&&!driving?1:0)-amount)*(1-Math.exp(-dt*12));phase+=travel*2.1;PRPG.humanGait(w.student,phase,!driving&&PRPG.isFootRunning(),false,amount);}
  // Preserve manual orbit in both vehicle and foot modes.
  const pitch=cam.mode===2?1.15:cam.pitch,range=cam.mode===1?Math.min(cam.dist,6):cam.mode===2?Math.max(cam.dist,28):cam.dist;
  const d=driving?Math.max(9,range)+(Math.abs(w.activeVehicle?.speed||0)*.15):range,[x,y,z]=PRPG.cameraOffset(cam.yaw,pitch,d),fy=p.y+(driving?1:.45);
