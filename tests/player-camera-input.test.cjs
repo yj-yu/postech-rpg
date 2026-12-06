@@ -12,7 +12,10 @@ function verify(load, assert) {
     const update=P.initView(w),key=(type,code,repeat=false)=>window.fire(type,{code,repeat,target:{matches:()=>false},preventDefault(){}});
     key("keydown","ShiftLeft");update(.05,false);assert.equal(gaitRun,true);
     key("keyup","ShiftLeft");update(.05,false);assert.equal(gaitRun,false);
-    P.setWalkStick(0,-1,true);update(.05,false);assert.equal(gaitRun,true);
+    // Actual POSTECH touch-stick.js publishes axes with run=false; donor uses >.95.
+    P.setWalkStick(0,-.8,false);update(.05,false);assert.equal(gaitRun,false);
+    P.setWalkStick(0,-1,false);update(.05,false);assert.equal(gaitRun,true);
+    P.setWalkStick(.6,.8,false);update(.05,false);assert.equal(gaitRun,true);
     P.setWalkStick(0,0,false);update(.05,false);assert.equal(gaitRun,false);
     key("keydown","KeyW");key("keyup","KeyW");now+=150;key("keydown","KeyW");update(.05,false);assert.equal(gaitRun,true);
     key("keyup","KeyW");update(.05,false);assert.equal(gaitRun,false);
