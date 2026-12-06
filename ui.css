@@ -151,3 +151,14 @@ body.hx-imm #hx-immx{display:grid;visibility:visible!important;right:calc(14px +
 html body.hx-imm #action,html body.hx-imm #touch{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
 body.hx-imm #hx-move{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
 body.hx-imm #hx-move>:not(#hx-vh){visibility:hidden!important}
+
+/* Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: original phone chat shortcut, adapted to the existing POSTECH touch pad and single chat form. Owner-requested reuse; no new external assets. */
+#ph-chatbtn{display:none}
+@media (max-width:760px) and (pointer:coarse), (max-height:500px) and (pointer:coarse){
+ body #ph-chatbtn{display:grid;position:fixed;z-index:8;left:calc(max(12px,env(safe-area-inset-left,0px)));bottom:calc(var(--hud-bar-h) + 146px + env(safe-area-inset-bottom,0px));width:40px;height:40px;border-radius:50%;padding:0;place-items:center;font-size:18px;background:#17222ce0;border:1px solid #ffffff38;color:var(--ink,#f3ecd9);box-shadow:0 4px 14px #0006}
+ body #ph-chatbtn{touch-action:manipulation;user-select:none}
+ html body #net-box.chat-fold{display:none!important}
+ body:has(#net-box.chat-requested:not(.chat-fold):not(.pn-closed)) #ph-chatbtn,body.hx-imm #ph-chatbtn,body:has(dialog[open],#gm-menu,#hx-help-ov,#hx-more-ov,#card:not([hidden])) #ph-chatbtn{display:none!important}
+}
+@media (max-width:760px) and (orientation:portrait) and (pointer:coarse){html body #hint{max-width:calc(100vw - 120px)}}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){body #ph-chatbtn{left:calc(var(--ph-sl) + 12px);bottom:calc(var(--ph-cb) + var(--ph-sb) + 136px)}}
