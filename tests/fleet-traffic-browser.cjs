@@ -86,6 +86,15 @@ module.exports=async function auditTrafficTransitions(page,name){
   assert.deepEqual(cameraExtended.cars.map(c=>[c.id,c.initialRoad]),terrainExtended.cars.map(c=>[c.id,c.initialRoad]));
   fs.writeFileSync('smoke-output/traffic-camera-extended-desktop.json',JSON.stringify(cameraExtended,null,2)+'\n');
   console.log('Actual OSM camera extended traffic audit '+JSON.stringify(cameraExtended));
+  // Reverse only the detached view after the historical queue has formed.
+  // The production fleet must decide whether to recycle; no forced road/pose.
+  const turned=await page.evaluate(observeFixedStepTraffic,{seconds:180,terrain:true,camera:true,turnAt:120});
+  assert.equal(turned.steps,cameraExtended.steps);
+  assert.deepEqual(turned.cars.map(c=>[c.id,c.initialRoad]),cameraExtended.cars.map(c=>[c.id,c.initialRoad]));
+  assert.equal(turned.cameraTurn?.atSeconds,120);
+  fs.writeFileSync('smoke-output/traffic-camera-turn-desktop.json',JSON.stringify({turned,
+   baseline:cameraExtended.cars.map(c=>({id:c.id,maxConsecutiveStallSteps:c.maxConsecutiveStallSteps,distance:c.distance,replacements:c.replacements}))},null,2)+'\n');
+  console.log('Actual OSM camera turn traffic audit '+JSON.stringify(turned));
 
  }
 };
@@ -298,8 +307,25 @@ function observeFixedStepTraffic(config=60){
   minSlopeMultiplier:Infinity,maxSlopeMultiplier:-Infinity,uphillSteps:0,downhillSteps:0}));
  const pending=rows.map(()=>null),stalls=rows.map(()=>0);
  const stallEvents=[],replacementEvents=[];
+ const turnStep=Number.isFinite(config?.turnAt)?Math.round(config.turnAt/dt):null;
+ check(turnStep===null||(camera&&terrain&&turnStep>0&&turnStep<steps),'invalid camera turn configuration');
+ let cameraTurn=null;
+ const resumed=[];
  const start=performance.now();
  for(let i=0;i<steps;i++){
+  if(i===turnStep){
+   const old=camera.getWorldDirection(new THREE.Vector3());
+   const origin=camera.position.clone();
+   camera.lookAt(origin.clone().add(new THREE.Vector3(-old.x,old.y,-old.z)));
+   camera.updateMatrixWorld(true);
+   const next=camera.getWorldDirection(new THREE.Vector3());
+   check(camera.position.distanceTo(origin)<1e-7&&Math.abs(old.y-next.y)<1e-7&&
+    Math.abs(old.x+next.x)<1e-7&&Math.abs(old.z+next.z)<1e-7,'camera turn changed position or pitch');
+   frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+   cameraTurn={atSeconds:i*dt,from:old.toArray(),to:next.toArray(),
+    queue:fleet.cars.map((c,j)=>({id:c.id,road:roadId(c.traffic),stallSeconds:stalls[j]*dt,
+     position:[c.traffic.x,c.traffic.z]}))};
+  }
   const prior=fleet.cars.map(c=>({record:c.traffic,x:c.traffic.x,y:c.g.position.y,z:c.traffic.z,road:c.traffic.road,turn:c.traffic.turn,mul:pose.mul(c.g)}));
   fleet.step(dt);
   fleet.cars.forEach((c,j)=>{
@@ -332,6 +358,8 @@ function observeFixedStepTraffic(config=60){
    check(c.g.position.x===q.x&&c.g.position.z===q.z,'pose mismatch '+c.id);
    if(d>1e-7)check(P.canStand(q.x,q.z,c.radius,isolated.solids,isolated.bounds),'map penetration '+c.id);
    row.distance+=d;
+   if(cameraTurn&&cameraTurn.queue[j].stallSeconds>=5&&d>1e-7&&!resumed.some(e=>e.id===c.id))
+    resumed.push({id:c.id,atSeconds:(i+1)*dt,road:roadId(q),distance:d});
    if(!a.turn&&q.turn)row.turnStarts++;
    if(a.turn&&(a.turn.progress>0||q.road!==a.road))row.turnDistance+=d;
    if(a.turn&&q.road!==a.road){
@@ -385,6 +413,6 @@ function observeFixedStepTraffic(config=60){
  if(terrain)check(rows.some(row=>row.uphillSteps+row.downhillSteps>0),'real terrain never affected traffic speed');
  check(live()===before,'live NPC state changed');
  return {simulatedSeconds:dt*steps,dt,steps,elapsedMs:Math.round(performance.now()-start),
-  slopeMultiplier:terrain?'VehPose.mul':1,poseClock:terrain?'off-scene fixed-step approximation':null, camera:camera?{position:camera.position.toArray(),direction:cameraDirection.toArray(),fov:camera.fov,aspect:camera.aspect}:null,parkedCount:parked.length,stallEvents,replacementEvents,cars:rows.map((row,j)=>({...row,
+  slopeMultiplier:terrain?'VehPose.mul':1,poseClock:terrain?'off-scene fixed-step approximation':null, camera:camera?{position:camera.position.toArray(),direction:cameraDirection.toArray(),fov:camera.fov,aspect:camera.aspect}:null,parkedCount:parked.length,stallEvents,replacementEvents,cameraTurn,resumed,cars:rows.map((row,j)=>({...row,
    finalRoad:roadId(fleet.cars[j].traffic),turnPending:!!fleet.cars[j].traffic.turn,transitionPending:!!pending[j]}))};
 }
