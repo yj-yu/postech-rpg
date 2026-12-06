@@ -11,7 +11,7 @@ const poi=[{id:'stairs',n:'78계단',c:[0,0]},{id:'pond',n:'지곡연못',c:[100
 const key='postech.lexicon.v1',oldKey='postech.memes.v1';
 // The expanded wiki catalogue deliberately unlocks additional words at existing POIs.
 const studentWords=['storm','pokajun','saejun','chukjun','gpos','marcus','poscat','plus','cheero','atlas','starlovers','pbs','bluepeanuts','pohang-station','pohang-intercity'];
-function setup(values={},visited=[],withRecruit=false,mapPoi=poi,cast=[]){const data=new Map(Object.entries(values)),aside=new El('aside'),body=new El('body'),message=new El('p');let clears=0;
+function setup(values={},visited=[],withRecruit=false,mapPoi=poi,cast=[],withActivities=false){const data=new Map(Object.entries(values)),aside=new El('aside'),body=new El('body'),message=new El('p');let clears=0;
  const w={avatar:{visible:true,position:{x:999,z:999}},D:{poi:mapPoi}};
  const PRPG={keys:{clear(){clears++}},getVisited:()=>new Set(visited),CAMPUS_CAST:cast};
  const recruit=new El('button');recruit.id='club-recruit-open';let launches=0;recruit.onclick=()=>{assert.equal(dialog.open,false);launches++;};
@@ -26,6 +26,11 @@ function setup(values={},visited=[],withRecruit=false,mapPoi=poi,cast=[]){const 
  const gpu=new El('button');gpu.id='gpu-queue-open';let gpuLaunches=0;gpu.onclick=()=>{assert.equal(dialog.open,false);gpuLaunches++;};
  const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===gpu.id?(withRecruit?gpu:null):id===umbrella.id?(withRecruit?umbrella:null):id===photo.id?(withRecruit?photo:null):id===relay.id?(withRecruit?relay:null):id===snack.id?(withRecruit?snack:null):id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
  vm.runInNewContext(code,{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
+ if(withActivities){
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../activities.js'),'utf8'),{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},performance:{now:()=>0}});
+  for(const name of ['ClubRecruit','GroupPhoto','UmbrellaPractice','ScienceWar','PenaltyPractice','FestivalSnack','RelayPractice'])PRPG['init'+name]=()=>{};
+  PRPG.initActivities(w);
+ }
  PRPG.initMemes(w);
  const open=aside.children.find(e=>e.textContent==='포스텍 생활 사전'),dialog=body.children.find(e=>e.id==='campus-lexicon'),root=dialog.children[1];
  const walk=e=>[e,...e.children.flatMap(walk)],find=t=>walk(root).find(e=>e.textContent===t);
@@ -494,4 +499,27 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  restored.data.set(talk,'{"walker":true}');restored.find('사전으로').click();restored.find('지곡연못에서 보내는 엽서').click();
  assert.ok(restored.find('두 번째 장면: 지곡 산책 친구와 대화 0/1'));
  console.log('Pond postcard: proximity, stale action, driving guard, legacy activity, restored records and no new save keys passed');
+}
+
+{
+ const act='postech.activities.v1',talk='postech.npc.talk.v1',map=[{id:'pond',n:'지곡연못',c:[100,0]}];
+ const p=setup({[oldKey]:'["m5"]',[talk]:'["walker"]',[act]:'["legacy"]'},['pond'],false,map,[],true);
+ p.open.click();p.find('지곡연못에서 보내는 엽서').click();
+ const walk=p.find('연못 산책 기록 남기기');assert.ok(walk);
+ walk.click();assert.equal(p.data.get(act),'["legacy"]');
+ p.find('사전으로').click();p.w.avatar.position={x:100,z:0};walk.click();
+ assert.equal(p.data.get(act),'["legacy"]');
+ p.find('지곡연못에서 보내는 엽서').click();
+ const current=p.find('연못 산책 기록 남기기');
+ p.w.activeVehicle={};current.click();p.w.activeVehicle=null;
+ for(let i=0;i<4;i++)current.click();
+ assert.equal(p.data.get(act),'["legacy"]');
+ p.data.set(act,'["legacy","sports"]');current.click();
+ assert.deepEqual(JSON.parse(p.data.get(act)),['legacy','sports','pond']);
+ assert.ok(p.find('✓ 엽서 완성 · 지곡 산책 친구 배지 (기존 기록으로 판정)'));
+ assert.equal(p.find('연못 산책 기록 남기기').disabled,true);
+ current.click();assert.deepEqual(JSON.parse(p.data.get(act)),['legacy','sports','pond']);
+ p.dialog.close();p.open.click();p.find('지곡연못에서 보내는 엽서 ✓').click();
+ assert.ok(p.find('✓ 엽서 완성 · 지곡 산책 친구 배지 (기존 기록으로 판정)'));
+ console.log('Postcard: actual activity, stale card, proximity, vehicle, save merge, badge refresh passed');
 }
