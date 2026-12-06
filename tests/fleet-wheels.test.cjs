@@ -4,7 +4,7 @@ function exercise(modelSource,adapterSource,check){
  class Vec{constructor(x=0,y=0,z=0){Object.assign(this,{x,y,z});}normalize(){return this;}fromArray(v){[this.x,this.y,this.z]=v;return this;}}
  class Group{constructor(){this.position=new Vec();this.rotation={x:0,y:0,z:0};this.children=[];this.userData={};}add(m){this.children.push(m);}}
  class Geo{constructor(){this.attributes={};}setAttribute(k,v){this.attributes[k]=v;}computeVertexNormals(){}computeBoundingSphere(){}translate(x,y,z){const a=this.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i]+=x;a[i+1]+=y;a[i+2]+=z;}}}
- class Attr{constructor(a){this.array=a.slice();}}
+ class Attr{constructor(a){this.array=new Float32Array(a);}}
  class Color{constructor(n){this.r=(n>>16&255)/255;this.g=(n>>8&255)/255;this.b=(n&255)/255;}}
  class Mesh extends Group{constructor(g,m){super();this.geometry=g;this.material=m;}}
  const THREE={Vector3:Vec,Group,BufferGeometry:Geo,Float32BufferAttribute:Attr,Color,Mesh,MeshPhongMaterial:class{},MeshStandardMaterial:class{}};
@@ -21,10 +21,11 @@ function exercise(modelSource,adapterSource,check){
    const s=shape();wheel(s,side*x,r,z,r,.20,side,style);
    const part=wheelPart(root,side*x,r,z,r,.20,side,style);
    check(part.name==="wheel-"+(z>0?"front":"rear")+"-"+side,"stable name");
-   check(part.geometry.attributes.color.array.join()===s.c.join(),"colors");
+   check(part.geometry.attributes.color.array.join()===s.c.map(Math.fround).join(),"colors");
    const v=part.geometry.attributes.position.array,offset=[part.position.x,part.position.y,part.position.z];
-   check(v.length===s.p.length,"vertex count");
-   for(let i=0;i<v.length;i++)close(v[i]+offset[i%3],s.p[i]);
+   // Position builders may reserve capacity. The color count is the emitted length.
+   check(v.length===s.c.length,"vertex count");
+   for(let i=0;i<v.length;i++)check(v[i]===Math.fround(Math.fround(s.p[i])-offset[i%3]),"float32 vertex and pivot");
    if(style==="pcx")close(part.position.x,0);
   }
   window.FleetModels.poseWheels(root,.25,.3);
