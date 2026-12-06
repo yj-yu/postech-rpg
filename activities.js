@@ -13,10 +13,33 @@ PRPG.initActivities=function(w){
  PRPG.initPenaltyPractice(w);
  PRPG.initFestivalSnack(w);
  PRPG.initRelayPractice(w);
- const games={festival:["축제 응원","리듬에 맞춰 응원하기"],sports:["단합대회","계주 응원 박수"],marine:["가상 훈련장","체력 훈련 박수"],steel:["가상 물류 지구","안전 점검 확인"],pond:["연못 산책","추억 사진 기록"]};
- const b=document.createElement("button"),out=document.createElement("div");b.textContent="활동 시작";document.querySelector("aside").append(b,out);let count=0,deadline=0,current=null,done=new Set();try{done=new Set(JSON.parse(localStorage.getItem("postech.activities.v1")||"[]"))}catch{}
- function nearest(){const p=w.avatar.position;return w.D.poi.find(q=>games[q.id]&&Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17);}
- b.onclick=()=>{const q=nearest();if(!q||!w.avatar.visible){out.textContent="활동 장소에서 도보로 참여하세요.";return;}if(current!==q.id||performance.now()>deadline){current=q.id;count=0;deadline=performance.now()+7000;}count++;out.textContent=games[q.id][1]+" · "+count+"/5";if(count>=5){done.add(q.id);try{localStorage.setItem("postech.activities.v1",JSON.stringify([...done]))}catch{}out.textContent=games[q.id][0]+" 완료! 활동 도장 "+done.size+"/5";current=null;}};};
+ const games={festival:["축제 응원","응원 박수"],sports:["단합대회","계주 응원 박수"],marine:["가상 훈련장","체력 훈련 박수"],steel:["가상 물류 지구","안전 점검 확인"],pond:["연못 산책","추억 사진 기록"]};
+ const key="postech.activities.v1";
+ const b=document.createElement("button"),out=document.createElement("div");
+ b.textContent="활동 시작";b.type="button";out.setAttribute("role","status");document.querySelector("aside").append(b,out);
+ let count=0,deadline=0,current=null,done=new Set();
+ const sync=()=>{try{const ids=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(ids))for(const id of ids)if(typeof id==="string")done.add(id);}catch{}};
+ sync();
+ // On the real map the synthetic festival marker is absent. The official
+ // festival guide locates the central stage at Jigok; this is fictional
+ // cheering practice, not an actual event or venue visit.
+ // https://www.postech.ac.kr/kor/college-life/festival.do
+ function nearest(){
+  const p=w.avatar.position,hasFestival=w.D.poi.some(q=>q.id==="festival");
+  return w.D.poi.map(q=>({q,id:!hasFestival&&q.id==="jigok"?"festival":q.id,d:Math.hypot(q.c[0]-p.x,q.c[1]-p.z)}))
+   .filter(x=>Object.hasOwn(games,x.id)&&x.d<17).sort((a,b)=>a.d-b.d)[0];
+ }
+ const reset=()=>{current=null;count=0;deadline=0;};
+ b.onclick=()=>{
+  const hit=nearest();
+  if(!hit||!w.avatar.visible||w.activeVehicle){reset();out.textContent="활동 장소에서 도보로 참여하세요. 축제 응원은 축제 장소 또는 지도에 연결된 지곡회관에서 연습할 수 있어요.";return;}
+  const {id}=hit,now=performance.now();
+  if(current!==id||now>deadline){current=id;count=0;deadline=now+7000;}
+  count++;out.textContent=games[id][1]+" · "+count+"/5";
+  if(count>=5){sync();done.add(id);try{localStorage.setItem(key,JSON.stringify([...done]))}catch{}
+   out.textContent=games[id][0]+" 완료! 활동 도장 "+Object.keys(games).filter(k=>done.has(k)).length+"/5";reset();}
+ };
+};
 
 /* Direct core port: Gwanak campushappen.js recruitGame @ 7b7544ff41358e95502694bce69e1754aaf8ef1c.
  * Original flyer probability, take/pass/expiry scoring, duration, interest collection
