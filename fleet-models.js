@@ -1,4 +1,6 @@
 // Authored in metres, ground at y=0, nose towards +Z. One vertex-colour mesh per moving assembly.
+// Geometry allocation, paintNormals and parkedGeometry directly reused from Gwanak 0585457180ca69b69d937ac5b46056e464958b0c.
+// Retain POSTECH wheel pivots, kickboard and occupant adapters.
 // Station values below describe the silhouette from tail to nose in half-lengths.
 (function(){
 "use strict";
@@ -23,10 +25,20 @@ function rgb(n){if(!colorCache.has(n))colorCache.set(n,new T.Color(n));return co
 const laminatedGlass=new T.MeshPhongMaterial({vertexColors:true,specular:0x7896a7,shininess:76,transparent:true,opacity:.73,depthWrite:false,side:T.DoubleSide});
 const surface=new T.MeshStandardMaterial({vertexColors:true,metalness:.17,roughness:.43,side:T.DoubleSide});
 const cache=new Map(),parkedCache=new Map(), localRigs=new WeakMap();
-function shape(){return {p:[],c:[]};}
+// Positions can be rounded on emission. Keep colors in double precision until
+// each builder finishes tinting its panels and glass.
+function shape(){return {p:new Float32Array(0),c:[]};}
 function tri(s,col,a,b,c){
-  s.p.push(...a,...b,...c);const v=rgb(col);
-  for(let i=0;i<3;i++)s.c.push(v.r,v.g,v.b);
+  const i=s.c.length;
+  if(i===s.p.length){
+    const p=new Float32Array(i?i*2:144);
+    p.set(s.p);s.p=p;
+  }
+  const p=s.p,v=rgb(col);
+  p[i]=a[0];p[i+1]=a[1];p[i+2]=a[2];
+  p[i+3]=b[0];p[i+4]=b[1];p[i+5]=b[2];
+  p[i+6]=c[0];p[i+7]=c[1];p[i+8]=c[2];
+  s.c.push(v.r,v.g,v.b,v.r,v.g,v.b,v.r,v.g,v.b);
 }
 function quad(s,col,a,b,c,d){tri(s,col,a,b,c);tri(s,col,a,c,d);}
 function box(s,col,x,y,z,w,h,d){
@@ -51,10 +63,10 @@ function beam(s,col,a,b,w){
   loft(s,col,[ring(u),ring(v)]);
 }
 function geometry(s){
-  const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(s.p,3));g.setAttribute("color",new T.Float32BufferAttribute(s.c,3));g.computeVertexNormals();g.computeBoundingSphere();return g;
+  const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(s.p.subarray(0,s.c.length),3));g.setAttribute("color",new T.Float32BufferAttribute(s.c,3));g.computeVertexNormals();g.computeBoundingSphere();return g;
 }
 function part(g,name,s,pivot=[0,0,0]){
-  if(!s.p.length)return null;
+  if(!s.c.length)return null;
   const geom=geometry(s);geom.translate(-pivot[0],-pivot[1],-pivot[2]);
   const mesh=new T.Mesh(geom,surface);mesh.position.fromArray(pivot);mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);return mesh;
 }
@@ -743,26 +755,34 @@ function scooter(g,spec,finish){
 // Smooth small changes of panel curvature while retaining the stamped creases. Shared
 // vertices are grouped once per vehicle; frames and narrow lamp strips keep sharp normals.
 function paintNormals(model){
-  const a=new T.Vector3(),b=new T.Vector3(),sum=new T.Vector3(),threshold=Math.cos(Math.PI/5.6);
+  const threshold=Math.cos(Math.PI/5.6);
   for(const part of model.children){
     const g=part.geometry;if(!g?.attributes.normal||!g.attributes.color)continue;
     const pos=g.attributes.position,norm=g.attributes.normal,rgb=g.attributes.color,pool=new Map();
-    for(let i=0;i<pos.count;i++){
-      const hash=Math.round(pos.getX(i)*5000)+","+Math.round(pos.getY(i)*5000)+","+Math.round(pos.getZ(i)*5000);
-      if(!pool.has(hash))pool.set(hash,[]);pool.get(hash).push(i);
+    const next=new Int32Array(pos.count);
+    // Three signed 17-bit quantized coordinates fit exactly in a JS number. Keep
+    // the original keys for any future part exceeding this local coordinate range.
+    for(let i=pos.count-1;i>=0;i--){
+      const x=Math.round(pos.getX(i)*5000),y=Math.round(pos.getY(i)*5000),z=Math.round(pos.getZ(i)*5000);
+      const key=x>=-65536&&x<65536&&y>=-65536&&y<65536&&z>=-65536&&z<65536
+        ? ((x+65536)*131072+y+65536)*131072+z+65536 : x+","+y+","+z;
+      next[i]=pool.get(key)??-1;pool.set(key,i);
     }
-    const dst=new Float32Array(norm.array);
-    for(const group of pool.values()){
-      for(const i of group){
-        a.fromBufferAttribute(norm,i);sum.copy(a);
-        for(const j of group){
-          if(j===i)continue;b.fromBufferAttribute(norm,j);
-          if(a.dot(b)>threshold)sum.add(b);
+    const dst=new Float32Array(norm.count*3),paint=part.name==="body"||part.name.startsWith("door-");
+    for(const first of pool.values()){
+      for(let i=first;i>=0;i=next[i]){
+        const ax=norm.getX(i),ay=norm.getY(i),az=norm.getZ(i);
+        let x=ax,y=ay,z=az;
+        for(let j=first;j>=0;j=next[j]){
+          if(j===i)continue;
+          const bx=norm.getX(j),by=norm.getY(j),bz=norm.getZ(j);
+          if(ax*bx+ay*by+az*bz>threshold){x+=bx;y+=by;z+=bz;}
         }
-        sum.normalize().toArray(dst,3*i);
+        const inv=1/(Math.sqrt(x*x+y*y+z*z)||1);
+        dst[3*i]=x*inv;dst[3*i+1]=y*inv;dst[3*i+2]=z*inv;
         // Soft sky and pavement reflection on broad painted panels, even for distant instancing.
-        if(part.name==="body"||part.name.startsWith("door-")){
-          const slope=Math.abs(sum.y),reflect=.80+.29*Math.min(1,slope*2.2)+.075*Math.exp(-((slope-.12)**2)/.002);
+        if(paint){
+          const slope=Math.abs(y*inv),reflect=.80+.29*Math.min(1,slope*2.2)+.075*Math.exp(-((slope-.12)**2)/.002);
           rgb.setXYZ(i,rgb.getX(i)*reflect,rgb.getY(i)*reflect,rgb.getZ(i)*(reflect+.018));
         }
       }
@@ -816,21 +836,32 @@ function create(id,finish){
 function parkedGeometry(id,finish){
   if(id===policeID&&!window.FleetPoliceModel)loadPolice();
   const key=id+":"+(id===policeID?"default":finish??"default");if(parkedCache.has(key))return parkedCache.get(key);
-  const model=template(id,finish),out=shape(),normals=[],v=new T.Vector3(),rotation=new T.Matrix3();
+  const model=template(id,finish),meshes=[],v=new T.Vector3(),rotation=new T.Matrix3();
+  let count=0;
   model.updateMatrixWorld();
   model.traverseVisible(o=>{
     if(!o.isMesh||!o.geometry.attributes.color)return;
-    const geo=o.geometry,a=geo.attributes.position,c=geo.attributes.color,n=geo.attributes.normal;
-    rotation.getNormalMatrix(o.matrixWorld);
-    const count=geo.index?geo.index.count:a.count;
-    for(let j=0;j<count;j++){
-      const i=geo.index?geo.index.getX(j):j;
-      v.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);out.p.push(v.x,v.y,v.z);
-      out.c.push(c.getX(i),c.getY(i),c.getZ(i));
-      v.fromBufferAttribute(n,i).applyNormalMatrix(rotation);normals.push(v.x,v.y,v.z);
-    }
+    meshes.push(o);count+=o.geometry.index?.count??o.geometry.attributes.position.count;
   });
-  const geo=geometry(out);geo.setAttribute("normal",new T.Float32BufferAttribute(normals,3));
+  // The distant parking index addresses this exact expanded vertex order.
+  const positions=new Float32Array(count*3),colors=new Float32Array(count*3),normals=new Float32Array(count*3);
+  let offset=0;
+  for(const mesh of meshes){
+    const {index,attributes}=mesh.geometry,{position,color,normal}=attributes;
+    rotation.getNormalMatrix(mesh.matrixWorld);
+    const vertices=index?.count??position.count;
+    for(let j=0;j<vertices;j++,offset+=3){
+      const i=index?index.getX(j):j;
+      v.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
+      positions[offset]=v.x;positions[offset+1]=v.y;positions[offset+2]=v.z;
+      colors[offset]=color.getX(i);colors[offset+1]=color.getY(i);colors[offset+2]=color.getZ(i);
+      v.fromBufferAttribute(normal,i).applyNormalMatrix(rotation);
+      normals[offset]=v.x;normals[offset+1]=v.y;normals[offset+2]=v.z;
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.BufferAttribute(positions,3));geo.setAttribute("color",new T.BufferAttribute(colors,3));
+  geo.setAttribute("normal",new T.BufferAttribute(normals,3));geo.computeBoundingSphere();
   parkedCache.set(key,geo);return geo;
 }
 function parked(id,finish){
