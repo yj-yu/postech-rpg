@@ -226,7 +226,9 @@ PRPG.penaltyRecord=function(previous,score){
 };
 PRPG.initPenaltyPractice=function(w){
  const key="postech.penalty.best.v1",lanes=PRPG.PENALTY_LANES;
- let best=0,round=[],index=0,score=0,history=[],phase="menu";
+ let best=0,round=[],index=0,score=0,history=[],phase="menu",generation=0;
+ // Same native-dialog adapter of Gwanak rpg-life.js lifeCardGuard as science quiz.
+ const owned=(token,action)=>()=>{if(dialog.open&&generation===token)action();};
  const syncBest=()=>{best=PRPG.activityBestFromStorage(key,best,PRPG.penaltyRecord);};
   syncBest();
  const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
@@ -243,28 +245,28 @@ PRPG.initPenaltyPractice=function(w){
   if(dialog.open)return;
   PRPG.keys.clear();menu();dialog.showModal();
  });open.id="penalty-open";document.querySelector("aside").append(open);
- function menu(){syncBest();phase="menu";root.replaceChildren(el("p","최고 기록 "+best+"/5"+(best===5?" · 축구 대표 도장":"")),el("p","친구들과 대운동장에 모여 다섯 번의 슛을 연습합니다. 골키퍼의 위치를 보고 빈 방향을 노려 보세요. 시간 제한은 없습니다."),button("연습 시작",start));}
+ function menu(){const owner=++generation;syncBest();phase="menu";root.replaceChildren(el("p","최고 기록 "+best+"/5"+(best===5?" · 축구 대표 도장":"")),el("p","친구들과 대운동장에 모여 다섯 번의 슛을 연습합니다. 골키퍼의 위치를 보고 빈 방향을 노려 보세요. 시간 제한은 없습니다."),button("연습 시작",owned(owner,start)));}
  function start(){round=PRPG.penaltyRound();index=0;score=0;history=[];render();}
  function render(){
-  phase="aim";const keeper=round[index];
+  const owner=++generation;phase="aim";const keeper=round[index];
   const goal=el("div");goal.setAttribute("role","group");goal.setAttribute("aria-label","슛 방향");goal.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0;border:2px solid currentColor;border-bottom:0;padding:8px;background:#5ec2b018";
   root.replaceChildren(el("h3","슛 "+(index+1)+"/5 · 골 "+score),el("p","골키퍼가 "+lanes[keeper]+" 쪽을 지키고 있어요."),goal,el("p","기록: "+(history.join(" · ")||"아직 슛 없음")));
   const choices=lanes.map((label,lane)=>button(label+(keeper===lane?" (골키퍼)":"")+" · "+Math.round(PRPG.penaltyChance(keeper,lane)*100)+"%",()=>{
-   if(phase!=="aim")return;
+   if(!dialog.open||generation!==owner||phase!=="aim")return;
    phase="result";const result=PRPG.penaltyShot(keeper,lane,Math.random());
    if(result.goal)score++;history.push(result.goal?"골":"선방");
    for(const b of choices)b.disabled=true;
    root.append(el("p",(result.goal?"골! 응원석에서 박수가 터집니다.":"선방! 친구가 다음 슛을 응원합니다.")+" · "+lanes[lane]+" 슛"),button(index===4?"결과 보기":"다음 슛",()=>{
-    if(phase!=="result")return;
+    if(!dialog.open||generation!==owner||phase!=="result")return;
     phase="next";index++;if(index===round.length)finish();else render();
    }));
   }));for(const b of choices)b.style.cssText="min-height:56px;white-space:normal;touch-action:manipulation";goal.append(...choices);
  }
  function finish(){
-  phase="finished";syncBest();best=PRPG.penaltyRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
-  root.replaceChildren(el("h3","연습 결과 "+score+"/5"),el("p",history.join(" · ")),el("p",score===5?"축구 대표 도장 획득! 양교 친구들과 하이파이브.":"친구들과 작전을 다시 의논해 봅시다."),el("p","최고 기록 "+best+"/5"),button("다시 도전",start),button("연습 메뉴",menu));
+  const owner=++generation;phase="finished";syncBest();best=PRPG.penaltyRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  root.replaceChildren(el("h3","연습 결과 "+score+"/5"),el("p",history.join(" · ")),el("p",score===5?"축구 대표 도장 획득! 양교 친구들과 하이파이브.":"친구들과 작전을 다시 의논해 봅시다."),el("p","최고 기록 "+best+"/5"),button("다시 도전",owned(owner,start)),button("연습 메뉴",owned(owner,menu)));
  }
- dialog.addEventListener("close",()=>{phase="closed";PRPG.keys.clear();open.focus();});
+ dialog.addEventListener("close",()=>{if(dialog.open)return;generation++;phase="closed";PRPG.keys.clear();open.focus();});
 };
 
 /* Direct reuse: Gwanak researchgames.js @ bad7c252b41d4e4b9cb1c34152a1918d2faf9c8e, snackGame catalogue,
