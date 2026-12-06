@@ -966,6 +966,16 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
   assert.equal(P.trafficBoundaryReplacement({...q,t:{...q.t,skidding:true}},entries,c.FleetSpecs,[],bounds,player,camera),null);
   const visible={t:"primary",p:[[360,-20],[360,100]]};
   assert.equal(replace([entries[0],{road:visible,dir:1,width:12}]),null);
+  // A normal seed is allowed in view; recycling must keep looking for a
+  // hidden safe candidate, preserving the original spawn order otherwise.
+  const visibleEntry={road:visible,dir:-1,width:12};
+  const mixed=[entries[0],visibleEntry,entries[1]];
+  const occupied=[{circle:true,x:q.x,z:q.z,radius:q.radius+2}];
+  const ordinary=P.trafficSpawnPlan(mixed.slice(1),[q.id],c.FleetSpecs,occupied,bounds,player,1)[0];
+  assert(ordinary);assert.equal(ordinary.road,visible);
+  const hiddenSeed=replace(mixed);assert(hiddenSeed);assert.equal(hiddenSeed.road,other);
+  assert.equal(hiddenSeed.t.v,q.t.v);
+  assert.equal(replace(mixed,[{x0:-300,x1:-80,z0:30,z1:70}]),null);
  }
  console.log("Artificial boundary replacement: clipped ends, both orientations, safe seed, real junction and visibility guards passed");
 }
