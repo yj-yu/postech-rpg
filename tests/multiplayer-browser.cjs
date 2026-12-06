@@ -92,6 +92,11 @@ async function run(){
   for(const page of [a,b]){
    await page.waitForFunction(()=>[...document.querySelectorAll('#hx-msp [data-s]')].length===3&&[...document.querySelectorAll('#hx-msp [data-s]')].every(b=>b.disabled)&&document.querySelector('#hx-msp [data-s="spv"]').textContent==='×1');
    assert.equal(await page.evaluate(()=>__g.world.clock.speed),1,'shared clock must stay ×1');
+   await page.bringToFront();await page.locator('#hx-cat-settings').click();
+   assert(await page.locator('#dk-clock-note').isVisible(),'online clock authority note hidden');
+   assert((await page.locator('#dk-clock-note').textContent()).includes('서버 공동 시계'),'shared clock authority not explained');
+   for(const id of ['pause','spDn','spv','spUp'])assert(await page.locator('#dk-clock-'+id).isDisabled(),'online dock clock control enabled');
+   await page.locator('#dk-panel .dk-x').click();
   }
   stage='keyboard movement and remote pose';await a.bringToFront();
   const initial=await a.evaluate(()=>({x:__g.world.avatar.position.x,z:__g.world.avatar.position.z}));

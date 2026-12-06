@@ -35,6 +35,9 @@
         button.disabled = source.disabled;
         g.append(button);
       }
+      // Gwanak ui-polish.js (blob 5fdcad3f271af8433ed9d387862632d08a063c41), renderMore: spNote mirror.
+      const sn=document.createElement("span");sn.className="note";sn.textContent=($("spNote")||{}).textContent||"";
+      sn.id="dk-clock-note";sn.style.gridColumn="1 / -1";g.appendChild(sn);
     });
     D.section("settings", "화면", (g, mk) => {
       if ($("settings-open")) g.append(mk("dk-postech-settings", "⚙️", "설정", () => click("settings-open")));

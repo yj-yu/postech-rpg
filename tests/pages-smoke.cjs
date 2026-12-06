@@ -377,6 +377,9 @@ async function captureBuildingAudits(page){
  assert(await pauseClock.isEnabled(),'solo clock pause unavailable');
  assert.equal(await pauseClock.getAttribute('aria-pressed'),'false');
  assert((await pauseClock.textContent()).includes('정지'));
+ assert(await page.locator('#dk-clock-note').isVisible(),'dock clock note missing');
+ assert.equal(await page.locator('#dk-clock-note').textContent(),await page.locator('#spNote').textContent());
+ assert((await page.locator('#dk-clock-note').textContent()).includes('5초'),'×2 clock note did not reflect speed');
  await activate('#dk-clock-pause');
  await page.locator('#dk-panel').waitFor({state:'hidden'});
  await page.waitForFunction(()=>__g.world.clock.speed===0);
@@ -385,6 +388,7 @@ async function captureBuildingAudits(page){
  await activate('#hx-cat-settings');
  assert.equal(await pauseClock.getAttribute('aria-pressed'),'true');
  assert((await pauseClock.textContent()).includes('재생'));
+ assert.equal(await page.locator('#dk-clock-note').textContent(),'일시정지 중.');
  await activate('#dk-clock-pause');
  await page.locator('#dk-panel').waitFor({state:'hidden'});
  await page.waitForFunction(()=>__g.world.clock.speed===2);
