@@ -53,6 +53,13 @@ function validateGLB(buf,row){
   tris+=indices.count/3;primitives++;
  }
  assert.equal(tris,row.triangles,'GLB triangle count mismatch');
+ if(row.osm===136186601){
+  // All facade panels remain closed 12-triangle boxes. Only roof/entry
+  // ledges may add chamfer faces; budget scales with actual OSM edge count.
+  assert(tris>=row.panels*12,'BOIC lost solid facade panels');
+  assert(tris<=row.panels*12+64*(row.ring.length+1),'BOIC repeated-frame triangle budget exceeded');
+  assert(g.meshes.length<=9&&g.materials.length<=9,'BOIC material batching regressed');
+ }
  // Do not treat the raised clock as part of the original building envelope.
  // Confirm three actual mesh groups and all 68 independently exported solids.
  const clockNodes=(g.nodes||[]).filter(n=>n.name?.startsWith('clock-tower-'));
