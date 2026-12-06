@@ -937,3 +937,35 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
  }
  console.log("NPC wheel steering: both signs, measured wheelbase, fallback, clamp and stationary reset passed");
 }
+
+/* Artificial map exits: reuse the donor seed gates, never replace a nearby
+ * or forward-facing car, real junction, or detached record. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const spec=c.FleetSpecs.avante,radius=Math.hypot(spec.length/2,spec.width/2)+.1;
+ const bounds=[-400,-40,400,120],player={x:350,z:90},camera={x:350,z:90,dx:1,dz:0};
+ for(const dir of [1,-1]){
+  const p=dir===1?[[-200,0],[0,0]]:[[0,0],[-200,0]];
+  const original={t:"primary",p:dir===1?[[-200,0],[80,0]]:[[80,0],[-200,0]]};
+  const road={t:"primary",p},curve=P.trafficRoute(p);
+  const q={id:"avante",road,curve,x:0,z:2.2,yaw:Math.PI/2,radius,t:{s:dir===1?curve.len:0,dir,lane:2.2,v:11}};
+  const other={t:"primary",p:[[-260,50],[-100,50]]};
+  const entries=[{road,sourceRoad:original,dir,width:12},{road:other,dir:-1,width:12}];
+  const before=JSON.stringify([q,entries]);
+  const replace=(es=entries,solids=[],p=player,cam=camera)=>P.trafficBoundaryReplacement(q,es,c.FleetSpecs,solids,bounds,p,cam);
+  const seed=replace();assert(seed);assert.equal(seed.road,other);assert.equal(seed.id,q.id);assert.equal(seed.t.v,11);
+  assert(P.canStand(seed.x,seed.z,seed.radius,[],bounds));
+  assert.equal(JSON.stringify([q,entries]),before);
+  assert.equal(replace(entries,[],{x:0,z:0}),null);
+  assert.equal(replace(entries,[],player,{...camera,dx:-1}),null);
+  assert.equal(replace(entries,[],player,{...camera,dx:.1,dz:0}),null);
+  assert.equal(replace(entries,[{x0:-300,x1:-80,z0:30,z1:70}]),null);
+  assert.equal(replace([{road,dir,width:12},entries[1]]),null);
+  assert.equal(replace([{...entries[0],sourceRoad:road},entries[1]]),null);
+  assert.equal(replace([...entries,{road:{t:"primary",p:[[0,0],[80,0]]},dir:1,width:12}]),null);
+  assert.equal(P.trafficBoundaryReplacement({...q,t:{...q.t,skidding:true}},entries,c.FleetSpecs,[],bounds,player,camera),null);
+  const visible={t:"primary",p:[[360,-20],[360,100]]};
+  assert.equal(replace([entries[0],{road:visible,dir:1,width:12}]),null);
+ }
+ console.log("Artificial boundary replacement: clipped ends, both orientations, safe seed, real junction and visibility guards passed");
+}

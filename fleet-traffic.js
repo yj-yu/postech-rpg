@@ -664,6 +664,45 @@ P.trafficWheelSteer=function(spec,contact,distance,deltaYaw){
  const wb=contact?contact.front-contact.rear:spec.length*(spec.kind==="moto"?.66:.61);
  return Number.isFinite(wb)&&wb>0?clamp(Math.atan(wb*deltaYaw/distance),-angle,angle):0;
 };
+// POSTECH clips the donor's continuous through-road at the playable edge.
+// Recycle only a distant ambient record at an artificial exit, behind the
+// camera. No on-road U-turn, network identity, or map/save change.
+P.trafficBoundaryReplacement=function(q,entries,specs,solids,bounds,player,camera){
+ const t=q?.t,curve=q?.curve;
+ if(!t||!curve||t.taken||t.skidding||q.kick||q.rejoin||q.turn||q.cruiseTarget||
+    !(t.dir===1||t.dir===-1)||t.s!==(t.dir===1?curve.len:0)||
+    !Array.isArray(entries)||!Array.isArray(solids)||
+    ![q.x,q.z,q.radius,t.v,player?.x,player?.z,camera?.x,camera?.z,camera?.dx,camera?.dz].every(Number.isFinite)||
+    q.radius<=0||t.v<=0||t.v>20)return null;
+ const end=curve.at(t.s),matches=entries.filter(e=>e.road===q.road&&e.dir===t.dir);
+ if(matches.length!==1||!matches[0].sourceRoad)return null;
+ const original=matches[0].sourceRoad.p,originalEnd=original?.[t.dir===1?original.length-1:0];
+ if(!originalEnd||Math.hypot(end.x-originalEnd[0],end.z-originalEnd[1])<1e-6)return null;
+ // Do not recycle at a real junction, even if a connected lane is blocked.
+ if(entries.some(e=>{
+  if(e.road===q.road)return false;
+  const next=P.trafficRoute(e.road?.p);
+  if(!next)return false;
+  const p=next.at(e.dir===1?0:next.len);
+  return Math.hypot(p.x-end.x,p.z-end.z)<1e-6;
+ }))return null;
+ const norm=Math.hypot(camera.dx,camera.dz);
+ if(norm<.8)return null; // steep/unknown views fail closed
+ const hidden=(x,z,r)=>{
+  const dx=x-camera.x,dz=z-camera.z;
+  return Math.hypot(x-player.x,z-player.z)>100+r&&
+    (dx*camera.dx+dz*camera.dz)/norm< -Math.max(r+5,Math.hypot(dx,dz)*.5);
+ };
+ if(!hidden(q.x,q.z,q.radius))return null;
+ // Reuse donor seed selection and existing width, bounds and swept collision
+ // checks. Reserve the departing body's space and exclude its outbound lane.
+ const occupied=solids.concat({circle:true,x:q.x,z:q.z,radius:q.radius+2});
+ const seed=P.trafficSpawnPlan(entries.filter(e=>e.road!==q.road||e.dir!==t.dir),
+  [q.id],specs,occupied,bounds,player,1)[0];
+ if(!seed||!hidden(seed.x,seed.z,seed.radius)||Math.hypot(seed.x-q.x,seed.z-q.z)<50)return null;
+ seed.t.v=t.v;
+ return seed;
+};
 P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
  const cars=[];
  if(!w||w.D?.prototype||!Array.isArray(parked)||!Array.isArray(w.trafficRoads)||
@@ -711,7 +750,22 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
     const result=q.turn?P.trafficTurnStep(q,dt,c.radius,solids,w.bounds,options):
      P.trafficCruiseStep(q,q.curve,dt,c.radius,solids,w.bounds,options);
     curved=result.state==="turning"||result.state==="turned";
-    if(result.state==="endpoint")P.trafficContinue(q,w.trafficRoads,c.visual.spec,c.radius,solids,w.bounds);
+    if(result.state==="endpoint"&&!P.trafficContinue(q,w.trafficRoads,c.visual.spec,c.radius,solids,w.bounds)){
+     q.exitRetry=(q.exitRetry||0)-dt;
+     if(q.exitRetry<=0){
+      q.exitRetry=2;
+      const cam=w.camera,pos=cam?.position;
+      if(pos?.clone&&typeof cam.getWorldDirection==="function"){
+       const dir=cam.getWorldDirection(pos.clone());
+       const seed=P.trafficBoundaryReplacement(q,w.trafficRoads,FleetSpecs,solids,w.bounds,p,
+        {x:pos.x,z:pos.z,dx:dir.x,dz:dir.z});
+       if(seed){
+        c.traffic=seed;seed.vx=0;seed.vz=0;
+        place(c,0,0);continue;
+       }
+      }
+     }
+    }
    }
    // Actual world velocity, not desired route speed: blocked cars are stationary.
    q.vx=(q.x-x)/dt;q.vz=(q.z-z)/dt;
