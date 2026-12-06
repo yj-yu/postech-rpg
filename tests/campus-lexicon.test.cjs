@@ -433,3 +433,40 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  assert.ok(g.find('학교 공식 축제 안내').href.endsWith('festival.do'));
  console.log('Stage rehearsal: discovered facts, targeted rumor, stale guard, photo handoff, historical records and no new save keys passed');
 }
+
+// Encore uses the existing festival stamp and the same real-map fallback as activities.js.
+// Old rehearsal completion is independent of the optional bonus; no new storage key.
+{
+ const visits=['student','jigok'],talk='postech.npc.talk.v1',photo='postech.group.photo.best.v1',act='postech.activities.v1';
+ const map=[{id:'student',n:'학생회관',c:[100,0]},{id:'jigok',n:'지곡회관',c:[200,0]}];
+ const g=setup({[oldKey]:'["festival-stage","legacy-id"]',[talk]:'["club"]',[photo]:'300'},visits,true,map);
+ g.open.click();g.find('해맞이한마당 무대 리허설 ✓').click();
+ assert.ok(g.find('✓ 무대 리허설 완료 · 공연 준비 배지 (기존 기록으로 판정)'));
+ assert.ok(g.find('응원 활동 도장 0/1 · 응원 소문 0/1'));
+ assert.equal(g.find('✓ 앵콜 완료 · 응원단 친구 배지 (기존 기록으로 판정)'),undefined);
+ const stale=g.find('응원 소문 듣기');stale.click();assert.equal(g.data.get(oldKey),'["festival-stage","legacy-id"]');
+ g.find('사전으로').click();g.w.avatar.position={x:200,z:0};stale.click();
+ assert.equal(g.data.get(oldKey),'["festival-stage","legacy-id"]');
+ g.find('해맞이한마당 무대 리허설 ✓').click();g.w.activeVehicle={};g.find('응원 소문 듣기').click();
+ assert.equal(g.data.get(oldKey),'["festival-stage","legacy-id"]');
+ g.w.activeVehicle=null;g.find('응원 소문 듣기').click();
+ assert.deepEqual(JSON.parse(g.data.get(oldKey)),['festival-stage','legacy-id','m3']);
+ assert.equal(g.find('응원 소문 듣기').disabled,true);
+ g.data.set(act,'["sports","festival","legacy"]');
+ g.find('사전으로').click();const before=[...g.data.entries()];g.find('해맞이한마당 무대 리허설 ✓').click();
+ assert.ok(g.find('✓ 앵콜 완료 · 응원단 친구 배지 (기존 기록으로 판정)'));
+ assert.deepEqual([...g.data.entries()],before);
+ g.data.set(act,'{"festival":true}');g.find('사전으로').click();g.find('해맞이한마당 무대 리허설 ✓').click();
+ assert.ok(g.find('응원 활동 도장 0/1 · 응원 소문 1/1'));
+ assert.ok(g.find('✓ 무대 리허설 완료 · 공연 준비 배지 (기존 기록으로 판정)'));
+ const h=setup({[oldKey]:'["festival-stage"]'},[],false,[map[1]]);
+ h.open.click();h.find('캠퍼스 소문 수첩').click();
+ assert.ok(h.find('수집 1/15 · 현재 지도에서 남은 수집 1개'));assert.ok(h.find('미수집 · 지곡회관'));
+ h.w.avatar.position={x:200,z:0};h.find('근처 소문 듣기').click();assert.ok(h.find('포뽕 충전'));
+ const legacy=setup({[oldKey]:'["festival-stage"]'},[],false,[map[1],{id:'festival',n:'축제 장소',c:[400,0]}]);
+ legacy.w.avatar.position={x:200,z:0};legacy.aside.children.find(e=>e.textContent==='캠퍼스 소문 듣기').click();
+ assert.equal(legacy.data.get(oldKey),'["festival-stage"]');
+ legacy.w.avatar.position={x:400,z:0};legacy.aside.children.find(e=>e.textContent==='캠퍼스 소문 듣기').click();
+ assert.deepEqual(JSON.parse(legacy.data.get(oldKey)),['festival-stage','m3']);
+ console.log('Festival encore: legacy badge, mapped rumor, proximity, stale card, existing activity stamp, no additional keys passed');
+}
