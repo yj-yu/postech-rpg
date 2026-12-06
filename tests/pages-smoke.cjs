@@ -672,6 +672,14 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('동아리 취재 완료 · 캠퍼스 취재 배지'),'actual records did not complete assignment');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: real map club discovery, actual NPC dialogue, minigame save and assignment completion passed');
+   // Exhibition shares the discovered student-union words and actual club talk.
+   // It must remain incomplete until the native photo game earns its score.
+   await openMission('전시분과 추억 액자');
+   assert((await lex.textContent()).includes('학생회관 생활 사전: 연합전시, 게르브와, 빛노을, 참글 4/4'));
+   assert((await lex.textContent()).includes('동아리 홍보왕과 대화 1/1'));
+   assert((await lex.textContent()).includes('단체 사진 연습 최고 0/240점'));
+   assert(!(await lex.textContent()).includes('✓ 전시 준비 완료'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    // Festival assignment: actual mapped discovery and existing snack game UI.
    await page.evaluate(()=>{const w=__g.world,q=w.D.poi.find(p=>p.id==='jigok');if(!q)throw Error('Missing Jigok festival hint');w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);});
    await openMission('해맞이한마당 부스 취재 의뢰');
@@ -751,6 +759,11 @@ async function captureBuildingAudits(page){
    }
    assert((await lex.textContent()).includes('생활 사전: 78계단, 지곡연못, 노벨동산 3/3'));
    assert((await lex.textContent()).includes('단체 사진 최고 0/300점'));
+   // Start the shared photo practice from the exhibition card instead of
+   // bypassing its registered action; both assignments should earn the badge.
+   await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
+   await activate(lex.getByRole('button',{name:'전시분과 추억 액자',exact:true}));
+   assert((await lex.textContent()).includes('단체 사진 연습 최고 0/240점'));
    const photo=page.locator('#group-photo');
    await page.evaluate(()=>{const factory=PRPG.createPhotoGame;PRPG.__smokePhotoFactory=factory;PRPG.createPhotoGame=()=>factory(()=>.1);});
    try{
@@ -786,6 +799,19 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('40주년 추억 취재 완료 · 캠퍼스 추억 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: anniversary field discovery, actual photo UI, 300-point save and assignment completion passed');
+   const exhibitKeys=['postech.lexicon.v1','postech.npc.talk.v1','postech.group.photo.best.v1'];
+   const exhibitSnapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),exhibitKeys);
+   const exhibitEarned=await exhibitSnapshot();
+   assert(['atlas','exhibit-art','exhibit-photo','exhibit-letter'].every(id=>JSON.parse(exhibitEarned[0]).w.includes(id)));
+   assert(JSON.parse(exhibitEarned[1]).includes('club'));
+   assert.equal(JSON.parse(exhibitEarned[2]),300);
+   await openMission('전시분과 추억 액자 ✓');
+   assert((await lex.textContent()).includes('✓ 전시 준비 완료 · 추억 액자 배지'));
+   assert((await lex.textContent()).includes('단체 사진 연습 최고 300/240점'));
+   assert.equal(await lex.getByRole('link',{name:'학교 공식 동아리 안내'}).getAttribute('href'),'https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do');
+   assert.deepEqual(await exhibitSnapshot(),exhibitEarned,'exhibition badge mutated existing saves');
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: exhibition discovery, real club contact, registered photo action and preserved badge passed');
    // Rainy library: existing discovery IDs, native umbrella UI and saved score.
    for(const id of ['stairs','library']){
     await page.evaluate(id=>{const w=__g.world,q=w.D.poi.find(p=>p.id===id);if(!q)throw Error('Missing rainy library hint '+id);w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);},id);
