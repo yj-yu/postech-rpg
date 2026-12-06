@@ -356,6 +356,7 @@ async function captureBuildingAudits(page){
  await page.locator('#dk-panel').waitFor({state:'hidden'});
  await page.waitForFunction(v=>Panels.locked===v&&document.body.classList.contains('pn-lock')===v&&JSON.parse(localStorage.getItem('postech.panels.v1')||'{}').lock===v,initiallyLocked);
  assert(await page.locator('#hx-clk').textContent()!=='--:--','clock not updated');
+ if(name==='desktop')assert(!(await page.locator('#ph-chatbtn').isVisible()),'mobile chat shortcut on desktop');
  // Original Gwanak immersive mode, entered through the visible category dock and exited by its real button.
  await activate('#hx-cat-settings');
  await activate('#dk-immersive');
@@ -516,7 +517,12 @@ async function captureBuildingAudits(page){
  // Rotate the actual touch game, not an isolated HTML mock. Gwanak phone layout
  // must reserve both thumb zones and keep the original game menu usable.
  if(name==='mobile'){
-  await openChat();
+  const shortcut=page.locator('#ph-chatbtn');
+  assert(await shortcut.isVisible(),'Gwanak mobile chat shortcut missing');
+  const chatAbovePad=()=>page.evaluate(()=>{const b=document.getElementById('ph-chatbtn'),r=b.getBoundingClientRect(),p=document.getElementById('touch').getBoundingClientRect();return r.width>=40&&r.bottom<=p.top&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
+  assert(await chatAbovePad(),'chat shortcut overlaps joystick or is blocked');
+  await activate('#ph-chatbtn');
+  assert(!(await shortcut.isVisible()),'shortcut should hide while sheet is open');
   await assertPortraitChat();
   await assertChatKeyboardInset();
   await assertPortraitChat();
@@ -528,6 +534,7 @@ async function captureBuildingAudits(page){
   await page.screenshot({path:'smoke-output/mobile-landscape-chat-sheet.png'});
   await activate('#hx-chat-fold');
   assert(!(await page.locator('#mp-chat-form').isVisible()),'landscape chat did not fold');
+  assert(await chatAbovePad(),'landscape chat shortcut overlaps joystick or is blocked');
   const zones=await page.evaluate(()=>{
    const rect=id=>document.getElementById(id).getBoundingClientRect();
    const pad=rect('touch'),act=rect('action'),bar=rect('hx-bar');
@@ -541,7 +548,7 @@ async function captureBuildingAudits(page){
   await page.screenshot({path:'smoke-output/mobile-landscape.png'});
   await activate('#hx-menu');await page.locator('#gm-menu').waitFor({state:'visible'});
   await activate('#gm-x');await page.locator('#gm-menu').waitFor({state:'detached'});
-  await openChat();
+  await activate('#ph-chatbtn');
   await rotateTouch(390,844);
   await assertPortraitChat();
   const chatInput=page.locator('#mp-chat');
@@ -1270,7 +1277,12 @@ async function captureBuildingAudits(page){
  assert.equal(await page.locator('#mp-chat').getAttribute('enterkeyhint'),'send','native keyboard send hint');
  if(name==='mobile')await assertPortraitChat();
 
- await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');await activate('#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
+ await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');
+ if(name==='mobile'){
+  const state=await page.evaluate(()=>{const b=document.getElementById('ph-chatbtn'),r=b.getBoundingClientRect();return {display:getComputedStyle(b).display,viewport:[innerWidth,innerHeight],coarse:matchMedia('(pointer:coarse)').matches,phone:matchMedia('(max-width:760px),(max-height:500px) and (pointer:coarse)').matches,bodyClass:document.body.className,siblingOpen:!!document.querySelector('#net-box.chat-requested:not(.chat-fold):not(.pn-closed) ~ #ph-chatbtn'),cardOpen:!document.getElementById('card').hidden,chatClass:document.getElementById('net-box').className,blockers:[...document.querySelectorAll('dialog[open],#gm-menu,#hx-help-ov,#hx-more-ov')].map(e=>e.id),hit:r.width>0&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};});
+  assert(state.display!=='none'&&state.hit,'folded chat shortcut must remain usable beside non-modal panels '+JSON.stringify(state));
+ }
+ await activate(name==='mobile'?'#ph-chatbtn':'#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
  await activate('#hx-chat-join');assert(await page.locator('#multiplayer').evaluate(d=>d.open));await activate('#multiplayer form[method=dialog] button');
  await page.screenshot({path:'smoke-output/'+name+'.png'});assert.deepEqual(errors,[]);
  if(name==='desktop')await captureBuildingAudits(page);
