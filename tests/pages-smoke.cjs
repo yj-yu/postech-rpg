@@ -356,6 +356,22 @@ async function captureBuildingAudits(page){
  await page.locator('#dk-panel').waitFor({state:'hidden'});
  await page.waitForFunction(v=>Panels.locked===v&&document.body.classList.contains('pn-lock')===v&&JSON.parse(localStorage.getItem('postech.panels.v1')||'{}').lock===v,initiallyLocked);
  assert(await page.locator('#hx-clk').textContent()!=='--:--','clock not updated');
+ // Original Gwanak immersive mode, entered through the visible category dock and exited by its real button.
+ await activate('#hx-cat-settings');
+ await activate('#dk-immersive');
+ assert(await page.evaluate(()=>document.body.classList.contains('hx-imm')),'immersive mode not enabled');
+ for(const id of ['hud','pn-mini','qn-tracker','hx-bar','net-box']) assert(!(await page.locator('#'+id).isVisible()),id+' visible in immersive mode');
+ assert(await page.locator('#view').isVisible(),'game canvas hidden in immersive mode');
+ assert(await page.locator('#postech-credits').isVisible(),'map attribution hidden in immersive mode');
+ if(name==='mobile'){
+  assert(await page.locator('#touch').isVisible(),'joystick hidden in immersive mode');
+  assert(await page.locator('#action').isVisible(),'action hidden in immersive mode');
+ }else assert(await page.locator('#hx-vh').isVisible(),'desktop action hidden in immersive mode');
+ assert.equal(await page.locator('#hx-immx').getAttribute('aria-pressed'),'true');
+ await page.screenshot({path:'smoke-output/'+name+'-immersive.png'});
+ await activate('#hx-immx');
+ assert(!(await page.locator('#hx-immx').isVisible()),'immersive exit remains visible');
+ for(const id of ['hud','pn-mini','qn-tracker','hx-bar']) assert(await page.locator('#'+id).isVisible(),id+' not restored after immersive mode');
  // Gwanak mini clock actions use the same local clock as the original HUD.
  const miniSpeed=page.locator('#hx-msp');
  assert(await miniSpeed.isVisible(),'mini clock speed row missing');
