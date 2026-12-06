@@ -54,6 +54,32 @@ function validateGLB(buf,row){
   tris+=indices.count/3;primitives++;
  }
  assert.equal(tris,row.triangles,'GLB triangle count mismatch');
+ if(row.osm===136242911){
+  // Main dc5415b actual Blender export: 110880 triangles / 6636944 bytes.
+  // Independently check the exported metal groups against the unchanged
+  // RC21 indexed panel plan, not merely the manifest's total count.
+  const plan=JSON.parse(fs.readFileSync(path.join(output,'residence-plans.json'),'utf8')).find(p=>p.id===row.osm);
+  assert(plan&&plan.panels.length===row.panels);
+  const expected=new Map();
+  for(const p of plan.panels){
+   const role=p.role||(['#4c777a','#41616b'].includes(p.colour)?'glass':p.depth>=.135?'ledge':p.depth>=.07?'metal':'wall');
+   if(role==='metal'){
+    const name='metal-'+p.colour.slice(1);
+    expected.set(name,(expected.get(name)||0)+12);
+   }
+  }
+  assert(expected.size>=2,'RC21 missing window frame groups');
+  const actual=new Map();
+  for(const n of g.nodes||[])if(n.name?.startsWith('metal-')){
+   assert(Number.isInteger(n.mesh)&&g.meshes[n.mesh]);
+   assert(!actual.has(n.name),'RC21 duplicate metal mesh');
+   actual.set(n.name,g.meshes[n.mesh].primitives.reduce((s,p)=>s+g.accessors[p.indices].count/3,0));
+  }
+  assert.deepEqual([...actual].sort(),[...expected].sort(),'RC21 metal panels must retain closed 12-triangle solids without micro-bevels');
+  assert(tris>=row.panels*12,'RC21 lost solid facade panels');
+  assert(tris<100000,'RC21 repeated-frame triangle budget exceeded');
+  assert(buf.length<6300000,'RC21 repeated-frame GLB byte budget exceeded');
+ }
  if(row.osm===136186601){
   // All facade panels remain closed 12-triangle boxes. Only roof/entry
   // ledges may add chamfer faces; budget scales with actual OSM edge count.

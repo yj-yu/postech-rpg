@@ -71,11 +71,11 @@ for plan in plans:
         # Recalculate outward normals for all disconnected solids.
         import bmesh
         bm=bmesh.new();bm.from_mesh(mesh);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(mesh);bm.free()
-        # BOIC and LG Research repeat narrow window frames over the footprint.
-        # Keep their full box depth, material and normals but omit tiny bevels
-        # on these two buildings' metal groups only. Roof/entry ledge chamfers and
-        # every other building retain the existing Blender authoring path.
-        if r in ("metal","ledge") and not (int(plan["id"]) in (136186601,136961695) and r=="metal"):
+        # RC21, BOIC and LG Research repeat narrow window frames over the footprint.
+        # Reuse the BOIC/LG optimization for RC21's two metal frame groups.
+        # Keep the full solid depth, material and normals; only metal chamfers
+        # are omitted. Sill/roof ledge chamfers and other buildings are unchanged.
+        if r in ("metal","ledge") and not (int(plan["id"]) in (136242911,136186601,136961695) and r=="metal"):
             bevel=obj.modifiers.new("Architectural edge chamfer","BEVEL")
             # CI 46912579260: two-segment RC21 export exceeded the 12 MB cap
             # (255648 triangles, 15273276 bytes). One planar chamfer retains
