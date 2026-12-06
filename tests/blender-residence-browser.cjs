@@ -61,6 +61,15 @@ function validateGLB(buf,row){
   assert(tris<=row.panels*12+64*(row.ring.length+1),'BOIC repeated-frame triangle budget exceeded');
   assert(g.meshes.length<=9&&g.materials.length<=9,'BOIC material batching regressed');
  }
+ if(row.osm===136961695){
+  // Baseline main 813f014: 47,272 triangles, 2,721,296 bytes; keep
+  // all 1,662 closed panel solids and all five PBR material groups.
+  assert(tris>=row.panels*12,'LG Research lost solid facade panels');
+  assert(tris<=40000,'LG Research repeated-frame triangle budget exceeded');
+  assert(buf.length<=2400000,'LG Research GLB byte budget exceeded');
+  assert.equal(g.meshes.length,5,'LG Research material batching regressed');
+  assert.equal(g.materials.length,5,'LG Research PBR groups regressed');
+ }
  // Do not treat the raised clock as part of the original building envelope.
  // Confirm three actual mesh groups and all 68 independently exported solids.
  const clockNodes=(g.nodes||[]).filter(n=>n.name?.startsWith('clock-tower-'));
