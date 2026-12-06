@@ -1005,7 +1005,8 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
    q.t.yaw=q.yaw;q.t.v=10;delete q.cruiseTarget;
    pose.pose(car.g,q.x,q.z,q.yaw);
   }
-  reset(90);const observations=[];const observe=(c,event)=>{assert.equal(c,car);observations.push(event);};
+  reset(90);const observations=[];// Copy VM-realm records into the host realm before strict structural assertions.
+  const observe=(c,event)=>{assert.equal(c,car);observations.push({...event});};
   fleet.step(.1,observe);near(wheels.at(-1).steer,0);near(wheels.at(-1).d,1);
   assert.deepEqual(observations.at(-1),{state:"driving",distance:1,routeChanged:false});
   reset(99.7);
