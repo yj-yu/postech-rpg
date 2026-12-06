@@ -1196,6 +1196,55 @@ async function captureBuildingAudits(page){
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: Pohang travel discovery, senior dialogue, badge and preserved records passed');
 
+   // Postcard: mapped pond, actual walker dialogue, rumor and timed activity.
+   // Only position is assisted; never seed or mutate reward/storage directly.
+   const postcardTitle='지곡연못에서 보내는 엽서';
+   const postcardKeys=['postech.lexicon.v1','postech.npc.talk.v1','postech.memes.v1','postech.activities.v1'];
+   const postcardSnapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),postcardKeys);
+   const hasRecord=(raw,id)=>JSON.parse(raw||'[]').includes(id);
+   const postcardInitial=await postcardSnapshot();
+   assert(!hasRecord(postcardInitial[2],'m5')&&!hasRecord(postcardInitial[3],'pond'),'postcard smoke requires an unearned rumor and activity');
+   await openMission(postcardTitle);
+   const walk=lex.getByRole('button',{name:'연못 산책 기록 남기기',exact:true});
+   assert(await page.evaluate(()=>{const w=__g.world,p=w.D.poi.find(q=>q.id==='pond');return p&&Math.hypot(w.avatar.position.x-p.c[0],w.avatar.position.z-p.c[1])>=17;}),'far-away postcard fixture is within pond activity radius');
+   await activate(walk);
+   assert((await lex.getByRole('status').textContent()).includes('도보로 참여'));
+   assert.equal((await postcardSnapshot())[3],postcardInitial[3],'remote activity wrote a save');
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   if(!hasRecord(postcardInitial[1],'walker')){
+    const walkerName=await page.evaluate(()=>{
+     const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]==='walker');
+     const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);
+     if(!npc)throw Error('Postcard walker NPC not spawned');
+     w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);return c[1];
+    });
+    const talk=page.locator('#side').getByRole('button',{name:walkerName+'와 대화',exact:true});
+    await talk.waitFor({state:'visible'});await activate(talk);
+   }
+   await page.evaluate(()=>{const w=__g.world,q=w.D.poi.find(p=>p.id==='pond');if(!q)throw Error('Missing pond POI');w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);});
+   await openMission(postcardTitle);
+   assert((await lex.textContent()).includes('지곡연못 생활 사전 1/1'));
+   assert((await lex.textContent()).includes('지곡 산책 친구와 대화 1/1'));
+   await activate(lex.getByRole('button',{name:'포항 바람 이야기 듣기',exact:true}));
+   assert((await lex.textContent()).includes('포항 바람 소문 1/1'));
+   assert(hasRecord((await postcardSnapshot())[2],'m5'),'actual rumor action was not persisted');
+   // Dispatch the real button handler five times within the seven-second
+   // game window. One browser task avoids CI render/transport latency.
+   await walk.evaluate(button=>{for(let i=0;i<5;i++)button.click();});
+   assert((await lex.textContent()).includes('✓ 엽서 완성 · 지곡 산책 친구 배지'));
+   assert(await walk.isDisabled(),'completed activity button must be disabled');
+   const postcardEarned=await postcardSnapshot();
+   assert(JSON.parse(postcardEarned[0]).w.includes('pond'));
+   assert(hasRecord(postcardEarned[1],'walker')&&hasRecord(postcardEarned[2],'m5')&&hasRecord(postcardEarned[3],'pond'));
+   for(let i=1;i<4;i++)assert(JSON.parse(postcardInitial[i]||'[]').every(id=>hasRecord(postcardEarned[i],id)),'postcard removed earlier records');
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   await openMission(postcardTitle+' ✓');
+   assert((await lex.textContent()).includes('✓ 엽서 완성 · 지곡 산책 친구 배지'));
+   assert.deepEqual(await postcardSnapshot(),postcardEarned,'reopening completed postcard mutated saves');
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: postcard real NPC dialogue, remote rejection, rumor, timed DOM activity and preserved saved badge passed');
+
+
 
 
    console.log('desktop: RC discovery, fictional rumor and community badge passed');
