@@ -108,3 +108,20 @@ console.log("Student union staged DEM arrival fit and rejection tests passed");
  assert.equal(blockedUpperArrival.parts.length,0);
  assert.equal(P.studentUnionUpperArrivalPlan(unionRing,12.1,0,()=>5.4,{...gradeNode,osm:1}),null);
  console.log("Student union upper arrival landing and rejection tests passed");
+
+ // Mapped path connector keeps its seam on an actual surface-way vertex.
+ const road={osm:123,t:"footway",p:[[-206,245],[-196,245],[-186,245]]};
+ const connector=P.studentUnionPathLandingPlan(unionRing,12.1,0,()=>5.4,gradeNode,[road]);
+ assert.equal(connector.status,"candidate");
+ assert(connector.vertices.length>0&&connector.vertices.length%9===0);
+ assert(connector.vertices.every(Number.isFinite));
+ assert(connector.maxFillM<=.8&&connector.maxVisualGrade<=.35);
+ assert.equal(connector.roadIds.join(","),"123");
+ const revConnector=P.studentUnionPathLandingPlan([...unionRing].reverse(),12.1,0,()=>5.4,gradeNode,[road]);
+ assert.equal(revConnector.status,"candidate");
+ assert(Math.abs(connector.maxFillM-revConnector.maxFillM)<1e-9);
+ for(const bad of [[],[{...road,tu:1}],[{...road,t:"steps"}],[{...road,p:[[-206,245],[-186,245]]}]]){
+  const rejected=P.studentUnionPathLandingPlan(unionRing,12.1,0,()=>5.4,gradeNode,bad);
+  assert.equal(rejected.reason,"no-mapped-surface-path");assert.equal(rejected.vertices.length,0);
+ }
+ console.log("Student union mapped path landing and disconnected-way regression passed");
