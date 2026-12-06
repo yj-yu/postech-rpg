@@ -800,7 +800,7 @@ PRPG.studentUnionPathLandingPlan=function(ring,height,baseY,ground,node,roads){
  const point=(x,z)=>[center[0]+side*(c*x-s*z),center[1]+side*(s*x+c*z)];
  const front=2.38,end=grade.outwardM,mid=side*grade.alongM,half=.8;
  const report={scope:"mapped-path-landing-preview-only",schematic:true,reference:grade.reference,
-  status:"blocked",reason:null,entranceOsm:node.osm,roadIds:[],vertices:[],widthM:2*half,lengthM:end-front};
+  status:"blocked",reason:null,entranceOsm:node.osm,roadIds:[],vertices:[],skirtVertices:[],widthM:2*half,lengthM:end-front};
  const reject=reason=>({...report,reason,vertices:[]});
  if(end-front<1.2||Math.abs(mid)+half>3.35)return reject("portal-envelope");
  // Only an OSM surface footway/path/pedestrian way with this actual node
@@ -854,12 +854,31 @@ PRPG.studentUnionPathLandingPlan=function(ring,height,baseY,ground,node,roads){
    vertices.push(...tri.flat());
   }
  }
- return {...report,status:"candidate",maxFillM:maxFill,maxVisualGrade:maxGrade,vertices};
+ // Close the two exposed longitudinal edges, without altering the
+ // mapped road or sill seam. Reuse exact top vertices; the lower edge
+ // is buried under the terrain sampled every <= 5 cm. Schematic only.
+ const skirtVertices=[];
+ for(const i of [0,nx])for(let j=0;j<nz;j++){
+  const a=grid[j][i],b=grid[j+1][i];
+  const n=Math.max(1,Math.ceil(Math.hypot(a[0]-b[0],a[2]-b[2])/.05));
+  let low=Infinity;
+  for(let k=0;k<=n;k++){
+   const t=k/n,g=ground(a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t);
+   if(!Number.isFinite(g))return reject("missing-skirt-terrain");
+   low=Math.min(low,g);
+   if(a[1]+(b[1]-a[1])*t-g<.02)return reject("skirt-top-terrain-conflict");
+  }
+  low-=.04;
+  const c=[b[0],low,b[2]],d=[a[0],low,a[2]];
+  for(const tri of (i===0?[[a,d,c],[a,c,b]]:[[a,c,d],[a,b,c]]))
+   skirtVertices.push(...tri.flat());
+ }
+ return {...report,status:"candidate",maxFillM:maxFill,maxVisualGrade:maxGrade,vertices,skirtVertices};
 };
 PRPG.studentUnionPathLandingPreview=function(T,report){
  if(!report||report.status!=="candidate"||!report.vertices.length)return null;
  const geo=new T.BufferGeometry();
- geo.setAttribute("position",new T.Float32BufferAttribute(report.vertices,3));
+ geo.setAttribute("position",new T.Float32BufferAttribute(report.vertices.concat(report.skirtVertices||[]),3));
  geo.computeVertexNormals();
  const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({color:0xc6b9ad,roughness:.94,side:T.DoubleSide}));
  mesh.name="student-union-mapped-path-landing-preview";
