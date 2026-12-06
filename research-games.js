@@ -258,7 +258,7 @@ PRPG.initReviewerGame=function(w){
   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
  });open.id="reviewer-open";document.querySelector("aside").append(open);
  function stop(){++epoch;if(frame!==null)cancelAnimationFrame(frame);frame=null;last=null;choices=[];}
- function menu(){stop();game=null;syncBest();root.replaceChildren(el("p","최고 "+best+"/12점"+(best>=10?" · 연구 성과 도장":"")),button("답장 시작",start));}
+ function menu(){stop();game=null;syncBest();const owner=epoch;root.replaceChildren(el("p","최고 "+best+"/12점"+(best>=10?" · 연구 성과 도장":"")),button("답장 시작",()=>{if(dialog.open&&epoch===owner)start()}));}
  function start(){
   if(!dialog.open||game&&!game.state.over)return;
   stop();const token=epoch;game=PRPG.createReviewerGame();game.start();
@@ -296,8 +296,10 @@ PRPG.initReviewerGame=function(w){
  }
  function finish(){
   const st=game.state;stop();syncBest();best=PRPG.reviewerRecord(best,st.score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
-  const next=button("다시 도전",start);
-  root.replaceChildren(el("h3","답장 결과 "+st.score+"/12점"),el("p",st.result),el("p","최고 "+best+"점"+(st.score>=10?" · 연구 성과 도장 획득!":"")),next,button("연습 메뉴",menu));next.focus();
+  // Reuse the GPU dialog ownership guard for detached reviewer actions.
+  const owner=epoch,live=()=>dialog.open&&epoch===owner;
+  const next=button("다시 도전",()=>{if(live())start()});
+  root.replaceChildren(el("h3","답장 결과 "+st.score+"/12점"),el("p",st.result),el("p","최고 "+best+"점"+(st.score>=10?" · 연구 성과 도장 획득!":"")),next,button("연습 메뉴",()=>{if(live())menu()}));next.focus();
  }
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{
   if(!dialog.open)return;PRPG.keys.clear();e.stopImmediatePropagation();
