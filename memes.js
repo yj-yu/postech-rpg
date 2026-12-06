@@ -278,6 +278,12 @@ PRPG.WIKI_LEXICON.push(...[["zinnia","백일홍","포스텍의 교화로, 학교
 PRPG.WIKI_LEXICON.push(
  ["pohang-intercity","포항시외버스터미널","학교 공식 오시는 길에서 시외버스 이용 시 안내하는 교통 거점.","가상 친구: 시간표 확인부터 하고 출발하자.",["admin","student"],"https://www.postech.ac.kr/kor/university-introduction/direction.do"],
  ["pohang-cityhall-stop","포항시청 간이승강장","학교 공식 안내에 소개된 고속버스 승하차 지점.","가상 친구: 예매할 때 정류장 이름을 한번 더 확인하자.",["admin"],"https://www.postech.ac.kr/kor/university-introduction/direction.do"]);
+// Official club directory and public club wiki (exhibition section), checked 2026-12-07.
+// Discovery at the student union is a game hint, not an actual event schedule.
+PRPG.WIKI_LEXICON.push(
+ ["exhibit-art","게르브와","학교 동아리 목록에 소개된 미술 동아리.","가상 친구: 오늘은 캔버스에 색을 채우는 날.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
+ ["exhibit-photo","빛노을","학교 동아리 목록에 소개된 사진 동아리.","가상 친구: 빛이 좋은 순간을 기억해 두자.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
+ ["exhibit-letter","참글","학교 동아리 목록에 소개된 서예 동아리.","가상 친구: 한 획씩 천천히 써 보자.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"]);
 // Gwanak rpg-life.js bundleOk pattern: derive completion from existing collected IDs.
 // No reward mutations or new storage keys; older collections can count immediately.
 const POSTECH_FIELD_NOTES=[["캠퍼스 문화 취재",["pbs","bluepeanuts","zinnia"]],["연구와 귀향 취재",["pal","pohang-station"]]];
@@ -453,6 +459,15 @@ PRPG.pondPostcardProgress=function(words,talks,rumors,activities){
  const set=v=>new Set(Array.isArray(v)?v:[]);
  const counts={word:set(words).has("pond")?1:0,talk:set(talks).has("walker")?1:0,rumor:set(rumors).has("m5")?1:0,activity:set(activities).has("pond")?1:0};
  const b={need:{word:1,talk:1,rumor:1,activity:1}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
+// Reuse the existing Gwanak bundleOk adapter and directly ported group-photo game.
+// A fictional exhibition assignment, never a real club membership or photograph.
+PRPG.exhibitionProgress=function(words,talks,photo){
+ const seen=new Set(Array.isArray(words)?words:[]),met=new Set(Array.isArray(talks)?talks:[]);
+ const counts={words:["atlas","exhibit-art","exhibit-photo","exhibit-letter"].filter(id=>seen.has(id)).length,
+  talk:met.has("club")?1:0,photo:Number.isInteger(photo)&&photo>=0&&photo<=300?photo:0};
+ const b={need:{words:4,talk:1,photo:240}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
 PRPG.initCampusLexicon=function(w,hearRumor){
@@ -663,6 +678,25 @@ PRPG.initCampusLexicon=function(w,hearRumor){
    });walk.disabled=!!counts.activity||!place;root.append(walk);
   }
   root.append(official,wiki,button("사전으로",book));
+ }
+ function exhibitionProgress(){
+  syncWords();
+  return PRPG.exhibitionProgress(S.w,read("postech.npc.talk.v1"),read("postech.group.photo.best.v1"));
+ }
+ function exhibitionCard(){
+  reviewGeneration++;
+  const {counts,complete}=exhibitionProgress();
+  const official=el("a","학교 공식 동아리 안내");official.href="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";official.target="_blank";official.rel="noopener noreferrer";
+  const wiki=el("a","공개 전시분과 위키 (비공식)");wiki.href="https://d.namu.moe/w/포항공과대학교/동아리";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","전시분과 추억 액자"),
+   el("p","창작 의뢰 · 공개 위키의 연합전시 문화에서 영감을 받아 친구들과 가상 전시를 준비해요. 실제 전시 일정, 작품, 사진, 동아리 가입 기록이 아닙니다."),
+   el("p","학생회관 생활 사전: 연합전시, 게르브와, 빛노을, 참글 "+counts.words+"/4"),
+   el("p","동아리 홍보왕과 대화 "+counts.talk+"/1 · 학생회관 주변"),
+   el("p","단체 사진 연습 최고 "+counts.photo+"/240점 · 가상 친구들의 사진을 완성해요."),
+   el("p",complete?"✓ 전시 준비 완료 · 추억 액자 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·대화·사진 연습 기록이 반영됩니다."),official,wiki);
+  if(complete)root.append(el("p","창작 전시 문구: 서로 다른 색과 글씨, 한 장의 추억으로 만나다."));
+  appendLifeAction("group-photo-open","단체 사진 연습 열기");
+  root.append(button("사전으로",book));
  }
  function fairProgress(){
   return PRPG.clubFairTourProgress([...(PRPG.getVisited?.()||[])],PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi,read("postech.club.recruit.best.v1"));
@@ -985,6 +1019,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   root.replaceChildren(el("p",`${S.w.length}/${W.length} 낱말 · 장소를 방문하거나 가까이에서 사전을 열면 실립니다. 학교 사실과 창작 농담은 구분합니다. 취재 수첩 · ${POSTECH_FIELD_NOTES.map(([name,ids])=>`${ids.every(has)?"✓ ":""}${name} ${ids.filter(has).length}/${ids.length}`).join(" · ")}`));
   const mission=clubProgress();root.append(button(mission.complete?"동아리 취재 의뢰 ✓":"동아리 취재 의뢰",clubCard));
   const fair=fairProgress();root.append(button(fair.complete?"동아리 박람회 순례 ✓":"동아리 박람회 순례",fairCard));
+  const exhibit=exhibitionProgress();root.append(button(exhibit.complete?"전시분과 추억 액자 ✓":"전시분과 추억 액자",exhibitionCard));
   const war=scienceWarProgress();root.append(button(war.complete?"포카전 취재 의뢰 ✓":"포카전 취재 의뢰",scienceWarCard));
   const research=researchProgress();root.append(button(research.complete?"연구 생활 취재 의뢰 ✓":"연구 생활 취재 의뢰",researchCard));
   const basics=researchBasicsProgress();root.append(button(basics.complete?"연구 기본기 취재 의뢰 ✓":"연구 기본기 취재 의뢰",researchBasicsCard));
