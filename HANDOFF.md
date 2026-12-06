@@ -4,6 +4,10 @@ Sources: [KAIST HANDOFF](https://github.com/yj-yu/kaist-rpg/blob/main/HANDOFF.md
 
 Initial standalone prototype follows KAIST module boundaries, not a direct port. Three.js r160 CDN. Serve via python3 -m http.server 8000. campus.json is explicitly synthetic; no real geography. PRPG namespace and postech.* storage isolate projects. No vehicle physics, networking, collision, or real map yet. Next: pin upstream commits, review licensing, port shared input/vehicle/combat modules with adapters and tests; reuse OSM/elevation pipeline for public campus only; use Gwanak MiniGames.spot and RPGSave.register patterns for festivals and friendships. Do not copy KAIST-specific ground assets or server endpoints. POSCO and marine zones are fictional. Add Playwright desktop/mobile smoke tests before public release.
 
+
+## 브랜치와 PR 정리(2026-12-06 사용자 방침)
+- 작업 브랜치와 PR은 끝나면 바로 정리한다. main에 들어간 브랜치는 원격에서 지우고, 반영했거나 그만둔 PR은 바로 닫는다(열린 PR 브랜치와 다른 세션이 쓰는 중인 브랜치는 그대로). 클라우드 세션은 프록시가 브랜치 삭제를 막으므로(HTTP 403) 지울 브랜치를 `/mnt/project-files/branch-cleanup/pending.tsv`(저장소, 브랜치, SHA)에 적고 사용자에게 알린다.
+
 ## Second prototype iteration
 Added standalone vehicle driving/exit, speed HUD and five timed activity interactions. These are prototypes, not direct upstream ports. No collision, traffic AI, wanted system or multiplayer yet. Synthetic campus remains default. Map tooling outputs a separate file pending renderer migration.
 
