@@ -18,9 +18,9 @@ function validateManifest(m){
   if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
   if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-ribbon-schematic-v1');
   if(r.osm===136961597)assert.equal(r.planVersion,'piai-cladding-window-groups-v1');
-  if(r.osm===136186601)assert.equal(r.planVersion,'boic-curtainwall-v2');
+  if(r.osm===136186601)assert.equal(r.planVersion,'boic-curtainwall-v3');
   assert.equal(r.towerBeams,r.osm===136188889?68:0,'clock beam manifest mismatch');
-  if(r.osm===136187755||r.osm===136188889||r.osm===136179047){
+  if(r.osm===136187755||r.osm===136188889||r.osm===136179047||r.osm===136186601){
    assert(Number.isInteger(r.frontage)&&r.frontage>=0&&r.frontage<r.ring.length);
    assert(Number.isFinite(r.portalBottom)&&r.portalBottom>=0);
   }
@@ -334,7 +334,11 @@ async function run(){
        if(Math.abs(box.min[axis]-lo)>.5||Math.abs(box.max[axis]-hi)>.5)throw Error('GLB footprint alignment mismatch '+row.osm);
       }
       if(row.osm===136186601){
-       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.boicFacadePlan(mapped,row.ring,row.height);
+       const mapped=w.D.b.find(b=>b.osm===row.osm),frontage=PRPG.boicPortalPlan(mapped,row.ring,row.height,w.ground,y);
+        if(!frontage||frontage.edge!==row.frontage||frontage.edge!==o.fallback.userData.frontage||Math.abs(frontage.portalBottom-row.portalBottom)>1e-7||Math.abs(frontage.portalBottom-o.fallback.userData.portalBottom)>1e-7)throw Error('BOIC DEM portal mismatch');
+        const plan=PRPG.boicFacadePlan(mapped,row.ring,row.height,frontage);
+        const entry=plan.find(p=>p.part==='schematic-entry');
+        if(!entry||Math.abs(entry.y1-frontage.portalBottom)>1e-7||Math.abs(entry.y2-frontage.portalTop)>1e-7)throw Error('BOIC portal plan mismatch');
        if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!['curtain-pane','mullion','transom','roof-edge'].every(part=>plan.some(p=>p.part===part)))throw Error('BOIC plan/export mismatch');
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('BOIC far PBR material groups');
       }
@@ -665,7 +669,8 @@ async function run(){
        if(sides.length!==row.ring.length||!sides.every(s=>s.candidates.length===3))throw Error('Invalid BOIC ground audit');
        const length=i=>Math.hypot(row.ring[(i+1)%row.ring.length][0]-row.ring[i][0],row.ring[(i+1)%row.ring.length][1]-row.ring[i][1]);
        const selected=sides.slice().sort((a,b)=>length(b.edge)-length(a.edge)||a.edge-b.edge).slice(0,2);
-       groundView={schematic:true,terrainOnly:true,eyeHeightM:1.7,currentBlocked:sides.flatMap(s=>s.candidates).filter(c=>c.terrainObstructed).length,sides,screenshotEdges:selected.map(s=>s.edge)};
+       const portal=PRPG.boicPortalPlan(w.D.b.find(b=>b.osm===row.osm),row.ring,row.height,w.ground,y);
+       groundView={schematic:true,terrainOnly:true,eyeHeightM:1.7,currentBlocked:sides.flatMap(s=>s.candidates).filter(c=>c.terrainObstructed).length,sides,screenshotEdges:selected.map(s=>s.edge),portal:{edge:portal.edge,bottom:portal.portalBottom,top:portal.portalTop,thresholdDelta:portal.thresholdDelta,remainingObstructionM:Math.max(0,portal.thresholdDelta-portal.portalBottom),samples:portal.samples}};
        for(const s of selected){
         const view=s.candidates[1],side='ground-edge-'+s.edge;
         camera.position.set(...view.camera);camera.lookAt(...view.target);camera.updateMatrixWorld(true);

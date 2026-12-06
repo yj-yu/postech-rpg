@@ -21,5 +21,21 @@ const curtain=panels.filter(p=>sameEdge(p)&&["curtain-pane","glazing-frame","mul
 assert(curtain.length>0);
 for(const p of curtain)assert(!(p.x1<header.x2-1e-9&&p.x2>header.x1+1e-9&&p.y1<header.y2-1e-9&&p.y2>1e-9),"Curtain overlaps schematic entry");
 assert(curtain.some(p=>p.y1>=header.y2-1e-9),"Missing glazing above entry");
-assert.equal(P.boicDetailVersion,"boic-curtainwall-v2");
+assert.equal(P.boicDetailVersion,"boic-curtainwall-v3");
+const grade=P.boicPortalPlan(b,ring,height,()=>1.8,0);
+assert(grade&&grade.samples.length===22);
+assert(Math.abs(grade.portalBottom-1.88)<1e-9);
+assert(grade.portalTop-grade.portalBottom>=2-1e-9);
+const raised=P.residenceFacadePlan(b,ring,height,grade);
+const raisedEntry=raised.find(p=>p.part==="schematic-entry");
+assert.equal(raisedEntry.y1,grade.portalBottom);
+assert.equal(raisedEntry.y2,grade.portalTop);
+const raisedHeader=raised.find(p=>p.part==="entry-header");
+for(const p of raised.filter(p=>p.a[0]===raisedEntry.a[0]&&p.a[1]===raisedEntry.a[1]&&p.ux===raisedEntry.ux&&p.uz===raisedEntry.uz&&["curtain-pane","glazing-frame","mullion","transom"].includes(p.part))){
+ assert(!(p.x1<raisedHeader.x2-1e-9&&p.x2>raisedHeader.x1+1e-9&&p.y1<raisedHeader.y2-1e-9&&p.y2>raisedEntry.y1+1e-9));
+}
+const steep=P.boicPortalPlan(b,ring,height,()=>10,0);
+assert(steep.portalTop-steep.portalBottom>=2-1e-9);
+assert(steep.portalBottom<steep.thresholdDelta,"Unresolved grade must not be treated as cleared");
+assert.equal(P.boicPortalPlan(b,ring,height,()=>NaN,0),null);
 console.log("BOIC facade bounds, winding, roles, identity and provenance passed",panels.length);
