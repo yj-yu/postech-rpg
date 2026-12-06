@@ -20,7 +20,9 @@
   stick={x:x/scale,z:z/scale,run:Boolean(run)};
   recordInput(now());
  };
- function readInput(){return {x:stick.x+Number(keys.has("KeyD"))-Number(keys.has("KeyA")),z:stick.z+Number(keys.has("KeyS"))-Number(keys.has("KeyW")),run:stick.run||sprintSource!==null||keys.has("ShiftLeft")||keys.has("ShiftRight")}}
+ function readInput(){return {x:stick.x+Number(keys.has("KeyD"))-Number(keys.has("KeyA")),z:stick.z+Number(keys.has("KeyS"))-Number(keys.has("KeyW")),run:stick.run||Math.hypot(stick.x,stick.z)>.95||sprintSource!==null||keys.has("ShiftLeft")||keys.has("ShiftRight")}}
+ // KAIST player.js frame input.run; use the same keyboard/stick sprint state for the visual gait.
+ PRPG.isFootRunning=()=>readInput().run;
  function resetFootInput(){changes.length=0;footInput=readInput();lastEnd=null}
  function recordInput(time){
   const w=PRPG.world||lastWorld;
@@ -34,6 +36,8 @@
  function release(source){const key=sources.get(source);if(!key)return;sources.delete(source);if(!Array.from(sources.values()).includes(key))keys.delete(key)}
  const blocked=e=>document.querySelector("dialog[open]")||e.target?.matches?.("input,textarea,select,[contenteditable=true]")||(e.code==="Space"&&e.target?.matches?.("button,a"));
  addEventListener("keydown",e=>{if(blocked(e))return;const key=aliases[e.code]||e.code;if(aliases[e.code]||e.code==="Space")e.preventDefault();const source="keyboard:"+e.code;
+  // A held key must not restart movement after focus or visibility cleared input.
+  if (e.repeat) return;
   if(key==="KeyW"&&!e.repeat&&!keys.has(key)){
    const w=PRPG.world||lastWorld,time=now();
    if(w?.activeVehicle||w?.uiPaused||w?.avatar?.visible===false)lastForwardPress=-Infinity;
@@ -45,7 +49,15 @@
   if(source===sprintSource){sprintSource=null;recordInput(now());}
   release(source);
  });
- addEventListener("blur",()=>keys.clear());addEventListener("pagehide",()=>keys.clear());
+ const clearFootControls=()=>keys.clear();
+ addEventListener("blur",clearFootControls);addEventListener("pagehide",clearFootControls);
+ // Rotation can move the touch controls without blurring the page or ending a pointer.
+ // Use physical screen orientation, not viewport resize (the mobile keyboard resizes it).
+ if (typeof screen !== "undefined" && screen.orientation?.addEventListener) {
+   screen.orientation.addEventListener("change", clearFootControls);
+ } else {
+   addEventListener("orientationchange", clearFootControls);
+ }
  document.addEventListener("visibilitychange",()=>{if(document.hidden)keys.clear()});
  document.addEventListener("focusin",e=>{if(document.querySelector("dialog[open]")||e.target?.matches?.("input,textarea,select,button,a,[contenteditable=true]"))keys.clear()});
  document.querySelectorAll("[data-key]").forEach(b=>{

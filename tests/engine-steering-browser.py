@@ -8,6 +8,37 @@ stub='''window.PRPG={interact(){}}; class Pos{constructor(x=0,y=0,z=0){this.set(
 setup='''PRPG.fleetOrder=['avante'];window.w={scene:{add(){}},avatar:{position:new Pos(0,1.1,0),visible:true},camera:{position:new Pos(),lookAt(){}},renderer:{domElement:document.getElementById('view'),render(){return w.vehicles.map(c=>[c.g.position.y,c.g.rotation.x,c.g.rotation.z])}},roadPoints:[[0,10]],solids:[],bounds:104,ground:()=>0};window.updateView=PRPG.initView(w);window.vehicle=PRPG.initVehicles(w);w.avatar.position.set(0,1.1,6);window.tick=n=>{for(let i=0;i<n;i++){const driving=vehicle(.02);if(!driving)PRPG.move(w,.02);updateView(.02,driving)}};window.read=()=>({x:w.activeVehicle.g.position.x,z:w.activeVehicle.g.position.z,s:w.activeVehicle.speed,h:w.activeVehicle.heading,yaw:w.view.yaw,steer:w.activeVehicle.steer});'''
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+ # Native keyboard and CDP touch exercise the production player/camera and
+ # touch-stick adapter in an isolated DOM fixture (no real terrain or WebGL).
+ page=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+ page.set_content('''<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}canvas{width:390px;height:844px;touch-action:none}#touch{position:fixed;left:30px;bottom:90px;width:100px;height:100px;touch-action:none}#knob{position:absolute;left:40px;top:40px;width:20px;height:20px}#view-mode{position:fixed;right:0;top:0}</style><canvas id="view"></canvas><button id="view-mode">V</button><nav id="touch"><span id="knob"></span></nav>''')
+ page.add_script_tag(content="window.PRPG={humanGait(_student,_phase,run){window.gaitRun=run}}")
+ for name in ['camera.js','player.js','touch-stick.js']:page.add_script_tag(path=ROOT/name)
+ page.evaluate("""()=>{const w=PRPG.world={renderer:{domElement:document.getElementById('view')},avatar:{position:{x:0,y:1.1,z:0},visible:true},student:{},camera:{position:{set(){}},lookAt(){}}};window.updateView=PRPG.initView(w)}""")
+ def gait_run():
+  return page.evaluate('updateView(.05,false);window.gaitRun')
+ page.keyboard.down('Shift');assert gait_run() is True
+ page.keyboard.up('Shift');assert gait_run() is False
+ page.keyboard.down('w');assert page.evaluate("PRPG.keys.has('KeyW')")
+ page.evaluate("window.dispatchEvent(new Event('blur'))")
+ page.keyboard.down('w');assert not page.evaluate("PRPG.keys.has('KeyW')")
+ page.keyboard.up('w');page.keyboard.down('w');assert page.evaluate("PRPG.keys.has('KeyW')")
+ page.keyboard.up('w')
+ session=page.context.new_cdp_session(page)
+ box=page.locator('#touch').bounding_box();x=box['x']+box['width']/2;y=box['y']+box['height']/2
+ def stick_at(dy,kind):
+  session.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':x,'y':y+dy,'id':1}]})
+ try:
+  stick_at(0,'touchStart');stick_at(-28,'touchMove')
+  assert page.evaluate('PRPG.touchStick.z')<-.2 and gait_run() is False
+  stick_at(-52,'touchMove')
+  assert page.evaluate('PRPG.touchStick.z')<-.95 and gait_run() is True
+ finally:
+  session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  session.detach()
+ assert page.evaluate('Math.hypot(PRPG.touchStick.x,PRPG.touchStick.z)')==0 and gait_run() is False
+ page.close()
+ print('Native keyboard repeat after blur, actual touch-stick walk/sprint/release and camera gait passed')
  for mobile in (False, True):
   for right in (False, True):
    page=browser.new_page(viewport={'width':390,'height':844},is_mobile=mobile,has_touch=mobile)

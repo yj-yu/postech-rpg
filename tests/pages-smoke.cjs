@@ -1279,7 +1279,7 @@ async function captureBuildingAudits(page){
 
  await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');
  if(name==='mobile'){
-  const state=await page.evaluate(()=>{const b=document.getElementById('ph-chatbtn'),r=b.getBoundingClientRect();return {display:getComputedStyle(b).display,cardOpen:!document.getElementById('card').hidden,chatClass:document.getElementById('net-box').className,blockers:[...document.querySelectorAll('dialog[open],#gm-menu,#hx-help-ov,#hx-more-ov')].map(e=>e.id),hit:r.width>0&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};});
+  const state=await page.evaluate(()=>{const b=document.getElementById('ph-chatbtn'),r=b.getBoundingClientRect();return {display:getComputedStyle(b).display,viewport:[innerWidth,innerHeight],coarse:matchMedia('(pointer:coarse)').matches,phone:matchMedia('(max-width:760px),(max-height:500px) and (pointer:coarse)').matches,bodyClass:document.body.className,siblingOpen:!!document.querySelector('#net-box.chat-requested:not(.chat-fold):not(.pn-closed) ~ #ph-chatbtn'),cardOpen:!document.getElementById('card').hidden,chatClass:document.getElementById('net-box').className,blockers:[...document.querySelectorAll('dialog[open],#gm-menu,#hx-help-ov,#hx-more-ov')].map(e=>e.id),hit:r.width>0&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};});
   assert(state.display!=='none'&&state.hit,'folded chat shortcut must remain usable beside non-modal panels '+JSON.stringify(state));
  }
  await activate(name==='mobile'?'#ph-chatbtn':'#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
