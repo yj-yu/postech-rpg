@@ -275,5 +275,95 @@ with sync_playwright() as p:
    (ROOT/'smoke-output').mkdir(exist_ok=True)
    (ROOT/'smoke-output'/('traffic-live-'+mode+'.json')).write_text(json.dumps(audit,indent=2)+'\n')
    print('Live fictional OSM traffic',mode,json.dumps(audit))
+   # Real WebGL scene, production camera and original fleet wheel meshes.
+   # Select a safe existing parked car using the actual map collision data.
+   # Only the test avatar is placed by its door; the car is never teleported.
+   selected=page.evaluate("""()=>{
+    const P=PRPG,w=P.world,all=w.vehicles.concat(w.trafficVehicles);
+    for(const c of w.vehicles){
+     const p=c.g.position,h=c.heading,fx=Math.sin(h),fz=-Math.cos(h),sx=Math.cos(h),sz=Math.sin(h);
+     const wheels=c.visual.mesh.children.filter(o=>o.userData.wheelRadius>0);
+     if(wheels.length!==4||wheels.filter(o=>o.userData.frontWheel).length!==2)continue;
+     const obstacles=w.solids.concat(P.vehicleObstacles(all,c)),withCar=w.solids.concat(P.vehicleObstacles(all));
+     const exit=P.exitSpot(p.x,p.z,h,withCar,w.bounds,c.radius,q=>P.vehicleDoorPath(w,p.x,p.z,q.x,q.z,obstacles));
+     if(!exit)continue;
+     // Reject tight spaces before sending native input, without disabling collision.
+     let clear=true;
+     for(let d=0;d<=5;d+=.5)for(const side of [-.7,0,.7]){
+      if(!P.canStand(p.x+fx*d+sx*side,p.z+fz*d+sz*side,c.radius,obstacles,w.bounds))clear=false;
+     }
+     if(!clear)continue;
+     w.avatar.position.set(exit.x,w.ground(exit.x,exit.z)+1.1,exit.z);
+     return {id:c.id,x:p.x,z:p.z,heading:h};
+    }
+    return null;
+   }""")
+   assert selected,'No clear four-wheel parking fixture in real campus'
+   if mobile:page.locator('#action').tap()
+   else:page.keyboard.press('e')
+   page.wait_for_function("""id=>PRPG.world.activeVehicle?.id===id&&!PRPG.world.avatar.visible""",arg=selected['id'],timeout=30000)
+   page.wait_for_function("""()=>{
+    const w=PRPG.world,c=w.activeVehicle;
+    return Math.abs(Math.atan2(Math.sin(w.view.yaw+c.heading),Math.cos(w.view.yaw+c.heading)))<.15;
+   }""",timeout=60000)
+   start=page.evaluate("""()=>{
+    const w=PRPG.world,c=w.activeVehicle;
+    return {x:c.g.position.x,z:c.g.position.z,h:c.heading,frame:w.renderer.info.render.frame,
+     wheels:c.visual.mesh.children.filter(o=>o.userData.wheelRadius>0).map(o=>o.rotation.x)};
+   }""")
+   # Existing isolated test covers both directions per input mode. In the real
+   # world use left desktop, right touch and verify the visible wheel pivots.
+   turn_key='KeyD' if mobile else 'KeyA'
+   sign=1 if mobile else -1
+   session=page.context.new_cdp_session(page) if mobile else None
+   def live_touch(key,id):
+    box=page.locator(f'[data-key="{key}"]').bounding_box()
+    assert box,'missing production touch control'
+    point={'x':box['x']+box['width']/2,'y':box['y']+box['height']/2,'id':id}
+    assert page.evaluate("p=>document.elementFromPoint(p.x,p.y)?.closest('[data-key]')?.dataset.key",point)==key
+    return point
+   try:
+    if mobile:session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[live_touch('KeyW',1),live_touch(turn_key,2)]})
+    else:
+     page.keyboard.down('ArrowUp');page.keyboard.down('ArrowLeft')
+    page.wait_for_function("key=>PRPG.keys.has('KeyW')&&PRPG.keys.has(key)",arg=turn_key)
+    page.wait_for_function("""arg=>{
+     const w=PRPG.world,c=w.activeVehicle;
+     return c&&arg.sign*(c.heading-arg.start.h)>.055&&Math.hypot(c.g.position.x-arg.start.x,c.g.position.z-arg.start.z)>.25;
+    }""",arg={'sign':sign,'start':start},timeout=30000)
+    driven=page.evaluate("""()=>{
+     const P=PRPG,w=P.world,c=w.activeVehicle,p=c.g.position,cam=w.camera.position;
+     const wheels=c.visual.mesh.children.filter(o=>o.userData.wheelRadius>0);
+     return {id:c.id,x:p.x,z:p.z,h:c.heading,frame:w.renderer.info.render.frame,
+      steer:c.steer,behind:-(cam.x-p.x)*Math.sin(c.heading)+(cam.z-p.z)*Math.cos(c.heading),
+      avatarDistance:w.avatar.position.distanceTo(p),
+      clear:P.canStand(p.x,p.z,c.radius,w.solids.concat(P.vehicleObstacles(w.vehicles.concat(w.trafficVehicles),c)),w.bounds),
+      wheels:wheels.map(o=>({spin:o.rotation.x,steer:o.rotation.y,front:o.userData.frontWheel}))};
+    }""")
+   finally:
+    if mobile:
+     try:session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+     finally:session.detach()
+    else:
+     page.keyboard.up('ArrowLeft');page.keyboard.up('ArrowUp')
+   assert driven['id']==selected['id'] and driven['frame']>start['frame'],driven
+   assert driven['clear'] and driven['avatarDistance']<.01 and driven['behind']>2,driven
+   assert sign*driven['steer']>0,driven
+   assert all((-sign*o['steer']>0 if o['front'] else abs(o['steer'])<1e-8) for o in driven['wheels']),driven
+   assert all(abs(o['spin']-old)>1e-5 for o,old in zip(driven['wheels'],start['wheels'])),driven
+   page.wait_for_function("!PRPG.keys.has('KeyW')&&!PRPG.keys.has('KeyA')&&!PRPG.keys.has('KeyD')")
+   if mobile:page.locator('#action').tap()
+   else:page.keyboard.press('e')
+   page.wait_for_function("!PRPG.world.activeVehicle&&PRPG.world.avatar.visible",timeout=30000)
+   assert page.evaluate("""()=>{
+    const P=PRPG,w=P.world,p=w.avatar.position;
+    return P.canStand(p.x,p.z,.65,w.solids.concat(P.vehicleObstacles(w.vehicles.concat(w.trafficVehicles))),w.bounds);
+   }"""),'unsafe production exit'
+   assert not page_errors,page_errors
+   report=ROOT/'smoke-output'/('vehicle-live-'+mode+'.json')
+   payload={'selected':selected,'start':start,'driven':driven,'status':'production-entry-drive-exit-observed'}
+   report.write_text(json.dumps(payload,indent=2,allow_nan=False)+'\n',encoding='utf-8')
+   assert json.loads(report.read_text(encoding='utf-8'))==payload,'invalid production vehicle audit JSON'
+   print('Live production drive',mode,json.dumps(driven))
    page.close()
  browser.close()
