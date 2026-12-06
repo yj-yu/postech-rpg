@@ -420,6 +420,16 @@ async function captureBuildingAudits(page){
  await minimapToggle.uncheck();
  await activate('#game-options form button');
  await page.locator('#pn-mini').waitFor({state:'hidden'});
+ // Gwanak renderMore speed proxies must still work when the minimap is closed.
+ for(const [id,speed,label] of [['spUp',2,'×1'],['spDn',1,'×2'],['spDn',0.5,'×1'],['spv',1,'×½']]){
+  await activate('#hx-cat-settings');
+  assert((await page.locator('#dk-clock-spv').textContent()).includes(label),'dock speed label stale');
+  assert(await page.locator('#dk-clock-'+id).isEnabled(),'solo dock speed unavailable');
+  await activate('#dk-clock-'+id);
+  await page.locator('#dk-panel').waitFor({state:'hidden'});
+  await page.waitForFunction(v=>__g.world.clock.speed===v,speed);
+  assert(await page.locator('#pn-mini').isHidden(),'speed action reopened closed minimap');
+ }
  await activate('#hx-cat-settings');await activate('#dk-postech-settings');
  assert(!(await minimapToggle.isChecked()),'closed minimap state was not reflected in settings');
  await activate('#game-options form button');
