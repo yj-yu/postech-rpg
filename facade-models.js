@@ -790,6 +790,82 @@ PRPG.studentUnionUpperArrivalPreview=function(T,report,placement){
  return mesh;
 };
 
+// Narrow visual stone connector to a mapped pedestrian way at the entrance.
+// Uses the existing upper-grade fit, OSM coordinates and terrain sampler.
+// This is not the documented stair geometry or an accessibility assessment.
+PRPG.studentUnionPathLandingPlan=function(ring,height,baseY,ground,node,roads){
+ const grade=PRPG.studentUnionUpperGradePlan(ring,height,baseY,ground,node);
+ if(!grade)return null;
+ const {center,angle,side}=PRPG.studentUnionPlacement(ring),c=Math.cos(angle),s=Math.sin(angle);
+ const point=(x,z)=>[center[0]+side*(c*x-s*z),center[1]+side*(s*x+c*z)];
+ const front=2.38,end=grade.outwardM,mid=side*grade.alongM,half=.8;
+ const report={scope:"mapped-path-landing-preview-only",schematic:true,reference:grade.reference,
+  status:"blocked",reason:null,entranceOsm:node.osm,roadIds:[],vertices:[],widthM:2*half,lengthM:end-front};
+ const reject=reason=>({...report,reason,vertices:[]});
+ if(end-front<1.2||Math.abs(mid)+half>3.35)return reject("portal-envelope");
+ // Only an OSM surface footway/path/pedestrian way with this actual node
+ // coordinate as a vertex qualifies. Nearby but disconnected roads do not.
+ const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
+ const segments=[];
+ for(const road of Array.isArray(roads)?roads:[]){
+  if(!Number.isInteger(road.osm)||road.tu||! /^(footway|path|pedestrian)$/.test(road.t)||!Array.isArray(road.p))continue;
+  for(let i=0;i<road.p.length;i++){
+   const a=road.p[i];if(!valid(a)||Math.hypot(a[0]-node.c[0],a[1]-node.c[1])>.05)continue;
+   for(const j of [i-1,i+1]){
+    const b=road.p[j];if(!valid(b)||Math.hypot(b[0]-a[0],b[1]-a[1])<.05)continue;
+    segments.push({a,b,osm:road.osm,width:road.t==="pedestrian"?4:2});
+   }
+  }
+ }
+ report.roadIds=[...new Set(segments.map(v=>v.osm))].sort((a,b)=>a-b);
+ if(!segments.length)return reject("no-mapped-surface-path");
+ const distance=(p,{a,b})=>{
+  const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz)));
+  return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dz);
+ };
+ const nx=Math.ceil(2*half/.20),nz=Math.ceil((end-front)/.20),grid=[];
+ let maxFill=0,maxGrade=0;
+ for(let j=0;j<=nz;j++){
+  const t=j/nz,z=front+(end-front)*t,row=[];
+  for(let i=0;i<=nx;i++){
+   const x=mid-half+2*half*i/nx,p=point(x,z),g=ground(...p),start=ground(...point(x,front));
+   if(!Number.isFinite(g)||!Number.isFinite(start))return reject("missing-terrain");
+   if(j===nz&&!segments.some(seg=>distance(p,seg)<=seg.width/2-.05))return reject("path-seam-outside-road");
+   // The existing draped walking ribbon uses +.10m; offset an extra cm
+   // at the seam to avoid coincident surfaces. The sill stays flat.
+   const y=g+.11+(1-t)*(grade.threshold-start-.11);
+   if(y-g<.02||y-g>.8)return reject("fill-out-of-range");
+   maxFill=Math.max(maxFill,y-g);
+   const v=[p[0],y,p[1]];
+   for(const q of [row[i-1],grid[j-1]?.[i]]){
+    if(q)maxGrade=Math.max(maxGrade,Math.abs(v[1]-q[1])/Math.hypot(v[0]-q[0],v[2]-q[2]));
+   }
+   row.push(v);
+  }grid.push(row);
+ }
+ if(maxGrade>.35)return reject("visual-grade-limit");
+ const vertices=[];
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+  const a=grid[j][i],b=grid[j][i+1],c=grid[j+1][i+1],d=grid[j+1][i];
+  for(const tri of [[a,b,c],[a,c,d]]){
+   const p=tri.reduce((q,v)=>q.map((x,k)=>x+v[k]/3),[0,0,0]);
+   const g=ground(p[0],p[2]);
+   if(!Number.isFinite(g)||p[1]-g<.02)return reject("triangle-terrain-conflict");
+   vertices.push(...tri.flat());
+  }
+ }
+ return {...report,status:"candidate",maxFillM:maxFill,maxVisualGrade:maxGrade,vertices};
+};
+PRPG.studentUnionPathLandingPreview=function(T,report){
+ if(!report||report.status!=="candidate"||!report.vertices.length)return null;
+ const geo=new T.BufferGeometry();
+ geo.setAttribute("position",new T.Float32BufferAttribute(report.vertices,3));
+ geo.computeVertexNormals();
+ const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({color:0xc6b9ad,roughness:.94,side:T.DoubleSide}));
+ mesh.name="student-union-mapped-path-landing-preview";
+ return mesh;
+};
+
 PRPG.studentUnionUpperGradePreview=function(T,ring,height,baseY,ground,node){
  const grade=PRPG.studentUnionUpperGradePlan(ring,height,baseY,ground,node);
  if(!grade)return null;
