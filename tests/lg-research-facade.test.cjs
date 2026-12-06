@@ -23,4 +23,23 @@ const reverse=P.lgResearchFacadePlan(b,[...ring].reverse(),h);
 check(reverse.length===plan.length,'winding independent panel count');
 check(P.residenceFacadeReference(b.osm).url.includes('V34-362.compressed.pdf'),'archival source linked');
 check(P.residenceFacadeName(b.osm)==='lg-research-reference-facade','stable facade identity');
+// The DEM adjustment is per glazing group and never moves the shell or roof.
+const flat=()=>10;
+check(JSON.stringify(P.lgResearchFacadePlan(b,ring,h,flat,10))===JSON.stringify(plan),'level ground retains original layout');
+const grade=(x,z)=>10+Math.max(0,(x+280)*.07);
+const graded=P.lgResearchFacadePlan(b,ring,h,grade,10);
+const glazingPart=p=>p.role==='glass'||p.role==='metal'||p.part==='sill';
+check(graded.length<plan.length&&graded.some(p=>p.role==='glass'),'steep grade omits buried glazing, retains upper windows');
+check(JSON.stringify(graded.filter(p=>!glazingPart(p)))===JSON.stringify(plan.filter(p=>!glazingPart(p))),'granite courses and roof untouched');
+check(JSON.stringify(graded)===JSON.stringify(P.residenceFacadePlan(b,ring,h,null,null,grade,10)),'DEM plan shared by runtime and export');
+let clear=true;
+for(const p of graded.filter(glazingPart)){
+ const n=Math.max(1,Math.ceil((p.x2-p.x1)/.05));
+ for(let k=0;k<=n;k++)for(const d of [Math.max(.008,p.depth-.11),p.depth]){
+  const x=p.x1+(p.x2-p.x1)*k/n;
+  if(10+p.y1<grade(p.a[0]+p.ux*x+p.nx*d,p.a[1]+p.uz*x+p.nz*d))clear=false;
+ }
+}
+check(clear,'all surviving glass, frames and sills above sampled grade');
+check(P.lgResearchFacadePlan(b,ring,h,()=>NaN,10).every(p=>!glazingPart(p)),'nonfinite grade cannot certify a window');
 console.log('LG research facade: '+assertions.length+' assertions, '+plan.length+' panels');
