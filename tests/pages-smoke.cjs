@@ -435,18 +435,29 @@ async function captureBuildingAudits(page){
  await page.locator('#building-labels').check();
  // Donor camera controls: use the real settings and the actual pointer path, then restore defaults.
  const sensitivity=page.locator('#camera-sensitivity'),invX=page.locator('#camera-invert-x'),invY=page.locator('#camera-invert-y');
- await sensitivity.press('End');await invX.check();await invY.check();
+ await sensitivity.press('End');await invX.check();assert.deepEqual(await page.evaluate(()=>__g.world.camK()),[-2,2]);await invY.check();
  assert.equal(await page.locator('#camera-sensitivity-value').textContent(),'200%');
  assert.deepEqual(await page.evaluate(()=>__g.world.camK()),[-2,-2]);
  assert.deepEqual(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('postech.options.v1'));return [s.camSens,s.camInvX,s.camInvY]}),[2,true,true]);
  await activate('#game-options form button');
- const canvasPoint=await page.evaluate(()=>{for(const y of [.45,.5,.55,.6])for(const x of [.4,.5,.6]){const p={x:Math.round(innerWidth*x),y:Math.round(innerHeight*y)};if([p,{x:p.x+10,y:p.y+10}].every(q=>document.elementFromPoint(q.x,q.y)?.id==='view'))return p;}return null;});
+ // A 10px diagonal CDP move stayed below the mobile gesture threshold in two CI attempts.
+ // Exercise a longer real swipe and wait for the actual pointer event while contact remains.
+ const dx=name==='mobile'?40:10,dy=name==='mobile'?30:10;
+ const canvasPoint=await page.evaluate(({dx,dy})=>{for(const y of [.40,.45,.5,.55,.6])for(const x of [.3,.4,.5,.6]){const p={x:Math.round(innerWidth*x),y:Math.round(innerHeight*y)};if([0,.5,1].every(k=>document.elementFromPoint(p.x+dx*k,p.y+dy*k)?.id==='view'))return p;}return null;},{dx,dy});
  assert(canvasPoint,'camera drag canvas obstructed');
  const orbit=()=>page.evaluate(()=>[__g.world.view.yaw,__g.world.view.pitch]);
- const beforeOrbit=await orbit();
- const drag=async(a,b)=>{if(name==='desktop'){await page.mouse.move(a.x,a.y);await page.mouse.down();try{await page.mouse.move(b.x,b.y);}finally{await page.mouse.up();}}else{const c=await page.context().newCDPSession(page);try{await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a]});await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[b]});}finally{try{await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await c.detach();}}}};
- const endOrbit={x:canvasPoint.x+10,y:canvasPoint.y+10};await drag(canvasPoint,endOrbit);
- const changedOrbit=await orbit();assert(Math.abs(changedOrbit[0]-beforeOrbit[0]-.1)<.001,'inverted yaw drag');assert(Math.abs(changedOrbit[1]-Math.max(.05,beforeOrbit[1]-.08))<.001,'inverted pitch drag');
+ const drag=async(a,b)=>{
+  await page.evaluate(()=>{const view=document.getElementById('view'),events=[],controller=new AbortController();for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])view.addEventListener(type,e=>events.push({type:e.type,x:e.clientX,y:e.clientY,pointerType:e.pointerType}),{capture:true,signal:controller.signal});window.__cameraSmoke={events,controller};});
+  try{
+   if(name==='desktop'){await page.mouse.move(a.x,a.y);await page.mouse.down();try{await page.mouse.move(b.x,b.y);}finally{await page.mouse.up();}}
+   else{const c=await page.context().newCDPSession(page);try{await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...a,id:1}]});await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:(a.x+b.x)/2,y:(a.y+b.y)/2,id:1}]});await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...b,id:1}]});await page.waitForFunction(p=>window.__cameraSmoke.events.some(e=>e.type==='pointermove'&&e.pointerType==='touch'&&Math.abs(e.x-p.x)<1&&Math.abs(e.y-p.y)<1),b,{timeout:10000});}finally{try{await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await c.detach();}}}
+  }finally{const events=await page.evaluate(()=>{const {events,controller}=window.__cameraSmoke;controller.abort();delete window.__cameraSmoke;return events;});console.log(name+' camera drag '+JSON.stringify(events));}
+ };
+ const beforeOrbit=await orbit(),endOrbit={x:canvasPoint.x+dx,y:canvasPoint.y+dy};
+ await drag(canvasPoint,endOrbit);
+ const changedOrbit=await orbit();
+ assert(Math.abs(changedOrbit[0]-beforeOrbit[0]-dx*.01)<.001,'inverted yaw drag '+JSON.stringify({beforeOrbit,changedOrbit,dx}));
+ assert(Math.abs(changedOrbit[1]-Math.max(.05,Math.min(1.35,beforeOrbit[1]-dy*.008)))<.001,'inverted pitch drag '+JSON.stringify({beforeOrbit,changedOrbit,dy}));
  await drag(endOrbit,canvasPoint);
  await activate('#hx-settings');await invX.uncheck();await invY.uncheck();await sensitivity.press('Home');for(let i=0;i<7;i++)await sensitivity.press('ArrowRight');
  assert.deepEqual(await page.evaluate(()=>__g.world.camK()),[1,1]);await activate('#game-options form button');
@@ -689,6 +700,14 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('동아리 취재 완료 · 캠퍼스 취재 배지'),'actual records did not complete assignment');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: real map club discovery, actual NPC dialogue, minigame save and assignment completion passed');
+   // Exhibition shares the discovered student-union words and actual club talk.
+   // It must remain incomplete until the native photo game earns its score.
+   await openMission('전시분과 추억 액자');
+   assert((await lex.textContent()).includes('학생회관 생활 사전: 연합전시, 게르브와, 빛노을, 참글 4/4'));
+   assert((await lex.textContent()).includes('동아리 홍보왕과 대화 1/1'));
+   assert((await lex.textContent()).includes('단체 사진 연습 최고 0/240점'));
+   assert(!(await lex.textContent()).includes('✓ 전시 준비 완료'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    // Festival assignment: actual mapped discovery and existing snack game UI.
    await page.evaluate(()=>{const w=__g.world,q=w.D.poi.find(p=>p.id==='jigok');if(!q)throw Error('Missing Jigok festival hint');w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);});
    await openMission('해맞이한마당 부스 취재 의뢰');
@@ -768,6 +787,11 @@ async function captureBuildingAudits(page){
    }
    assert((await lex.textContent()).includes('생활 사전: 78계단, 지곡연못, 노벨동산 3/3'));
    assert((await lex.textContent()).includes('단체 사진 최고 0/300점'));
+   // Start the shared photo practice from the exhibition card instead of
+   // bypassing its registered action; both assignments should earn the badge.
+   await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
+   await activate(lex.getByRole('button',{name:'전시분과 추억 액자',exact:true}));
+   assert((await lex.textContent()).includes('단체 사진 연습 최고 0/240점'));
    const photo=page.locator('#group-photo');
    await page.evaluate(()=>{const factory=PRPG.createPhotoGame;PRPG.__smokePhotoFactory=factory;PRPG.createPhotoGame=()=>factory(()=>.1);});
    try{
@@ -803,6 +827,19 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('40주년 추억 취재 완료 · 캠퍼스 추억 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: anniversary field discovery, actual photo UI, 300-point save and assignment completion passed');
+   const exhibitKeys=['postech.lexicon.v1','postech.npc.talk.v1','postech.group.photo.best.v1'];
+   const exhibitSnapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),exhibitKeys);
+   const exhibitEarned=await exhibitSnapshot();
+   assert(['atlas','exhibit-art','exhibit-photo','exhibit-letter'].every(id=>JSON.parse(exhibitEarned[0]).w.includes(id)));
+   assert(JSON.parse(exhibitEarned[1]).includes('club'));
+   assert.equal(JSON.parse(exhibitEarned[2]),300);
+   await openMission('전시분과 추억 액자 ✓');
+   assert((await lex.textContent()).includes('✓ 전시 준비 완료 · 추억 액자 배지'));
+   assert((await lex.textContent()).includes('단체 사진 연습 최고 300/240점'));
+   assert.equal(await lex.getByRole('link',{name:'학교 공식 동아리 안내'}).getAttribute('href'),'https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do');
+   assert.deepEqual(await exhibitSnapshot(),exhibitEarned,'exhibition badge mutated existing saves');
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: exhibition discovery, real club contact, registered photo action and preserved badge passed');
    // Rainy library: existing discovery IDs, native umbrella UI and saved score.
    for(const id of ['stairs','library']){
     await page.evaluate(id=>{const w=__g.world,q=w.D.poi.find(p=>p.id===id);if(!q)throw Error('Missing rainy library hint '+id);w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);},id);
