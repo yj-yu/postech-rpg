@@ -1,6 +1,6 @@
 // Real exported assets, not a synthetic mesh test. Run after site assembly.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const IDS=[136242911,136240952,136187755,136188889,136182168,397201294,136961863,136179047,942763731,136189135,136961597,136186601],root='_site/models/blender-buildings',output='smoke-output';
+const IDS=[136242911,136240952,136187755,136188889,136182168,397201294,136961863,136179047,942763731,136189135,136961597,136186601,136961695],root='_site/models/blender-buildings',output='smoke-output';
 function validateManifest(m){
  assert.equal(m.schema,1);
  assert.match(m.generator,/^Blender \d/);
@@ -18,6 +18,7 @@ function validateManifest(m){
   if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
   if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-ribbon-schematic-v1');
   if(r.osm===136961597)assert.equal(r.planVersion,'piai-cladding-window-groups-v1');
+  if(r.osm===136961695)assert.equal(r.planVersion,'lg-granite-stepped-glazing-v1');
   if(r.osm===136186601)assert.equal(r.planVersion,'boic-curtainwall-v3');
   assert.equal(r.towerBeams,r.osm===136188889?68:0,'clock beam manifest mismatch');
   if(r.osm===136187755||r.osm===136188889||r.osm===136179047||r.osm===136186601){
@@ -341,6 +342,11 @@ async function run(){
         if(!entry||Math.abs(entry.y1-frontage.portalBottom)>1e-7||Math.abs(entry.y2-frontage.portalTop)>1e-7)throw Error('BOIC portal plan mismatch');
        if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!['curtain-pane','mullion','transom','roof-edge'].every(part=>plan.some(p=>p.part===part)))throw Error('BOIC plan/export mismatch');
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('BOIC far PBR material groups');
+      }
+      if(row.osm===136961695){
+       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.lgResearchFacadePlan(mapped,row.ring,row.height);
+       if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!['granite-cladding','atrium-glazing','corner-glazing','ribbon-window','roof-edge'].every(part=>plan.some(p=>p.part===part)))throw Error('LG research plan/export mismatch');
+       if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('LG research far PBR material groups');
       }
       if(row.osm===136961597){
        const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.piaiFacadePlan(mapped,row.ring,row.height);
@@ -705,6 +711,20 @@ async function run(){
         }
        }
       }
+      if(row.osm===136961695){
+       const sides=PRPG.facadeGroundAudit(row.ring,row.height,y,w.ground),edges=PRPG.lgResearchAtriumEdges(row.ring);
+       if(sides.length!==row.ring.length||edges.length!==2)throw Error('Invalid LG research ground audit');
+       groundView={schematic:true,terrainOnly:true,eyeHeightM:1.7,sides,screenshotEdges:edges};
+       for(const edge of edges){
+        const view=sides.find(s=>s.edge===edge)?.candidates[1];if(!view)throw Error('Missing LG research camera');
+        const side='ground-edge-'+edge;camera.position.set(...view.camera);camera.lookAt(...view.target);camera.updateMatrixWorld(true);
+        for(const lod of ['near','far']){
+         o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');w.renderer.render(w.scene,camera);
+         const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');if(!png.startsWith('data:image/png;base64,'))throw Error('No LG research pedestrian screenshot');
+         shots.push({osm:row.osm,side,lod,png:png.slice(22)});samples.push({side,lod,calls:info.calls,triangles:info.triangles});
+        }
+       }
+      }
       results.push({osm:row.osm,meshes,triangles,bounds:{min:box.min.toArray(),max:box.max.toArray()},samples,groundView,clockAudit});
       w.updateLandmarks(0);
      }
@@ -716,7 +736,10 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,IDS.length*4+34);
+   assert.equal(report.shots.length,IDS.length*4+38);
+   const lg=report.results.find(r=>r.osm===136961695)?.groundView;
+   assert.equal(lg?.terrainOnly,true);assert.equal(lg.sides.length,manifest.models.find(r=>r.osm===136961695).ring.length);assert.equal(new Set(lg.screenshotEdges).size,2);
+   for(const edge of lg.screenshotEdges)assert.deepEqual(report.shots.filter(s=>s.osm===136961695&&s.side==='ground-edge-'+edge).map(s=>s.lod).sort(),['far','near']);
    const boic=report.results.find(r=>r.osm===136186601)?.groundView;
    assert.equal(boic?.terrainOnly,true);
    assert.equal(boic.eyeHeightM,1.7);

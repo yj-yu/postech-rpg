@@ -18,8 +18,10 @@ PRPG.facadeProfile=function(b,reviewed){
   Object.assign(base,{frontage:"ribbon",wall:"#d1c3b9",window:"#344b4e",windowWidth:.91,windowHeight:.52});
  }
  if (Number(b.osm)===136961695) {
-  Object.assign(base,{frontage:"lab-panels",wall:"#a5aeb6",window:"#426168",roof:"#a4adb4",
-   bay:3.2,windowWidth:.94,windowHeight:.39});
+  // 1999 Korean Architect pp. 38–39: granite and coloured double glazing.
+  // Colours, window proportions and roof tint remain schematic; preserve OSM levels.
+  Object.assign(base,{material:"concrete",frontage:"ribbon",wall:"#d8d3c9",window:"#456773",roof:"#c5c1b7",
+   bay:3.1,windowWidth:.76,windowHeight:.46});
  }
  // AURUM building record 58: coated steel panels, coated aluminium frames,
  // reflective double glazing and steel pipe trusses. No photo-derived colours
