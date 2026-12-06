@@ -94,7 +94,7 @@ PRPG.initMemes=function(w){
   const p=w.avatar.position;
   const nearby=new Set(w.D.poi.filter(q=>Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17).map(q=>q.id));
   const pool=PRPG.MEMES.filter(m=>nearby.has(m.place)&&(!target||m.id===target));
-  if(!pool.length)return {ok:false,text:target?"RC 장소 가까이에서 세탁 이야기를 들을 수 있어요.":"캠퍼스 장소 가까이에서 소문을 들을 수 있어요."};
+  if(!pool.length)return {ok:false,text:target==="rc-laundry"?"RC 장소 가까이에서 세탁 이야기를 들을 수 있어요.":target==="festival-stage"?"지곡회관 가까이에서 무대 이야기를 들을 수 있어요.":"캠퍼스 장소 가까이에서 소문을 들을 수 있어요."};
   syncSeen();const fresh=pool.find(x=>!seen.has(x.id));
   // The collection book is discovery-only; the original life action may retell.
   if(unheardOnly&&!fresh)return {ok:false,text:"이 근처의 소문은 모두 수집했어요. 다른 장소로 가 보세요."};
@@ -433,6 +433,15 @@ PRPG.clubFairTourProgress=function(visited,cast,talks,pois,score){
  ];
  return {steps,targets:friends.targets,complete:steps.every(s=>s.done)};
 };
+// Reuse the existing Gwanak rpg-life.js bundleOk adapter and the directly ported
+// group-photo game; the performance assignment is fictional, not an actual club event.
+// Existing discoveries, visits, conversations, rumor and photo score are read-only inputs.
+PRPG.stageFieldProgress=function(words,visited,talks,rumors,photo){
+ const seen=new Set(Array.isArray(words)?words:[]),walk=new Set(Array.isArray(visited)?visited:[]),met=new Set(Array.isArray(talks)?talks:[]),heard=new Set(Array.isArray(rumors)?rumors:[]);
+ const counts={words:["chukjun","cheero","bluepeanuts"].filter(id=>seen.has(id)).length,visits:["student","jigok"].filter(id=>walk.has(id)).length,talk:met.has("club")?1:0,rumor:heard.has("festival-stage")?1:0,photo:Number.isInteger(photo)&&photo>=0&&photo<=300?photo:0};
+ const b={need:{words:3,visits:2,talk:1,rumor:1,photo:300}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 PRPG.initCampusLexicon=function(w,hearRumor){
  const KEY="postech.lexicon.v1";
  const BROADCAST_KEY="postech.lexicon.broadcast.best.v1", broadcastIds=["pbs","bluepeanuts","zinnia"];
@@ -701,6 +710,35 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   appendLifeAction("festival-snack-open","간식 부스 연습 열기");
   root.append(button("사전으로",book));
  }
+ function stageProgress(){
+  syncWords();
+  return PRPG.stageFieldProgress(S.w,[...(PRPG.getVisited?.()||[])],read("postech.npc.talk.v1"),read("postech.memes.v1"),read("postech.group.photo.best.v1"));
+ }
+ function stageCard(feedback=""){
+  const owner=++reviewGeneration;
+  const {counts,complete}=stageProgress();
+  const official=el("a","학교 공식 축제 안내");official.href=FEST;official.target="_blank";official.rel="noopener noreferrer";
+  const clubs=el("a","학교 공식 동아리 안내");clubs.href="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";clubs.target="_blank";clubs.rel="noopener noreferrer";
+  const wiki=el("a","공개 동아리 위키 (비공식)");wiki.href="https://d.namu.moe/w/포항공과대학교/동아리";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","해맞이한마당 무대 리허설"),
+   el("p","창작 의뢰 · 응원과 재즈 등 공연 문화를 알아보고 가상 친구들의 기념사진을 준비하세요. 실제 동아리의 출연 여부, 공연 순서 또는 행사 참가 기록이 아닙니다."),
+   el("p","생활 사전: 축준위, CHEERO, BLUE PEANUTS "+counts.words+"/3"),
+   el("p","장소 발견 "+counts.visits+"/2 · 학생회관 / 지곡회관"),
+   el("p","동아리 홍보왕과 대화 "+counts.talk+"/1 · 생활 패널에서 대화"),
+   el("p","축준위의 밤 소문 "+counts.rumor+"/1 · 지곡회관 가까이에서 듣기"),
+   el("p","단체 사진 최고 "+counts.photo+"/300점"),
+   el("p",complete?"✓ 무대 리허설 완료 · 공연 준비 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·대화·소문·연습 기록이 자동 반영됩니다."),official,clubs,wiki);
+  const status=el("p",feedback);status.setAttribute("role","status");root.append(status);
+  if(typeof hearRumor==="function"){
+   const hear=button("무대 이야기 듣기",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=hearRumor("festival-stage",true);
+    if(result.ok)stageCard(result.text);else status.textContent=result.text;
+   });hear.disabled=counts.rumor===1;root.append(hear);
+  }
+  appendLifeAction("group-photo-open","단체 사진 연습 열기");
+  root.append(button("사전으로",book));
+ }
  function teamCard(){
   reviewGeneration++;
   const {counts,time,complete}=teamProgress();
@@ -887,6 +925,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const research=researchProgress();root.append(button(research.complete?"연구 생활 취재 의뢰 ✓":"연구 생활 취재 의뢰",researchCard));
   const basics=researchBasicsProgress();root.append(button(basics.complete?"연구 기본기 취재 의뢰 ✓":"연구 기본기 취재 의뢰",researchBasicsCard));
   const festival=festivalProgress();root.append(button(festival.complete?"해맞이한마당 부스 취재 의뢰 ✓":"해맞이한마당 부스 취재 의뢰",festivalCard));
+  const stage=stageProgress();root.append(button(stage.complete?"해맞이한마당 무대 리허설 ✓":"해맞이한마당 무대 리허설",stageCard));
   const team=teamProgress();root.append(button(team.complete?"친구들과 단합대회 취재 의뢰 ✓":"친구들과 단합대회 취재 의뢰",teamCard));
   const anniversary=anniversaryProgress();root.append(button(anniversary.complete?"개교 40주년 추억 취재 의뢰 ✓":"개교 40주년 추억 취재 의뢰",anniversaryCard));
   const rainy=rainyProgress();root.append(button(rainy.complete?"비 오는 날 도서관 취재 의뢰 ✓":"비 오는 날 도서관 취재 의뢰",rainyCard));
