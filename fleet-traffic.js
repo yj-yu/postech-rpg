@@ -548,9 +548,10 @@ P.trafficEndpointReview=function(q,entries,spec,radius,solids,bounds){
 // reuse the model catalogue, alternating directions, speeds and lane offsets.
 // POSTECH requires reviewed {road,dir,width} entries, not just a road class.
 // Optional test-only audit; no extra collision checks or changes to seed ordering.
-P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6,audit=null){
+P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6,audit=null,accept=null){
  if(!Array.isArray(entries)||!Array.isArray(models)||!specs||!Array.isArray(solids)||
- !player||![player.x,player.z].every(Number.isFinite)||!Number.isInteger(limit)||limit<1)return [];
+ !player||![player.x,player.z].every(Number.isFinite)||!Number.isInteger(limit)||limit<1||
+    (accept!==null&&typeof accept!=="function"))return [];
  const report=audit&&typeof audit==="object"?audit:null;
  if(report){report.routes=[];report.placed=0;}
  // Diagnostic grouping only: callers supply the number of map solids before
@@ -618,6 +619,9 @@ P.trafficSpawnPlan=function(entries,models,specs,solids,bounds,player,limit=6,au
     const laneAt=s=>{const p=curve.at(s),fx=p.dx*dir,fz=p.dz*dir;return {x:p.x-fz*lane,z:p.z+fx*lane,yaw:Math.atan2(fx,fz)};};
     const p=laneAt(s);
     if(Math.hypot(p.x-player.x,p.z-player.z)<12+radius){if(stats)stats.playerRejected++;continue;}
+    // Recycling may require an off-camera destination. Skip ineligible slots
+    // before collision checks rather than discarding the first safe seed.
+    if(accept&&!accept(p.x,p.z,radius))continue;
     let safe=P.canStand(p.x,p.z,radius,occupied,bounds),last=p;
     if(!safe){
      if(stats){
@@ -698,7 +702,8 @@ P.trafficBoundaryReplacement=function(q,entries,specs,solids,bounds,player,camer
  // checks. Reserve the departing body's space and exclude its outbound lane.
  const occupied=solids.concat({circle:true,x:q.x,z:q.z,radius:q.radius+2});
  const seed=P.trafficSpawnPlan(entries.filter(e=>e.road!==q.road||e.dir!==t.dir),
-  [q.id],specs,occupied,bounds,player,1)[0];
+  [q.id],specs,occupied,bounds,player,1,null,
+  (x,z,r)=>hidden(x,z,r)&&Math.hypot(x-q.x,z-q.z)>=50)[0];
  if(!seed||!hidden(seed.x,seed.z,seed.radius)||Math.hypot(seed.x-q.x,seed.z-q.z)<50)return null;
  seed.t.v=t.v;
  return seed;
