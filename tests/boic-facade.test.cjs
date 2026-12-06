@@ -13,4 +13,13 @@ assert.equal(P.boicFacadePlan(b,[[0,0],[1,0],[2,0]],height).length,0);
 assert.equal(P.boicFacadePlan(b,ring,NaN).length,0);
 assert.equal(P.residenceFacadeName(b.osm),"boic-reference-facade");
 assert.equal(P.residenceFacadeReference(b.osm).url,"https://brochure.postech.ac.kr/sub/theFirst.php");
+// The schematic entrance must not have curtain panes/frames running through it.
+const entry=panels.find(p=>p.part==="schematic-entry"),header=panels.find(p=>p.part==="entry-header");
+assert(entry&&header);
+const sameEdge=p=>p.a[0]===entry.a[0]&&p.a[1]===entry.a[1]&&p.ux===entry.ux&&p.uz===entry.uz;
+const curtain=panels.filter(p=>sameEdge(p)&&["curtain-pane","glazing-frame","mullion","transom"].includes(p.part));
+assert(curtain.length>0);
+for(const p of curtain)assert(!(p.x1<header.x2-1e-9&&p.x2>header.x1+1e-9&&p.y1<header.y2-1e-9&&p.y2>1e-9),"Curtain overlaps schematic entry");
+assert(curtain.some(p=>p.y1>=header.y2-1e-9),"Missing glazing above entry");
+assert.equal(P.boicDetailVersion,"boic-curtainwall-v2");
 console.log("BOIC facade bounds, winding, roles, identity and provenance passed",panels.length);
