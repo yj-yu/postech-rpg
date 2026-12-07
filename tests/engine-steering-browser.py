@@ -45,6 +45,22 @@ with sync_playwright() as p:
  page.add_script_tag(content="window.PRPG={humanGait(_student,_phase,run){window.gaitRun=run}}")
  for name in ['camera.js','player.js','touch-stick.js']:page.add_script_tag(path=ROOT/name)
  page.evaluate("""()=>{const w=PRPG.world={renderer:{domElement:document.getElementById('view')},avatar:{position:{x:0,y:1.1,z:0},visible:true},student:{},camera:{position:{set(){}},lookAt(){}}};window.updateView=PRPG.initView(w)}""")
+ # Camera capture must not throw or leave a phantom touch blocking real orbit.
+ camera_errors=[];page.on('pageerror',lambda error:camera_errors.append(str(error)))
+ initial_yaw=page.evaluate('PRPG.world.view.yaw')
+ page.evaluate("""()=>{const cv=document.getElementById('view');for(const type of ['pointerdown','pointermove'])cv.dispatchEvent(new PointerEvent(type,{pointerId:987654321,pointerType:'touch',button:0,clientX:type==='pointerdown'?20:80,clientY:100,bubbles:true}))}""")
+ assert not camera_errors,camera_errors
+ assert page.evaluate('PRPG.world.view.yaw')==initial_yaw
+ camera_session=page.context.new_cdp_session(page)
+ try:
+  camera_session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':180,'y':200,'id':7}]})
+  camera_session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':230,'y':200,'id':7}]})
+  page.wait_for_function('(yaw)=>Math.abs(PRPG.world.view.yaw-yaw)>.1',arg=initial_yaw)
+ finally:
+  camera_session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  camera_session.detach()
+ assert not camera_errors,camera_errors
+ print('Camera rejected inactive capture and recovered native CDP touch orbit')
  def gait_run():
   return page.evaluate('updateView(.05,false);window.gaitRun')
  page.keyboard.down('Shift');assert gait_run() is True

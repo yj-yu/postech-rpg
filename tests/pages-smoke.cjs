@@ -3,14 +3,14 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {createHash}=require('node:crypto');
 const url='http://localhost:8765/postech-rpg/';
-async function touchMove(page,start){
+async function touchMove(page,start,session){
  const point=async(key,id)=>{const b=await page.locator('[data-key="'+key+'"]').boundingBox();assert(b,'missing touch button');const p={x:b.x+b.width/2,y:b.y+b.height/2,id};const hit=await page.evaluate(({x,y})=>{const el=document.elementFromPoint(x,y);return {key:el?.closest('[data-key]')?.dataset.key||null,hit:el?.id||el?.tagName,dialog:document.querySelector('dialog[open]')?.id||null,scale:visualViewport?.scale}},p);assert.equal(hit.key,key,'movement control obscured: '+JSON.stringify(hit));return p};
- const up=await point('KeyW',1),left=await point('KeyA',2),session=await page.context().newCDPSession(page);
+ const up=await point('KeyW',1),left=await point('KeyA',2);
  try{
  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[up,left]});
  await page.waitForFunction(()=>PRPG.keys.has('KeyW')&&PRPG.keys.has('KeyA'));
  await page.waitForFunction(s=>__g.world.avatar.position.x<s.x-.1&&__g.world.avatar.position.z<s.z-.1,start);
- }finally{try{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await session.detach();}}
+ }finally{await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
  await page.waitForFunction(()=>!PRPG.keys.has('KeyW')&&!PRPG.keys.has('KeyA'));
 }
 
@@ -451,6 +451,14 @@ async function captureBuildingAudits(page){
  const canvasPoint=await page.evaluate(({dx,dy})=>{for(const y of [.40,.45,.5,.55,.6])for(const x of [.55,.6,.65,.7]){const p={x:Math.round(innerWidth*x),y:Math.round(innerHeight*y)};if([0,.5,1].every(k=>document.elementFromPoint(p.x+dx*k,p.y+dy*k)?.id==='view'))return p;}return null;},{dx,dy});
  assert(canvasPoint,'camera drag canvas obstructed');
  const orbit=()=>page.evaluate(()=>[__g.world.view.yaw,__g.world.view.pitch]);
+ // Keep one CDP session for raw touch input until page.close(). Detaching a temporary
+ // session in CI was followed by coarse=false/maxTouchPoints=0, despite hasTouch.
+ const touchSession=name==='mobile'?await page.context().newCDPSession(page):null;
+ const ensureTouchDevice=async()=>{
+  await touchSession.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+  await page.waitForFunction(()=>matchMedia('(pointer:coarse)').matches&&navigator.maxTouchPoints>0,null,{polling:100,timeout:10000});
+ };
+ if(touchSession)await ensureTouchDevice();
  let touchId=10;
  const drag=async(a,b)=>{
   await page.evaluate(()=>{const events=[],controller=new AbortController();for(const type of ['pointerdown','pointermove','pointerup','pointercancel','gotpointercapture','lostpointercapture'])document.addEventListener(type,e=>events.push({type:e.type,x:e.clientX,y:e.clientY,pointerType:e.pointerType,pointerId:e.pointerId,target:e.target.id||e.target.tagName}),{capture:true,signal:controller.signal});window.__cameraSmoke={events,controller};});
@@ -459,7 +467,7 @@ async function captureBuildingAudits(page){
    await page.waitForFunction(p=>!document.querySelector('dialog[open]')&&document.elementFromPoint(p.x,p.y)?.id==='view',a);
    if(name==='desktop'){await page.mouse.move(a.x,a.y);await page.mouse.down();try{await waitCanvasEvent('pointerdown',a);await page.mouse.move(b.x,b.y);}finally{await page.mouse.up();}}
    else{
-    const c=await page.context().newCDPSession(page),id=++touchId;
+    const c=touchSession,id=++touchId;
     try{
      await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...a,id}]});
      await waitCanvasEvent('pointerdown',a);
@@ -467,7 +475,8 @@ async function captureBuildingAudits(page){
      await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...b,id}]});
      await waitCanvasEvent('pointermove',b);
      assert.deepEqual(await page.evaluate(()=>[PRPG.touchStick.x,PRPG.touchStick.z]),[0,0],'camera swipe was consumed by floating walk stick');
-    }finally{try{await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await c.detach();}}
+    }finally{await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+    await page.waitForFunction(()=>matchMedia('(pointer:coarse)').matches&&navigator.maxTouchPoints>0,null,{polling:100,timeout:10000});
    }
   }finally{const events=await page.evaluate(()=>{const {events,controller}=window.__cameraSmoke;controller.abort();delete window.__cameraSmoke;return events;});console.log(name+' camera drag '+JSON.stringify(events));}
  };
@@ -553,9 +562,10 @@ async function captureBuildingAudits(page){
  const openChat=async()=>{await activate('#hx-cat-together');await activate('#dk-chat');assert(await page.locator('#net-box').isVisible());};
  const rotateTouch=async(width,height)=>{
   await page.setViewportSize({width,height});
+  await ensureTouchDevice();
   try{
    // Poll by timer rather than the renderer's frame cadence on software WebGL.
-   await page.waitForFunction(({width,height})=>innerWidth===width&&innerHeight===height&&matchMedia('(pointer:coarse)').matches&&matchMedia(width>height?'(orientation:landscape)':'(orientation:portrait)').matches,{width,height},{polling:100,timeout:30000});
+   await page.waitForFunction(({width,height})=>innerWidth===width&&innerHeight===height&&matchMedia('(pointer:coarse)').matches&&navigator.maxTouchPoints>0&&matchMedia(width>height?'(orientation:landscape)':'(orientation:portrait)').matches,{width,height},{polling:100,timeout:30000});
   }catch(err){
    const state=await page.evaluate(()=>({w:innerWidth,h:innerHeight,coarse:matchMedia('(pointer:coarse)').matches,touch:navigator.maxTouchPoints,orientation:screen.orientation?.type,visualViewport:{w:visualViewport?.width,h:visualViewport?.height}}));
    throw new Error('Touch viewport rotation did not settle '+JSON.stringify({expected:{width,height},actual:state}),{cause:err});
@@ -652,7 +662,7 @@ async function captureBuildingAudits(page){
      await page.waitForFunction(z=>__g.world.avatar.position.z<z-.1,initial.z);
    }finally{await page.keyboard.up('w')}
    await page.waitForFunction(()=>!PRPG.keys.has('KeyW'));
- }else await touchMove(page,initial);
+ }else await touchMove(page,initial,touchSession);
  // Gwanak quests shortcut toggles the same book; switching from another tab opens quests.
  if(name==="desktop"){
   await page.keyboard.press("c");await page.locator("#gm-menu").waitFor({state:"visible"});
