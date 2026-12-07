@@ -430,6 +430,16 @@ async function captureBuildingAudits(page){
  await activate(help.getByRole('button',{name:'닫기',exact:true}));assert.equal(await help.count(),0,'close button failed');
 
  await activate('#hx-settings');assert(await page.locator('#game-options').evaluate(d=>d.open));
+ // Original SNU section navigation, wired to existing native POSTECH options.
+ const optionNav=page.locator('#game-options .uo-nav');
+ assert.equal(await optionNav.getByRole('button').count(),3);
+ await activate(optionNav.getByRole('button',{name:/환경/}));
+ await page.waitForFunction(()=>{const d=document.getElementById('game-options'),h=document.getElementById('season-mode').closest('section').querySelector('h3'),r=h.getBoundingClientRect(),b=d.getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom&&(d.scrollHeight<=d.clientHeight+1||d.scrollTop>0);});
+ await activate(optionNav.getByRole('button',{name:/카메라/}));
+ await page.waitForFunction(()=>{const d=document.getElementById('game-options'),h=document.getElementById('camera-distance').closest('section').querySelector('h3'),r=h.getBoundingClientRect(),b=d.getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;});
+ await activate(optionNav.getByRole('button',{name:/화면/}));
+ await page.waitForFunction(()=>{const d=document.getElementById('game-options'),h=document.getElementById('graphics-quality').closest('section').querySelector('h3'),r=h.getBoundingClientRect(),b=d.getBoundingClientRect();return r.top>=b.top&&r.bottom<=b.bottom;});
+ console.log(name+': original SNU settings section navigation passed');
  await page.locator('#graphics-quality').selectOption('low');assert.equal(await page.evaluate(()=>__g.world.options.quality),'low');
  await page.locator('#building-labels').uncheck();assert.equal(await page.evaluate(()=>__g.world.options.labels),false);
  await page.locator('#building-labels').check();
