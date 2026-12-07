@@ -25,3 +25,51 @@ assert.equal(calc(["club"]).targets.some(n=>n.id==="club"),false);
 assert.equal(calc([]).targets.some(n=>n.id==="runner"),false);
 assert.equal(calc(["runner"]).met[0].name,"응원단원");
 console.log("friend dex: 20 assertions passed");
+
+/* Relationship stories use genuine old contact/score records, never mint points. */
+for(const [id,mid,goal,invalid] of [["club",45,90,2201],["reader",110,220,401],["researcher",5,10,13]]){
+ const p=(talks,score)=>PRPG.friendStoryProgress(id,talks,score);
+ assert.equal(p([],goal).stage,0);
+ assert.equal(p([id],null).stage,1);
+ assert.equal(p([id],mid-1).stage,1);
+ assert.equal(p([id],mid).stage,2);
+ assert.equal(p([id],goal-1).stage,2);
+ assert.equal(p([id,id],goal).stage,3);
+ assert.equal(p([id],invalid).stage,1);
+ assert.equal(p([id],String(goal)).stage,1);
+ assert.equal(p(id,goal).stage,0);
+}
+assert.equal(PRPG.friendStoryProgress("__proto__",[],0),null);
+assert.equal(PRPG.friendStoryProgress("unknown",[],0),null);
+const P={};
+class E{
+ constructor(tag){this.tag=tag;this.children=[];this.textContent="";this.events={};this.open=false;}
+ append(...nodes){this.children.push(...nodes);}
+ replaceChildren(...nodes){this.children=nodes;}
+ setAttribute(){}
+ addEventListener(k,f){this.events[k]=f;}
+ focus(){}
+ showModal(){this.open=true;}
+ close(){this.open=false;this.events.close?.();}
+}
+const aside=new E("aside"),body=new E("body"),opener=new E("button");
+opener.id="club-recruit-open";let launches=0,writes=0;opener.click=()=>launches++;
+const store=new Map([["postech.npc.talk.v1",'["club","legacy"]'],["postech.club.recruit.best.v1","45"]]);
+const doc={createElement:t=>new E(t),querySelector:()=>aside,body,getElementById:id=>id===opener.id?opener:null};
+vm.runInNewContext(fs.readFileSync(require("node:path").join(__dirname,"../memes.js"),"utf8"),{PRPG:P,document:doc,localStorage:{getItem:k=>store.get(k)??null,setItem(){writes++;}}});
+P.keys=new Set();P.CAMPUS_CAST=cast;P.getVisited=()=>[];
+P.initCampusLexicon({D:{poi:[]},avatar:{visible:true,position:{x:0,z:0}}});
+const open=aside.children[0],dialog=body.children[0],root=dialog.children[1];
+const click=label=>{const b=root.children.find(e=>e.tag==="button"&&e.textContent===label);assert.ok(b,label);b.onclick();return b;};
+const has=text=>root.children.some(e=>e.textContent.includes(text));
+open.onclick();click("캠퍼스 친구 수첩");
+assert(!has("도서관 탐험가 이야기"));
+const stale=click("동아리 홍보왕 이야기 · 2/3");
+assert(has("이야기 2/3"));assert(has("2. 창작 대화"));assert(!has("3. 창작 대화"));
+click("친구 수첩으로");stale.onclick();assert(has("캠퍼스 친구 수첩"));
+click("동아리 홍보왕 이야기 · 2/3");click("리크루팅 연습 열기");
+assert.equal(dialog.open,false);assert.equal(launches,1);
+store.set("postech.club.recruit.best.v1","90");
+open.onclick();click("캠퍼스 친구 수첩");click("동아리 홍보왕 이야기 · 3/3");
+assert(has("3. 창작 대화"));assert.equal(writes,0);assert.equal(store.get("postech.npc.talk.v1"),'["club","legacy"]');
+console.log("friend stories: stage boundaries, legacy records, native dialog handoff, stale controls and no writes passed");
