@@ -121,7 +121,15 @@ async function auditStudentUnion(page,name){
  const glb=fs.readFileSync(path.join(dir,row.file));
  const exported=validateGLB(glb,row);
  assert.equal(exported.materials,5);
- const report=await page.evaluate(async ({row,plan,base64})=>{
+ const upperDir=path.join(output,'student-union-upper-candidate');
+ const upperPlan=JSON.parse(fs.readFileSync(path.join(output,'student-union-upper-plan.json'),'utf8'))[0];
+ const upperRow=JSON.parse(fs.readFileSync(path.join(upperDir,'manifest.json'),'utf8')).models[0];
+ assert.equal(upperRow.osm,row.osm);assert.equal(upperRow.planVersion,'student-union-upper-portal-candidate-v1');
+ assert.equal(upperPlan.planVersion,upperRow.planVersion);assert.equal(upperPlan.scope,plan.scope);
+ assert.deepEqual(upperRow.ring,row.ring);assert.deepEqual(upperRow.center,row.center);
+ const upperGLB=fs.readFileSync(path.join(upperDir,upperRow.file));
+ assert.equal(validateGLB(upperGLB,upperRow).materials,5);
+ const report=await page.evaluate(async ({row,plan,base64,upperRow,upperPlan,upperBase64})=>{
   const w=__g.world,T=THREE,b=w.D.b.find(b=>b.osm===row.osm);
   let shell;w.scene.traverse(o=>{if(o.userData?.osmWayId===row.osm)shell=o});
   const fallback=shell?.getObjectByName('student-union-glazed-portal');
@@ -144,7 +152,7 @@ async function auditStudentUnion(page,name){
   });
   if(!meshes||triangles!==row.triangles)throw Error('Student union triangle count mismatch');
   const camera=w.camera.clone(),shots=[],samples=[],sideViews=[];
-  let pathSeams=null;
+  let pathSeams=null,upperAudit=null,upperDetail=null;
   detail.position.set(row.center[0],0,row.center[1]);
   detail.visible=false;shell.add(detail);
   try{
@@ -208,7 +216,26 @@ async function auditStudentUnion(page,name){
    if(pathLandingMesh&&pathLandingMesh.geometry.getAttribute('position').count!==(pathLanding.vertices.length+pathLanding.skirtVertices.length)/3)throw Error('Mapped path skirt mesh mismatch');
    if(Boolean(upperArrivalMesh)!==(upperArrival?.status==='candidate'))throw Error('Upper arrival preview identity mismatch');
    if(Boolean(grade)!==Boolean(upper))throw Error('Upper grade preview identity mismatch');
+   if(!upper||!grade)throw Error('Upper portal artifact has no corresponding runtime preview');
    if(upper){
+    for(const k of ['lift','threshold','upperScale'])if(Math.abs(upperPlan.grade[k]-grade[k])>1e-6)throw Error('Upper plan DEM mismatch '+k);
+    if(Math.abs(upperPlan.grade.baseY-shell.position.y)>1e-6)throw Error('Upper plan shell base mismatch');
+    const bytes=Uint8Array.from(atob(upperBase64),c=>c.charCodeAt(0));
+    const raisedAsset=await new Promise((resolve,reject)=>new T.GLTFLoader().parse(bytes.buffer,'',resolve,reject));
+    upperDetail=raisedAsset.scene;
+    upperDetail.position.set(upperRow.center[0],0,upperRow.center[1]);upperDetail.visible=false;shell.add(upperDetail);
+    let upperTriangles=0,upperMeshes=0;
+    upperDetail.traverse(o=>{if(!o.isMesh)return;const g=o.geometry,p=g.getAttribute('position'),n=g.getAttribute('normal');
+     if(!p||!n||p.count!==n.count||!p.array.every(Number.isFinite)||!n.array.every(Number.isFinite)||!o.material?.isMeshStandardMaterial)throw Error('Invalid upper portal mesh');
+     upperTriangles+=(g.index?.count??p.count)/3;upperMeshes++;
+    });
+    if(!upperMeshes||upperTriangles!==upperRow.triangles)throw Error('Upper portal triangle count mismatch');
+    w.scene.updateMatrixWorld(true);
+    const raisedBounds=new T.Box3().setFromObject(upperDetail,true);
+    const expectedBounds=new T.Box3().setFromPoints(upperPlan.panels.flatMap(p=>p.vertices).map(([x,y,z])=>shell.localToWorld(new T.Vector3(x,y,z))));
+    const error=Math.max(...['x','y','z'].flatMap(k=>[Math.abs(raisedBounds.min[k]-expectedBounds.min[k]),Math.abs(raisedBounds.max[k]-expectedBounds.max[k])]));
+    if(error>.12||raisedBounds.max.y>shell.position.y+height-.1)throw Error('Upper portal world bounds mismatch');
+    upperAudit={triangles:upperTriangles,meshes:upperMeshes,worldBounds:bounds(raisedBounds),maxBoundsErrorM:error};
     shell.add(upper);detail.visible=false;fallback.visible=false;
     if(upperArrivalMesh){upperArrivalMesh.visible=false;w.scene.add(upperArrivalMesh);}
     if(pathLandingMesh){pathLandingMesh.visible=false;w.scene.add(pathLandingMesh);}
@@ -218,8 +245,9 @@ async function auditStudentUnion(page,name){
      if(box.max.y>shell.position.y+height-.1||grade.threshold<arrival.doorGround.max)throw Error('Upper grade envelope or threshold failed');
      for(const view of side.candidates){
       camera.position.set(...view.camera);camera.lookAt(placement.center[0],grade.threshold+1.6,placement.center[1]);camera.updateMatrixWorld(true);
-      for(const mode of ['upper-grade-reference','upper-grade-candidate',...(upperArrivalMesh?['upper-arrival-candidate']:[]),...(pathLandingMesh?['mapped-path-landing-candidate']:[])]){
-       fallback.visible=mode==='upper-grade-reference';upper.visible=!fallback.visible;
+      for(const mode of ['upper-grade-reference','upper-grade-candidate','upper-blender-candidate',...(upperArrivalMesh?['upper-arrival-candidate']:[]),...(pathLandingMesh?['mapped-path-landing-candidate']:[])]){
+       fallback.visible=mode==='upper-grade-reference';upperDetail.visible=mode==='upper-blender-candidate';upper.visible=!fallback.visible&&!upperDetail.visible;
+       if(Number(fallback.visible)+Number(upper.visible)+Number(upperDetail.visible)!==1)throw Error('Upper portal double render');
        if(upperArrivalMesh)upperArrivalMesh.visible=mode==='upper-arrival-candidate';
        if(pathLandingMesh)pathLandingMesh.visible=mode==='mapped-path-landing-candidate';
        w.renderer.render(w.scene,camera);const png=w.renderer.domElement.toDataURL('image/png');
@@ -241,7 +269,7 @@ async function auditStudentUnion(page,name){
       pathSeams={sillVertices:seam.sill.size,roadVertices:seam.road.size,expected,sillErrorM:seam.sillError,roadErrorM:seam.roadError};
       if(seam.sill.size!==expected||seam.road.size!==expected||seam.sillError>eps||seam.roadError>eps)throw Error('Mapped path connector seam mismatch');
       const center=new T.Box3().setFromObject(pathLandingMesh,true).getCenter(new T.Vector3());
-      fallback.visible=false;upper.visible=true;if(upperArrivalMesh)upperArrivalMesh.visible=false;
+      fallback.visible=false;upper.visible=true;upperDetail.visible=false;if(upperArrivalMesh)upperArrivalMesh.visible=false;
       for(const sign of [-1,1]){
        const x=center.x+sign*c*4.5-edgeSide*s*1.2,z=center.z+sign*s*4.5+edgeSide*c*1.2,g=w.ground(x,z);
        if(!Number.isFinite(g))throw Error('Mapped path side camera terrain unavailable');
@@ -268,10 +296,14 @@ async function auditStudentUnion(page,name){
      upper.traverse(o=>{o.geometry?.dispose();for(const m of (Array.isArray(o.material)?o.material:[o.material])){m?.map?.dispose();m?.dispose();}});
     }
    }
-   return {scope:'portal-only-not-runtime',schematic:true,terrainOnly:true,eyeHeightM:1.7,edge:side.edge,sides,arrival,upperGrade:grade,upperArrival,pathLanding,near:bounds(near),reference:bounds(far),planned:bounds(planned),triangles,meshes,samples,sideViews,pathSeams,shots};
-  }finally{fallback.visible=oldVisible;shell.remove(detail);w.renderer.render(w.scene,w.camera);}
- },{row,plan,base64:glb.toString('base64')});
- assert.equal(report.shots.length,(report.arrival.status==='candidate'?9:6)+(report.upperGrade?6:0)+(report.upperArrival?.status==='candidate'?3:0)+(report.pathLanding?.status==='candidate'?7:0));
+   return {scope:'portal-only-not-runtime',schematic:true,terrainOnly:true,eyeHeightM:1.7,edge:side.edge,sides,arrival,upperGrade:grade,upperArrival,pathLanding,near:bounds(near),reference:bounds(far),planned:bounds(planned),triangles,meshes,samples,sideViews,pathSeams,upperAudit,shots};
+  }finally{
+   fallback.visible=oldVisible;shell.remove(detail);
+   if(upperDetail){shell.remove(upperDetail);upperDetail.traverse(o=>{o.geometry?.dispose();for(const m of (Array.isArray(o.material)?o.material:[o.material]))m?.dispose();});}
+   w.renderer.render(w.scene,w.camera);
+  }
+ },{row,plan,base64:glb.toString('base64'),upperRow,upperPlan,upperBase64:upperGLB.toString('base64')});
+ assert.equal(report.shots.length,(report.arrival.status==='candidate'?9:6)+(report.upperGrade?9:0)+(report.upperArrival?.status==='candidate'?3:0)+(report.pathLanding?.status==='candidate'?7:0));
  if(report.pathLanding?.status==='candidate'){
   assert.equal(report.sideViews.length,2);assert.equal(report.pathSeams.sillVertices,report.pathSeams.expected);assert.equal(report.pathSeams.roadVertices,report.pathSeams.expected);
   assert(report.pathSeams.sillErrorM<=1e-5&&report.pathSeams.roadErrorM<=1e-5);
@@ -280,6 +312,7 @@ async function auditStudentUnion(page,name){
  if(report.upperArrival){assert.equal(report.upperArrival.scope,'upper-arrival-preview-only');assert.equal(Boolean(report.upperArrival.parts.length),report.upperArrival.status==='candidate');}
  if(report.pathLanding){assert.equal(report.pathLanding.scope,'mapped-path-landing-preview-only');assert.equal(Boolean(report.pathLanding.vertices.length),report.pathLanding.status==='candidate');if(report.pathLanding.status==='candidate'){assert(report.pathLanding.roadIds.length>0);assert(report.pathLanding.vertices.every(Number.isFinite));assert(report.pathLanding.skirtVertices.length>0&&report.pathLanding.skirtVertices.length%18===0&&report.pathLanding.skirtVertices.every(Number.isFinite));assert(report.pathLanding.maxVisualGrade<=.35);}}
  if(report.upperGrade){assert.equal(report.upperGrade.scope,'upper-grade-preview-only');assert.equal(report.upperGrade.entranceOsm,1494285192);assert(report.upperGrade.upperScale>=.60&&report.upperGrade.upperScale<=1);}
+ assert(report.upperAudit&&report.upperAudit.triangles===upperRow.triangles&&report.upperAudit.maxBoundsErrorM<=.12);
  assert.equal(report.arrival.scope,'visual-candidate-only');
  assert.equal(Boolean(report.arrival.proposal),report.arrival.status==='candidate');
  assert.equal(report.triangles,row.triangles);
