@@ -1463,7 +1463,47 @@ async function captureBuildingAudits(page){
  await activate(name==='mobile'?'#ph-chatbtn':'#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
  await activate('#hx-chat-join');assert(await page.locator('#multiplayer').evaluate(d=>d.open));await activate('#multiplayer form[method=dialog] button');
  await page.screenshot({path:'smoke-output/'+name+'.png'});assert.deepEqual(errors,[]);
- if(name==='desktop')await captureBuildingAudits(page);
+ if(name==='desktop'){
+  await captureBuildingAudits(page);
+  // Exercise a genuine document reload after the normal smoke and screenshots.
+  // All contacts and scores came from the earlier real UI actions, never save seeding.
+  const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1'];
+  const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
+  const earned=await snapshot();
+  const stories=[
+   ['club','동아리 홍보왕','전단 뒤의 낙서',90],
+   ['reader','도서관 탐험가','우산 옆 책갈피',220],
+   ['researcher','재현성 수호자','마지막 답장',10]
+  ];
+  const contacts=JSON.parse(earned[0]||'[]');
+  for(let i=0;i<stories.length;i++){
+   assert(contacts.includes(stories[i][0]),'reload fixture lacks genuine contact');
+   assert(Number.isInteger(JSON.parse(earned[i+1]))&&JSON.parse(earned[i+1])>=stories[i][3],'reload fixture lacks genuine score');
+  }
+  await page.reload({waitUntil:'load'});
+  await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,{},{timeout:30000});
+  await page.locator('#gm-title').waitFor({state:'visible'});
+  await activate('#gm-title [data-a="play"]');
+  await page.waitForFunction(()=>!document.getElementById('gm-title')&&!__g.world.uiPaused);
+  assert.deepEqual(await snapshot(),earned,'document reload changed the earned story records');
+  const entry=page.locator('#side').getByRole('button',{name:'포스텍 생활 사전',exact:true});
+  if(!await entry.isVisible())await activate('#hx-life');
+  await activate(entry);await lex.waitFor({state:'visible'});
+  await activate(lex.getByRole('button',{name:'캠퍼스 친구 수첩 ✓',exact:true}));
+  assert((await lex.textContent()).includes('✓ 캠퍼스 인연 배지'),'friend badge lost after document reload');
+  for(let i=0;i<stories.length;i++){
+   const [,npc,title,goal]=stories[i],score=JSON.parse(earned[i+1]);
+   await activate(lex.getByRole('button',{name:npc+' 이야기 · 3/3',exact:true}));
+   assert.equal(await lex.locator('h3').textContent(),title);
+   const body=await lex.textContent();
+   assert(body.includes('이야기 3/3 · 연습 '+score+'/'+goal+'점')&&body.includes('3. 창작 대화'),'story completion lost after reload');
+   await activate(lex.getByRole('button',{name:'친구 수첩으로',exact:true}));
+  }
+  await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+  assert.deepEqual(await snapshot(),earned,'restored story UI changed earned records');
+  assert.deepEqual(errors,[]);
+  console.log('desktop: full document reload restored three earned friend stories and friendship badge without modifying saves');
+ }
  console.log(name+' project-subpath assets, real title, layout, real input and dialogs passed');
  }catch(e){
    const diagnostic=await page.evaluate(()=>{const w=window.__g?.world,p=w?.avatar?.position;return {frame:w?.renderer?.info?.render?.frame,position:p?{x:p.x,z:p.z}:null,yaw:w?.view?.yaw,paused:w?.uiPaused,keys:[...(window.PRPG?.keys||[])],activeElement:document.activeElement?.id||document.activeElement?.tagName,openDialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),bodyClass:document.body.className,visibleTitle:!!document.getElementById('gm-title')}}).catch(()=>null);
