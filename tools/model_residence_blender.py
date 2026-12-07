@@ -45,6 +45,18 @@ def role(p):
     if p["depth"]>=.07:return "metal"
     return "wall"
 
+def needs_chamfer(building_id, role, colour):
+    if role not in ("metal", "ledge"):
+        return False
+    if role == "metal":
+        if int(building_id) in (136242911, 136186601, 136961695):
+            return False
+        # C5: the repeated curtain-wall grid dominates the near mesh. Keep the
+        # separate central glazed-core framing (#344b50) and all ledges chamfered.
+        if int(building_id) == 397201294 and colour == "#252c33":
+            return False
+    return True
+
 def panel_box(p,center):
     # Explicit eight-corner solids for sloping glass and angled mullions.
     if "vertices" in p:
@@ -85,7 +97,7 @@ for plan in plans:
         # Reuse the BOIC/LG optimization for RC21's two metal frame groups.
         # Keep the full solid depth, material and normals; only metal chamfers
         # are omitted. Sill/roof ledge chamfers and other buildings are unchanged.
-        if r in ("metal","ledge") and not (int(plan["id"]) in (136242911,136186601,136961695) and r=="metal"):
+        if needs_chamfer(plan["id"],r,colour):
             bevel=obj.modifiers.new("Architectural edge chamfer","BEVEL")
             # CI 46912579260: two-segment RC21 export exceeded the 12 MB cap
             # (255648 triangles, 15273276 bytes). One planar chamfer retains
@@ -128,6 +140,16 @@ for plan in plans:
     tris=sum(gltf["accessors"][p["indices"]]["count"]//3 for m in gltf["meshes"] for p in m["primitives"] if "indices" in p)
     assert 0<tris<=300000 and len(raw)<12000000,(name,tris,len(raw))
     assert len(gltf.get("materials",[]))>=4
+    if int(plan["id"]) == 397201294:
+        # Verify the real GLB, not just the branch predicate: each unchanged
+        # disconnected grid box has 12 triangles without the planar bevel.
+        count = sum(len(panels) for (r, colour), panels in groups.items()
+                    if r == "metal" and colour == "#252c33")
+        grid = [p for m in gltf["meshes"] for p in m["primitives"]
+                if gltf["materials"][p["material"]]["name"] == "metal #252c33"]
+        assert count > 0 and grid
+        grid_tris = sum(gltf["accessors"][p["indices"]]["count"]//3 for p in grid)
+        assert grid_tris == count * 12, ("C5 grid triangles", grid_tris, count)
     manifest["models"].append({"osm":plan["id"],"name":plan["name"],"file":name+".glb","center":plan["center"],"ring":plan["ring"],"height":plan["height"],"floors":plan["floors"],"panels":len(plan["panels"]),"planVersion":plan.get("planVersion"),"towerBeams":len(plan.get("tower",[])),"frontage":plan.get("frontage"),"portalBottom":plan.get("portalBottom"),"triangles":tris,"bytes":len(raw),"reference":plan["reference"],"page":plan.get("page"),"status":"reference-informed-schematic"})
     print("BLENDER_MODEL",name,tris,len(raw),flush=True)
 (target/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
