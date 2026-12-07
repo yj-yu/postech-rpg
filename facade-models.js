@@ -761,6 +761,7 @@ PRPG.studentUnionUpperArrivalPlan=function(ring,height,baseY,ground,node){
  const edge=sample(-3.35,3.35,end,end+.1);
  if(!edge)return reject("missing-terrain");
  const rise=threshold-edge.max;
+ report.edgeGround=edge;report.approachRiseM=rise;report.approachCrossfallM=edge.max-edge.min;
  if(rise<.025||rise>1.2||edge.max-edge.min>.25)return reject("approach-height-out-of-range");
  const steps=Math.max(1,Math.ceil(rise/.17)),riser=rise/steps;
  const landingEnd=steps===1?end:front+1.2;
@@ -847,12 +848,20 @@ PRPG.studentUnionPathLandingPlan=function(ring,height,baseY,ground,node,roads){
  }
  if(maxGrade>.35)return reject("visual-grade-limit");
  const vertices=[];
+ let minTriangleClearance=Infinity,triangleSamples=0;
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
   const a=grid[j][i],b=grid[j][i+1],c=grid[j+1][i+1],d=grid[j+1][i];
-  for(const tri of [[a,b,c],[a,c,d]]){
-   const p=tri.reduce((q,v)=>q.map((x,k)=>x+v[k]/3),[0,0,0]);
-   const g=ground(p[0],p[2]);
-   if(!Number.isFinite(g)||p[1]-g<.02)return reject("triangle-terrain-conflict");
+  // Upward-facing stone surfaces in world X/Z, including reversed OSM rings.
+  // A centroid-only check misses terrain ridges crossing a triangle edge.
+  for(const tri of [[a,c,b],[a,d,c]]){
+   const [u,v,w]=tri;
+   const n=Math.max(1,Math.ceil(Math.max(...[[u,v],[v,w],[w,u]].map(([p,q])=>Math.hypot(p[0]-q[0],p[2]-q[2])))/.05));
+   for(let k=0;k<=n;k++)for(let l=0;l<=n-k;l++){
+    const p=u.map((x,i)=>x+(v[i]-x)*k/n+(w[i]-x)*l/n);
+    const g=ground(p[0],p[2]);
+    if(!Number.isFinite(g)||p[1]-g<.02)return reject("triangle-terrain-conflict");
+    minTriangleClearance=Math.min(minTriangleClearance,p[1]-g);triangleSamples++;
+   }
    vertices.push(...tri.flat());
   }
  }
@@ -875,7 +884,7 @@ PRPG.studentUnionPathLandingPlan=function(ring,height,baseY,ground,node,roads){
   for(const tri of (i===0?[[a,d,c],[a,c,b]]:[[a,c,d],[a,b,c]]))
    skirtVertices.push(...tri.flat());
  }
- return {...report,status:"candidate",maxFillM:maxFill,maxVisualGrade:maxGrade,vertices,skirtVertices};
+ return {...report,status:"candidate",maxFillM:maxFill,maxVisualGrade:maxGrade,minTriangleClearanceM:minTriangleClearance,triangleSamples,vertices,skirtVertices};
 };
 PRPG.studentUnionPathLandingPreview=function(T,report){
  if(!report||report.status!=="candidate"||!report.vertices.length)return null;
