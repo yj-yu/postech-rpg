@@ -21,9 +21,11 @@ function candidate(b,grade=null){
   const corners=[[-w/2,y-h/2],[w/2,y-h/2],[w/2,y+h/2],[-w/2,y+h/2]];
   solid([z-d/2,z+d/2].flatMap(k=>corners.map(([x,y])=>[x,y,k])),colour,role,part);
  }
- // Flat glass tint is an approximation of the procedural texture.
+ // Material-only staged revision: the brochure map_116 shows lighter lower door
+ // glass and dark door frames distinct from the burgundy upper atrium. Exact
+ // tint and optical properties are schematic; no source photo pixels.
  slab(8.3,2.8,2.2,1.40,1.12,"#cbb8aa","wall","stone-base");
- slab(6.7,2.3,.14,1.36,2.28,"#434650","glass","entry-glass");
+ slab(6.7,2.3,.14,1.36,2.28,"#716c70","glass","entry-glass");
  for(const [i,face] of plan.faces.entries()){
   const n=mul(unit(cross(sub(face[1],face[0]),sub(face[2],face[0]))),.025);
   solid([-1,1].flatMap(k=>face.map(v=>add(v,mul(n,k)))),i?"#b1bcc0":"#788990","glass",i?"roof-glass":"wall-glass");
@@ -31,10 +33,10 @@ function candidate(b,grade=null){
  for(const [i,bar] of [...plan.bars,...plan.entryBars].entries()){
   const axis=unit(sub(bar.b,bar.a)),ref=Math.abs(axis[1])<.9?[0,1,0]:[1,0,0];
   const u=mul(unit(cross(axis,ref)),.0375),v=mul(unit(cross(axis,u)),.0375);
-  solid([bar.a,bar.b].flatMap(p=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([j,k])=>add(p,add(mul(u,j),mul(v,k))))),"#785d65","metal",i<plan.bars.length?"atrium-mullion":"entry-mullion");
+  solid([bar.a,bar.b].flatMap(p=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([j,k])=>add(p,add(mul(u,j),mul(v,k))))),i<plan.bars.length?"#785d65":"#3e4546","metal",i<plan.bars.length?"atrium-mullion":"entry-mullion");
  }
  assert.equal(panels.length,35);
- const result={id:b.osm,name:b.n,center:b.c,ring:b.p,height,floors:b.fl,panels,planVersion:grade?"student-union-upper-portal-candidate-v1":"student-union-portal-candidate-v1",reference:plan.reference,page:null,scope:"portal-only-not-runtime"};
+ const result={id:b.osm,name:b.n,center:b.c,ring:b.p,height,floors:b.fl,panels,planVersion:grade?"student-union-upper-portal-candidate-v1":"student-union-portal-candidate-v1",reference:plan.reference,page:null,scope:"portal-only-not-runtime",materialRevision:"student-union-pbr-v2"};
  if(grade){
   assert(grade.scope==="upper-grade-preview-only"&&grade.entranceOsm===1494285192);
   assert(grade.lift>=.5&&grade.lift<=6&&grade.upperScale>=.60&&grade.upperScale<=1);
@@ -48,7 +50,11 @@ function selfTest(){
  const a=candidate(b),rev=candidate({...b,p:[...b.p].reverse()});
  const bounds=p=>[0,1,2].flatMap(i=>{const vals=p.panels.flatMap(x=>x.vertices.map(v=>v[i]));return [Math.min(...vals),Math.max(...vals)]});
  assert.equal(a.panels.filter(p=>p.part.endsWith("mullion")).length,31);
- assert.equal(new Set(a.panels.map(p=>p.colour)).size,5);
+ assert.equal(new Set(a.panels.map(p=>p.colour)).size,6);
+ assert.equal(a.materialRevision,"student-union-pbr-v2");
+ assert.equal(a.panels.find(p=>p.part==="entry-glass").colour,"#716c70");
+ assert(a.panels.filter(p=>p.part==="entry-mullion").every(p=>p.colour==="#3e4546"));
+ assert(a.panels.filter(p=>p.part==="atrium-mullion").every(p=>p.colour==="#785d65"));
  assert(bounds(a).every((v,i)=>Math.abs(v-bounds(rev)[i])<1e-8));
  assert(a.panels.every(p=>new Set(p.vertices.map(v=>v.join(","))).size===8));
  assert.throws(()=>candidate({...b,h:6}));
