@@ -17,7 +17,7 @@ manifest={"schema":1,"generator":"Blender "+bpy.app.version_string,"models":[]}
 def linear(c):
     return c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4
 
-def material(colour,role):
+def material(colour,role,portal=False):
     key=role+" "+colour
     m=bpy.data.materials.get(key)
     if m:return m
@@ -28,6 +28,14 @@ def material(colour,role):
     bsdf.inputs["Base Color"].default_value=(*rgb,1)
     bsdf.inputs["Roughness"].default_value={"glass":.23,"metal":.38,"ledge":.72,"wall":.84}[role]
     bsdf.inputs["Metallic"].default_value={"glass":.18,"metal":.42,"ledge":.02,"wall":0}[role]
+    # Only the staged student-union portal uses the existing runtime material
+    # roughness/metalness as a reference. Keep other building exports identical.
+    if portal:
+        props={"#716c70":(.32,0), "#788990":(.28,.12), "#b1bcc0":(.34,.08),
+               "#785d65":(.76,0), "#3e4546":(.76,0), "#cbb8aa":(.90,0)}
+        rough,metal=props[colour]
+        bsdf.inputs["Roughness"].default_value=rough
+        bsdf.inputs["Metallic"].default_value=metal
     return m
 
 def role(p):
@@ -58,6 +66,8 @@ faces=((0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7))
 
 for plan in plans:
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    portal=(plan["id"]==135973505 and plan.get("scope")=="portal-only-not-runtime"
+            and plan.get("materialRevision")=="student-union-pbr-v2")
     groups=defaultdict(list)
     for p in plan["panels"]:groups[(role(p),p["colour"])].append(p)
     for (r,colour),panels in groups.items():
@@ -67,7 +77,7 @@ for plan in plans:
             polys.extend(tuple(offset+i for i in face) for face in faces)
         mesh=bpy.data.meshes.new(r+"-mesh");mesh.from_pydata(verts,[],polys);mesh.update()
         obj=bpy.data.objects.new(r+"-"+colour[1:],mesh);bpy.context.collection.objects.link(obj)
-        obj.data.materials.append(material(colour,r))
+        obj.data.materials.append(material(colour,r,portal))
         # Recalculate outward normals for all disconnected solids.
         import bmesh
         bm=bmesh.new();bm.from_mesh(mesh);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(mesh);bm.free()
