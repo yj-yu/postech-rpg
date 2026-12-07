@@ -1374,6 +1374,50 @@ async function captureBuildingAudits(page){
    assert.deepEqual(await postcardSnapshot(),postcardEarned,'reopening completed postcard mutated saves');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: postcard real NPC dialogue, remote rejection, rumor, timed DOM activity and preserved saved badge passed');
+   // Relationship stories: reuse the three scores earned through actual earlier
+   // minigame buttons. Only NPC position is assisted; never seed contact or score.
+   {
+    const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1'];
+    const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
+    const stories=[
+     ['club','동아리 홍보왕','전단 뒤의 낙서','리크루팅 연습 열기','#club-recruit',90],
+     ['reader','도서관 탐험가','우산 옆 책갈피','우산 찾기 연습 열기','#umbrella-practice',220],
+     ['researcher','재현성 수호자','마지막 답장','리뷰어 답장 연습 열기','#reviewer-practice',10]
+    ];
+    for(let i=0;i<stories.length;i++){
+     const [id,npcName,title,action,selector,goal]=stories[i],before=await snapshot();
+     const score=JSON.parse(before[i+1]);assert(Number.isInteger(score)&&score>=goal,'Missing earned story score '+id);
+     const storyButton=lex.getByRole('button',{name:npcName+' 이야기 · 3/3',exact:true});
+     await friendButton();
+     if(!JSON.parse(before[0]||'[]').includes(id)){
+      assert.equal(await storyButton.count(),0,'unmet friend story exposed by score alone');
+      await page.evaluate(id=>{const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]===id);const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);if(!npc)throw Error('Story NPC missing: '+id);w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);},id);
+      await activate(lex.getByRole('button',{name:'근처 친구와 대화',exact:true}));
+      assert((await lex.getByRole('status').textContent()).includes(npcName+' : '));
+     }
+     const earned=await snapshot();
+     assert(JSON.parse(earned[0]).includes(id));assert.deepEqual(earned.slice(1),before.slice(1));
+     assert(JSON.parse(before[0]||'[]').every(contact=>JSON.parse(earned[0]).includes(contact)));
+     await activate(storyButton);
+     assert.equal(await lex.locator('h3').textContent(),title);
+     const storyText=await lex.textContent();
+     assert(storyText.includes('이야기 3/3 · 연습 '+score+'/'+goal+'점'));
+     assert(storyText.includes('2. 창작 대화')&&storyText.includes('3. 창작 대화'));
+     assert((await lex.getByRole('link',{name:'학교 공식 자료',exact:true}).getAttribute('href')).startsWith('https://www.postech.ac.kr/'));
+     assert((await lex.getByRole('link',{name:'공개 위키 참고 (비공식)',exact:true}).getAttribute('href')).startsWith('https://m.namu.moe/'));
+     await activate(lex.getByRole('button',{name:'친구 수첩으로',exact:true}));
+     await activate(storyButton);
+     await activate(lex.getByRole('button',{name:action,exact:true}));
+     const game=page.locator(selector);await game.waitFor({state:'visible'});
+     assert.equal(await lex.evaluate(d=>d.open),false,'story modal did not hand off to original activity');
+     await activate(game.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));await game.waitFor({state:'hidden'});
+     await friendButton();await activate(storyButton);
+     assert((await lex.textContent()).includes('3. 창작 대화'));
+     assert.deepEqual(await snapshot(),earned,'viewing or reopening story changed earned records');
+     await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+    }
+    console.log('desktop: three friend stories, genuine contacts and earned scores, original game handoffs and preserved records passed');
+   }
 
 
 
