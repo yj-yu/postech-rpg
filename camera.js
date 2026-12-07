@@ -21,6 +21,10 @@ PRPG.initView=function(w){
  cv.addEventListener("wheel",e=>{e.preventDefault();cam.dist=clamp(cam.dist*Math.exp(clamp(e.deltaY,-500,500)*.001),4,90);chase={}},{passive:false});
  addEventListener("keydown",e=>{if(e.code==="KeyV"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.matches?.("input,textarea,select,[contenteditable=true]"))cycle()});
  const clearViewInput=()=>points.clear();
+ // KAIST player.js @ 612f5a47a0ff87466c5917edbf533d8302a83ecd: editors take ownership of gameplay input.
+ document.addEventListener("focusin", e => {
+      if (e.target.closest?.("input, textarea, select, [contenteditable=true], dialog[open]")) clearViewInput();
+    }, true);
  addEventListener("blur",clearViewInput);addEventListener("pagehide",clearViewInput);
  // Rotation can move the touch controls without blurring the page or ending a pointer.
  // Use physical screen orientation, not viewport resize (the mobile keyboard resizes it).
