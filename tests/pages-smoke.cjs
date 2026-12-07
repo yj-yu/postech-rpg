@@ -444,9 +444,11 @@ async function captureBuildingAudits(page){
  // Wait for the native dialog's top layer and compositor hit-test to settle before starting a new gesture.
  await page.locator('#game-options').waitFor({state:'hidden'});
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ // The floating joystick owns left canvas touches (x < 46%); use the right camera region.
+ // A capture-phase pointerdown log alone cannot prove the camera handler received the event.
  // Exercise a real swipe and require its initial contact to reach the canvas before moving.
  const dx=name==='mobile'?40:10,dy=name==='mobile'?30:10;
- const canvasPoint=await page.evaluate(({dx,dy})=>{for(const y of [.40,.45,.5,.55,.6])for(const x of [.3,.4,.5,.6]){const p={x:Math.round(innerWidth*x),y:Math.round(innerHeight*y)};if([0,.5,1].every(k=>document.elementFromPoint(p.x+dx*k,p.y+dy*k)?.id==='view'))return p;}return null;},{dx,dy});
+ const canvasPoint=await page.evaluate(({dx,dy})=>{for(const y of [.40,.45,.5,.55,.6])for(const x of [.55,.6,.65,.7]){const p={x:Math.round(innerWidth*x),y:Math.round(innerHeight*y)};if([0,.5,1].every(k=>document.elementFromPoint(p.x+dx*k,p.y+dy*k)?.id==='view'))return p;}return null;},{dx,dy});
  assert(canvasPoint,'camera drag canvas obstructed');
  const orbit=()=>page.evaluate(()=>[__g.world.view.yaw,__g.world.view.pitch]);
  let touchId=10;
@@ -464,6 +466,7 @@ async function captureBuildingAudits(page){
      await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:(a.x+b.x)/2,y:(a.y+b.y)/2,id}]});
      await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...b,id}]});
      await waitCanvasEvent('pointermove',b);
+     assert.deepEqual(await page.evaluate(()=>[PRPG.touchStick.x,PRPG.touchStick.z]),[0,0],'camera swipe was consumed by floating walk stick');
     }finally{try{await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await c.detach();}}
    }
   }finally{const events=await page.evaluate(()=>{const {events,controller}=window.__cameraSmoke;controller.abort();delete window.__cameraSmoke;return events;});console.log(name+' camera drag '+JSON.stringify(events));}

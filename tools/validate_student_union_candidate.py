@@ -12,6 +12,20 @@ from pathlib import Path
 def validate(plan, manifest, raw, blend):
     assert plan['id'] == 135973505 and plan['scope'] == 'portal-only-not-runtime'
     assert len(plan['panels']) == 35
+    assert plan['materialRevision'] == 'student-union-pbr-v2'
+    assert plan['planVersion'] in ('student-union-portal-candidate-v1', 'student-union-upper-portal-candidate-v1')
+    if plan['planVersion'] == 'student-union-upper-portal-candidate-v1':
+        grade = plan['grade']
+        assert grade['entranceOsm'] == 1494285192
+        assert .5 <= grade['lift'] <= 6 and .60 <= grade['upperScale'] <= 1
+        assert grade['stairStatus'] == 'unverified-dem-does-not-establish-stairs'
+        assert math.isclose(grade['threshold'], grade['baseY'] + grade['lift'] + .21, abs_tol=1e-6)
+        stone = next(p for p in plan['panels'] if p['part'] == 'stone-base')
+        assert math.isclose(min(v[1] for v in stone['vertices']), grade['lift'], abs_tol=1e-6)
+        assert math.isclose(max(v[1] for v in stone['vertices']), grade['lift'] + 2.8, abs_tol=1e-6)
+        assert max(v[1] for p in plan['panels'] for v in p['vertices']) <= plan['height'] - .15
+    else:
+        assert 'grade' not in plan
     assert sum(p['part'].endswith('mullion') for p in plan['panels']) == 31
     assert len(manifest['models']) == 1
     model = manifest['models'][0]
@@ -26,7 +40,24 @@ def validate(plan, manifest, raw, blend):
     assert not gltf.get('images') and not gltf.get('textures'), 'Unexpected photo or texture'
     assert all(not any(k in n for k in ('matrix', 'translation', 'rotation', 'scale')) for n in gltf['nodes']), 'Unexpected node transform'
     primitives = [p for m in gltf['meshes'] for p in m['primitives']]
-    assert len(gltf['meshes']) == 5 and len(gltf['materials']) == 5
+    assert len(gltf['meshes']) == 6 and len(gltf['materials']) == 6
+    # Independent PBR check: a flat, brighter lower door and dark frames,
+    # while the existing upper atrium tint and geometry remain unchanged.
+    expected = {
+        'glass #716c70': (.32, 0), 'glass #788990': (.28, .12),
+        'glass #b1bcc0': (.34, .08), 'metal #785d65': (.76, 0),
+        'metal #3e4546': (.76, 0), 'wall #cbb8aa': (.90, 0),
+    }
+    assert {m['name'] for m in gltf['materials']} == set(expected)
+    for material in gltf['materials']:
+        pbr = material['pbrMetallicRoughness']
+        rough, metal = expected[material['name']]
+        assert math.isclose(pbr.get('roughnessFactor', 1), rough, abs_tol=1e-6)
+        assert math.isclose(pbr.get('metallicFactor', 1), metal, abs_tol=1e-6)
+        hexcolour = material['name'].split('#')[1]
+        srgb = [int(hexcolour[i:i+2], 16)/255 for i in (0,2,4)]
+        linear = [v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in srgb]
+        assert all(math.isclose(a,b,abs_tol=1e-6) for a,b in zip(pbr['baseColorFactor'],linear+[1]))
     assert all(p.get('mode', 4) == 4 for p in primitives)
     triangles = sum(gltf['accessors'][p['indices']]['count'] // 3 for p in primitives)
     assert triangles == model['triangles'] and 0 < triangles <= 5000

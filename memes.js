@@ -968,8 +968,8 @@ PRPG.initCampusLexicon=function(w,hearRumor){
  }
  // Reuse the Gwanak friend dex's list of met NPCs with native DOM text nodes.
  // Historical conversations remain visible even if a POI disappears on a new map.
- function friendDexCard(){
-  reviewGeneration++;
+ function friendDexCard(feedback=""){
+  const owner=++reviewGeneration;
   const {met,total,targets,clubMet,complete}=PRPG.friendDexProgress(PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi);
   const source=el("a","학교 공식 동아리 안내");source.href="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";source.target="_blank";source.rel="noopener noreferrer";
   root.replaceChildren(el("h3","캠퍼스 친구 수첩"),el("p","창작 인물 도감 · 실제 학생 정보가 아닌 게임 NPC와 나눈 첫 대화 기록입니다. 반복 대화로 점수를 얻거나 실제 동아리에 가입하지 않습니다."),
@@ -983,6 +983,13 @@ PRPG.initCampusLexicon=function(w,hearRumor){
    root.append(el("p","아직 만나지 않은 친구의 지도상 장소 힌트 · NPC 등장 여부는 지형에 따라 달라질 수 있습니다."));
    const next=el("ul");targets.forEach(n=>next.append(el("li",n.name+" · "+n.hint)));root.append(next);
   }
+  const status=el("p",typeof feedback==="string"?feedback:"");status.setAttribute("role","status");root.append(status);
+  // Reuse the existing fictional NPC dialogue, never manufacture a contact from a POI.
+  if(typeof PRPG.talkCampusFriend==="function")root.append(button("근처 친구와 대화",()=>{
+   if(!dialog.open||owner!==reviewGeneration)return;
+   const result=PRPG.talkCampusFriend(w);
+   if(result?.ok)friendDexCard(result.text);else if(result)status.textContent=result.text;
+  }));
   root.append(source,button("사전으로",book));
  }
  // Gwanak memes.js dictCard concept, using the existing POSTECH rumor collector.

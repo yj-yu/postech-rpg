@@ -256,7 +256,10 @@ PRPG.advanceCampusNpc=function(n,dt,w,solids){
 })();
 PRPG.initCampusNPCs=function(w){
  const people=[],seen=new Set();
- try{const saved=JSON.parse(localStorage.getItem("postech.npc.talk.v1")||"[]");if(Array.isArray(saved))for(const id of saved)seen.add(id)}catch{}
+ // Preserve existing dialogue IDs when another tab has met a friend since startup.
+ const key="postech.npc.talk.v1";
+ function syncSeen(){try{const saved=JSON.parse(localStorage.getItem(key)||"[]");if(Array.isArray(saved))for(const id of saved)if(typeof id==="string")seen.add(id)}catch{}}
+ syncSeen();
  const names=new Map(w.D.poi.map(p=>[p.id,p]));
  const cast=PRPG.CAMPUS_CAST.filter(c=>names.has(c[2])).map(c=>({c,anchor:[names.get(c[2]).c[0]+9,names.get(c[2]).c[1]+7]}));
  const graph=PRPG.npcPathGraph(w,cast.map(n=>n.anchor)),initial=w.solids.concat(PRPG.vehicleObstacles(w.vehicles||[]));
@@ -267,8 +270,19 @@ PRPG.initCampusNPCs=function(w){
   people.push({id,name,lines,g,route,x,z,way:1,dir:1,yaw:0,phase:people.length*1.7,next:0});
  }
  const b=document.createElement("button"),out=document.createElement("p");b.type="button";b.textContent="학생과 대화";out.setAttribute("role","status");document.querySelector("aside").append(b,out);
- function closest(){if(!w.avatar.visible)return null;const p=w.avatar.position;let best=null,d=6;for(const n of people){if(!n.g.visible)continue;const r=Math.hypot(n.g.position.x-p.x,n.g.position.z-p.z);if(r<d){best=n;d=r}}return best}
- b.onclick=()=>{const n=closest();if(!n){out.textContent="학생 NPC 가까이에서 도보로 대화하세요.";return}const line=n.lines[n.next++%n.lines.length];seen.add(n.id);try{localStorage.setItem("postech.npc.talk.v1",JSON.stringify([...seen]))}catch{}out.textContent=n.name+" : "+line+" · 만난 친구 "+people.filter(p=>seen.has(p.id)).length+"/"+people.length;};
+ function closest(){if(!w.avatar.visible||w.activeVehicle)return null;const p=w.avatar.position;let best=null,d=6;for(const n of people){if(!n.g.visible)continue;const r=Math.hypot(n.g.position.x-p.x,n.g.position.z-p.z);if(r<d){best=n;d=r}}return best}
+ // Both the original life button and the friend book call the same nearby NPC interaction.
+ function talk(){
+  const n=closest();
+  if(!n){out.textContent="학생 NPC 가까이에서 도보로 대화하세요.";return {ok:false,text:out.textContent};}
+  const line=n.lines[n.next++%n.lines.length];
+  syncSeen();seen.add(n.id);
+  try{localStorage.setItem(key,JSON.stringify([...seen]))}catch{}
+  out.textContent=n.name+" : "+line+" · 만난 친구 "+people.filter(p=>seen.has(p.id)).length+"/"+people.length;
+  return {ok:true,text:out.textContent};
+ }
+ b.onclick=talk;
+ PRPG.talkCampusFriend=world=>world===w?talk():null;
 
  return dt=>{
   const solids=w.solids.concat(PRPG.vehicleObstacles(w.vehicles||[]));

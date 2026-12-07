@@ -63,6 +63,14 @@ jobs:
           node tools/export_student_union_plan.cjs campus-real.json smoke-output/student-union-plan.json
           blender -b -t 2 --python-exit-code 1 --python tools/model_residence_blender.py -- smoke-output/student-union-plan.json smoke-output/student-union-candidate smoke-output/student-union-candidate
           python tools/validate_student_union_candidate.py smoke-output/student-union-plan.json smoke-output/student-union-candidate
+      # Second unpublished artifact: fit the portal to the existing mapped upper grade.
+      # Keep the original candidate for comparison; neither model is a runtime asset.
+      - name: Build staged upper-grade student union portal
+        if: steps.blender-models.outcome == 'success'
+        run: |
+          node tools/export_student_union_plan.cjs campus-real.json smoke-output/student-union-upper-plan.json --upper-grade
+          blender -b -t 2 --python-exit-code 1 --python tools/model_residence_blender.py -- smoke-output/student-union-upper-plan.json smoke-output/student-union-upper-candidate smoke-output/student-union-upper-candidate
+          python tools/validate_student_union_candidate.py smoke-output/student-union-upper-plan.json smoke-output/student-union-upper-candidate
       - name: Assemble static site with local Three.js
         env:
           POSTECH_SERVER: ${{ vars.POSTECH_SERVER }}
