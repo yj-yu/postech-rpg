@@ -425,6 +425,33 @@ PRPG.friendDexProgress=function(cast,talks,pois){
  const hints=targets.map(n=>n.hint),clubMet=met.some(n=>n.id==="club");
  return {met,total:people.length,hints:[...new Set(hints)],targets,clubMet,complete:met.length>=3&&clubMet};
 };
+// Relationship-story adapter: reuse the existing friend dex and already ported
+// Gwanak bundle score validators / activity openers. The two scenes are original
+// fictional POSTECH dialogue, not copied upstream story text or actual events.
+// No new save, relationship currency, daily clock, gift inventory, or multiplayer writes.
+PRPG.FRIEND_STORIES={
+ club:{title:"전단 뒤의 낙서",key:"postech.club.recruit.best.v1",opener:"club-recruit-open",action:"리크루팅 연습 열기",mid:45,goal:90,
+  score:v=>PRPG.clubFieldProgress([],[],v).counts.practice,
+  first:"홍보왕: 전단을 잔뜩 모으는 것보다 마음에 맞는 모임 하나를 찾는 게 더 중요해.",
+  last:"홍보왕: 오늘은 홍보 대신 우리도 구경하자. 동아리 친구들과 공연도 보러 가면 좋겠다!",
+  source:"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do",wiki:"https://m.namu.moe/w/포항공과대학교/동아리"},
+ reader:{title:"우산 옆 책갈피",key:"postech.umbrella.best.v1",opener:"umbrella-open",action:"우산 찾기 연습 열기",mid:110,goal:220,
+  score:v=>PRPG.rainyFieldProgress([],v).counts.umbrella,
+  first:"탐험가: 비가 오니까 읽을 책부터 골라 두자. 우산은 각자 잘 챙기고!",
+  last:"탐험가: 다음에는 서로 읽은 책의 첫 문장만 소개하는 모임을 열어 보자.",
+  source:"https://www.postech.ac.kr/kor/college-life/digital_library.do",wiki:"https://m.namu.moe/w/포항공과대학교/캠퍼스"},
+ researcher:{title:"마지막 답장",key:"postech.research.reviewer.best.v1",opener:"reviewer-open",action:"리뷰어 답장 연습 열기",mid:5,goal:10,
+  score:v=>PRPG.researchFieldProgress([],null,v).counts.reviewer,
+  first:"수호자: 답장 초안은 일단 차분하게. 모르는 것은 모른다고 적는 것도 연구야.",
+  last:"수호자: 이번엔 근거와 한계를 모두 적었네. 이제 잠깐 쉬고 다음 실험을 준비하자.",
+  source:"https://www.postech.ac.kr/kor/research-industry-academia/research_infrastructure.do",wiki:"https://m.namu.moe/w/포항공과대학교/교육·연구"}
+};
+PRPG.friendStoryProgress=function(id,talks,score){
+ if(!Object.hasOwn(PRPG.FRIEND_STORIES,id))return null;
+ const story=PRPG.FRIEND_STORIES[id],met=Array.isArray(talks)&&talks.includes(id);
+ const best=story.score(score);
+ return {met,best,stage:!met?0:best>=story.goal?3:best>=story.mid?2:1};
+};
 // Gwanak rpg-life.js CHAINS.fair @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa:
 // adapt student union -> club conversation -> performance area -> four conversations ->
 // final club activity. Reuse the existing POSTECH friend dex and bundleOk adapter.
@@ -979,6 +1006,13 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const list=el("ul");
   met.forEach(n=>list.append(el("li",n.name+(n.hint?" · "+n.hint:" · 현재 지도에 해당 장소 없음"))));
   if(met.length)root.append(list);else root.append(el("p","아직 만난 친구가 없어요."));
+  for(const n of met){
+   if(!Object.hasOwn(PRPG.FRIEND_STORIES,n.id))continue;
+   const story=PRPG.FRIEND_STORIES[n.id],progress=PRPG.friendStoryProgress(n.id,[n.id],read(story.key));
+   root.append(button(n.name+" 이야기 · "+progress.stage+"/3",()=>{
+    if(dialog.open&&owner===reviewGeneration)friendStoryCard(n.id);
+   }));
+  }
   if(targets.length){
    root.append(el("p","아직 만나지 않은 친구의 지도상 장소 힌트 · NPC 등장 여부는 지형에 따라 달라질 수 있습니다."));
    const next=el("ul");targets.forEach(n=>next.append(el("li",n.name+" · "+n.hint)));root.append(next);
@@ -991,6 +1025,25 @@ PRPG.initCampusLexicon=function(w,hearRumor){
    if(result?.ok)friendDexCard(result.text);else if(result)status.textContent=result.text;
   }));
   root.append(source,button("사전으로",book));
+ }
+ function friendStoryCard(id){
+  reviewGeneration++;
+  if(!Object.hasOwn(PRPG.FRIEND_STORIES,id)){friendDexCard();return;}
+  const story=PRPG.FRIEND_STORIES[id];
+  const progress=PRPG.friendStoryProgress(id,read("postech.npc.talk.v1"),read(story.key));
+  if(!progress.met){friendDexCard();return;}
+  root.replaceChildren(el("h3",story.title),
+   el("p","창작 친구 이야기 · 기존 대화와 연습 최고 기록으로 세 장면을 열어요. 실제 학생의 일화나 친밀도 점수가 아니며, 기록을 반복 지급하지 않습니다."),
+   el("p","이야기 "+progress.stage+"/3 · 연습 "+progress.best+"/"+story.goal+"점"),
+   el("p","1. 첫 만남 · 친구에게 인사를 건넸어요."),
+   el("p",progress.stage>=2?"2. 창작 대화 · "+story.first:"2. 연습 "+story.mid+"점에서 열립니다."),
+   el("p",progress.stage>=3?"3. 창작 대화 · "+story.last:"3. 연습 "+story.goal+"점에서 열립니다."));
+  // The original activity owns scoring, dialog lifecycle and persistent record.
+  appendLifeAction(story.opener,story.action);
+  const source=el("a","학교 공식 자료"),wiki=el("a","공개 위키 참고 (비공식)");
+  source.href=story.source;wiki.href=story.wiki;
+  for(const a of [source,wiki]){a.target="_blank";a.rel="noopener noreferrer";}
+  root.append(source,wiki,button("친구 수첩으로",friendDexCard));
  }
  // Gwanak memes.js dictCard concept, using the existing POSTECH rumor collector.
  // The existing save and hear() are authoritative; no extra reward or save key.
