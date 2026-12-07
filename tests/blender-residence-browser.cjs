@@ -120,7 +120,7 @@ async function auditStudentUnion(page,name){
  assert.equal(plan.scope,'portal-only-not-runtime');
  const glb=fs.readFileSync(path.join(dir,row.file));
  const exported=validateGLB(glb,row);
- assert.equal(exported.materials,5);
+ assert.equal(exported.materials,6);
  const upperDir=path.join(output,'student-union-upper-candidate');
  const upperPlan=JSON.parse(fs.readFileSync(path.join(output,'student-union-upper-plan.json'),'utf8'))[0];
  const upperRow=JSON.parse(fs.readFileSync(path.join(upperDir,'manifest.json'),'utf8')).models[0];
@@ -128,7 +128,7 @@ async function auditStudentUnion(page,name){
  assert.equal(upperPlan.planVersion,upperRow.planVersion);assert.equal(upperPlan.scope,plan.scope);
  assert.deepEqual(upperRow.ring,row.ring);assert.deepEqual(upperRow.center,row.center);
  const upperGLB=fs.readFileSync(path.join(upperDir,upperRow.file));
- assert.equal(validateGLB(upperGLB,upperRow).materials,5);
+ assert.equal(validateGLB(upperGLB,upperRow).materials,6);
  const report=await page.evaluate(async ({row,plan,base64,upperRow,upperPlan,upperBase64})=>{
   const w=__g.world,T=THREE,b=w.D.b.find(b=>b.osm===row.osm);
   let shell;w.scene.traverse(o=>{if(o.userData?.osmWayId===row.osm)shell=o});
