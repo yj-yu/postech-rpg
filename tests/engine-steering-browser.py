@@ -15,6 +15,8 @@ with sync_playwright() as p:
  guard.add_script_tag(content="window.PRPG={interact(){}}")
  guard.add_script_tag(path=ROOT/'player.js')
  errors=[];guard.on('pageerror',lambda error:errors.append(str(error)))
+ # KAIST capture-phase focus ownership survives an editor stopping bubbling.
+ guard.evaluate("document.getElementById('nested-editor').addEventListener('focusin',e=>e.stopPropagation())")
  guard.keyboard.down('w');assert guard.evaluate("PRPG.keys.has('KeyW')")
  guard.locator('#nested-editor').focus()
  assert guard.evaluate('PRPG.keys.size')==0
@@ -83,6 +85,17 @@ with sync_playwright() as p:
   camera_touch('touchEnd');focus_session.detach()
  assert not camera_errors,camera_errors
  print('Editor focus cancels held native touch orbit; fresh gesture recovers')
+ # Nested contenteditable must not activate the independent camera shortcut.
+ page.evaluate("""()=>{const ed=document.createElement('div');ed.contentEditable='true';ed.innerHTML='<span id=\"camera-nested-editor\" tabindex=\"0\">editor</span>';document.body.append(ed)}""")
+ old_mode=page.evaluate('PRPG.world.view.mode')
+ page.evaluate("document.getElementById('camera-nested-editor').dispatchEvent(new KeyboardEvent('keydown',{code:'KeyV',bubbles:true,cancelable:true}))")
+ assert page.evaluate('PRPG.world.view.mode')==old_mode
+ page.evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyV',bubbles:true,cancelable:true}))")
+ assert page.evaluate('PRPG.world.view.mode')==(old_mode+1)%3
+ # Restore mode so subsequent gait and driving checks retain their fixture.
+ page.evaluate("for(let i=0;i<2;i++)document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyV',bubbles:true,cancelable:true}))")
+ assert page.evaluate('PRPG.world.view.mode')==old_mode
+ print('Nested editor camera shortcut isolation and normal V recovery passed')
 
  def gait_run():
   return page.evaluate('updateView(.05,false);window.gaitRun')
