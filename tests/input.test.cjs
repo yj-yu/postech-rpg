@@ -9,4 +9,16 @@ handlers.keydown(ev("KeyW"));btnHandlers.pointerdown(touch(1));btnHandlers.point
 btnHandlers.pointerdown(touch(1));btnHandlers.pointerdown(touch(2));btnHandlers.pointercancel(touch(1));assert(k.has("KeyW"));btnHandlers.lostpointercapture(touch(2));assert(!k.has("KeyW"));
 handlers.keydown(ev("Space",true));assert(!k.has("Space"));handlers.keydown(ev("KeyW"));doc.hidden=true;docHandlers.visibilitychange();assert.equal(k.size,0);
 handlers.keydown(ev("KeyW"));k.clear();handlers.keydown(ev("KeyW"));assert(k.has("KeyW"));handlers.blur();assert.equal(k.size,0);
-modal=true;handlers.keydown(ev("KeyW"));assert.equal(k.size,0);console.log("Keyboard aliases, touch ownership, modal and lifecycle checks passed");
+// Descendant focus and Space activation must not leak into the game.
+const nestedEditor={matches:()=>false,closest:s=>s.includes("[contenteditable=true]")?{}:null};
+const nestedButton={matches:()=>false,closest:s=>s.includes("button")?{}:null};
+handlers.keydown(ev("KeyW"));docHandlers.focusin({target:nestedEditor});assert.equal(k.size,0);
+handlers.keydown({...ev("KeyW"),target:nestedEditor});assert.equal(k.size,0);
+handlers.keydown({...ev("Space"),target:nestedButton});assert.equal(k.size,0);
+// Failed pointer capture does not throw or steal an independent keyboard owner.
+handlers.keydown(ev("KeyW"));button.setPointerCapture=()=>{throw Error("inactive pointer")};
+assert.doesNotThrow(()=>btnHandlers.pointerdown(touch(9)));assert(k.has("KeyW"));
+handlers.keyup(ev("KeyW"));assert.equal(k.size,0);
+button.setPointerCapture=()=>{};btnHandlers.pointerdown(touch(10));assert(k.has("KeyW"));
+btnHandlers.pointercancel(touch(10));assert.equal(k.size,0);
+modal=true;handlers.keydown(ev("KeyW"));assert.equal(k.size,0);console.log("Keyboard aliases, touch ownership, nested focus, capture failure, modal and lifecycle checks passed");
