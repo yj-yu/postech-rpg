@@ -61,6 +61,29 @@ with sync_playwright() as p:
   camera_session.detach()
  assert not camera_errors,camera_errors
  print('Camera rejected inactive capture and recovered native CDP touch orbit')
+ # KAIST focus ownership: an already-held camera touch must stop when an editor gains focus.
+ page.evaluate("""()=>{const editor=document.createElement('input');editor.id='camera-editor';editor.style.cssText='position:fixed;right:0;top:40px';document.body.append(editor)}""")
+ focus_session=page.context.new_cdp_session(page)
+ def camera_touch(kind,x=None):
+  focus_session.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[] if x is None else [{'x':x,'y':200,'id':7}]})
+ try:
+  before=page.evaluate('PRPG.world.view.yaw')
+  camera_touch('touchStart',180);camera_touch('touchMove',230)
+  page.wait_for_function('(yaw)=>Math.abs(PRPG.world.view.yaw-yaw)>.1',arg=before)
+  page.locator('#camera-editor').focus()
+  frozen=page.evaluate('PRPG.world.view.yaw')
+  camera_touch('touchMove',280)
+  page.wait_for_timeout(100)
+  assert page.evaluate('PRPG.world.view.yaw')==frozen
+  camera_touch('touchEnd')
+  page.evaluate("document.getElementById('camera-editor').blur()")
+  camera_touch('touchStart',180);camera_touch('touchMove',230)
+  page.wait_for_function('(yaw)=>Math.abs(PRPG.world.view.yaw-yaw)>.1',arg=frozen)
+ finally:
+  camera_touch('touchEnd');focus_session.detach()
+ assert not camera_errors,camera_errors
+ print('Editor focus cancels held native touch orbit; fresh gesture recovers')
+
  def gait_run():
   return page.evaluate('updateView(.05,false);window.gaitRun')
  page.keyboard.down('Shift');assert gait_run() is True
