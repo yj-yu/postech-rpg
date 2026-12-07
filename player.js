@@ -62,7 +62,8 @@
    addEventListener("orientationchange", clearFootControls);
  }
  document.addEventListener("visibilitychange",()=>{if(document.hidden)keys.clear()});
- document.addEventListener("focusin",e=>{if(document.querySelector("dialog[open]")||within(e.target,"input,textarea,select,button,a,[contenteditable=true]"))keys.clear()});
+ // KAIST player.js @ 2ef734a754b9225e2662439ef185457e578794b2: capture focus before a widget can stop propagation.
+ document.addEventListener("focusin",e=>{if(document.querySelector("dialog[open]")||within(e.target,"input,textarea,select,button,a,[contenteditable=true]"))keys.clear()},true);
  document.querySelectorAll("[data-key]").forEach(b=>{
   b.addEventListener("pointerdown",e=>{
    if(document.querySelector("dialog[open]")||e.button!==0)return;
