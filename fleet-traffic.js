@@ -337,6 +337,8 @@ P.trafficContinue=function(q,entries,spec,radius,solids,bounds,audit=null){
  }
  if(!best)return false;
  q.road=best.e.road;q.curve=best.next;t.s=best.s;t.dir=best.e.dir;t.lane=best.lane;
+ // Route-local decisions must not leak across OSM seams (including short connectors).
+ delete q.turnCheckedRoad;delete q.exitRetry;
  if(best.transition)q.cruiseTarget=best.transition;
  return true;
 };
@@ -496,7 +498,7 @@ P.trafficTurnStep=function(q,dt,radius,solids,bounds,options={}){
  turn.progress=nextS;
  if(nextS===plan.curve.len){
   q.road=turn.entry.road;q.curve=turn.next;t.s=plan.endS;t.dir=plan.dir;t.lane=plan.lane;
-  delete q.turn;delete q.turnCheckedRoad;return result("turned",distance);
+  delete q.turn;delete q.turnCheckedRoad;delete q.exitRetry;return result("turned",distance);
  }
  return result("turning",distance);
 };
@@ -729,14 +731,15 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
   const c={id:q.id,g,radius:q.radius,heading:Math.PI-q.yaw,speed:0,visual:{spec},traffic:q};
   place(c,0,0);w.scene.add(g);cars.push(c);
  }
- function step(dt){
+ // Optional observer for bounded real-map replay; normal frames allocate no audit records.
+ function step(dt,observe){
   if(!(dt>0)||!Number.isFinite(dt))return;
   dt=Math.min(.1,dt);
   for(const c of cars){
    const q=c.traffic,p=w.avatar.position,solids=w.solids.concat(P.vehicleObstacles(parked.concat(cars),c));
    if(!w.activeVehicle)solids.push({circle:true,x:p.x,z:p.z,radius:.65});
-   const x=q.x,z=q.z,yaw=q.yaw;
-   let steering=false;
+   const x=q.x,z=q.z,yaw=q.yaw,road=q.road;
+   let steering=false,state="skid";
    if(q.kick){
     // Donor moveSkids uses rendered bounce state for airborne friction.
     const k=P.vehicleSkidStep(q.kick,dt,isAirborne(c.g)),next=P.slideMove(q.x,q.z,k.dx,k.dz,c.radius,solids,w.bounds);
@@ -744,7 +747,7 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
     q.x=next.x;q.z=next.z;
     if(!stopped)q.yaw+=k.dyaw;
     if(stopped||k.done)delete q.kick;
-   }else if(q.t.skidding)P.trafficRejoinStep(q,q.curve,dt,c.radius,solids,w.bounds);
+   }else if(q.t.skidding)state=P.trafficRejoinStep(q,q.curve,dt,c.radius,solids,w.bounds).state;
    else {
     if(!q.turn&&!q.cruiseTarget&&q.turnCheckedRoad!==q.road&&
        (q.t.dir===1?q.curve.len-q.t.s:q.t.s)<=25){
@@ -757,7 +760,9 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
     // Reuse the KAIST displacement/yaw wheel formula on ordinary OSM bends too.
     // Skid/rejoin stay unsteered; blocked/paused frames reset the wheels.
     steering=result.state==="driving"||result.state==="endpoint"||result.state==="turning"||result.state==="turned";
+    state=result.state;
     if(result.state==="endpoint"&&!P.trafficContinue(q,w.trafficRoads,c.visual.spec,c.radius,solids,w.bounds)){
+     state="endpoint-hold";
      q.exitRetry=(q.exitRetry||0)-dt;
      if(q.exitRetry<=0){
       q.exitRetry=2;
@@ -768,7 +773,9 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
         {x:pos.x,z:pos.z,dx:dir.x,dz:dir.z});
        if(seed){
         c.traffic=seed;seed.vx=0;seed.vz=0;
-        place(c,0,0);continue;
+        place(c,0,0);
+        if(typeof observe==="function")observe(c,{state:"boundary-recycled",distance:0,routeChanged:true});
+        continue;
        }
       }
      }
@@ -778,6 +785,7 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
    q.vx=(q.x-x)/dt;q.vz=(q.z-z)/dt;
    const distance=Math.hypot(q.x-x,q.z-z),delta=Math.atan2(Math.sin(q.yaw-yaw),Math.cos(q.yaw-yaw));
    place(c,dt,distance,steering?P.trafficWheelSteer(c.visual.spec,c.g.userData?.wheelContact,distance,delta):0);
+   if(typeof observe==="function")observe(c,{state,distance,routeChanged:q.road!==road});
   }
  }
  function detach(c,kick){

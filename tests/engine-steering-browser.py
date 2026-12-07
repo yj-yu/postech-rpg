@@ -301,7 +301,39 @@ with sync_playwright() as p:
    assert before['strictDirections']==after['strictDirections']
    assert all(c['finite'] and c['clear'] for c in after['cars']),after
    assert not page_errors,page_errors
-   audit={'before':before,'after':after,'eightFrameWallSeconds':elapsed,'status':'production-motion-observed'}
+   # Detached 60 simulated seconds on actual map geometry and parked obstacles.
+   # No scene/render mutation, no forced movement, no camera-based recycling.
+   # Diagnostic only: a safe stopped vehicle is not a test failure.
+   replay=None
+   if not mobile:
+    replay=page.evaluate("""()=>{
+     const P=PRPG,w=P.world,position={x:w.avatar.position.x,z:w.avatar.position.z};
+     const models={create:()=>({position:{x:0,y:0,z:0},userData:{}})};
+     const pose={CAR:{},mul:()=>1,pose(g,x,z){Object.assign(g.position,{x,z});}};
+     const copy={D:w.D,trafficRoads:w.trafficRoads,bounds:w.bounds,solids:w.solids,
+      avatar:{position},scene:{add(){}}};
+     const fleet=P.initTrafficFleet(copy,w.vehicles,models,pose),stats=new Map();
+     if(!fleet.cars.length)throw Error('empty long traffic replay');
+     for(const c of fleet.cars)stats.set(c,{id:c.id,states:{},metres:0,routeChanges:0,stopped:0,longestStop:0,samples:0});
+     for(let i=0;i<600;i++){
+      fleet.step(.1,(c,event)=>{
+       const s=stats.get(c);
+       s.samples++;s.states[event.state]=(s.states[event.state]||0)+1;
+       s.metres+=event.distance;s.routeChanges+=Number(event.routeChanged);
+       s.stopped=event.distance<.001?s.stopped+1:0;s.longestStop=Math.max(s.longestStop,s.stopped);
+      });
+      if(i%10===0)for(const c of fleet.cars){
+       const q=c.traffic;
+       if(![q.x,q.z,q.yaw,q.t.s,q.vx,q.vz].every(Number.isFinite))throw Error('nonfinite replay pose');
+      }
+     }
+     const cars=Array.from(stats,([c,s])=>({...s,longestStopSeconds:s.longestStop*.1,
+      end:{x:c.traffic.x,z:c.traffic.z,s:c.traffic.t.s,dir:c.traffic.t.dir}}));
+     if(cars.some(s=>s.samples!==600||!Number.isFinite(s.metres)))throw Error('traffic replay accounting');
+     return {simulatedSeconds:60,terrainSpeedMultiplier:1,cameraRecycling:false,rendered:false,cars};
+    }""")
+    print('Detached real-map traffic replay',json.dumps(replay))
+   audit={'before':before,'after':after,'eightFrameWallSeconds':elapsed,'status':'production-motion-observed','detachedReplay':replay}
    mode='mobile' if mobile else 'desktop'
    (ROOT/'smoke-output').mkdir(exist_ok=True)
    (ROOT/'smoke-output'/('traffic-live-'+mode+'.json')).write_text(json.dumps(audit,indent=2)+'\n')
