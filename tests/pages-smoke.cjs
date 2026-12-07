@@ -440,17 +440,32 @@ async function captureBuildingAudits(page){
  assert.deepEqual(await page.evaluate(()=>__g.world.camK()),[-2,-2]);
  assert.deepEqual(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('postech.options.v1'));return [s.camSens,s.camInvX,s.camInvY]}),[2,true,true]);
  await activate('#game-options form button');
- // A 10px diagonal CDP move stayed below the mobile gesture threshold in two CI attempts.
- // Exercise a longer real swipe and wait for the actual pointer event while contact remains.
+ // The failed full-game runs delivered move/up to the canvas but no pointerdown.
+ // Wait for the native dialog's top layer and compositor hit-test to settle before starting a new gesture.
+ await page.locator('#game-options').waitFor({state:'hidden'});
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ // Exercise a real swipe and require its initial contact to reach the canvas before moving.
  const dx=name==='mobile'?40:10,dy=name==='mobile'?30:10;
  const canvasPoint=await page.evaluate(({dx,dy})=>{for(const y of [.40,.45,.5,.55,.6])for(const x of [.3,.4,.5,.6]){const p={x:Math.round(innerWidth*x),y:Math.round(innerHeight*y)};if([0,.5,1].every(k=>document.elementFromPoint(p.x+dx*k,p.y+dy*k)?.id==='view'))return p;}return null;},{dx,dy});
  assert(canvasPoint,'camera drag canvas obstructed');
  const orbit=()=>page.evaluate(()=>[__g.world.view.yaw,__g.world.view.pitch]);
+ let touchId=10;
  const drag=async(a,b)=>{
-  await page.evaluate(()=>{const view=document.getElementById('view'),events=[],controller=new AbortController();for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])view.addEventListener(type,e=>events.push({type:e.type,x:e.clientX,y:e.clientY,pointerType:e.pointerType}),{capture:true,signal:controller.signal});window.__cameraSmoke={events,controller};});
+  await page.evaluate(()=>{const events=[],controller=new AbortController();for(const type of ['pointerdown','pointermove','pointerup','pointercancel','gotpointercapture','lostpointercapture'])document.addEventListener(type,e=>events.push({type:e.type,x:e.clientX,y:e.clientY,pointerType:e.pointerType,pointerId:e.pointerId,target:e.target.id||e.target.tagName}),{capture:true,signal:controller.signal});window.__cameraSmoke={events,controller};});
+  const waitCanvasEvent=(type,p)=>page.waitForFunction(({type,p})=>window.__cameraSmoke.events.some(e=>e.type===type&&e.target==='view'&&Math.abs(e.x-p.x)<1&&Math.abs(e.y-p.y)<1),{type,p},{timeout:15000});
   try{
-   if(name==='desktop'){await page.mouse.move(a.x,a.y);await page.mouse.down();try{await page.mouse.move(b.x,b.y);}finally{await page.mouse.up();}}
-   else{const c=await page.context().newCDPSession(page);try{await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...a,id:1}]});await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:(a.x+b.x)/2,y:(a.y+b.y)/2,id:1}]});await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...b,id:1}]});await page.waitForFunction(p=>window.__cameraSmoke.events.some(e=>e.type==='pointermove'&&e.pointerType==='touch'&&Math.abs(e.x-p.x)<1&&Math.abs(e.y-p.y)<1),b,{timeout:10000});}finally{try{await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await c.detach();}}}
+   await page.waitForFunction(p=>!document.querySelector('dialog[open]')&&document.elementFromPoint(p.x,p.y)?.id==='view',a);
+   if(name==='desktop'){await page.mouse.move(a.x,a.y);await page.mouse.down();try{await waitCanvasEvent('pointerdown',a);await page.mouse.move(b.x,b.y);}finally{await page.mouse.up();}}
+   else{
+    const c=await page.context().newCDPSession(page),id=++touchId;
+    try{
+     await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...a,id}]});
+     await waitCanvasEvent('pointerdown',a);
+     await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:(a.x+b.x)/2,y:(a.y+b.y)/2,id}]});
+     await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...b,id}]});
+     await waitCanvasEvent('pointermove',b);
+    }finally{try{await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}finally{await c.detach();}}
+   }
   }finally{const events=await page.evaluate(()=>{const {events,controller}=window.__cameraSmoke;controller.abort();delete window.__cameraSmoke;return events;});console.log(name+' camera drag '+JSON.stringify(events));}
  };
  const beforeOrbit=await orbit(),endOrbit={x:canvasPoint.x+dx,y:canvasPoint.y+dy};
