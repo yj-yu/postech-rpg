@@ -78,5 +78,12 @@ PRPG.initOptions=function(w){
  const syncMinimap=()=>{minimap.checked=EXT.minimap.get();};
  minimap.onchange=()=>{EXT.minimap.set(minimap.checked);syncMinimap();};
  window.Panels?.on("change",syncMinimap);
+ // Gwanak ui-options.js @ c67116c3e2ddea3eeea3a8bdf5225efa08dd3125: section jump navigation.
+ // Native POSTECH dialog adapter: map only to existing sections and honor reduced motion.
+ const L=(ko,en)=>ko;
+ const nav=document.createElement("nav");nav.className="uo-nav";nav.setAttribute("aria-label",L("설정 칸 바로가기","Jump to settings section"));
+ const jumps=[["🖥",L("화면","Graphics"),()=>quality.closest("section")],["🎥",L("카메라","Camera"),()=>range.closest("section")],["🌤",L("환경","Environment"),()=>document.getElementById("season-mode").closest("section")]];
+ for(const [i,n,f] of jumps){const b=document.createElement("button");b.type="button";b.textContent=i+" "+n;b.onclick=()=>{const el=f();if(el)el.scrollIntoView({block:"start",behavior:(document.body.classList.contains("ui-calm")||matchMedia("(prefers-reduced-motion: reduce)").matches)?"auto":"smooth"});};nav.appendChild(b);}
+ d.insertBefore(nav,quality.closest("section"));
  function open(){PRPG.keys.clear();range.value=w.view.dist;showDistance();syncMinimap();d.showModal()}btn.onclick=open;addEventListener("keydown",e=>{if(e.code==="KeyO"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.matches?.("input,textarea,select,[contenteditable=true]"))open()}); // Opening/focus already clears input; a queued close event must not clear a new movement press.
 };
