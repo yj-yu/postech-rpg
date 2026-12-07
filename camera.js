@@ -14,7 +14,8 @@ PRPG.initView=function(w){
  function cycle(){cam.mode=(cam.mode+1)%3;btn.textContent=["시점: 3인칭","시점: 근접","시점: 위에서"][cam.mode];chase={};}
  btn.addEventListener("click",cycle);
  const dist=()=>{const a=[...points.values()];return a.length===2?Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y):0};
- cv.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch"&&e.button!==0)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});cv.setPointerCapture(e.pointerId)});
+ // KAIST player.js @ b11c20e16dcb74a02d45002b79311b4a6e77d3c8: failed capture must not own a drag.
+ cv.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch"&&e.button!==0)return;try { cv.setPointerCapture(e.pointerId); } catch (_) { return; } points.set(e.pointerId,{x:e.clientX,y:e.clientY});});
  cv.addEventListener("pointermove",e=>{const old=points.get(e.pointerId);if(!old)return;const before=dist();points.set(e.pointerId,{x:e.clientX,y:e.clientY});const after=dist();freeLook=2;if(before>1&&after>1){cam.dist=clamp(cam.dist*before/after,4,90);return}if(points.size===1){cam.yaw-=(e.clientX-old.x)*.005;cam.pitch=clamp(cam.pitch+(e.clientY-old.y)*.004,.05,1.35)}});
  for(const type of ["pointerup","pointercancel","lostpointercapture"])cv.addEventListener(type,e=>points.delete(e.pointerId));
  cv.addEventListener("wheel",e=>{e.preventDefault();cam.dist=clamp(cam.dist*Math.exp(clamp(e.deltaY,-500,500)*.001),4,90);chase={}},{passive:false});
