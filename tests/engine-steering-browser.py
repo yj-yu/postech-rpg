@@ -8,6 +8,36 @@ stub='''window.PRPG={interact(){}}; class Pos{constructor(x=0,y=0,z=0){this.set(
 setup='''PRPG.fleetOrder=['avante'];window.w={scene:{add(){}},avatar:{position:new Pos(0,1.1,0),visible:true},camera:{position:new Pos(),lookAt(){}},renderer:{domElement:document.getElementById('view'),render(){return w.vehicles.map(c=>[c.g.position.y,c.g.rotation.x,c.g.rotation.z])}},roadPoints:[[0,10]],solids:[],bounds:104,ground:()=>0};window.updateView=PRPG.initView(w);window.vehicle=PRPG.initVehicles(w);w.avatar.position.set(0,1.1,6);window.tick=n=>{for(let i=0;i<n;i++){const driving=vehicle(.02);if(!driving)PRPG.move(w,.02);updateView(.02,driving)}};window.read=()=>({x:w.activeVehicle.g.position.x,z:w.activeVehicle.g.position.z,s:w.activeVehicle.speed,h:w.activeVehicle.heading,yaw:w.view.yaw,steer:w.activeVehicle.steer});'''
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+ # Exercise inactive pointer capture and nested editable/control targets in a
+ # real browser. Then verify a fresh CDP touch still drives and releases KeyW.
+ guard=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+ guard.set_content(html+'<div contenteditable="true"><span id="nested-editor" tabindex="0">editor</span></div><button><span id="nested-button" tabindex="0">control</span></button>')
+ guard.add_script_tag(content="window.PRPG={interact(){}}")
+ guard.add_script_tag(path=ROOT/'player.js')
+ errors=[];guard.on('pageerror',lambda error:errors.append(str(error)))
+ guard.keyboard.down('w');assert guard.evaluate("PRPG.keys.has('KeyW')")
+ guard.locator('#nested-editor').focus()
+ assert guard.evaluate('PRPG.keys.size')==0
+ guard.keyboard.up('w')
+ guard.evaluate("""()=>document.getElementById('nested-editor').dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW',bubbles:true,cancelable:true}))""")
+ assert guard.evaluate('PRPG.keys.size')==0
+ guard.locator('#nested-button').focus()
+ guard.evaluate("""()=>document.getElementById('nested-button').dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true,cancelable:true}))""")
+ assert guard.evaluate('PRPG.keys.size')==0
+ guard.evaluate("""()=>document.querySelector('[data-key=KeyW]').dispatchEvent(new PointerEvent('pointerdown',{pointerId:987654321,pointerType:'touch',button:0,bubbles:true,cancelable:true}))""")
+ assert guard.evaluate('PRPG.keys.size')==0
+ cdp=guard.context.new_cdp_session(guard)
+ box=guard.locator('[data-key=KeyW]').bounding_box()
+ try:
+  cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':box['x']+box['width']/2,'y':box['y']+box['height']/2,'id':1}]})
+  guard.wait_for_function("PRPG.keys.has('KeyW')")
+ finally:
+  cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  cdp.detach()
+ guard.wait_for_function('PRPG.keys.size===0')
+ assert not errors,errors
+ guard.close()
+ print('Inactive pointer capture, nested input ownership and fresh CDP touch passed')
  # Native keyboard and CDP touch exercise the production player/camera and
  # touch-stick adapter in an isolated DOM fixture (no real terrain or WebGL).
  page=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)

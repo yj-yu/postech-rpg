@@ -34,7 +34,10 @@
  }
  function press(source,key){if(sources.has(source))return;sources.set(source,key);keys.add(key)}
  function release(source){const key=sources.get(source);if(!key)return;sources.delete(source);if(!Array.from(sources.values()).includes(key))keys.delete(key)}
- const blocked=e=>document.querySelector("dialog[open]")||e.target?.matches?.("input,textarea,select,[contenteditable=true]")||(e.code==="Space"&&e.target?.matches?.("button,a"));
+ // KAIST player.js @ 74630179d9de57838794efb2ab995a8c8f07400e:
+ // focused descendants of controls must receive their native input.
+ const within=(target,selector)=>target?.closest?.(selector)||target?.matches?.(selector);
+ const blocked=e=>document.querySelector("dialog[open]")||within(e.target,"input,textarea,select,[contenteditable=true]")||(e.code==="Space"&&within(e.target,"button,a"));
  addEventListener("keydown",e=>{if(blocked(e))return;const key=aliases[e.code]||e.code;if(aliases[e.code]||e.code==="Space")e.preventDefault();const source="keyboard:"+e.code;
   // A held key must not restart movement after focus or visibility cleared input.
   if (e.repeat) return;
@@ -59,9 +62,14 @@
    addEventListener("orientationchange", clearFootControls);
  }
  document.addEventListener("visibilitychange",()=>{if(document.hidden)keys.clear()});
- document.addEventListener("focusin",e=>{if(document.querySelector("dialog[open]")||e.target?.matches?.("input,textarea,select,button,a,[contenteditable=true]"))keys.clear()});
+ document.addEventListener("focusin",e=>{if(document.querySelector("dialog[open]")||within(e.target,"input,textarea,select,button,a,[contenteditable=true]"))keys.clear()});
  document.querySelectorAll("[data-key]").forEach(b=>{
-  b.addEventListener("pointerdown",e=>{if(document.querySelector("dialog[open]")||e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);press("pointer:"+e.pointerId,b.dataset.key)});
+  b.addEventListener("pointerdown",e=>{
+   if(document.querySelector("dialog[open]")||e.button!==0)return;
+   // KAIST player.js stick/brake: do not claim an inactive pointer.
+   try { b.setPointerCapture(e.pointerId); } catch (_) { return; }
+   e.preventDefault();press("pointer:"+e.pointerId,b.dataset.key);
+  });
   for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>release("pointer:"+e.pointerId));
  });
  // Source: KAIST player.js walk/walkFrame; use swept

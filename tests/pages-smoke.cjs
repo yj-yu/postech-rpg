@@ -566,7 +566,21 @@ async function captureBuildingAudits(page){
   const shortcut=page.locator('#ph-chatbtn');
   assert(await shortcut.isVisible(),'Gwanak mobile chat shortcut missing');
   const chatAbovePad=()=>page.evaluate(()=>{const b=document.getElementById('ph-chatbtn'),r=b.getBoundingClientRect(),p=document.getElementById('touch').getBoundingClientRect();return r.width>=40&&r.bottom<=p.top&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
-  assert(await chatAbovePad(),'chat shortcut overlaps joystick or is blocked');
+  // Require the same geometry and hit-test after the camera/settings transition.
+  // Software WebGL can leave layout/compositor updates between input and the first probe.
+  const chatShortcutProbe=()=>page.evaluate(()=>{
+   const b=document.getElementById('ph-chatbtn'),p=document.getElementById('touch'),r=b.getBoundingClientRect(),pad=p.getBoundingClientRect();
+   const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+   return {button:r.toJSON(),pad:pad.toJSON(),hit:hit?.id||hit?.tagName,hitStack:document.elementsFromPoint(r.x+r.width/2,r.y+r.height/2).slice(0,6).map(e=>e.id||e.tagName),pointerEvents:getComputedStyle(b).pointerEvents,padTransform:getComputedStyle(p).transform,active:document.activeElement?.id,scroll:[scrollX,scrollY],viewport:{width:innerWidth,height:innerHeight,visualWidth:visualViewport?.width,visualHeight:visualViewport?.height,offsetTop:visualViewport?.offsetTop},ok:r.width>=40&&r.bottom<=pad.top&&b.contains(hit)};
+  });
+  const firstProbe=await chatShortcutProbe();
+  console.log('mobile chat shortcut before open '+JSON.stringify(firstProbe));
+  if(!firstProbe.ok){
+   await page.screenshot({path:'smoke-output/mobile-chat-shortcut-before-open.png'});
+   // Keep the original assertion; allow only a bounded compositor/layout settle, not a forced click.
+   await page.waitForFunction(()=>{const b=document.getElementById('ph-chatbtn'),p=document.getElementById('touch'),r=b.getBoundingClientRect();return r.width>=40&&r.bottom<=p.getBoundingClientRect().top&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));},null,{polling:100,timeout:5000}).catch(()=>{});
+  }
+  assert(await chatAbovePad(),'chat shortcut overlaps joystick or is blocked '+JSON.stringify(await chatShortcutProbe()));
   await activate('#ph-chatbtn');
   assert(!(await shortcut.isVisible()),'shortcut should hide while sheet is open');
   await assertPortraitChat();
@@ -1167,18 +1181,44 @@ async function captureBuildingAudits(page){
     }
     throw Error('No third unvisited fictional NPC spawned');
    });
-   const thirdTalk=page.locator('#side').getByRole('button',{name:third.name+'와 대화',exact:true});
-   await thirdTalk.waitFor({state:'visible'});await activate(thirdTalk);
+   // Use the new friend-book action itself, not the original sidebar action.
+   await friendButton();
+   const contact=lex.getByRole('button',{name:'근처 친구와 대화',exact:true});
+   await activate(contact);
+   assert.equal(await lex.evaluate(d=>d.open),true,'direct conversation closed the friend book');
+   const firstReply=await lex.getByRole('status').textContent();
+   assert(firstReply.includes(third.name+' : '),'friend book did not display actual NPC dialogue');
    const threeTalks=await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1'));
    assert(JSON.parse(threeTalks).includes(third.id),'third genuine dialogue missing');
    assert.equal(new Set(JSON.parse(threeTalks)).size,new Set(JSON.parse(oldTalks)).size+1);
-   await friendButton();
+   // The same open card should immediately show progress, with no reopen needed.
    assert((await lex.textContent()).includes('✓ 캠퍼스 인연 배지'),'three genuine contacts did not unlock badge');
    assert((await lex.textContent()).includes('배지 진행: 서로 다른 친구 3/3 · 동아리 홍보왕 1/1'));
    assert((await lex.locator('ul').first().textContent()).includes(third.name),'third contact absent from met list');
    assert.equal(await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1')),threeTalks);
+   // Repeat through the refreshed card; new dialogue must not add another contact.
+   await activate(contact);
+   const nextReply=await lex.getByRole('status').textContent();
+   assert(nextReply.includes(third.name+' : '));assert.notEqual(nextReply,firstReply,'repeat did not advance the NPC dialogue');
+   assert.equal(await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1')),threeTalks,'repeat dialogue duplicated a contact');
+   // Move to a mapped location safely away from all fictional NPC meshes; no save seeding.
+   await page.evaluate(()=>{
+    const w=__g.world,colors=new Set(PRPG.CAMPUS_CAST.map(c=>c[3]));
+    const npcs=w.scene.children.filter(o=>o.userData?.hips&&colors.has(o.userData.body?.material?.color?.getHex()));
+    const p=w.D.poi.find(q=>npcs.every(n=>Math.hypot(n.position.x-q.c[0],n.position.z-q.c[1])>15));
+    if(!p)throw Error('No distant mapped POI for friend contact guard');
+    w.avatar.position.set(p.c[0],w.ground(...p.c)+1.1,p.c[1]);
+   });
+   await activate(contact);
+   assert((await lex.getByRole('status').textContent()).includes('학생 NPC 가까이에서 도보로 대화하세요.'));
+   assert.equal(await lex.evaluate(d=>d.open),true);
+   assert.equal(await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1')),threeTalks,'distant conversation mutated contact save');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
-   console.log('desktop: friend dex reads three actual NPC conversations, badge and no save mutation');
+   await friendButton();
+   assert((await lex.textContent()).includes('✓ 캠퍼스 인연 배지'),'reopened friend book lost badge');
+   assert.equal(await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1')),threeTalks);
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: friend dex direct dialogue, instant badge, repeat, distance guard and reopened save passed');
    // Club fair: call the existing registered discovery action at each mapped POI.
    // Positions are test-assisted; no visit/talk/score save is seeded.
    for(const id of ['student','jigok']){
