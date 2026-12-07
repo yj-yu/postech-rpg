@@ -1,0 +1,42 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const storage=new Map([['postech.npc.talk.v1','["legacy-contact"]']]);
+const elements=[];
+const PRPG={};
+const ctx=vm.createContext({PRPG,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},document:{
+ createElement:()=>({setAttribute(){},textContent:""}),
+ querySelector:()=>({append:(...items)=>elements.push(...items)})
+}});
+vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../campus-npcs.js'),'utf8'),ctx);
+PRPG.npcPathGraph=()=>({});
+PRPG.npcPatrol=(_graph,anchor)=>[anchor];
+PRPG.vehicleObstacles=()=>[];
+PRPG.makeStudent=()=>({visible:true,position:{set(x,y,z){Object.assign(this,{x,y,z});}}});
+const world=()=>({D:{poi:[{id:'student',c:[0,0]},{id:'library',c:[100,0]}]},avatar:{visible:true,position:{x:0,z:0}},solids:[],vehicles:[],scene:{add(){}},ground:()=>0});
+const first=world();PRPG.initCampusNPCs(first);
+const key='postech.npc.talk.v1',button1=elements[0];
+const second=world();PRPG.initCampusNPCs(second);
+const button2=elements[2];
+const talk=()=>PRPG.talkCampusFriend(second);
+assert.equal(PRPG.talkCampusFriend(first),null,'other world cannot use registered action');
+assert.equal(talk().ok,false,'far-away NPC must not be contacted');
+assert.equal(storage.get(key),'["legacy-contact"]');
+first.avatar.position={x:9,z:7};
+button1.onclick();
+assert.deepEqual(JSON.parse(storage.get(key)),['legacy-contact','club']);
+second.avatar.position={x:109,z:7};
+second.activeVehicle={};
+assert.equal(talk().ok,false,'vehicle must block the direct action');
+second.activeVehicle=null;second.avatar.visible=false;
+assert.equal(talk().ok,false,'hidden avatar must be blocked');
+second.avatar.visible=true;
+const reply=talk();
+assert.equal(reply.ok,true);
+assert.match(reply.text,/도서관 탐험가/);
+assert.deepEqual(JSON.parse(storage.get(key)),['legacy-contact','club','reader'],'stale tab must preserve earlier contacts');
+const repeat=button2.onclick();
+assert.equal(repeat.ok,true);
+assert.notEqual(repeat.text,reply.text,'same dialogue cycle used by both actions');
+assert.deepEqual(JSON.parse(storage.get(key)),['legacy-contact','club','reader'],'repeat dialogue does not duplicate contacts');
+console.log('friend contact: proximity, vehicle, world, shared dialogue and stale-tab save checks passed');
