@@ -773,6 +773,64 @@ async function run(){
         }
        }
       }
+      if(row.osm===137110020){
+       // The generic diagonal cameras can be blocked by nearby high-rises.
+       // Reuse the memorial sightline approach at the actual schematic GIFT
+       // entry bay, leaving all surrounding geometry visible.
+       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.giftFacadePlan(mapped,row.ring,row.height);
+       const entry=plan.find(p=>p.part==='schematic-entry');
+       if(!entry)throw Error('Missing GIFT schematic entry');
+       const center=(entry.x1+entry.x2)/2;
+       const x=entry.a[0]+entry.ux*center,z=entry.a[1]+entry.uz*center;
+       const target=new T.Vector3(x+entry.nx*.5,y+row.height*.30,z+entry.nz*.5);
+       const shells=[];
+       w.scene.updateMatrixWorld(true);
+       w.scene.traverse(m=>{if(m.isMesh&&Number.isSafeInteger(m.userData.osmWayId)&&m.userData.osmWayId!==row.osm)shells.push(m)});
+       const inside=(x,z,r)=>{
+        let hit=false;
+        for(let j=0,k=r.length-1;j<r.length;k=j++){
+         const [ax,az]=r[j],[bx,bz]=r[k];
+         if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)hit=!hit;
+        }
+        return hit;
+       };
+       const candidates=[];
+       for(const offset of [3,6,9,12,18])for(const lateral of [0,-2,2]){
+        const cx=x+entry.nx*offset+entry.ux*lateral,cz=z+entry.nz*offset+entry.uz*lateral;
+        const eye=w.ground(cx,cz)+1.7,origin=new T.Vector3(cx,eye,cz);
+        const vector=target.clone().sub(origin),distance=vector.length();
+        const ray=new T.Raycaster(origin,vector.normalize(),0,Math.max(0,distance-.05));
+        const hits=ray.intersectObjects(shells,false);
+        const insideWays=w.D.b.filter(b=>Array.isArray(b.p)&&b.p.length>=3&&inside(cx,cz,b.p)).map(b=>b.osm);
+        let clearance=Infinity;
+        const steps=Math.max(1,Math.ceil(distance*2));
+        for(let k=0;k<=steps;k++){
+         const p=origin.clone().lerp(target,k/steps);
+         clearance=Math.min(clearance,p.y-w.ground(p.x,p.z));
+        }
+        if(![cx,cz,eye,clearance,distance].every(Number.isFinite))throw Error('Invalid GIFT ground view');
+        candidates.push({offsetM:offset,lateral,camera:origin.toArray(),minGroundClearanceM:clearance,
+         insideWays,blockerWays:[...new Set(hits.map(h=>h.object.userData.osmWayId))],
+         clear:insideWays.length===0&&hits.length===0&&clearance>0});
+       }
+       const chosen=candidates.slice().sort((a,b)=>Number(b.clear)-Number(a.clear)||
+        (a.insideWays.length+a.blockerWays.length)-(b.insideWays.length+b.blockerWays.length)||
+        Number(b.minGroundClearanceM>0)-Number(a.minGroundClearanceM>0)||
+        Math.abs(a.lateral)-Math.abs(b.lateral)||Math.abs(a.offsetM-9)-Math.abs(b.offsetM-9))[0];
+       const entryGround=w.ground(x+entry.nx*.5,z+entry.nz*.5);
+       if(!Number.isFinite(entryGround))throw Error('Invalid GIFT entry ground');
+       groundView={schematic:true,eyeHeightM:1.7,edge:entry.edge,target:target.toArray(),chosen,candidates,
+        entrySillClearanceM:y+entry.y1-entryGround};
+       camera.position.fromArray(chosen.camera);camera.lookAt(target);camera.updateMatrixWorld(true);
+       for(const lod of ['near','far']){
+        o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
+        w.renderer.render(w.scene,camera);
+        const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+        if(!png.startsWith('data:image/png;base64,'))throw Error('No GIFT pedestrian screenshot');
+        shots.push({osm:row.osm,side:'ground-front',lod,png:png.slice(22)});
+        samples.push({side:'ground-front',lod,calls:info.calls,triangles:info.triangles});
+       }
+      }
       if(row.osm===136961597){
        // Reuse the existing terrain-only facade audit. No entrance location
        // or surveyed threshold is inferred from these schematic views.
@@ -819,7 +877,13 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,IDS.length*4+38);
+   assert.equal(report.shots.length,IDS.length*4+40);
+   const gift=report.results.find(r=>r.osm===137110020)?.groundView;
+   assert.equal(gift?.schematic,true);
+   assert.equal(gift.candidates.length,15);
+   assert.equal(gift.chosen.clear,gift.candidates.some(c=>c.clear));
+   assert(Number.isFinite(gift.entrySillClearanceM));
+   assert.deepEqual(report.shots.filter(s=>s.osm===137110020&&s.side==='ground-front').map(s=>s.lod).sort(),['far','near']);
    const lg=report.results.find(r=>r.osm===136961695)?.groundView;
    assert.equal(lg?.terrainOnly,true);assert.equal(lg.sides.length,manifest.models.find(r=>r.osm===136961695).ring.length);assert.equal(new Set(lg.screenshotEdges).size,2);
    for(const edge of lg.screenshotEdges)assert.deepEqual(report.shots.filter(s=>s.osm===136961695&&s.side==='ground-edge-'+edge).map(s=>s.lod).sort(),['far','near']);
