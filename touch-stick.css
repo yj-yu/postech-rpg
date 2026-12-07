@@ -9,6 +9,8 @@
 /* A narrow desktop window still has a mouse. Follow the primary pointer. */
 #touch { display:none; }
 @media (pointer:coarse) { #touch { display:block; } }
+/* Gwanak enableTouch adapter: do not lose the pad when primary-pointer reporting changes. */
+body.postech-touch #touch { display:block; }
 @media (pointer:fine) {
   #hx-bar kbd, #hx-move kbd { display:none; }
 }

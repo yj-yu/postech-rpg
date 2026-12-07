@@ -1,5 +1,10 @@
 /* Original Gwanak ui-polish.js dock and mini-map shell, adapted to POSTECH capabilities (a58d442588db098b307e39819497ffcd7a21982c). */
 PRPG.initGwanakPolish=function(w){
+ // Gwanak index.html @ 3365589be279bdf36c92b5545a6fc77186d2ede6: enableTouch, initial capability check and first touch.
+ // Keep POSTECH-specific class so imported donor hint rules remain unchanged.
+ const enableTouch=()=>document.body.classList.add("postech-touch");
+ if(matchMedia("(pointer: coarse)").matches||navigator.maxTouchPoints>0)enableTouch();
+ addEventListener("touchstart",enableTouch,{passive:true,once:true});
  const updateRideControls=PRPG.installSharedRideControls(w);
  const $=id=>document.getElementById(id),click=id=>{const b=$(id);if(b){b.click();return true}return false},snd=()=>{};
  function overlay(id,title,items){let el=$(id);if(el)el.remove();el=document.createElement("div");el.id=id;el.className="ui-ov";el.setAttribute("role","dialog");el.setAttribute("aria-label",title);const sheet=document.createElement("div");sheet.className="ui-sheet";sheet.style.width="min(420px,100%)";const head=document.createElement("div");head.className="ui-head";const h=document.createElement("h2");h.textContent=title;const x=document.createElement("button");x.type="button";x.className="ui-x";x.setAttribute("aria-label","닫기");x.textContent="✕";x.onclick=()=>el.remove();head.append(h,x);const body=document.createElement("div");body.className="ui-body";for(const [label,fn] of items){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>{el.remove();fn()};body.append(b)}sheet.append(head,body);el.append(sheet);el.onclick=e=>{if(e.target===el)el.remove()};document.body.append(el)}
