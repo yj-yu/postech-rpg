@@ -480,6 +480,7 @@ async function captureBuildingAudits(page){
  await activate('#hx-settings');await invX.uncheck();await invY.uncheck();await sensitivity.press('Home');for(let i=0;i<7;i++)await sensitivity.press('ArrowRight');
  assert.deepEqual(await page.evaluate(()=>__g.world.camK()),[1,1]);await activate('#game-options form button');
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+ if(name==='mobile')assert(await page.locator('#touch').isVisible(),'movement pad lost after camera settings');
  // Direct Gwanak visibility setting must recover the panel even when its own gear is hidden.
  await activate('#hx-settings');
  const minimapToggle=page.locator('#minimap-visible');
@@ -564,6 +565,7 @@ async function captureBuildingAudits(page){
  // must reserve both thumb zones and keep the original game menu usable.
  if(name==='mobile'){
   const shortcut=page.locator('#ph-chatbtn');
+  assert(await page.evaluate(()=>document.body.classList.contains('postech-touch')),'donor touch capability latch missing');
   assert(await shortcut.isVisible(),'Gwanak mobile chat shortcut missing');
   const chatAbovePad=()=>page.evaluate(()=>{const b=document.getElementById('ph-chatbtn'),r=b.getBoundingClientRect(),p=document.getElementById('touch').getBoundingClientRect();return r.width>=40&&r.bottom<=p.top&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
   // Require the same geometry and hit-test after the camera/settings transition.
@@ -571,7 +573,7 @@ async function captureBuildingAudits(page){
   const chatShortcutProbe=()=>page.evaluate(()=>{
    const b=document.getElementById('ph-chatbtn'),p=document.getElementById('touch'),r=b.getBoundingClientRect(),pad=p.getBoundingClientRect();
    const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-   return {button:r.toJSON(),pad:pad.toJSON(),hit:hit?.id||hit?.tagName,hitStack:document.elementsFromPoint(r.x+r.width/2,r.y+r.height/2).slice(0,6).map(e=>e.id||e.tagName),pointerEvents:getComputedStyle(b).pointerEvents,padTransform:getComputedStyle(p).transform,active:document.activeElement?.id,scroll:[scrollX,scrollY],viewport:{width:innerWidth,height:innerHeight,visualWidth:visualViewport?.width,visualHeight:visualViewport?.height,offsetTop:visualViewport?.offsetTop},ok:r.width>=40&&r.bottom<=pad.top&&b.contains(hit)};
+   return {button:r.toJSON(),pad:pad.toJSON(),hit:hit?.id||hit?.tagName,hitStack:document.elementsFromPoint(r.x+r.width/2,r.y+r.height/2).slice(0,6).map(e=>e.id||e.tagName),pointerEvents:getComputedStyle(b).pointerEvents,padTransform:getComputedStyle(p).transform,padDisplay:getComputedStyle(p).display,padVisibility:getComputedStyle(p).visibility,coarse:matchMedia('(pointer:coarse)').matches,touchPoints:navigator.maxTouchPoints,touchMode:document.body.classList.contains('postech-touch'),active:document.activeElement?.id,scroll:[scrollX,scrollY],viewport:{width:innerWidth,height:innerHeight,visualWidth:visualViewport?.width,visualHeight:visualViewport?.height,offsetTop:visualViewport?.offsetTop},ok:r.width>=40&&r.bottom<=pad.top&&b.contains(hit)};
   });
   const firstProbe=await chatShortcutProbe();
   console.log('mobile chat shortcut before open '+JSON.stringify(firstProbe));
