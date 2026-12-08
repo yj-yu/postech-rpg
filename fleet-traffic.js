@@ -714,7 +714,7 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
  const cars=[];
  if(!w||w.D?.prototype||!Array.isArray(parked)||!Array.isArray(w.trafficRoads)||
  !models||typeof models.create!=="function"||typeof pose?.pose!=="function")
-  return {cars,step(){},detach(){return false;}};
+  return {cars,step(){},detach(){return false;},canClaim(){return false;},claim(){return false;}};
  const seeds=P.trafficSpawnPlan(w.trafficRoads,FleetSpawn.trafficModels(8),FleetSpecs,
   w.solids.concat(P.vehicleObstacles(parked)),w.bounds,w.avatar.position);
  function place(c,dt,distance,steer=0){
@@ -795,6 +795,26 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
   q.t.skidding=true;delete q.rejoin;delete q.cruiseTarget;delete q.turn;delete q.turnCheckedRoad;q.kick={...kick};
   q.vx=kick.vx;q.vz=kick.vz;return true;
  }
- return {cars,step,detach};
+ // Gwanak campus-cars.js @ 4112853af38250c55cf95aeb461d596e49b2c530:
+ // trafficCar.take marks t.taken and claim/leave retain the same mesh.
+ // POSTECH uses disjoint moving/parked arrays rather than donor leases.
+ // Move the same body into the parked/driver list, not a second copy.
+ function canClaim(c){
+  const q=c?.traffic;
+  return !!(cars.includes(c)&&q?.t&&!q.t.taken&&!q.t.skidding&&!q.kick&&!q.rejoin&&
+   c.id!=="cybercab"&&c.g.visible!==false&&!isAirborne(c.g)&&
+   Number.isFinite(c.speed)&&Math.abs(c.speed)<=4);
+ }
+ function claim(c){
+  if(!canClaim(c)||parked.includes(c))return false;
+  const q=c.traffic,visual=P.fleetVisual(null,c.id,c.g);
+  q.t.taken=true;
+  cars.splice(cars.indexOf(c),1);
+  delete c.traffic;
+  c.visual=visual;c.name=visual.spec.name;c.speed=0;
+  parked.push(c);
+  return true;
+ }
+ return {cars,step,detach,canClaim,claim};
 };
 })(PRPG);
