@@ -26,7 +26,7 @@ function check(r){
 assert.equal(check(ring),check([...ring].reverse()));
 assert.equal(P.giftFacadePlan(b,[[0,0],[1,1],[2,2]],height).length,0);
 assert.equal(P.residenceFacadeName(b.osm),'gift-reference-facade');
-assert.equal(P.giftDetailVersion,'gift-silver-louver-dem-entry-v2');
+assert.equal(P.giftDetailVersion,'gift-silver-louver-frame-v3');
 console.log('GIFT facade plan: role, identity, winding, floor, envelope and source guards passed');
 
 // Regression: the real v1 screenshot showed an entry buried by ~2 m.
@@ -37,3 +37,22 @@ for(let i=0;i<=20;i++){const x=entry.x1+(entry.x2-entry.x1)*i/20;for(const d of 
 assert(!P.giftFacadePlan(b,ring,height,()=>NaN,12).some(p=>p.part==='schematic-entry'));
 assert(!P.giftFacadePlan(b,ring,height,()=>100,12).some(p=>p.part==='schematic-entry'));
 console.log('GIFT DEM entrance clearance and invalid grade guards passed');
+
+// Silver frame geometry must survive both ring windings and have real depth.
+for(const r of [ring,[...ring].reverse()]){
+ const frames=P.giftFacadePlan(b,r,height).filter(p=>p.part==='diagonal-frame'||p.part==='upper-frame');
+ assert.equal(frames.length,2);
+ for(const p of frames){
+  assert.equal(p.vertices.length,8);
+  assert(p.vertices.every(v=>v.length===3&&v.every(Number.isFinite)));
+  for(let k=0;k<4;k++){
+   const a=p.vertices[k],b=p.vertices[k+4];
+   assert(Math.abs(b[0]-a[0]-.09*p.nx)<1e-9&&Math.abs(b[2]-a[2]-.09*p.nz)<1e-9);
+   assert.equal(a[1],b[1]);
+  }
+ }
+ const d=frames.find(p=>p.part==='diagonal-frame');
+ assert(Math.abs(d.vertices[1][1]-d.vertices[0][1])>height*.4);
+ assert(Math.min(...d.vertices.map(v=>v[1]))>height*.30);
+}
+console.log('GIFT diagonal and upper frame solid geometry checks passed');

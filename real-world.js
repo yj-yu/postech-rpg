@@ -1384,8 +1384,10 @@ PRPG.lgResearchFacadePlan=function(b,ring,height,ground,baseY){
 // Confirmed: silver cladding, blue-green glass, horizontal metal louvers,
 // central vertical glazed entrance feature. 5 floors: POSTECH Times 4395.
 // Proportions, unobserved faces and longest-edge frontage are schematic;
-// the curved tower/diagonal structure and entrance steps require separate review.
-PRPG.giftDetailVersion="gift-silver-louver-dem-entry-v2";
+// The curved tower and entrance steps require separate review.
+// Silver diagonal and upper frame visually confirmed in official GIFT visual01.jpg
+// and Commons Graduate Institute of Ferrous Technology at POSTECH.jpg; dimensions schematic.
+PRPG.giftDetailVersion="gift-silver-louver-frame-v3";
 PRPG.giftFacadePlan=function(b,ring,height,ground,baseY){
  if(Number(b?.osm)!==137110020||!Number.isInteger(b.fl)||b.fl!==5||
     !Number.isFinite(height)||height<3||!Array.isArray(ring)||ring.length<3||
@@ -1455,6 +1457,24 @@ PRPG.giftFacadePlan=function(b,ring,height,ground,baseY){
     }else panel(l+w*.10,r-w*.10,lo-.075,lo-.025,.18,"#b9c1c2","metal","sill");
    }
    panel(0,len,Y-.075,Y-.025,.20,"#b9c1c2","metal","floor-band");
+  }
+  // Explicit eight-corner solids use the same Blender export convention
+  // as the student-union candidate. The far mesh uses the same front face.
+  if(core>=0&&bays>=3){
+   const mid=(core+.5)*bay,left=Math.max(.35,mid-1.45*bay),right=Math.min(len-.35,mid+1.45*bay);
+   const high=height*.90,low=height*.39,section=Math.min(.46,story*.13);
+   function frame(x,y,X,Y,part){
+    const span=Math.hypot(X-x,Y-y);if(span<.1)return;
+    const u=-(Y-y)*section/(2*span),v=(X-x)*section/(2*span);
+    const corners=[[x+u,y+v],[X+u,Y+v],[X-u,Y-v],[x-u,y-v]];
+    const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]);
+    if(Math.min(...xs)<0||Math.max(...xs)>len||Math.min(...ys)<0||Math.max(...ys)>height)return;
+    const depth=.38,back=.29,before=out.length;
+    panel(Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys),depth,"#c4c6c5","metal",part);
+    if(out.length===before+1)out[before].vertices=[back,depth].flatMap(d=>corners.map(([s,h])=>[a[0]+ux*s+nx*d,h,a[1]+uz*s+nz*d]));
+   }
+   frame(sign>0?right:left,high,sign>0?left:right,low,"diagonal-frame");
+   frame(left,high,right,high,"upper-frame");
   }
   panel(0,len,height-.14,height,.38,"#c4c6c5","ledge","roof-edge");
  }
@@ -1680,7 +1700,10 @@ function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor,libraryCente
    if(!colors.has(p.colour))colors.set(p.colour,new T.Color(p.colour));
    const c=colors.get(p.colour);
    const v=(x,y)=>[p.a[0]+p.ux*x+p.nx*p.depth,y,p.a[1]+p.uz*x+p.nz*p.depth,p.nx,0,p.nz,0,0,c.r,c.g,c.b];
-   BuildingGeometry.quad(out,v(p.x1,p.y1),v(p.x2,p.y1),v(p.x2,p.y2),v(p.x1,p.y2));
+   if(Number(b.osm)===137110020&&p.vertices){
+    const q=p.vertices.slice(4).map(([x,y,z])=>[x,y,z,p.nx,0,p.nz,0,0,c.r,c.g,c.b]);
+    BuildingGeometry.quad(out,...q);
+   }else BuildingGeometry.quad(out,v(p.x1,p.y1),v(p.x2,p.y1),v(p.x2,p.y2),v(p.x1,p.y2));
   }
   const count=out.indices.length-start;if(!count)continue;
   const key=engineering?"engineering1-pbr-"+role:"residence-photo-reference-material";
