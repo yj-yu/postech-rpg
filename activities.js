@@ -318,6 +318,7 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
   syncBest();
   const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
   const btn=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=fn;return b;};
+  const owned=(token,action)=>()=>{if(dialog.open&&generation===token)action();};
   const dialog=el("dialog");dialog.id="festival-snack";dialog.setAttribute("aria-labelledby","festival-snack-title");
   const title=el("h2","해맞이한마당 · 친구들의 간식 부스");title.id="festival-snack-title";
   const intro=el("p","포스텍의 봄 축제에서 영감을 받은 창작 부스입니다. 실제 판매 품목·가격·친구가 아니며, 간식 태그는 게임 규칙일 뿐 실제 식품 성분이나 알레르기 안전 정보가 아닙니다.");
@@ -328,7 +329,7 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
    if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 축제에 참여하세요.";return;}
    if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
   });open.id="festival-snack-open";document.querySelector("aside").append(open);
-  function menu(){syncBest();generation++;phase="menu";root.replaceChildren(el("p","최고 기록 "+best+"점"+(best>=250?" · 축제 부스 도장":"")),el("p","지곡회관 앞 축제를 상상하며 네 친구의 메모를 읽고 1만 원 안에서 간식을 골라요. 세 번의 장보기, 시간 제한 없음. 기록은 이 기기에만 저장됩니다."),btn("부스 준비 시작",start));}
+  function menu(){syncBest();generation++;phase="menu";root.replaceChildren(el("p","최고 기록 "+best+"점"+(best>=250?" · 축제 부스 도장":"")),el("p","지곡회관 앞 축제를 상상하며 네 친구의 메모를 읽고 1만 원 안에서 간식을 골라요. 세 번의 장보기, 시간 제한 없음. 기록은 이 기기에만 저장됩니다."),btn("부스 준비 시작",owned(generation,start)));}
   function start(){if(phase!=="menu"&&phase!=="finished")return;round=0;score=0;satisfied=0;next();}
   function next(){round++;ms=PRPG.festivalSnackRound();sel=new Set();phase="select";render();}
   function render(){
@@ -342,8 +343,8 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
     root.replaceChildren(el("h3",round+"번째 장보기 · "+result.score+"점"),el("p",result.over?"예산 초과로 0점.":result.happy+"/4명 만족 · 남은 예산 "+(BUD-result.cost).toLocaleString()+"원"),btn(round===3?"최종 결과":"다음 장보기",()=>{if(phase!=="result"||generation!==g||!dialog.open)return;if(round===3)finish();else next();}));}));
   }
   function finish(){phase="finished";generation++;syncBest();best=PRPG.festivalSnackRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
-   root.replaceChildren(el("h3","부스 준비 완료 · "+score+"점"),el("p",satisfied+"/12명 만족"+(score>=250?" · 축제 부스 도장 획득!":" · 다음에는 친구 메모를 더 꼼꼼히.")),el("p","최고 기록 "+best+"점"),btn("다시 도전",start),btn("부스 메뉴",menu));}
-  dialog.addEventListener("close",()=>{phase="closed";generation++;PRPG.keys.clear();open.focus();});
+   root.replaceChildren(el("h3","부스 준비 완료 · "+score+"점"),el("p",satisfied+"/12명 만족"+(score>=250?" · 축제 부스 도장 획득!":" · 다음에는 친구 메모를 더 꼼꼼히.")),el("p","최고 기록 "+best+"점"),btn("다시 도전",owned(generation,start)),btn("부스 메뉴",owned(generation,menu)));}
+  dialog.addEventListener("close",()=>{if(dialog.open)return;phase="closed";generation++;PRPG.keys.clear();open.focus();});
  };
 })();
 
