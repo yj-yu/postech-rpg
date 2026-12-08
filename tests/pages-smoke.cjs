@@ -965,6 +965,10 @@ async function captureBuildingAudits(page){
     await activate(lex.getByRole('button',{name:'단체 사진 연습 열기',exact:true}));
     await photo.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
     await activate(photo.getByRole('button',{name:'사진 준비',exact:true}));
+    const oldPhotoControls=await photo.evaluateHandle(d=>({
+     faces:[...d.querySelectorAll('section [role="group"] button')],
+     shutter:[...d.querySelectorAll('section button')].find(b=>b.textContent==='찰칵!')
+    }));
     for(let shot=0;shot<3;shot++){
      // Wait for the actual flash cooldown, then wake and shoot via DOM buttons
      // in one frame so remote-driver latency cannot invalidate the blink timing.
@@ -987,13 +991,39 @@ async function captureBuildingAudits(page){
     }
     assert((await photo.textContent()).includes('300/300점 · 최고 300점 · 추억 사진 도장'));
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.group.photo.best.v1'))),300);
+    // Keep native controls from the completed game and result screen.
+    // Replay must not let those detached handlers mutate the new game.
+    try{
+     const checks=await photo.evaluate((d,old)=>{
+      const section=d.querySelector('section');
+      const button=name=>[...section.querySelectorAll('button')].find(b=>b.textContent===name);
+      const retry=button('다시 도전'),menu=button('처음으로');
+      if(!retry||!menu||old.faces.length!==12||!old.shutter)throw Error('Missing photo ownership controls');
+      retry.click();
+      const clock=section.querySelector('p');
+      if(!clock?.textContent.includes('0/3장 · 0점'))throw Error('Photo replay did not reset score');
+      const currentShutter=button('찰칵!');
+      if(!currentShutter)throw Error('Missing new shutter');
+      const stale=[...old.faces,old.shutter,retry,menu];
+      for(const control of stale){
+       if(control.isConnected)throw Error('Expected detached photo control');
+       const before=section.textContent;
+       control.click();
+       if(!d.open||!clock.isConnected||!currentShutter.isConnected||section.textContent!==before)
+        throw Error('Detached photo control changed new session');
+      }
+      return stale.length;
+     },oldPhotoControls);
+     assert.equal(checks,15);
+     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.group.photo.best.v1'))),300);
+    }finally{await oldPhotoControls.dispose();}
    }finally{await page.evaluate(()=>{PRPG.createPhotoGame=PRPG.__smokePhotoFactory;delete PRPG.__smokePhotoFactory;});}
    await activate(photo.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
    await photo.waitFor({state:'hidden'});
    await openMission('개교 40주년 추억 취재 의뢰 ✓');
    assert((await lex.textContent()).includes('40주년 추억 취재 완료 · 캠퍼스 추억 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
-   console.log('desktop: anniversary field discovery, actual photo UI, 300-point save and assignment completion passed');
+   console.log('desktop: anniversary field discovery, actual photo UI, detached controls, 300-point save and assignment completion passed');
    const exhibitKeys=['postech.lexicon.v1','postech.npc.talk.v1','postech.group.photo.best.v1'];
    const exhibitSnapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),exhibitKeys);
    const exhibitEarned=await exhibitSnapshot();
