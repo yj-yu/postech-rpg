@@ -728,6 +728,27 @@ async function captureBuildingAudits(page){
   await page.locator('#gm-menu').waitFor({state:'visible'});
   await page.keyboard.press('Escape');
   await checkClosed();
+  // The actual category dock owns only a non-IME Escape, even in capture phase.
+  await activate('#hx-cat-settings');
+  const dock=page.locator('#dk-panel');
+  assert(await dock.isVisible(),'settings dock did not open');
+  await panelKey('Escape',{isComposing:true});
+  assert(await dock.isVisible(),'IME Escape closed category dock');
+  await panelKey('Escape',{repeat:true});
+  assert(await dock.isVisible(),'held Escape closed category dock');
+  await page.evaluate(()=>{
+   const input=document.createElement('input');input.id='smoke-dock-input';
+   document.getElementById('dk-panel').append(input);input.focus();
+  });
+  try{
+   await page.keyboard.press('Escape');
+   assert(await dock.isVisible(),'editable Escape closed category dock');
+   await checkClosed();
+  }finally{await page.evaluate(()=>document.getElementById('smoke-dock-input')?.remove());}
+  await page.locator('#hx-cat-settings').focus();
+  await page.keyboard.press('Escape');
+  assert(!(await dock.isVisible()),'ordinary Escape did not close category dock');
+  await checkClosed();
   console.log('desktop: UI shortcuts preserve IME and nested editor input; settings and building-card Escape recover');
  }
  // Gwanak quests shortcut toggles the same book; switching from another tab opens quests.
