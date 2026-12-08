@@ -87,6 +87,8 @@
    const angle=Math.atan2(next.x-p.x,next.z-p.z)-w.student.rotation.y;
    w.student.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.min(1,seconds*12);
   }
+  // KAIST player.js @ a974f6b3d688bdd268038699746e421b0b1f99de: integrate actual collision-resolved walking distance, not root relocation.
+  w.footTravel+=Math.hypot(next.x-p.x,next.z-p.z);
   p.x=next.x;p.z=next.z;
  }
  function walkFrame(w,dt,end,wallDt,solids){
@@ -103,6 +105,7 @@
   walk(w,footInput,(end-from)*secondsPerMs,solids);
  }
  PRPG.move=function(w,dt,end=now()){
+  w.footTravel=0;
   if(document.querySelector('dialog[open]')||w.uiPaused||w.activeVehicle||w.avatar.visible===false){keys.clear();return}
   if(!Number.isFinite(dt)||dt<=0)return;
   if(lastWorld&&lastWorld!==w)resetFootInput();

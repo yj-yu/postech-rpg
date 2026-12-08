@@ -9,7 +9,7 @@ PRPG.chaseStep=function(CAM,wx,wy,wz,tx,ty,tz,dt){
  return CAM;
 };
 PRPG.initView=function(w){
- const cv=w.renderer.domElement,cam={yaw:0,pitch:.32,dist:14,mode:0},points=new Map();let freeLook=0,lastVehicle=null,chase={},phase=0,amount=0,px=w.avatar.position.x,pz=w.avatar.position.z;w.view=cam;
+ const cv=w.renderer.domElement,cam={yaw:0,pitch:.32,dist:14,mode:0},points=new Map();let freeLook=0,lastVehicle=null,chase={},phase=0,amount=0;w.view=cam;
  const btn=document.getElementById("view-mode"),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  function cycle(){cam.mode=(cam.mode+1)%3;btn.textContent=["시점: 3인칭","시점: 근접","시점: 위에서"][cam.mode];chase={};}
  btn.addEventListener("click",cycle);
@@ -37,8 +37,12 @@ PRPG.initView=function(w){
  return (dt,driving)=>{
  const vehicle=driving?w.activeVehicle:null;if(vehicle!==lastVehicle){chase={};lastVehicle=vehicle;}
  freeLook=Math.max(0,freeLook-dt);const following=vehicle&&w.options?.follow!==false&&!points.size&&!freeLook;
- if(following){const delta=-vehicle.heading-cam.yaw;cam.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*3.5);}const p=w.avatar.position,travel=Math.hypot(p.x-px,p.z-pz);px=p.x;pz=p.z;
- if(w.student){amount+=((travel>.005&&!driving?1:0)-amount)*(1-Math.exp(-dt*12));phase+=travel*2.1;PRPG.humanGait(w.student,phase,!driving&&PRPG.isFootRunning(),false,amount);}
+ if(following){const delta=-vehicle.heading-cam.yaw;cam.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*3.5);}const p=w.avatar.position;
+ // KAIST player.js walkT and gaitAmount: only actual foot travel advances gait.
+ // Consume once; vehicle movement, dismount, and network/quest relocation are not steps.
+ const travel=!driving&&w.avatar.visible!==false&&Number.isFinite(w.footTravel)?w.footTravel:0;
+ w.footTravel=0;
+ if(w.student){const speed=dt>0?travel/dt:0;amount+=((speed>.1?1:0)-amount)*(1-Math.exp(-dt*12));phase+=travel*1.6;PRPG.humanGait(w.student,phase,!driving&&PRPG.isFootRunning(),false,amount);}
  // Preserve manual orbit in both vehicle and foot modes.
  const pitch=cam.mode===2?1.15:cam.pitch,range=cam.mode===1?Math.min(cam.dist,6):cam.mode===2?Math.max(cam.dist,28):cam.dist;
  const d=driving?Math.max(9,range)+(Math.abs(w.activeVehicle?.speed||0)*.15):range,[x,y,z]=PRPG.cameraOffset(cam.yaw,pitch,d),fy=p.y+(driving?1:.45);
