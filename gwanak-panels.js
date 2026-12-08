@@ -34,7 +34,7 @@ const snd=n=>{try{window.__audio&&__audio.play(n);}catch(_){}};
 const M=8,SNAP=14;
 /* 끄는 동안(그리고 배치 편집 중) 게임 입력 막기: 눌린 이동 키를 풀고, 키 입력은 F2/Esc 말고 게임에 안 넘긴다. keyup은 통과(키가 눌린 채 남지 않게) */
 const releaseKeys=()=>{try{const k=window.__g&&__g.keys;if(k instanceof Set)k.clear();else if(k)for(const n in k)k[n]=false;}catch(_){}};
-addEventListener("keydown",e=>{const b=document.body;if(!b||!(b.classList.contains("pn-drag-any")||b.classList.contains("pn-edit")))return;if(e.key==="F2"||e.key==="Escape")return;const t=e.target;if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;e.stopImmediatePropagation();e.preventDefault();},true);
+addEventListener("keydown",e=>{const b=document.body;if(!b||!(b.classList.contains("pn-drag-any")||b.classList.contains("pn-edit")))return;if(e.key==="F2"||e.key==="Escape")return;const t=e.target;if(e.isComposing||t?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName)||e.keyCode===229||document.querySelector("dialog[open]"))return;e.stopImmediatePropagation();e.preventDefault();},true);
 /* 기본 접힘: o.defMin = true | {desk:bool, phone:bool}. 사용자가 접거나 편 적이 없을 때만 쓴다 */
 const defOf=(v)=>v&&typeof v==="object"?!!v[device()]:!!v;
 
@@ -164,8 +164,9 @@ function edit(on){if(on===undefined)on=!document.body.classList.contains("pn-edi
   else if(bar)bar.hidden=true;emit();}
 function lock(on){if(on===undefined)on=!data.lock;data.lock=!!on;save();document.body.classList.toggle("pn-lock",!!on);emit();}
 function resetAll(){data[device()]={};save();for(const p of P.values()){clearPos(p.el);p.el.classList.remove("pn-closed");applyOne(p);}snd("open");emit();}
-addEventListener("keydown",e=>{const t=e.target;if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;
-  if(e.key==="F2"){e.preventDefault();edit();}else if(e.key==="Escape"&&document.body.classList.contains("pn-edit")){edit(false);e.stopImmediatePropagation();}},true);
+// Gwanak vehicles.js @ 4ded23f934f9ba06c2778984c9d2fed5edef5b7a: IME/editable guard for panel editing too.
+addEventListener("keydown",e=>{const t=e.target;if(e.isComposing||t?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName)||e.keyCode===229||e.repeat||e.defaultPrevented||document.querySelector("dialog[open]"))return;
+  if(e.key==="F2"){e.preventDefault();edit();}else if(e.key==="Escape"&&document.body.classList.contains("pn-edit")){edit(false);e.preventDefault();e.stopImmediatePropagation();}},true);
 const onReady=()=>{document.body.classList.toggle("pn-lock",!!data.lock);};
 if(document.body)onReady();else addEventListener("DOMContentLoaded",onReady);
 // 진행 저장에도(다른 기기에서 불러오면 같은 배치)
