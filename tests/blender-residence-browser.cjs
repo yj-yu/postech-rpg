@@ -417,6 +417,28 @@ async function run(){
        if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||
           !['silver-cladding','central-glazing','horizontal-louver','roof-edge','schematic-entry'].every(part=>plan.some(p=>p.part===part)))throw Error('GIFT plan/export mismatch');
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('GIFT far PBR material groups');
+       // Check actual rendered vertices, not just the manifest panel count.
+       // A bounding rectangle can have the same count as the diagonal face.
+       const frames=plan.filter(p=>p.part==='diagonal-frame'||p.part==='upper-frame');
+       if(frames.length!==2||new Set(frames.map(p=>p.part)).size!==2)throw Error('GIFT explicit frame plan missing');
+       o.detail.updateWorldMatrix(true,true);o.fallback.updateWorldMatrix(true,false);
+       const nearPoints=[],farPoints=[],point=new T.Vector3();
+       o.detail.traverse(m=>{
+        if(!m.isMesh||m.material?.name!=='metal #c4c6c5')return;
+        const a=m.geometry.getAttribute('position');
+        for(let i=0;i<a.count;i++)nearPoints.push(point.fromBufferAttribute(a,i).applyMatrix4(m.matrixWorld).clone());
+       });
+       const geo=o.fallback.geometry,metal=geo.groups.find(g=>g.materialIndex===2);
+       if(!metal||!geo.index||!nearPoints.length)throw Error('GIFT frame material missing');
+       for(let i=metal.start;i<metal.start+metal.count;i++)farPoints.push(point.fromBufferAttribute(geo.getAttribute('position'),geo.index.getX(i)).applyMatrix4(o.fallback.matrixWorld).clone());
+       for(const p of frames){
+        if(p.vertices?.length!==8)throw Error('GIFT explicit solid incomplete '+p.part);
+        for(const [i,[x,h,z]] of p.vertices.entries()){
+         const expected=new T.Vector3(x,y+h,z);
+         if(!nearPoints.some(v=>v.distanceToSquared(expected)<1e-6))throw Error('GIFT near frame vertex missing '+p.part+' '+i);
+         if(i>=4&&!farPoints.some(v=>v.distanceToSquared(expected)<1e-6))throw Error('GIFT far frame vertex missing '+p.part+' '+i);
+        }
+       }
       }
       if(row.osm===136961695){
        const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.lgResearchFacadePlan(mapped,row.ring,row.height,w.ground,y);
