@@ -1390,7 +1390,7 @@ PRPG.lgResearchFacadePlan=function(b,ring,height,ground,baseY){
 // Pohangnews (2010), CC BY-SA 3.0; reference only, no image pixels. 
 // Silver diagonal and upper frame visually confirmed in official GIFT visual01.jpg
 // and Commons Graduate Institute of Ferrous Technology at POSTECH.jpg; dimensions schematic.
-PRPG.giftDetailVersion="gift-curved-glazing-v4";
+PRPG.giftDetailVersion="gift-entry-framing-v5";
 PRPG.giftFacadePlan=function(b,ring,height,ground,baseY){
  if(Number(b?.osm)!==137110020||!Number.isInteger(b.fl)||b.fl!==5||
     !Number.isFinite(height)||height<3||!Array.isArray(ring)||ring.length<3||
@@ -1454,8 +1454,21 @@ PRPG.giftFacadePlan=function(b,ring,height,ground,baseY){
       }
       // Keep the original shell and footprint; do not flatten the hillside
       // or guess steps. A grade-aligned panel can cross a storey band.
-      if(Number.isFinite(bottom)&&bottom+2.1<=height-.14)
+      if(Number.isFinite(bottom)&&bottom+2.1<=height-.14){
        panel(left,right,bottom,bottom+2.1,.32,"#253e45","glass","schematic-entry");
+       // The 2010 Commons facade photo shows a multi-panel dark glazed
+       // entrance with visible vertical framing. This is a visual-only
+       // approximation: count, dimensions and frontage are not surveyed.
+       // https://commons.wikimedia.org/wiki/File:Graduate_Institute_of_Ferrous_Technology_at_POSTECH.jpg
+       // Retain DEM threshold and shell; keep metal in front of the glass.
+       const top=bottom+2.1,frameWidth=Math.min(.065,(right-left)/12);
+       for(let n=0;n<=4;n++){
+        const x=left+(right-left)*n/4;
+        const A=Math.max(left,x-frameWidth/2),B=Math.min(right,x+frameWidth/2);
+        panel(A,B,bottom,top,.36,"#b9c1c2","metal","entry-mullion");
+       }
+       panel(left,right,top-.065,top,.36,"#b9c1c2","metal","entry-header");
+      }
      }
      continue;
     }

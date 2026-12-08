@@ -26,7 +26,7 @@ function check(r){
 assert.equal(check(ring),check([...ring].reverse()));
 assert.equal(P.giftFacadePlan(b,[[0,0],[1,1],[2,2]],height).length,0);
 assert.equal(P.residenceFacadeName(b.osm),'gift-reference-facade');
-assert.equal(P.giftDetailVersion,'gift-curved-glazing-v4');
+assert.equal(P.giftDetailVersion,'gift-entry-framing-v5');
 console.log('GIFT facade plan: role, identity, winding, floor, envelope and source guards passed');
 
 // Regression: the real v1 screenshot showed an entry buried by ~2 m.
@@ -74,3 +74,24 @@ console.log('GIFT diagonal and upper frame solid geometry checks passed');
   }
  }
  console.log('GIFT curved glazing: continuous eight-chord panes on all five storeys');
+
+ // The glazed portal is divided by five vertical members and a top header.
+ // These visual-only parts follow the existing DEM-aligned portal, without
+ // changing the building envelope, terrain or collision.
+ for(const r of [ring,[...ring].reverse()]){
+  const plan=P.giftFacadePlan(b,r,height,grade,12);
+  const portal=plan.find(p=>p.part==='schematic-entry');
+  const mullions=plan.filter(p=>p.part==='entry-mullion');
+  const headers=plan.filter(p=>p.part==='entry-header');
+  assert(portal);assert.equal(mullions.length,5);assert.equal(headers.length,1);
+  for(const p of [...mullions,...headers]){
+   assert.equal(p.edge,portal.edge);assert.equal(p.role,'metal');
+   assert(p.depth>portal.depth&&p.depth<=.38);
+   assert(p.x1>=portal.x1&&p.x2<=portal.x2&&p.y1>=portal.y1&&p.y2<=portal.y2);
+  }
+  for(let k=1;k<mullions.length;k++)assert(mullions[k].x1>mullions[k-1].x2);
+  assert.equal(headers[0].y2,portal.y2);
+ }
+ for(const g of [()=>NaN,()=>100])
+  assert(!P.giftFacadePlan(b,ring,height,g,12).some(p=>p.part==='entry-mullion'||p.part==='entry-header'));
+ console.log('GIFT DEM-aligned entry frame and no-orphan guards passed');
