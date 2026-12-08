@@ -851,22 +851,51 @@ async function captureBuildingAudits(page){
     await activate(lex.getByRole('button',{name:'간식 부스 연습 열기',exact:true}));
     await snack.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
     await activate(snack.getByRole('button',{name:'부스 준비 시작',exact:true}));
-    for(let i=0;i<3;i++){
-     // Original catalogue index 2 satisfies the fixed round (see festival-snack.test.cjs).
-     await activate(snack.locator('section button[aria-pressed]').nth(2));
-     assert((await snack.getByRole('status').textContent()).includes('4/4명 만족'));
-     await activate(snack.getByRole('button',{name:'계산하기',exact:true}));
-     await activate(snack.getByRole('button',{name:i===2?'최종 결과':'다음 장보기',exact:true}));
-    }
+    // Hold native detached controls across render and round transitions.
+    // Retain the existing fixed round fixture; never seed the saved score.
+    const ownership=await snack.evaluate(d=>{
+     const section=d.querySelector('section');
+     const button=name=>[...section.querySelectorAll('button')].find(b=>b.textContent===name);
+     const stable=(stale,label)=>{
+      const before=section.textContent,heading=section.querySelector('h3');
+      if(!stale||stale.isConnected)throw Error('Expected detached snack '+label);
+      stale.click();
+      if(!d.open||!heading?.isConnected||section.textContent!==before)throw Error('Stale snack '+label+' changed active card');
+     };
+     let previousNext=null,checks=0;
+     for(let i=0;i<3;i++){
+      if(previousNext){stable(previousNext,'next');checks++;}
+      const choice=section.querySelectorAll('button[aria-pressed]')[2];
+      if(!choice)throw Error('Missing snack choice');
+      const oldCalculate=button('계산하기');
+      choice.click();
+      stable(choice,'choice');stable(oldCalculate,'calculate');checks+=2;
+      if(!section.querySelector('[role=status]')?.textContent.includes('4/4명 만족'))throw Error('Snack selection failed');
+      const calculate=button('계산하기');
+      calculate.click();
+      stable(calculate,'submitted calculate');checks++;
+      previousNext=button(i===2?'최종 결과':'다음 장보기');
+      if(!previousNext)throw Error('Missing snack next action');
+      previousNext.click();
+     }
+     stable(previousNext,'final');checks++;
+     if(!section.textContent.includes('축제 부스 도장 획득!'))throw Error('Missing snack completion badge');
+     const retry=button('다시 도전'),menu=button('부스 메뉴');
+     if(!retry||!menu)throw Error('Missing snack result actions');
+     retry.click();
+     if(!section.querySelector('h3')?.textContent.includes('장보기 1/3 · 누적 0점'))throw Error('Snack retry did not reset round');
+     stable(retry,'retry');stable(menu,'menu');checks+=2;
+     return checks;
+    });
+    assert.equal(ownership,14);
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.festival.snack.best.v1'))),345);
-    assert((await snack.textContent()).includes('축제 부스 도장 획득!'));
    }finally{await page.evaluate(()=>{PRPG.festivalSnackRound=PRPG.__smokeSnackRound;delete PRPG.__smokeSnackRound;});}
    await activate(snack.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
    await snack.waitFor({state:'hidden'});
    await openMission('해맞이한마당 부스 취재 의뢰 ✓');
    assert((await lex.textContent()).includes('봄 축제 취재 완료 · 축제 취재 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
-   console.log('desktop: festival field discovery, original snack UI, persisted score and badge passed');
+   console.log('desktop: festival field discovery, original snack UI, detached controls, persisted score and badge passed');
    // Team assignment: both real mapped hints, original relay clock and scoring.
    // Direct test position moves and a timed DOM click are test-only inputs;
    // do not seed saves, alter speed/clock, or invoke relayPass directly.
