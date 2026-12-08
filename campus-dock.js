@@ -196,7 +196,9 @@
     panel.addEventListener("click", e => { if (e.target.closest(".dk-grid button")) setTimeout(close, 0); });
     (bar.closest("#hud") || document.body).append(panel);
     document.addEventListener("pointerdown", e => { if (!panel.hidden && !panel.contains(e.target) && !e.target.closest(".dk-cat")) close(); }, true);
-    addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden) { close(); e.stopPropagation(); } }, true);
+    // Gwanak vehicles.js @ 4ded23f934f9ba06c2778984c9d2fed5edef5b7a: native IME/editable guard.
+    // POSTECH: a single accepted Escape belongs to the dock, not the global game menu.
+    addEventListener("keydown", e => { const t=e.target;if(e.isComposing||t?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName))return; if(e.repeat||e.defaultPrevented||e.keyCode===229||document.querySelector("dialog[open]"))return; if (e.key === "Escape" && !panel.hidden) { close(); e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     addEventListener("resize", close);
     new MutationObserver(tidy).observe(bar, { childList: true });
     const mo = new MutationObserver(badges);
