@@ -95,16 +95,18 @@ PRPG.initClubRecruit=function(w){
  dialog.append(title,intro,source,el("span"," · "),wiki,root,close);document.body.append(dialog);
  let game=null,raf=0,last=null,lastInput=-1,phase="closed",generation=0,shown=null,shownSay="",clockEl,flyer,feedback,take,pass;
  function stop(){if(raf)cancelAnimationFrame(raf);raf=0;last=null;generation++;}
+ // Reuse Science War / Gwanak lifeCardGuard ownership for this native dialog.
+ const owned=(token,action)=>()=>{if(dialog.open&&generation===token)action();};
  const open=btn("동아리 리크루팅",()=>{
   if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 참여하세요.";return;}
   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
  });open.id="club-recruit-open";document.querySelector("aside").append(open);
- function menu(){syncBest();stop();phase="menu";game=null;root.replaceChildren(el("p","최고 "+best+"점 · 관심사에 맞는 전단만 받기, 개인정보·금전 요구는 거절하기. 화면을 벗어나면 시간이 멈춥니다."),btn("연습 시작",start));}
+ function menu(){syncBest();stop();phase="menu";game=null;root.replaceChildren(el("p","최고 "+best+"점 · 관심사에 맞는 전단만 받기, 개인정보·금전 요구는 거절하기. 화면을 벗어나면 시간이 멈춥니다."),btn("연습 시작",owned(generation,start)));}
  function start(){
   if(!dialog.open||!["menu","finished"].includes(phase))return;
   stop();phase="playing";game=PRPG.createRecruitGame();game.start();lastInput=-1;shown=null;shownSay="";
   clockEl=el("p");flyer=el("p");flyer.setAttribute("aria-live","polite");feedback=el("p");feedback.setAttribute("role","status");
-  take=btn("받기 (←)",()=>choose(0));pass=btn("괜찮아요 (→)",()=>choose(1));
+  take=btn("받기 (←)",owned(generation,()=>choose(0)));pass=btn("괜찮아요 (→)",owned(generation,()=>choose(1)));
   root.replaceChildren(el("p","내 관심사: "+game.state.want.join(" · ")),clockEl,flyer,feedback,take,pass);
   render();const token=generation;raf=requestAnimationFrame(t=>frame(t,token));
  }
@@ -130,14 +132,14 @@ PRPG.initClubRecruit=function(w){
  function finish(){
   const st=game.state;stop();phase="finished";syncBest();best=PRPG.clubRecord(best,st.score);
   try{localStorage.setItem(key,JSON.stringify(best))}catch{}
-  root.replaceChildren(el("p",st.result+" · "+st.score+"점 / 최고 "+best+"점"+(st.badge?" · 동아리 고수 도장":"")),btn("다시 도전",start),btn("처음으로",menu));
+  root.replaceChildren(el("p",st.result+" · "+st.score+"점 / 최고 "+best+"점"+(st.badge?" · 동아리 고수 도장":"")),btn("다시 도전",owned(generation,start)),btn("처음으로",owned(generation,menu)));
  }
  document.addEventListener("visibilitychange",()=>{last=null;});
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{
   if(!dialog.open)return;PRPG.keys.clear();e.stopImmediatePropagation();
   if(type==="keydown"&&phase==="playing"&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();if(!e.repeat)choose(e.key==="ArrowLeft"?0:1);}
  },true);
- dialog.addEventListener("close",()=>{stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
+ dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
 };
 })();
 
