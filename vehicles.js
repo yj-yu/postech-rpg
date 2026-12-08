@@ -158,12 +158,22 @@ PRPG.vehicleLanding=function(w,c,cars,door){
  }
  return PRPG.exitSpot(x,z,c.heading,solids,w.bounds||104,c.radius,pathClear);
 };
+// Reuse the imported Gwanak FleetModels.entry seat-to-door geometry for the
+// shuttle (front and rear gates, both on the same side). Gwanak nearby()
+// supplies the localPoint transform; retain its symmetric approach for other models.
+PRPG.vehicleBoardingPoints=function(c,p,entry){
+ const {x,z}=c.g.position,yaw=Math.PI-c.heading,spec=c.visual.spec;
+ const sn=Math.sin(yaw),cs=Math.cos(yaw);
+ const localPoint=(side,forward)=>[x+cs*side+sn*forward,z-sn*side+cs*forward];
+ if(c.id!=="shuttle")return [-1,1].map(side=>localPoint(side*(spec.width/2+.22),.28));
+ const side=(p.x-x)*cs-(p.z-z)*sn;
+ // A person standing on the closed side cannot board through the body.
+ return [0,10].map(i=>entry?.(c.visual.mesh,i))
+  .filter(q=>q&&Number.isFinite(q.x)&&Number.isFinite(q.z)&&q.x*side>0)
+  .map(q=>localPoint(q.x,q.z));
+};
 PRPG.initVehicles=function(w){
  const bounce=PRPG.vehicleBounce(w);
- function localPoint(x,z,yaw,side,forward){
-  const sn=Math.sin(yaw),cs=Math.cos(yaw);
-  return [x+cs*side+sn*forward,z-sn*side+cs*forward];
- }
  const T=THREE, cars=[], key=PRPG.keys, hint=document.createElement("div");hint.id="vehicle-status";document.getElementById("status").after(hint);
  function box(group,s,x,y,z,color){const m=new T.Mesh(new T.BoxGeometry(...s),new T.MeshStandardMaterial({color}));m.position.set(x,y,z);group.add(m);}
  const order=PRPG.fleetOrder,spots=[];
@@ -210,10 +220,9 @@ PRPG.initVehicles=function(w){
   const p=w.avatar.position,foot=w.ground?.(p.x,p.z)??0;let best=null,dist=4.8;
   for(const c of cars){const q=c.g.position;
    if(skids.has(c)||Math.abs(q.y-foot)>2.2||Math.hypot(q.x-p.x,q.z-p.z)>Math.max(6.5,c.radius+1.3)||Math.abs(c.speed)>4)continue;
-   const spec=c.visual.spec,gate=c.id==="shuttle"&&window.FleetShuttle?.gates?.[0],along=gate?(gate[0]+gate[1])/2:.28;
    const solids=w.solids.concat(PRPG.vehicleObstacles(allCars(),c));
-   for(const side of [-1,1]){
-    const [x,z]=localPoint(q.x,q.z,Math.PI-c.heading,side*(spec.width/2+.22),along),d=Math.hypot(x-p.x,z-p.z);
+   for(const [x,z] of PRPG.vehicleBoardingPoints(c,p,FleetModels.entry)){
+    const d=Math.hypot(x-p.x,z-p.z);
     if(d>=dist||!PRPG.vehicleDoorPath(w,p.x,p.z,x,z,solids))continue;
     dist=d;best=c;
    }
