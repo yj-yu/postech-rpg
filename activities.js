@@ -474,11 +474,13 @@ PRPG.initGroupPhoto=function(w){
  dialog.append(title,intro,source,el("span"," · "),wiki,root,close);document.body.append(dialog);
  let game=null,raf=0,last=null,epoch=0,phase="closed",clock,feedback,faces,shoot;
  function stop(){if(raf)cancelAnimationFrame(raf);raf=0;last=null;++epoch;}
+ // Native-dialog equivalent of Gwanak lifeCardGuard: only the current card owns actions.
+ const owned=(token,action)=>()=>{if(dialog.open&&epoch===token)action();};
  const open=btn("친구들과 단체 사진",()=>{
   if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 참여하세요.";return;}
   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
  });open.id="group-photo-open";document.querySelector("aside").append(open);
- function menu(){syncBest();stop();phase="menu";game=null;root.replaceChildren(el("p","최고 "+best+"/300점"+(best===300?" · 추억 사진 도장":"")+" · 눈 감은 친구를 눌러 깨우고 세 장을 찍으세요. 시간이 끝나면 남은 사진은 자동 촬영됩니다."),btn("사진 준비",start));}
+ function menu(){syncBest();stop();phase="menu";game=null;root.replaceChildren(el("p","최고 "+best+"/300점"+(best===300?" · 추억 사진 도장":"")+" · 눈 감은 친구를 눌러 깨우고 세 장을 찍으세요. 시간이 끝나면 남은 사진은 자동 촬영됩니다."),btn("사진 준비",owned(epoch,start)));}
  function start(){
   if(!dialog.open||!["menu","finished"].includes(phase))return;
   stop();phase="playing";game=PRPG.createPhotoGame();game.start();
@@ -513,7 +515,7 @@ PRPG.initGroupPhoto=function(w){
  function finish(){
   const st=game.state;stop();phase="finished";syncBest();best=PRPG.photoRecord(best,st.score);
   try{localStorage.setItem(key,JSON.stringify(best))}catch{}
-  root.replaceChildren(el("p",st.result+" · "+st.score+"/300점 · 최고 "+best+"점"+(st.badge?" · 추억 사진 도장":"")),btn("다시 도전",start),btn("처음으로",menu));
+  root.replaceChildren(el("p",st.result+" · "+st.score+"/300점 · 최고 "+best+"점"+(st.badge?" · 추억 사진 도장":"")),btn("다시 도전",owned(epoch,start)),btn("처음으로",owned(epoch,menu)));
  }
  document.addEventListener("visibilitychange",()=>{last=null;});
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();if(type==="keydown"&&e.repeat&&(e.key===" "||e.key==="Enter"))e.preventDefault();e.stopImmediatePropagation();}},true);

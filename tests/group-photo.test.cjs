@@ -30,15 +30,18 @@ function ui(code,eq,ok){
  const open=aside.children[0],d=body.children[0],root=d.children[5];
  open.onclick();eq(d.open,false);ok(msg.textContent.includes("차량"));w.activeVehicle=null;
  open.onclick();eq(d.open,true);eq(P.keys.size,0);
- let prevented=0,stopped=0;events.keydown({key:"Enter",repeat:true,preventDefault(){prevented++},stopImmediatePropagation(){stopped++}});eq(prevented,1);eq(stopped,1);events.keydown({key:"Enter",repeat:false,preventDefault(){prevented++},stopImmediatePropagation(){stopped++}});eq(prevented,1);eq(stopped,2);root.children[1].onclick();eq(frames.size,1);eq(root.children[1].children.length,12);
+ let prevented=0,stopped=0;events.keydown({key:"Enter",repeat:true,preventDefault(){prevented++},stopImmediatePropagation(){stopped++}});eq(prevented,1);eq(stopped,1);events.keydown({key:"Enter",repeat:false,preventDefault(){prevented++},stopImmediatePropagation(){stopped++}});eq(prevented,1);eq(stopped,2);const firstStart=root.children[1];firstStart.onclick();eq(frames.size,1);eq(root.children[1].children.length,12);
  const frame=()=>{now+=250;const f=[...frames];frames.clear();for(const [,fn] of f)fn(now);};frame();
  const before=root.children[0].textContent;document.hidden=true;docEvents.visibilitychange();for(let i=0;i<10;i++)frame();eq(root.children[0].textContent,before);
  document.hidden=false;docEvents.visibilitychange();frame();eq(root.children[0].textContent,before);
  for(const b of root.children[1].children)b.onclick();root.children[3].onclick();ok(root.children[0].textContent.includes("1/3장"));
  root.children[3].onclick();ok(root.children[0].textContent.includes("1/3장"));
  for(let i=0;i<121;i++)frame();eq(frames.size,0);ok(root.children[0].textContent.includes("최고"));ok(Number(storage.get("postech.group.photo.best.v1"))>=100);eq(storage.get("postech.activities.v1"),'["pond"]');
- root.children[1].onclick();eq(frames.size,1);const stale=root.children[3];d.close();eq(frames.size,0);eq(open.focused,true);stale.onclick();eq(frames.size,0);
- open.onclick();eq(root.children.length,2);d.close();
+ const retry=root.children[1],oldMenu=root.children[2];retry.onclick();eq(frames.size,1);const stale=root.children[3];
+ const playing=root.children;oldMenu.onclick();eq(root.children,playing);eq(frames.size,1);
+ d.close();eq(frames.size,0);eq(open.focused,true);stale.onclick();eq(frames.size,0);
+ open.onclick();eq(root.children.length,2);const fresh=root.children;firstStart.onclick();retry.onclick();oldMenu.onclick();eq(root.children,fresh);eq(frames.size,0);
+ root.children[1].onclick();eq(frames.size,1);d.close();eq(frames.size,0);
 }
 
 run(P,assert.equal,assert.ok);ui(code,assert.equal,assert.ok);console.log("group photo checks passed");
