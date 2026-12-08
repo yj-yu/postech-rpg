@@ -47,7 +47,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends blender
           blender -b -t 2 --python-exit-code 1 --python tools/model_residence_blender.py -- smoke-output/residence-plans.json models/blender-buildings smoke-output/blender-source
           mkdir -p smoke-output/blender-export
-          cp models/blender-buildings/{manifest.json,136242911.glb,136240952.glb,136187755.glb,136188889.glb,136182168.glb,397201294.glb,136961863.glb,136179047.glb,942763731.glb,136189135.glb,136961597.glb,136186601.glb,136961695.glb} smoke-output/blender-export/
+          cp models/blender-buildings/{manifest.json,136242911.glb,136240952.glb,136187755.glb,136188889.glb,136182168.glb,397201294.glb,136961863.glb,136179047.glb,942763731.glb,136189135.glb,136961597.glb,136186601.glb,136961695.glb,137110020.glb} smoke-output/blender-export/
       - name: Report optional Blender model build
         if: steps.blender-models.outcome == 'failure'
         run: |
