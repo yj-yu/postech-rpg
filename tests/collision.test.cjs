@@ -50,3 +50,17 @@ bounce.bumpBody(body,Math.PI,0,-12);bounce.stepBounce(.02);
 const reverseLift=world.renderer.render(null,camera);check(reverseLift[1]>1&&reverseLift[3]<.1);
 assert.deepEqual(snapshot(),basePose);
 console.log('Gwanak render-only bounce checks passed');
+
+ // Door-first Gwanak landing on the real conservative POSTECH envelope.
+const landingCar={g:{position:{x:0,z:0}},heading:Math.PI,radius:Math.hypot(4.71/2,1.825/2)+.1,visual:{spec:{length:4.71,width:1.825}}};
+const landingDoor={x:1.1525,z:.6},landingWorld={ground:()=>0,bounds:104,solids:[{x0:2.8,x1:4,z0:-8,z1:8}]};
+const landingObs=landingWorld.solids.concat(P.vehicleObstacles([landingCar]));
+const doorExit=P.vehicleLanding(landingWorld,landingCar,[landingCar],landingDoor);
+check(doorExit&&doorExit.x>0&&doorExit.x<2.2&&Math.abs(doorExit.z-.6)<1e-8);
+check(P.canStand(doorExit.x,doorExit.z,.65,landingObs));
+landingWorld.solids=[{x0:1.8,x1:4,z0:-8,z1:8}];
+const alternateExit=P.vehicleLanding(landingWorld,landingCar,[landingCar],landingDoor);
+check(alternateExit&&alternateExit.x<0);
+landingWorld.solids=[{x0:-9,x1:9,z0:-9,z1:9}];
+check(P.vehicleLanding(landingWorld,landingCar,[landingCar],landingDoor)===null);
+console.log('Gwanak door-first landing, blocked door fallback and safe collision passed');
