@@ -580,11 +580,13 @@ PRPG.initUmbrellaPractice=function(w){
  dialog.append(title,intro,source,root,close);document.body.append(dialog);
  let game=null,raf=0,last=null,phase="closed",generation=0,signature="",status,feedback;
  function stop(){if(raf)cancelAnimationFrame(raf);raf=0;last=null;generation++;}
+ // Adapt Gwanak rpg-life.js lifeCardGuard: a detached button no longer owns this card.
+ const owned=(label,action)=>{const token=generation,e=btn(label,()=>{if(dialog.open&&generation===token&&root.contains(e))action();});return e;};
  const open=btn("도서관 우산 찾기",()=>{
   if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 참여하세요.";return;}
   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
  });open.id="umbrella-open";document.querySelector("aside").append(open);
- function menu(){stop();game=null;phase="menu";best=PRPG.umbrellaRecord(best,read());root.replaceChildren(el("p","최고 "+best+"점 · 4라운드. 색, 무늬, 손잡이를 기억하세요. 오답은 2초 감소. 화면을 벗어나면 시간이 멈춥니다."),btn("연습 시작",start));}
+ function menu(){stop();game=null;phase="menu";best=PRPG.umbrellaRecord(best,read());root.replaceChildren(el("p","최고 "+best+"점 · 4라운드. 색, 무늬, 손잡이를 기억하세요. 오답은 2초 감소. 화면을 벗어나면 시간이 멈춥니다."),owned("연습 시작",start));}
  function start(){
   if(!dialog.open||!["menu","finished"].includes(phase))return;
   stop();game=PRPG.createUmbrellaGame();game.start();phase="playing";signature="";
@@ -603,7 +605,7 @@ PRPG.initUmbrellaPractice=function(w){
    }else if(st.ph==="find"){
     const grid=el("div");grid.setAttribute("role","group");grid.setAttribute("aria-label","우산 선택");
     grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px";
-    for(let i=0;i<st.list.length;i++){const u=st.list[i],b=btn(describe(u),()=>choose(i));b.style.borderLeft="8px solid "+UCOL[u.c];grid.append(b);}
+    for(let i=0;i<st.list.length;i++){const u=st.list[i],b=owned(describe(u),()=>choose(i));b.style.borderLeft="8px solid "+UCOL[u.c];grid.append(b);}
     root.replaceChildren(heading,status,grid,feedback);
    }else root.replaceChildren(heading,status,feedback);
   }
@@ -620,9 +622,9 @@ PRPG.initUmbrellaPractice=function(w){
  function finish(){
   const st=game.state;stop();phase="finished";best=PRPG.umbrellaRecord(PRPG.umbrellaRecord(best,read()),st.score);
   try{localStorage.setItem(key,JSON.stringify(best))}catch{}
-  root.replaceChildren(el("h3",st.result),el("p",st.score+"점 / 최고 "+best+"점"+(st.badge?" · 우산 명탐정 도장":"")),btn("다시 도전",start),btn("처음으로",menu));
+  root.replaceChildren(el("h3",st.result),el("p",st.score+"점 / 최고 "+best+"점"+(st.badge?" · 우산 명탐정 도장":"")),owned("다시 도전",start),owned("처음으로",menu));
  }
  document.addEventListener("visibilitychange",()=>{last=null;});
- dialog.addEventListener("close",()=>{stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
+ dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
 };
 })();
