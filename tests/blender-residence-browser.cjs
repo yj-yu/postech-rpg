@@ -18,7 +18,7 @@ function validateManifest(m){
   if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
   if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-ribbon-schematic-v1');
   if(r.osm===136961597)assert.equal(r.planVersion,'piai-cladding-window-groups-v1');
-  if(r.osm===137110020){assert.equal(r.planVersion,'gift-silver-louver-schematic-v1');assert.equal(r.floors,5);}
+  if(r.osm===137110020){assert.equal(r.planVersion,'gift-silver-louver-dem-entry-v2');assert.equal(r.floors,5);}
   if(r.osm===136961695)assert.equal(r.planVersion,'lg-granite-stepped-glazing-v2');
   if(r.osm===136186601)assert.equal(r.planVersion,'boic-curtainwall-v3');
   assert.equal(r.towerBeams,r.osm===136188889?68:0,'clock beam manifest mismatch');
@@ -413,7 +413,7 @@ async function run(){
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('BOIC far PBR material groups');
       }
       if(row.osm===137110020){
-       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.giftFacadePlan(mapped,row.ring,row.height);
+       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.giftFacadePlan(mapped,row.ring,row.height,w.ground,y);
        if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||
           !['silver-cladding','central-glazing','horizontal-louver','roof-edge','schematic-entry'].every(part=>plan.some(p=>p.part===part)))throw Error('GIFT plan/export mismatch');
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('GIFT far PBR material groups');
@@ -777,7 +777,7 @@ async function run(){
        // The generic diagonal cameras can be blocked by nearby high-rises.
        // Reuse the memorial sightline approach at the actual schematic GIFT
        // entry bay, leaving all surrounding geometry visible.
-       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.giftFacadePlan(mapped,row.ring,row.height);
+       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.giftFacadePlan(mapped,row.ring,row.height,w.ground,y);
        const entry=plan.find(p=>p.part==='schematic-entry');
        if(!entry)throw Error('Missing GIFT schematic entry');
        const center=(entry.x1+entry.x2)/2;
@@ -882,7 +882,7 @@ async function run(){
    assert.equal(gift?.schematic,true);
    assert.equal(gift.candidates.length,15);
    assert.equal(gift.chosen.clear,gift.candidates.some(c=>c.clear));
-   assert(Number.isFinite(gift.entrySillClearanceM));
+   assert(Number.isFinite(gift.entrySillClearanceM)&&gift.entrySillClearanceM>=.119,"GIFT schematic entrance must clear DEM");
    assert.deepEqual(report.shots.filter(s=>s.osm===137110020&&s.side==='ground-front').map(s=>s.lod).sort(),['far','near']);
    const lg=report.results.find(r=>r.osm===136961695)?.groundView;
    assert.equal(lg?.terrainOnly,true);assert.equal(lg.sides.length,manifest.models.find(r=>r.osm===136961695).ring.length);assert.equal(new Set(lg.screenshotEdges).size,2);

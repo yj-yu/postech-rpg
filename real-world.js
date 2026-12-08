@@ -1385,8 +1385,8 @@ PRPG.lgResearchFacadePlan=function(b,ring,height,ground,baseY){
 // central vertical glazed entrance feature. 5 floors: POSTECH Times 4395.
 // Proportions, unobserved faces and longest-edge frontage are schematic;
 // the curved tower/diagonal structure and entrance steps require separate review.
-PRPG.giftDetailVersion="gift-silver-louver-schematic-v1";
-PRPG.giftFacadePlan=function(b,ring,height){
+PRPG.giftDetailVersion="gift-silver-louver-dem-entry-v2";
+PRPG.giftFacadePlan=function(b,ring,height,ground,baseY){
  if(Number(b?.osm)!==137110020||!Number.isInteger(b.fl)||b.fl!==5||
     !Number.isFinite(height)||height<3||!Array.isArray(ring)||ring.length<3||
     ring.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))return [];
@@ -1419,7 +1419,27 @@ PRPG.giftFacadePlan=function(b,ring,height){
       panel(left-.025,left+.025,y+.04,Y-.04,.28,"#b9c1c2","metal","mullion");
      }
      panel(l+.05,r-.05,Y-.10,Y-.04,.30,"#b9c1c2","metal","transom");
-     if(j===0)panel(l+w*.28,r-w*.28,.04,Math.min(story*.7,2.5),.32,"#253e45","glass","schematic-entry");
+     if(j===0){
+      // Same DEM sampling convention as LG glazing; this is a visible
+      // schematic portal, not a surveyed entrance or walkable opening.
+      const left=l+w*.28,right=r-w*.28;
+      let bottom=.04;
+      if(typeof ground==="function"&&Number.isFinite(baseY)){
+       let grade=-Infinity;
+       const n=Math.max(1,Math.ceil((right-left)/.25));
+       for(let t=0;t<=n;t++)for(const d of [.05,.32,.50]){
+        const x=left+(right-left)*t/n;
+        const g=ground(a[0]+ux*x+nx*d,a[1]+uz*x+nz*d)-baseY;
+        if(!Number.isFinite(g)){grade=NaN;continue;}
+        grade=Math.max(grade,g);
+       }
+       bottom=Math.max(bottom,grade+.12);
+      }
+      // Keep the original shell and footprint; do not flatten the hillside
+      // or guess steps. A grade-aligned panel can cross a storey band.
+      if(Number.isFinite(bottom)&&bottom+2.1<=height-.14)
+       panel(left,right,bottom,bottom+2.1,.32,"#253e45","glass","schematic-entry");
+     }
      continue;
     }
     const lo=y+story*.36,hi=Y-story*.14;
@@ -1442,7 +1462,7 @@ PRPG.giftFacadePlan=function(b,ring,height){
 };
 
 PRPG.residenceFacadePlan=function(b,ring,height,frontage,libraryCenter,ground,baseY){
- if(Number(b.osm)===137110020)return PRPG.giftFacadePlan(b,ring,height);
+ if(Number(b.osm)===137110020)return PRPG.giftFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136961695)return PRPG.lgResearchFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136186601)return PRPG.boicFacadePlan(b,ring,height,frontage);
  if(Number(b.osm)===136961597)return PRPG.piaiFacadePlan(b,ring,height);

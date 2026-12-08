@@ -26,5 +26,14 @@ function check(r){
 assert.equal(check(ring),check([...ring].reverse()));
 assert.equal(P.giftFacadePlan(b,[[0,0],[1,1],[2,2]],height).length,0);
 assert.equal(P.residenceFacadeName(b.osm),'gift-reference-facade');
-assert.equal(P.giftDetailVersion,'gift-silver-louver-schematic-v1');
+assert.equal(P.giftDetailVersion,'gift-silver-louver-dem-entry-v2');
 console.log('GIFT facade plan: role, identity, winding, floor, envelope and source guards passed');
+
+// Regression: the real v1 screenshot showed an entry buried by ~2 m.
+const grade=(x,z)=>12+2.02+x*.01;
+const entry=P.residenceFacadePlan(b,ring,height,null,null,grade,12).find(p=>p.part==='schematic-entry');
+assert(entry&&entry.y1>2.1&&Math.abs(entry.y2-entry.y1-2.1)<1e-9);
+for(let i=0;i<=20;i++){const x=entry.x1+(entry.x2-entry.x1)*i/20;for(const d of [.05,.32,.50])assert(entry.y1+12-grade(entry.a[0]+entry.ux*x+entry.nx*d,entry.a[1]+entry.uz*x+entry.nz*d)>=.119);}
+assert(!P.giftFacadePlan(b,ring,height,()=>NaN,12).some(p=>p.part==='schematic-entry'));
+assert(!P.giftFacadePlan(b,ring,height,()=>100,12).some(p=>p.part==='schematic-entry'));
+console.log('GIFT DEM entrance clearance and invalid grade guards passed');
