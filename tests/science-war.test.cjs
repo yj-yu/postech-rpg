@@ -8,7 +8,7 @@ assert.equal(P.scienceWarAnswer([],0,0),null);assert.equal(P.scienceWarAnswer(P.
  // Run real Science War dialog handlers with shared storage and DOM doubles.
  function scienceTab(source){
   const mk=tag=>({tag,children:[],open:false,textContent:"",append(...v){this.children.push(...v)},
-   replaceChildren(...v){this.children=v},setAttribute(){},addEventListener(){},focus(){},
+   replaceChildren(...v){this.children=v},setAttribute(){},events:{},addEventListener(type,fn){this.events[type]=fn},focus(){},
    showModal(){this.open=true},close(){this.open=false}});
   const aside=mk("aside"),body=mk("body"),msg=mk("div");
   const document={body,createElement:mk,querySelector:()=>aside,getElementById:()=>msg};
@@ -63,3 +63,18 @@ const reopened=guarded.root.children;closedNext.onclick();
 assert.equal(guarded.root.children,reopened);
 assert.match(reopened[0].textContent,/문제 1\/5/);
 console.log("Science War stale answer, duplicate advance and closed dialog guard passed");
+
+// Same owner guard as penalty practice: start/replay/menu controls are also card-owned.
+storage.set(key,"0");const lifecycle=scienceTab(source);
+lifecycle.open.onclick();const oldStart=lifecycle.root.children[2];oldStart.onclick();
+lifecycle.root.children[2].onclick();lifecycle.root.children.at(-1).onclick();
+const second=lifecycle.root.children;oldStart.onclick();assert.equal(lifecycle.root.children,second);
+for(let i=1;i<5;i++){lifecycle.root.children[2].onclick();lifecycle.root.children.at(-1).onclick();}
+const retry=lifecycle.root.children[3],menu=lifecycle.root.children[4];retry.onclick();
+const replay=lifecycle.root.children;menu.onclick();retry.onclick();assert.equal(lifecycle.root.children,replay);
+lifecycle.dialog.close();lifecycle.dialog.events.close();oldStart.onclick();
+assert.equal(lifecycle.root.children,replay);
+lifecycle.open.onclick();const freshMenu=lifecycle.root.children;oldStart.onclick();menu.onclick();assert.equal(lifecycle.root.children,freshMenu);
+// Native close events may be delivered after reopening; do not invalidate the new card.
+lifecycle.dialog.events.close();freshMenu[2].onclick();assert(lifecycle.root.children[0].textContent.startsWith("문제 1/5"));
+console.log("Science War start/replay/menu ownership and delayed close regression passed");
