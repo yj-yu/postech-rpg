@@ -184,9 +184,10 @@ PRPG.initScienceWar=function(w){
  // Gwanak rpg-life.js quizCard: one answer and one advance per current card.
  // A generation token adapts lifeCardGuard to this native dialog.
  let round=[],index=0,score=0,generation=0;
+ const owned=(token,action)=>()=>{if(dialog.open&&generation===token)action();};
  const open=button("포카전 과학퀴즈",()=>{if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 연습전에 참여하세요.";return;}if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();});
  open.id="science-war-open";document.querySelector("aside").append(open);
- function menu(){generation++;syncBest();root.replaceChildren(el("p","최고 기록 "+best+"/5"+(best===5?" · 과학퀴즈 대표 도장":"")),el("p","가상의 양교 대표가 준비한 다섯 문제를 풀고 서로의 풀이를 배워 봅시다."),button("연습 시작",start));}
+ function menu(){const owner=++generation;syncBest();root.replaceChildren(el("p","최고 기록 "+best+"/5"+(best===5?" · 과학퀴즈 대표 도장":"")),el("p","가상의 양교 대표가 준비한 다섯 문제를 풀고 서로의 풀이를 배워 봅시다."),button("연습 시작",owned(owner,start)));}
  function start(){round=PRPG.scienceWarRound();index=0;score=0;render();}
  function render(){
   const owner=++generation,current=()=>dialog.open&&generation===owner;
@@ -199,11 +200,11 @@ PRPG.initScienceWar=function(w){
   }));root.append(...choices);
  }
  function finish(){
-  generation++;syncBest();best=PRPG.scienceWarRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
-  root.replaceChildren(el("h3","연습전 결과 "+score+"/5"),el("p",score===5?"완벽한 풀이! 과학퀴즈 대표 도장 획득.":"다른 학교 친구와 풀이를 비교하며 다시 도전해 봐요."),el("p","최고 기록 "+best+"/5"),button("다시 도전",start),button("연습 메뉴",menu));
+  const owner=++generation;syncBest();best=PRPG.scienceWarRecord(best,score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  root.replaceChildren(el("h3","연습전 결과 "+score+"/5"),el("p",score===5?"완벽한 풀이! 과학퀴즈 대표 도장 획득.":"다른 학교 친구와 풀이를 비교하며 다시 도전해 봐요."),el("p","최고 기록 "+best+"/5"),button("다시 도전",owned(owner,start)),button("연습 메뉴",owned(owner,menu)));
  }
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();e.stopImmediatePropagation();}},true);
- dialog.addEventListener("close",()=>{PRPG.keys.clear();open.focus();});
+ dialog.addEventListener("close",()=>{if(dialog.open)return;generation++;PRPG.keys.clear();open.focus();});
 };
 
 /* Original Science War football practice. Actual 2026 schedule lists football at
