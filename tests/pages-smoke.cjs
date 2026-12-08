@@ -989,7 +989,7 @@ async function captureBuildingAudits(page){
    const matches=await umbrella.evaluate(d=>new Promise((resolve,reject)=>{
     const start=[...d.querySelectorAll('section button')].find(b=>b.textContent==='연습 시작');
     if(!start){reject(Error('Missing umbrella start'));return;}
-    let round='',sample='',answered=0;
+    let round='',sample='',answered=0,staleChoice=null,staleChecks=0;
     const deadline=performance.now()+90000;
     function watch(){
      if(!d.open||performance.now()>deadline){reject(Error('Umbrella timed out at '+round+' / '+answered));return;}
@@ -1001,23 +1001,46 @@ async function captureBuildingAudits(page){
      if(grid){
       const b=[...grid.querySelectorAll('button')].find(b=>b.textContent===sample);
       if(!b){reject(Error('No matching visible umbrella in '+round));return;}
+      if(staleChoice){
+       const section=d.querySelector('section'),before=section.textContent;
+       if(staleChoice.isConnected){reject(Error('Previous umbrella choice still connected'));return;}
+       staleChoice.click();
+       if(section.textContent!==before||!b.isConnected){reject(Error('Detached umbrella choice changed '+round));return;}
+       staleChecks++;
+      }
+      staleChoice=[...grid.querySelectorAll('button')].find(x=>x!==b);
+      if(!staleChoice){reject(Error('Missing wrong umbrella choice'));return;}
       b.click();answered++;sample='';
      }
-     if([...d.querySelectorAll('section button')].some(b=>b.textContent==='다시 도전')){resolve(answered);return;}
+     if([...d.querySelectorAll('section button')].some(b=>b.textContent==='다시 도전')){resolve({answered,staleChecks});return;}
      requestAnimationFrame(watch);
     }
     start.click();watch();
    }));
-   assert.equal(matches,4);
+   assert.deepEqual(matches,{answered:4,staleChecks:3});
    const umbrellaScore=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.umbrella.best.v1')));
    assert(Number.isInteger(umbrellaScore)&&umbrellaScore>=220&&umbrellaScore<=400,'umbrella score not saved: '+umbrellaScore);
    assert((await umbrella.textContent()).includes('최고 '+umbrellaScore+'점'));
+   // Exercise detached result buttons on the native dialog, without changing the clock or save.
+   const retryOwnership=await umbrella.evaluate(d=>{
+    const section=d.querySelector('section'),buttons=[...section.querySelectorAll('button')];
+    const retry=buttons.find(b=>b.textContent==='다시 도전'),back=buttons.find(b=>b.textContent==='처음으로');
+    if(!retry||!back)throw Error('Missing umbrella result actions');
+    retry.click();
+    const heading=section.querySelector('h3'),sample=[...section.querySelectorAll('p')].find(p=>p.textContent.startsWith('기억할 우산: '));
+    if(!heading||heading.textContent!=='라운드 1/4'||!sample||retry.isConnected||back.isConnected)throw Error('Umbrella retry did not replace result card');
+    const before=section.textContent;
+    back.click();retry.click();
+    return d.open&&heading.isConnected&&sample.isConnected&&section.textContent===before;
+   });
+   assert(retryOwnership,'stale umbrella result action replaced the new round');
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.umbrella.best.v1'))),umbrellaScore,'retry changed the saved record');
    await activate(umbrella.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
    await umbrella.waitFor({state:'hidden'});
    await openMission('비 오는 날 도서관 취재 의뢰 ✓');
    assert((await lex.textContent()).includes('비 오는 날 취재 완료 · 우산 탐정 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
-   console.log('desktop: rainy library discovery, actual umbrella UI, '+umbrellaScore+'-point save and assignment completion passed');
+   console.log('desktop: rainy library discovery, actual umbrella UI, stale round/result buttons, '+umbrellaScore+'-point save and assignment completion passed');
    // Complete the Science War field assignment through real native dialogs.
    // Move to a mapped sports hint if present; the student fallback is already
    // discovered above. Do not seed or directly write any localStorage record.
