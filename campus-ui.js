@@ -20,7 +20,7 @@
   PRPG.openBuildingCard = openCard; PRPG.closeBuildingCard = closeCard;
 
 
- addEventListener("keydown",e=>{if(e.code==="Escape"&&!$("card").hidden)closeCard()});
+ // Escape is owned by the menu adapter so a single key cannot close the card and open the menu.
 })();
 PRPG.buildingName=b=>String(b.n||b.en||b.d||"").trim();
 PRPG.footprintDistance=function(x,z,p){let min=Infinity,inside=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[j],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));min=Math.min(min,Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t));if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside}return inside?0:min};

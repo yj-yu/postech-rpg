@@ -698,7 +698,26 @@ async function captureBuildingAudits(page){
   }finally{await page.evaluate(()=>document.getElementById('smoke-ui-editor')?.remove());}
   await page.keyboard.press('o');await page.locator('#game-options[open]').waitFor({state:'visible'});
   await activate('#game-options form[method=dialog] button');await page.locator('#game-options[open]').waitFor({state:'hidden'});
-  console.log('desktop: UI shortcuts preserve IME and nested editor input; settings recovers');
+  // Open the actual KAIST-derived building card through its existing renderer.
+  // This is a UI lifecycle check, not a simulated visit or walking test.
+  const card=page.locator('#card');
+  await page.evaluate(()=>{
+   const b=__g.world.namedBuildings.find(x=>x.b.n||x.b.d);
+   if(!b)throw Error('building card fixture missing');
+   PRPG.openBuildingCard(b,null);
+  });
+  assert(await card.isVisible(),'building card did not open');
+  await page.evaluate(()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true,isComposing:true})));
+  assert(await card.isVisible(),'IME Escape dismissed building card');
+  await checkClosed();
+  await page.keyboard.press('Escape');
+  assert(!(await card.isVisible()),'ordinary Escape did not close building card');
+  await checkClosed();
+  await page.keyboard.press('Escape');
+  await page.locator('#gm-menu').waitFor({state:'visible'});
+  await page.keyboard.press('Escape');
+  await checkClosed();
+  console.log('desktop: UI shortcuts preserve IME and nested editor input; settings and building-card Escape recover');
  }
  // Gwanak quests shortcut toggles the same book; switching from another tab opens quests.
  if(name==="desktop"){

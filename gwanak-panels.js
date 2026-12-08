@@ -188,7 +188,7 @@ function winCss(){if(document.getElementById("pn-wincss"))return;const s=documen
 `;document.head.appendChild(s);}
 function hideOv(ov){if(!ov)return;if(ov.classList.contains("open")||ov.classList.contains("on")||ov.classList.contains("show"))ov.classList.remove("open","on","show");if(!ov.hidden&&getComputedStyle(ov).display!=="none")ov.hidden=true;}
 function closeWin(sh){if(!sh)return false;
-  if(sh.id==="card"){try{window.__g&&__g.closeCard?__g.closeCard():(sh.hidden=true);}catch(_){sh.hidden=true;}return true;}
+  if(sh.id==="card"){try{window.PRPG?.closeBuildingCard?PRPG.closeBuildingCard():(sh.hidden=true);}catch(_){sh.hidden=true;}return true;}
   if(sh.id==="side"){const t=document.getElementById("sideToggle");if(t&&!sh.hidden){t.click();if(!sh.hidden)sh.hidden=true;return true;}sh.hidden=true;return true;}
   const ov=sh.closest(OV_SEL);
   const xSel=/*i18n-skip*/".ui-x,.gm-x,.cl-x,#hx-cardx,[data-close],[data-x],.x,[aria-label*='닫기'],[aria-label*='Close']";
@@ -232,13 +232,21 @@ document.addEventListener("click",e=>{
   if(t.id==="gm-title"||t.id==="loading")return;
   const sh=t.querySelector(WIN_SEL);closeWin(sh||t);
 });
+// Direct Gwanak ui-panels.js @ 4112853af38250c55cf95aeb461d596e49b2c530: pre-keypress window snapshot.
 // Esc 키로 최상위 열린 창 닫기
+// 키를 누른 순간 이미 열려 있던 창만 닫는다. 같은 Esc로 menus.js가 방금 띄운 일시정지 창을 여기서 바로 닫아 버려 Esc 일시정지가 안 되던 것(BUG-015)
+function openWins(){return [...document.querySelectorAll(WIN_SEL)].filter(el=>{
+    if(el.hidden)return false;const ov=el.closest(OV_SEL);if(ov&&(ov.hidden||ov.id==="gm-title"||ov.id==="loading"))return false;
+    const cs=getComputedStyle(el);return cs.display!=="none"&&cs.visibility!=="hidden"&&el.getBoundingClientRect().width>0;});}
+// POSTECH adapter: native IME/editable guard from Gwanak vehicles.js @ 4ded23f934f9ba06c2778984c9d2fed5edef5b7a.
+function panelEscapeBlocked(e){const t=e.target;return e.isComposing||t?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName)||e.repeat||e.defaultPrevented||document.querySelector("dialog[open]");}
+let escOpen=[];
+addEventListener("keydown",e=>{if(e.key==="Escape")escOpen=panelEscapeBlocked(e)?[]:openWins();},true);
 addEventListener("keydown",e=>{
   if(e.key!=="Escape"||document.body.classList.contains("pn-edit"))return;
-  const t=e.target;if(t&&/INPUT|TEXTAREA|SELECT/.test(t.tagName)&&t.value)return;
-  const open=[...document.querySelectorAll(WIN_SEL)].filter(el=>{
-    if(el.hidden)return false;const ov=el.closest(OV_SEL);if(ov&&(ov.hidden||ov.id==="gm-title"||ov.id==="loading"))return false;
-    const cs=getComputedStyle(el);return cs.display!=="none"&&cs.visibility!=="hidden"&&el.getBoundingClientRect().width>0;});
+  const before=escOpen;escOpen=[];
+  if(panelEscapeBlocked(e))return;
+  const open=openWins().filter(el=>before.includes(el));
   if(!open.length)return;
   const top=open[open.length-1];
   if(closeWin(top)){e.stopImmediatePropagation();e.preventDefault();}
