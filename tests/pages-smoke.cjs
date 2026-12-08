@@ -685,6 +685,16 @@ async function captureBuildingAudits(page){
     document.body.dispatchEvent(new KeyboardEvent('keydown',{key,code,bubbles:true,cancelable:true,isComposing:true}));
   });
   await checkClosed();
+  // Panel editing uses the same original IME guard; F2/Esc must not toggle it during composition.
+  const panelEdit=()=>page.evaluate(()=>document.body.classList.contains('pn-edit'));
+  assert.equal(await panelEdit(),false);
+  const panelKey=(key,extra)=>page.evaluate(({key,extra})=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key,code:key,bubbles:true,cancelable:true,...extra})),{key,extra});
+  await panelKey('F2',{isComposing:true});assert.equal(await panelEdit(),false,'IME F2 opened panel editing');
+  await page.keyboard.press('F2');assert.equal(await panelEdit(),true);
+  await panelKey('F2',{repeat:true});assert.equal(await panelEdit(),true,'repeat F2 toggled panel editing');
+  await panelKey('Escape',{isComposing:true});assert.equal(await panelEdit(),true,'IME Escape exited panel editing');
+  await page.keyboard.press('Escape');assert.equal(await panelEdit(),false);
+  await checkClosed();
   await page.evaluate(()=>{
    const ed=document.createElement('div');ed.id='smoke-ui-editor';ed.contentEditable='plaintext-only';
    ed.style.cssText='position:fixed;left:40%;top:40%;z-index:99999;background:white;color:black';
@@ -693,7 +703,8 @@ async function captureBuildingAudits(page){
   });
   try{
    assert(await page.evaluate(()=>document.activeElement.id==='smoke-ui-editor-child'&&document.activeElement.isContentEditable),'nested native editable fixture not focused');
-   for(const key of ['c','q','m','o'])await page.keyboard.press(key);
+   for(const key of ['c','q','m','o','F2'])await page.keyboard.press(key);
+   assert.equal(await panelEdit(),false,'editable F2 opened panel editing');
    await checkClosed();
   }finally{await page.evaluate(()=>document.getElementById('smoke-ui-editor')?.remove());}
   await page.keyboard.press('o');await page.locator('#game-options[open]').waitFor({state:'visible'});
