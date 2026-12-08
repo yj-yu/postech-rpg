@@ -26,7 +26,7 @@ function check(r){
 assert.equal(check(ring),check([...ring].reverse()));
 assert.equal(P.giftFacadePlan(b,[[0,0],[1,1],[2,2]],height).length,0);
 assert.equal(P.residenceFacadeName(b.osm),'gift-reference-facade');
-assert.equal(P.giftDetailVersion,'gift-silver-louver-frame-v3');
+assert.equal(P.giftDetailVersion,'gift-curved-glazing-v4');
 console.log('GIFT facade plan: role, identity, winding, floor, envelope and source guards passed');
 
 // Regression: the real v1 screenshot showed an entry buried by ~2 m.
@@ -56,3 +56,21 @@ for(const r of [ring,[...ring].reverse()]){
  assert(Math.min(...d.vertices.map(v=>v[1]))>height*.30);
 }
 console.log('GIFT diagonal and upper frame solid geometry checks passed');
+
+ // Each level has eight joined chords; no rectangular fallback or gaps.
+ for(const r of [ring,[...ring].reverse()]){
+  const panes=P.giftFacadePlan(b,r,height).filter(p=>p.part==='central-glazing');
+  assert.equal(panes.length,40);
+  for(let j=0;j<5;j++){
+   const row=panes.slice(j*8,(j+1)*8);
+   for(const p of row)assert(p.vertices?.length===8&&p.vertices.every(v=>v.every(Number.isFinite)));
+   for(let k=0;k<7;k++)for(let a=0;a<3;a++)
+    assert(Math.abs(row[k].vertices[5][a]-row[k+1].vertices[4][a])<1e-9,'adjacent glass seam');
+   const depth=(p,v)=>(v[0]-p.a[0])*p.nx+(v[2]-p.a[1])*p.nz;
+   const depths=[depth(row[0],row[0].vertices[4]),...row.map(p=>depth(p,p.vertices[5]))];
+   assert(Math.abs(depths[0]-.12)<1e-9&&Math.abs(depths[4]-.26)<1e-9&&Math.abs(depths[8]-.12)<1e-9);
+   assert(depths.slice(1,5).every((d,i)=>d>depths[i]));
+   assert(depths.slice(5).every((d,i)=>d<depths[i+4]));
+  }
+ }
+ console.log('GIFT curved glazing: continuous eight-chord panes on all five storeys');

@@ -1384,10 +1384,13 @@ PRPG.lgResearchFacadePlan=function(b,ring,height,ground,baseY){
 // Confirmed: silver cladding, blue-green glass, horizontal metal louvers,
 // central vertical glazed entrance feature. 5 floors: POSTECH Times 4395.
 // Proportions, unobserved faces and longest-edge frontage are schematic;
-// The curved tower and entrance steps require separate review.
+// The tower curve is a bounded approximation; its roof and entrance steps require separate review.
+// Curve reference: https://brochure.postech.ac.kr/images/default/his02.jpg and
+// https://commons.wikimedia.org/wiki/File:Graduate_Institute_of_Ferrous_Technology_at_POSTECH.jpg
+// Pohangnews (2010), CC BY-SA 3.0; reference only, no image pixels. 
 // Silver diagonal and upper frame visually confirmed in official GIFT visual01.jpg
 // and Commons Graduate Institute of Ferrous Technology at POSTECH.jpg; dimensions schematic.
-PRPG.giftDetailVersion="gift-silver-louver-frame-v3";
+PRPG.giftDetailVersion="gift-curved-glazing-v4";
 PRPG.giftFacadePlan=function(b,ring,height,ground,baseY){
  if(Number(b?.osm)!==137110020||!Number.isInteger(b.fl)||b.fl!==5||
     !Number.isFinite(height)||height<3||!Array.isArray(ring)||ring.length<3||
@@ -1413,14 +1416,26 @@ PRPG.giftFacadePlan=function(b,ring,height,ground,baseY){
    for(let k=0;k<bays;k++){
     const l=k*bay,r=(k+1)*bay,w=r-l;
     if(k===core){
-     // Flat segmented preview of the distinctive glazed entrance tower.
-     // Do not invent its actual curvature or roof height.
-     for(let f=0;f<4;f++){
-      const left=l+w*(.07+.86*f/4),right=l+w*(.07+.86*(f+1)/4);
-      panel(left,right,y+.04,Y-.04,.12+[.05,.13,.13,.05][f],f%2?"#527e89":"#396b77","glass","central-glazing");
-      panel(left-.025,left+.025,y+.04,Y-.04,.28,"#b9c1c2","metal","mullion");
+     // Reference photos show a curved, vertically segmented glazed tower.
+     // Eight connected chords approximate the curve within the existing
+     // facade envelope; radius, width and upper silhouette are not surveyed.
+     const facets=8,xAt=t=>l+w*(.07+.86*t),dAt=t=>.12+.14*Math.sin(Math.PI*t);
+     function chord(x1,x2,d1,d2,y1,y2,colour,role,part){
+      const before=out.length;
+      panel(x1,x2,y1,y2,Math.max(d1,d2),colour,role,part);
+      if(out.length!==before+1)return;
+      const p=out[before],thickness=role==="glass"?.045:.025;
+      p.vertices=[-thickness,0].flatMap(offset=>[[x1,y1,d1],[x2,y1,d2],[x2,y2,d2],[x1,y2,d1]].map(([x,h,d])=>[a[0]+ux*x+nx*(d+offset),h,a[1]+uz*x+nz*(d+offset)]));
      }
-     panel(l+.05,r-.05,Y-.10,Y-.04,.30,"#b9c1c2","metal","transom");
+     for(let f=0;f<facets;f++){
+      const t=f/facets,T=(f+1)/facets,left=xAt(t),right=xAt(T),d=dAt(t),D=dAt(T);
+      chord(left,right,d,D,y+.04,Y-.04,f%2?"#527e89":"#396b77","glass","central-glazing");
+      chord(left,right,d+.035,D+.035,Y-.10,Y-.04,"#b9c1c2","metal","transom");
+     }
+     for(let f=0;f<=facets;f++){
+      const t=f/facets,x=xAt(t);
+      panel(x-.025,x+.025,y+.04,Y-.04,dAt(t)+.025,"#b9c1c2","metal","mullion");
+     }
      if(j===0){
       // Same DEM sampling convention as LG glazing; this is a visible
       // schematic portal, not a surveyed entrance or walkable opening.
@@ -1701,7 +1716,16 @@ function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor,libraryCente
    const c=colors.get(p.colour);
    const v=(x,y)=>[p.a[0]+p.ux*x+p.nx*p.depth,y,p.a[1]+p.uz*x+p.nz*p.depth,p.nx,0,p.nz,0,0,c.r,c.g,c.b];
    if(Number(b.osm)===137110020&&p.vertices){
-    const q=p.vertices.slice(4).map(([x,y,z])=>[x,y,z,p.nx,0,p.nz,0,0,c.r,c.g,c.b]);
+    // A curved glazing chord has a different normal from the flat wall.
+    // Use its actual tangent and preserve outward orientation on either winding.
+    const face=p.vertices.slice(4),dx=face[1][0]-face[0][0],dz=face[1][2]-face[0][2];
+    const length=Math.hypot(dx,dz);
+    let nx=p.nx,nz=p.nz;
+    if(length>1e-8){
+     const sign=dz*nx-dx*nz>=0?1:-1;
+     nx=sign*dz/length;nz=-sign*dx/length;
+    }
+    const q=face.map(([x,y,z])=>[x,y,z,nx,0,nz,0,0,c.r,c.g,c.b]);
     BuildingGeometry.quad(out,...q);
    }else BuildingGeometry.quad(out,v(p.x1,p.y1),v(p.x2,p.y1),v(p.x2,p.y2),v(p.x1,p.y2));
   }
