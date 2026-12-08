@@ -1024,3 +1024,40 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
  }
  console.log("NPC fleet normal bends: both turn signs and way orders, exact pose, straight and blocked wheels passed");
 }
+
+
+/* Gwanak claim/leave adapter: one existing traffic body becomes a retained
+ * local driver body, with no second ambient movement or collision obstacle. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const road={t:"primary",p:[[0,0],[200,0]]},bounds=[-30,-50,250,50];
+ const parked=[],wheels=[],seats=[];
+ const models={create:()=>({position:{x:0,y:0,z:0},rotation:{y:0},userData:{wheelContact:{front:1,rear:-1}},visible:true}),
+  occupant(g,i,on){seats.push({g,i,on});},poseWheels(g,d,steer){wheels.push({g,d,steer});}};
+ c.FleetModels=models;
+ const pose={CAR:{},mul:()=>1,pose(g,x,z,yaw){Object.assign(g.position,{x,z});g.rotation.y=yaw;}};
+ const w={D:{prototype:false},trafficRoads:[{road,dir:1,width:12,lane:0}],bounds,solids:[],
+  avatar:{position:{x:-20,z:-40}},scene:{add(){}}};
+ let airborne=false;
+ const fleet=P.initTrafficFleet(w,parked,models,pose,()=>airborne),car=fleet.cars[0];
+ assert(car);fleet.cars.splice(1);
+ const q=car.traffic,g=car.g,start={...g.position},yaw=g.rotation.y;
+ car.speed=4.01;assert.equal(fleet.claim(car),false);
+ car.speed=2;q.t.skidding=true;assert.equal(fleet.claim(car),false);q.t.skidding=false;
+ airborne=true;assert.equal(fleet.claim(car),false);airborne=false;
+ const id=car.id;car.id="cybercab";assert.equal(fleet.claim(car),false);car.id=id;
+ assert.equal(fleet.cars.length,1);assert.equal(parked.length,0);assert.equal(!!q.t.taken,false);
+ assert.equal(fleet.canClaim(car),true);assert.equal(fleet.claim(car),true);
+ assert.equal(q.t.taken,true);assert.equal(fleet.cars.length,0);assert.equal(parked.length,1);
+ assert.equal(parked[0],car);assert.equal(car.g,g);assert.equal(car.visual.root,g);assert.equal(car.visual.mesh,g);
+ assert.equal(car.traffic,undefined);assert.equal(car.speed,0);
+ assert.equal(car.name,car.visual.spec.name);assert.equal(fleet.claim(car),false);
+ assert.equal(fleet.detach(car,{vx:1,vz:0,spin:0}),false);
+ const arc=q.t.s;fleet.step(.1);near(q.t.s,arc);near(g.position.x,start.x);near(g.position.z,start.z);near(g.rotation.y,yaw);
+ car.visual.update(0,0,0,true);assert.equal(seats.at(-1).on,true);
+ g.position.x+=Math.sin(yaw);g.position.z+=Math.cos(yaw);
+ car.visual.update(2,0,.1,true);near(wheels.at(-1).d,1);
+ car.visual.update(0,0,0,false);assert.equal(seats.at(-1).on,false);
+ assert.equal(P.vehicleObstacles(parked).length,P.vehicleObstacles([car]).length);
+ console.log("Slow traffic claim: speed, skid, airborne and taxi guards; same mesh, one owner, wheels, seat and no route motion passed");
+}
