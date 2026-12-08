@@ -146,7 +146,9 @@ PRPG.vehicleLanding=function(w,c,cars,door){
  const solids=w.solids.concat(PRPG.vehicleObstacles(cars));
  const pathClear=q=>PRPG.vehicleDoorPath(w,x,z,q.x,q.z,others);
  const off=spec.width/2+.69,end=spec.length/2+.76;
- const poses=[...(door?[[door.x+Math.sign(door.x)*.42,door.z]]:[]),[preferred*off,.3],[-preferred*off,.3],[off,-.9],[-off,-.9],[0,end],[0,-end]];
+ // Reuse the Gwanak entry geometry for both shuttle gates before generic safety fallbacks.
+ const doors=Array.isArray(door)?door:door?[door]:[];
+ const poses=[...doors.filter(q=>q&&Number.isFinite(q.x)&&Number.isFinite(q.z)).map(q=>[q.x+Math.sign(q.x)*.42,q.z]),[preferred*off,.3],[-preferred*off,.3],[off,-.9],[-off,-.9],[0,end],[0,-end]];
  // Donor uses narrower collision circles. Expand side candidates only enough
  // to clear our actual envelope (including the avatar), before radial fallback.
  const sideClear=Math.max(...own.map(o=>o.radius))+.65+.02;
@@ -219,7 +221,9 @@ PRPG.initVehicles=function(w){
  function nearby(){
   const p=w.avatar.position,foot=w.ground?.(p.x,p.z)??0;let best=null,dist=4.8;
   for(const c of cars){const q=c.g.position;
-   if(skids.has(c)||Math.abs(q.y-foot)>2.2||Math.hypot(q.x-p.x,q.z-p.z)>Math.max(6.5,c.radius+1.3)||Math.abs(c.speed)>4)continue;
+   // Long shuttle gates can be within reach even after a conservative collision-safe exit.
+   // The exact gate distance and clear door path remain mandatory below.
+   if(skids.has(c)||Math.abs(q.y-foot)>2.2||Math.hypot(q.x-p.x,q.z-p.z)>Math.max(6.5,c.radius+(c.id==="shuttle"?4.8:1.3))||Math.abs(c.speed)>4)continue;
    const solids=w.solids.concat(PRPG.vehicleObstacles(allCars(),c));
    for(const [x,z] of PRPG.vehicleBoardingPoints(c,p,FleetModels.entry)){
     const d=Math.hypot(x-p.x,z-p.z);
@@ -228,7 +232,7 @@ PRPG.initVehicles=function(w){
    }
   }return best;
  }
- PRPG.interact=()=>{if(fleetGate.suspended()){if(!w.activeVehicle)old();return;}if(active){const q=PRPG.vehicleLanding(w,active,allCars(),FleetModels.entry?.(active.visual.mesh,0));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.sideV=0;active.spin=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.sideV=0;c.spin=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
+ PRPG.interact=()=>{if(fleetGate.suspended()){if(!w.activeVehicle)old();return;}if(active){const q=PRPG.vehicleLanding(w,active,allCars(),(active.id==="shuttle"?[0,10]:[0]).map(i=>FleetModels.entry?.(active.visual.mesh,i)));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.sideV=0;active.spin=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.sideV=0;c.spin=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
  document.getElementById("action").onclick=()=>PRPG.interact();
  return dt=>{if(fleetGate.suspended()){hint.textContent="";return !!w.activeVehicle;}const dialogOpen=Boolean(document.querySelector('dialog[open]'));if(!dialogOpen){bounce.stepBounce(dt);stepSkids(dt);traffic?.step(dt);}if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
  const c=active,p=c.g.position;
