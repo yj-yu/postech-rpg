@@ -338,6 +338,43 @@ with sync_playwright() as p:
   print('touch' if mobile else 'keyboard','driver-to-NPC collision, lane recovery and 60s safe hold',hit,recovery,end)
   page.close()
 
+
+ # Gwanak local traffic takeover: native E/tap, retained mesh and no
+ # concurrent ambient step. Rendering is a test double in this section.
+ for mobile in (False, True):
+  page=browser.new_page(viewport={'width':390,'height':844},is_mobile=mobile,has_touch=mobile)
+  page.set_content(html);page.add_script_tag(content=stub)
+  for name in ['collision.js','camera.js','player.js','fleet-specs.js','fleet-adapter.js','fleet-traffic.js','vehicles.js']:
+   page.add_script_tag(path=ROOT/name)
+  page.evaluate("window.FleetSpawn={trafficModels:()=>['avante']};PRPG.isMotorRoad=t=>t==='primary'")
+  fixture=setup.replace("['avante']","[]").replace('roadPoints:[[0,10]],solids:[],bounds:104',"D:{prototype:false},trafficRoads:[{road:{t:'primary',p:[[0,-150],[0,150]]},dir:1,width:8}],roadPoints:[],solids:[],bounds:[-50,-170,50,170]")
+  page.add_script_tag(content=fixture)
+  page.evaluate("""()=>{window.npc=w.trafficVehicles[0];window.body=npc.g;window.route=npc.traffic;
+   w.avatar.position.set(body.position.x+3.5,1.1,body.position.z);npc.speed=4.1;}""")
+  def action():
+   if mobile:page.locator('#action').tap()
+   else:page.keyboard.press('e')
+  action();assert page.evaluate('!w.activeVehicle&&w.trafficVehicles.length===1&&w.vehicles.length===0')
+  page.evaluate('npc.speed=2')
+  action();assert page.evaluate('w.activeVehicle===npc&&npc.g===body&&route.t.taken&&!npc.traffic&&w.trafficVehicles.length===0&&w.vehicles.length===1&&!w.avatar.visible')
+  page.evaluate('window.arc=route.t.s;window.start=body.position.z;tick(10)')
+  assert page.evaluate('route.t.s===arc&&Math.abs(body.position.z-start)<1e-7&&Math.abs(body.rotation.y-(Math.PI-npc.heading))<1e-7')
+  session=page.context.new_cdp_session(page)
+  if mobile:
+   box=page.locator('[data-key="KeyW"]').bounding_box()
+   session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':box['x']+box['width']/2,'y':box['y']+box['height']/2,'id':1}]})
+  else:page.keyboard.down('ArrowUp')
+  page.evaluate('tick(40)')
+  if mobile:session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  else:page.keyboard.up('ArrowUp')
+  assert page.evaluate('body.position.z>start+.2&&route.t.s===arc&&Math.abs(body.rotation.y-(Math.PI-npc.heading))<1e-7')
+  action();assert page.evaluate('!w.activeVehicle&&w.avatar.visible&&w.vehicles[0]===npc&&npc.g===body')
+  page.evaluate('window.stop=body.position.z;tick(20)')
+  assert page.evaluate('Math.abs(body.position.z-stop)<1e-7&&route.t.s===arc')
+  action();assert page.evaluate('w.activeVehicle===npc&&npc.g===body&&w.trafficVehicles.length===0')
+  print('Local traffic takeover, driving, parking and reboarding', 'touch' if mobile else 'keyboard')
+  page.close()
+
  # Exercise the actual published loader, not an intercepted HTML response.
  # The same real OSM/DEM and donor traffic models must work on both viewports.
  if (ROOT/'_site/campus.json').is_file():
