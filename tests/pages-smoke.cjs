@@ -915,9 +915,14 @@ async function captureBuildingAudits(page){
    const relay=page.locator('#relay-practice');
    await activate(lex.getByRole('button',{name:'계주 연습 열기',exact:true}));
    await relay.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
+   // Retain native controls from each rendered phase; replay must invalidate all of them.
+   const relayControls=await relay.evaluateHandle(d=>[...d.querySelectorAll('section button')]);
+   const retainRelayControl=()=>relay.evaluate((d,controls)=>{const b=d.querySelector('section button');if(!b)throw Error('Missing relay control');controls.push(b);},relayControls);
    await activate(relay.getByRole('button',{name:'계주 시작',exact:true}));
    for(let leg=0;leg<4;leg++){
+    await retainRelayControl();
     await activate(relay.getByRole('button',{name:'주자 출발',exact:true}));
+    await retainRelayControl();
     // Observe the rendered runner and click in the same frame, eliminating
     // remote-driver latency without changing the native game timer or rules.
     const pos=await relay.evaluate(d=>new Promise((resolve,reject)=>{
@@ -935,16 +940,37 @@ async function captureBuildingAudits(page){
     }));
     assert(pos>=75.5&&pos<=80.5);
     assert((await relay.locator('section').textContent()).includes('완벽한 바통!'));
+    await retainRelayControl();
     await activate(relay.getByRole('button',{name:leg===3?'최종 결과':'다음 주자',exact:true}));
    }
    assert((await relay.textContent()).includes('계주 완주 · 47.20초'));
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.relay.best.v1'))),47.2);
+   try{
+    const checks=await relay.evaluate((d,controls)=>{
+     const section=d.querySelector('section');
+     const button=name=>[...section.querySelectorAll('button')].find(b=>b.textContent===name);
+     const retry=button('다시 도전'),menu=button('연습 메뉴');
+     if(!retry||!menu||controls.length!==13)throw Error('Missing relay ownership controls');
+     retry.click();
+     const launch=button('주자 출발');
+     if(!launch||!section.textContent.includes('1번 주자 / 4')||!section.textContent.includes('친구가 출발을 기다립니다.'))throw Error('Relay replay did not reset');
+     for(const control of [...controls,retry,menu]){
+      if(control.isConnected)throw Error('Expected detached relay control');
+      const before=section.textContent;
+      control.click();
+      if(!d.open||!launch.isConnected||section.textContent!==before)throw Error('Detached relay control changed replay');
+     }
+     return controls.length+2;
+    },relayControls);
+    assert.equal(checks,15);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.relay.best.v1'))),47.2);
+   }finally{await relayControls.dispose();}
    await activate(relay.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
    await relay.waitFor({state:'hidden'});
    await openMission('친구들과 단합대회 취재 의뢰 ✓');
    assert((await lex.textContent()).includes('단합대회 취재 완료 · 팀워크 취재 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
-   console.log('desktop: team field discovery, actual relay timer, 47.20s save and assignment completion passed');
+   console.log('desktop: team field discovery, actual relay timer, detached controls, 47.20s save and assignment completion passed');
    // Anniversary assignment: real mapped discoveries and original group-photo UI.
    // Use a fixed initial blink pattern only; native timer and score/save remain real.
    for(const id of ['stairs','pond','nobel']){
