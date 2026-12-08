@@ -19,11 +19,11 @@ PRPG.initView=function(w){
  cv.addEventListener("pointermove",e=>{const old=points.get(e.pointerId);if(!old)return;const before=dist();points.set(e.pointerId,{x:e.clientX,y:e.clientY});const after=dist();freeLook=2;if(before>1&&after>1){cam.dist=clamp(cam.dist*before/after,4,90);return}if(points.size===1){const [kx,ky]=w.camK?.()||[1,1];cam.yaw-=(e.clientX-old.x)*.005*kx;cam.pitch=clamp(cam.pitch+(e.clientY-old.y)*.004*ky,.05,1.35)}});
  for(const type of ["pointerup","pointercancel","lostpointercapture"])cv.addEventListener(type,e=>points.delete(e.pointerId));
  cv.addEventListener("wheel",e=>{e.preventDefault();cam.dist=clamp(cam.dist*Math.exp(clamp(e.deltaY,-500,500)*.001),4,90);chase={}},{passive:false});
- addEventListener("keydown",e=>{if(e.code==="KeyV"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.closest?.("input,textarea,select,[contenteditable=true]"))cycle()});
+ addEventListener("keydown",e=>{if(!e.isComposing&&!e.target?.isContentEditable&&e.code==="KeyV"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.closest?.("input,textarea,select,[contenteditable=true]"))cycle()});
  const clearViewInput=()=>points.clear();
  // KAIST player.js @ 612f5a47a0ff87466c5917edbf533d8302a83ecd: editors take ownership of gameplay input.
  document.addEventListener("focusin", e => {
-      if (e.target.closest?.("input, textarea, select, [contenteditable=true], dialog[open]")) clearViewInput();
+      if (e.target?.isContentEditable || e.target.closest?.("input, textarea, select, [contenteditable=true], dialog[open]")) clearViewInput();
     }, true);
  addEventListener("blur",clearViewInput);addEventListener("pagehide",clearViewInput);
  // Rotation can move the touch controls without blurring the page or ending a pointer.

@@ -37,7 +37,8 @@
  // KAIST player.js @ 74630179d9de57838794efb2ab995a8c8f07400e:
  // focused descendants of controls must receive their native input.
  const within=(target,selector)=>target?.closest?.(selector)||target?.matches?.(selector);
- const blocked=e=>document.querySelector("dialog[open]")||within(e.target,"input,textarea,select,[contenteditable=true]")||(e.code==="Space"&&within(e.target,"button,a"));
+ // Gwanak vehicles.js @ 4ded23f934f9ba06c2778984c9d2fed5edef5b7a: IME composition and native editable ownership.
+ const blocked=e=>e.isComposing||e.target?.isContentEditable||document.querySelector("dialog[open]")||within(e.target,"input,textarea,select,[contenteditable=true]")||(e.code==="Space"&&within(e.target,"button,a"));
  addEventListener("keydown",e=>{if(blocked(e))return;const key=aliases[e.code]||e.code;if(aliases[e.code]||e.code==="Space")e.preventDefault();const source="keyboard:"+e.code;
   // A held key must not restart movement after focus or visibility cleared input.
   if (e.repeat) return;
@@ -63,7 +64,7 @@
  }
  document.addEventListener("visibilitychange",()=>{if(document.hidden)keys.clear()});
  // KAIST player.js @ 2ef734a754b9225e2662439ef185457e578794b2: capture focus before a widget can stop propagation.
- document.addEventListener("focusin",e=>{if(document.querySelector("dialog[open]")||within(e.target,"input,textarea,select,button,a,[contenteditable=true]"))keys.clear()},true);
+ document.addEventListener("focusin",e=>{if(e.target?.isContentEditable||document.querySelector("dialog[open]")||within(e.target,"input,textarea,select,button,a,[contenteditable=true]"))keys.clear()},true);
  document.querySelectorAll("[data-key]").forEach(b=>{
   b.addEventListener("pointerdown",e=>{
    if(document.querySelector("dialog[open]")||e.button!==0)return;
