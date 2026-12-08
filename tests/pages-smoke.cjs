@@ -442,7 +442,13 @@ async function captureBuildingAudits(page){
  console.log(name+': original SNU settings section navigation passed');
  await page.locator('#graphics-quality').selectOption('low');assert.equal(await page.evaluate(()=>__g.world.options.quality),'low');
  await page.locator('#building-labels').uncheck();assert.equal(await page.evaluate(()=>__g.world.options.labels),false);
+ assert(await page.locator('[data-uor="lbNear"]').isDisabled(),'hidden labels must disable distance slider');
  await page.locator('#building-labels').check();
+ const labelRange=page.locator('[data-uor="lbNear"]');assert(await labelRange.isEnabled());
+ await labelRange.fill('30');assert.equal(await page.evaluate(()=>__g.world.options.lbNear),30);
+ assert.equal(await labelRange.locator('..').locator('output').textContent(),'30m');
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.options.v1')).lbNear),30);
+ await labelRange.fill('220');
  // Donor camera controls: use the real settings and the actual pointer path, then restore defaults.
  const sensitivity=page.locator('#camera-sensitivity'),invX=page.locator('#camera-invert-x'),invY=page.locator('#camera-invert-y');
  await sensitivity.press('End');await invX.check();assert.deepEqual(await page.evaluate(()=>__g.world.camK()),[-2,2]);await invY.check();
