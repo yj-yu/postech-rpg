@@ -10,8 +10,11 @@ PRPG.vehicleHeading=(heading,steer,speed,dt,spec={length:4.71,kind:"car"})=>{
  return heading+yr*dt;
 };
 PRPG.fleetOrder=["avante","ray","tucson","grandeur","sorento","modely","cybertruck","bongo","sonata","cybercab","ioniq5police","sl63","pcx","roadster","shuttle","kickboard"];
-PRPG.fleetVisual=function(T,id){
- const spec=FleetSpecs[id],mesh=FleetModels.create(id),root=new T.Group();mesh.rotation.y=Math.PI;root.add(mesh);
+PRPG.fleetVisual=function(T,id,existing=null){
+ // A claimed ambient vehicle already is a +Z-facing root. Keep the same
+ // mesh, world pose, wheel pivots and terrain-pose history (Gwanak claim).
+ const spec=FleetSpecs[id],mesh=existing||FleetModels.create(id),root=existing||new T.Group();
+ if(!existing){mesh.rotation.y=Math.PI;root.add(mesh);}
  let occupied=false,last=null;
  return {root,mesh,spec,update(speed,steer,dt,on){
   const {x,z}=root.position,yaw=root.rotation.y;
