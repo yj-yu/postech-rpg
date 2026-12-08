@@ -382,6 +382,8 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
   const link=el("a","포스텍 공식 대운동장 안내");link.href=PRPG.RELAY_SOURCE;link.target="_blank";link.rel="noopener noreferrer";
   const root=el("section");let leg=0,total=0,pos=0,last=0,raf=0,generation=0,phase="closed",history=[];
   function stop(){generation++;if(raf)cancelAnimationFrame(raf);raf=0;}
+  // Same native-dialog ownership adapter as Gwanak lifeCardGuard in Science War / recruit.
+  const owned=(token,action)=>()=>{if(dialog.open&&generation===token)action();};
   const close=btn("캠퍼스로 돌아가기",()=>{stop();phase="closed";dialog.close();});
   dialog.append(title,intro,link,root,close);document.body.append(dialog);
   const open=btn("단합대회 계주",()=>{
@@ -389,7 +391,7 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
    if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
   });open.id="relay-practice-open";document.querySelector("aside").append(open);
   const bestText=()=>best===null?"최고 기록 없음":"최고 기록 "+best.toFixed(2)+"초"+(best<=48?" · 단합대회 도장":"");
-  function menu(){syncBest();stop();phase="menu";root.replaceChildren(el("p",bestText()),el("p","흰 구간(72~84%)에서 바통을 넘겨요. 네 번의 전달을 연습합니다. 각 주자는 준비 버튼을 누르면 달리기 시작해요."),btn("계주 시작",start));}
+  function menu(){syncBest();stop();phase="menu";root.replaceChildren(el("p",bestText()),el("p","흰 구간(72~84%)에서 바통을 넘겨요. 네 번의 전달을 연습합니다. 각 주자는 준비 버튼을 누르면 달리기 시작해요."),btn("계주 시작",owned(generation,start)));}
   function start(){if(!dialog.open||!["menu","finished"].includes(phase))return;leg=0;total=0;history=[];prepare();}
   function prepare(){
    stop();phase="ready";pos=0;const g=generation;
@@ -424,9 +426,9 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
   function finish(){
    stop();phase="finished";const time=+total.toFixed(2);syncBest();best=PRPG.relayRecord(best,time);
    try{localStorage.setItem(key,JSON.stringify(best))}catch{}
-   root.replaceChildren(el("h3","계주 완주 · "+time.toFixed(2)+"초"),el("p",history.join(" · ")),el("p",bestText()),btn("다시 도전",start),btn("연습 메뉴",menu));
+   root.replaceChildren(el("h3","계주 완주 · "+time.toFixed(2)+"초"),el("p",history.join(" · ")),el("p",bestText()),btn("다시 도전",owned(generation,start)),btn("연습 메뉴",owned(generation,menu)));
   }
-  dialog.addEventListener("close",()=>{stop();phase="closed";PRPG.keys.clear();open.focus();});
+  dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";PRPG.keys.clear();open.focus();});
   dialog.addEventListener("cancel",()=>{stop();phase="closed";});
  };
 })();
