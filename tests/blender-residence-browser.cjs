@@ -496,15 +496,45 @@ async function run(){
       // LOD was exercised above; now change only this facade's visibility.
       w.avatar.position.copy(start);w.updateLandmarks(0);
       const samples=[];let different=false;
-      const angles=[[Math.PI/4,'se'],[5*Math.PI/4,'nw']];
+      // Replace one generic GIFT angle, not the pedestrian or opposite view.
+      // Fit the explicit frame vertices rather than the whole building sphere.
+      // This is an elevated model audit, not a surveyed street viewpoint.
+      const giftFrame=row.osm===137110020?PRPG.giftFacadePlan(w.D.b.find(b=>b.osm===row.osm),row.ring,row.height,w.ground,y).filter(p=>p.part==='diagonal-frame'||p.part==='upper-frame'):null;
+      const angles=giftFrame?[[0,'frame-front'],[5*Math.PI/4,'nw']]:[[Math.PI/4,'se'],[5*Math.PI/4,'nw']];
       if(row.osm===136188889){
        const ring=row.ring,i=row.frontage,a=ring[i],b=ring[(i+1)%ring.length];
        const area=ring.reduce((s,p,k)=>{const q=ring[(k+1)%ring.length];return s+p[0]*q[1]-q[0]*p[1]},0);
        angles.push([Math.atan2(-Math.sign(area)*(b[0]-a[0]),Math.sign(area)*(b[1]-a[1])),'schematic-front']);
       }
       for(const [angle,side] of angles){
-       camera.position.copy(sphere.center).add(new T.Vector3(Math.cos(angle),.40,Math.sin(angle)).normalize().multiplyScalar(distance));
-       camera.lookAt(sphere.center);camera.updateMatrixWorld(true);
+       let frameAudit=null;
+       if(side==='frame-front'){
+        if(giftFrame.length!==2||giftFrame.some(p=>p.vertices?.length!==8||p.edge!==giftFrame[0].edge))throw Error('GIFT frame camera plan invalid');
+        const points=giftFrame.flatMap(p=>p.vertices.slice(4).map(([x,h,z])=>new T.Vector3(x,y+h,z)));
+        const focus=new T.Box3().setFromPoints(points).getBoundingSphere(new T.Sphere());
+        const normal=new T.Vector3(giftFrame[0].nx,0,giftFrame[0].nz).normalize();
+        camera.position.copy(focus.center).addScaledVector(normal,focus.radius/Math.sin(Math.min(half,horizontal))*1.18);
+        camera.lookAt(focus.center);camera.updateMatrixWorld(true);
+        const projected=points.map(p=>p.clone().project(camera));
+        const maxNdc=Math.max(...projected.flatMap(p=>[Math.abs(p.x),Math.abs(p.y)]));
+        if(!Number.isFinite(maxNdc)||maxNdc>.96||projected.some(p=>!Number.isFinite(p.z)||Math.abs(p.z)>1))throw Error('GIFT frame camera crops geometry');
+        // Record mapped-shell occlusion instead of hiding neighboring geometry.
+        // This diagnostic does not test every tree/prop or imply photo alignment.
+        const shells=[];
+        w.scene.updateMatrixWorld(true);
+        w.scene.traverse(m=>{if(m.isMesh&&Number.isSafeInteger(m.userData.osmWayId)&&m.userData.osmWayId!==row.osm)shells.push(m)});
+        const blockerWays=new Set();let blockedCorners=0;
+        for(const p of points){
+         const rayVector=p.clone().sub(camera.position),rayDistance=rayVector.length();
+         const hits=new T.Raycaster(camera.position,rayVector.normalize(),0,Math.max(0,rayDistance-.05)).intersectObjects(shells,false);
+         if(hits.length)blockedCorners++;
+         for(const hit of hits)blockerWays.add(hit.object.userData.osmWayId);
+        }
+        frameAudit={schematic:true,elevated:true,cornerCount:points.length,maxNdc,blockedCorners,blockerWays:[...blockerWays],camera:camera.position.toArray(),target:focus.center.toArray()};
+       }else{
+        camera.position.copy(sphere.center).add(new T.Vector3(Math.cos(angle),.40,Math.sin(angle)).normalize().multiplyScalar(distance));
+        camera.lookAt(sphere.center);camera.updateMatrixWorld(true);
+       }
        const pair=[];
        for(const lod of ['near','far']){
         o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
@@ -513,7 +543,7 @@ async function run(){
         if(!png.startsWith('data:image/png;base64,'))throw Error('No WebGL screenshot');
         pair.push(png);
         shots.push({osm:row.osm,side,lod,png:png.slice(22)});
-        samples.push({side,lod,calls:info.calls,triangles:info.triangles});
+        samples.push({side,lod,calls:info.calls,triangles:info.triangles,...(frameAudit?{frameAudit}:{})});
        }
        different ||= pair[0]!==pair[1];
       }
@@ -906,6 +936,13 @@ async function run(){
    assert.equal(gift.chosen.clear,gift.candidates.some(c=>c.clear));
    assert(Number.isFinite(gift.entrySillClearanceM)&&gift.entrySillClearanceM>=.119,"GIFT schematic entrance must clear DEM");
    assert.deepEqual(report.shots.filter(s=>s.osm===137110020&&s.side==='ground-front').map(s=>s.lod).sort(),['far','near']);
+   const frameSamples=report.results.find(r=>r.osm===137110020)?.samples.filter(v=>v.side==='frame-front')??[];
+   assert.deepEqual(frameSamples.map(v=>v.lod).sort(),['far','near']);
+   assert.deepEqual(report.shots.filter(s=>s.osm===137110020&&s.side==='frame-front').map(s=>s.lod).sort(),['far','near']);
+   for(const {frameAudit:f} of frameSamples){
+    assert(f?.schematic&&f.elevated&&f.cornerCount===8&&Number.isFinite(f.maxNdc)&&f.maxNdc<=.96);
+    assert(Number.isInteger(f.blockedCorners)&&f.blockedCorners>=0&&f.blockedCorners<=f.cornerCount);
+   }
    const lg=report.results.find(r=>r.osm===136961695)?.groundView;
    assert.equal(lg?.terrainOnly,true);assert.equal(lg.sides.length,manifest.models.find(r=>r.osm===136961695).ring.length);assert.equal(new Set(lg.screenshotEdges).size,2);
    for(const edge of lg.screenshotEdges)assert.deepEqual(report.shots.filter(s=>s.osm===136961695&&s.side==='ground-edge-'+edge).map(s=>s.lod).sort(),['far','near']);

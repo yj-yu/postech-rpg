@@ -134,6 +134,30 @@ PRPG.createOfflineFleetGate=function(w,{mounted=()=>false,stopMotion=()=>{}}={})
   }
  };
 };
+// Gwanak vehicles.js @ 4112853af38250c55cf95aeb461d596e49b2c530: landing/localPoint.
+ // Keep donor door-first order, adapt only to the POSTECH conservative collision envelope.
+PRPG.vehicleLanding=function(w,c,cars,door){
+ const {x,z}=c.g.position,yaw=Math.PI-c.heading,spec=c.visual.spec,preferred=1;
+ function localPoint(x,z,yaw,side,forward){
+  const sn=Math.sin(yaw),cs=Math.cos(yaw);
+  return [x+cs*side+sn*forward,z-sn*side+cs*forward];
+}
+ const own=PRPG.vehicleObstacles([c]),others=w.solids.concat(PRPG.vehicleObstacles(cars,c));
+ const solids=w.solids.concat(PRPG.vehicleObstacles(cars));
+ const pathClear=q=>PRPG.vehicleDoorPath(w,x,z,q.x,q.z,others);
+ const off=spec.width/2+.69,end=spec.length/2+.76;
+ const poses=[...(door?[[door.x+Math.sign(door.x)*.42,door.z]]:[]),[preferred*off,.3],[-preferred*off,.3],[off,-.9],[-off,-.9],[0,end],[0,-end]];
+ // Donor uses narrower collision circles. Expand side candidates only enough
+ // to clear our actual envelope (including the avatar), before radial fallback.
+ const sideClear=Math.max(...own.map(o=>o.radius))+.65+.02;
+ for(const [side,along] of poses){
+  for(const offset of side?[side,Math.sign(side)*Math.max(Math.abs(side),sideClear)]:[side]){
+   const [px,pz]=localPoint(x,z,yaw,offset,along),q={x:px,z:pz};
+   if(PRPG.canStand(px,pz,.65,solids,w.bounds||104)&&pathClear(q))return q;
+  }
+ }
+ return PRPG.exitSpot(x,z,c.heading,solids,w.bounds||104,c.radius,pathClear);
+};
 PRPG.initVehicles=function(w){
  const bounce=PRPG.vehicleBounce(w);
  function localPoint(x,z,yaw,side,forward){
@@ -195,7 +219,7 @@ PRPG.initVehicles=function(w){
    }
   }return best;
  }
- PRPG.interact=()=>{if(fleetGate.suspended()){if(!w.activeVehicle)old();return;}if(active){const p=active.g.position,otherSolids=w.solids.concat(PRPG.vehicleObstacles(allCars(),active));const q=PRPG.exitSpot(p.x,p.z,active.heading,w.solids.concat(PRPG.vehicleObstacles(allCars())),w.bounds||104,active.radius,q=>PRPG.vehicleDoorPath(w,p.x,p.z,q.x,q.z,otherSolids));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.sideV=0;active.spin=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.sideV=0;c.spin=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
+ PRPG.interact=()=>{if(fleetGate.suspended()){if(!w.activeVehicle)old();return;}if(active){const q=PRPG.vehicleLanding(w,active,allCars(),FleetModels.entry?.(active.visual.mesh,0));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.sideV=0;active.spin=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){active=c;w.activeVehicle=c;c.steer=0;c.sideV=0;c.spin=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
  document.getElementById("action").onclick=()=>PRPG.interact();
  return dt=>{if(fleetGate.suspended()){hint.textContent="";return !!w.activeVehicle;}const dialogOpen=Boolean(document.querySelector('dialog[open]'));if(!dialogOpen){bounce.stepBounce(dt);stepSkids(dt);traffic?.step(dt);}if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
  const c=active,p=c.g.position;
