@@ -44,13 +44,14 @@ PRPG.initBuildingLabels=function(w){
  function make(e){const cv=document.createElement("canvas");cv.width=512;cv.height=80;const ctx=cv.getContext("2d");ctx.font="bold 27px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";const name=PRPG.buildingName(e.b),width=Math.min(490,ctx.measureText(name).width+30);ctx.fillStyle="#ffffffed";ctx.beginPath();ctx.roundRect((512-width)/2,13,width,54,12);ctx.fill();ctx.fillStyle="#26334b";ctx.fillText(name,256,40,460);
  const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;const m=new T.SpriteMaterial({map:tex,transparent:true,depthTest:true,depthWrite:false});const s=new T.Sprite(m);s.scale.set(23,3.6,1);s.position.set(e.c[0],(w.ground?.(...e.c)||0)+(Number(e.b.h)||8)+2,e.c[1]);w.scene.add(s);return s}
  const footprints=entries.map(({b})=>{const xs=b.p.map(p=>p[0]),zs=b.p.map(p=>p[1]);return {building:b,minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)}});
- let last=-Infinity;return t=>{if(t-last<250)return;last=t;const p=w.avatar.position,enabled=w.options?.labels!==false,sorted=entries.map(e=>({e,d:Math.hypot(e.c[0]-p.x,e.c[1]-p.z)})).filter(q=>q.d<220).sort((a,b)=>a.d-b.d),visible=new Set(enabled?sorted.slice(0,14).map(q=>q.e):[]);
+ // Gwanak ui-options.js @ 4112853af38250c55cf95aeb461d596e49b2c530: bTick distance filter; retain POSTECH lazy sprites and 14-label budget.
+ let last=-Infinity;return t=>{if(t-last<250)return;last=t;const p=w.avatar.position,enabled=w.options?.labels!==false,sorted=entries.map(e=>({e,d:Math.hypot(e.c[0]-p.x,e.c[1]-p.z)})).filter(q=>q.d<=(w.options?.lbNear??220)).sort((a,b)=>a.d-b.d),visible=new Set(enabled?sorted.slice(0,14).map(q=>q.e):[]);
  for(const e of entries){if(visible.has(e)){if(!e.sprite)e.sprite=make(e);e.sprite.visible=true}else if(e.sprite)e.sprite.visible=false}
  const label=document.getElementById("building-near"),name=enabled?PRPG.firstBuildingInView(p.x,p.z,w.view?.yaw||0,footprints,18):"";if(label.textContent!==name)label.textContent=name;};
 };
 PRPG.initOptions=function(w){
  const d=document.getElementById("game-options"),btn=document.getElementById("settings-open"),quality=document.getElementById("graphics-quality"),labels=document.getElementById("building-labels"),follow=document.getElementById("camera-follow"),range=document.getElementById("camera-distance");
- const state={quality:"auto",labels:true,follow:true,distance:14,camSens:1,camInvX:false,camInvY:false};try{const x=JSON.parse(localStorage.getItem("postech.options.v1")||"{}");if(["auto","low","mid","high"].includes(x.quality))state.quality=x.quality;if(typeof x.labels==="boolean")state.labels=x.labels;if(typeof x.follow==="boolean")state.follow=x.follow;if(Number.isFinite(x.distance))state.distance=Math.max(4,Math.min(90,x.distance));if(Number.isFinite(x.camSens))state.camSens=Math.max(.3,Math.min(2,Math.round(x.camSens*10)/10));for(const k of ["camInvX","camInvY"])if(typeof x[k]==="boolean")state[k]=x[k]}catch{}
+ const state={quality:"auto",labels:true,lbNear:220,follow:true,distance:14,camSens:1,camInvX:false,camInvY:false};try{const x=JSON.parse(localStorage.getItem("postech.options.v1")||"{}");if(["auto","low","mid","high"].includes(x.quality))state.quality=x.quality;if(typeof x.labels==="boolean")state.labels=x.labels;if(Number.isFinite(x.lbNear))state.lbNear=Math.max(30,Math.min(300,Math.round(x.lbNear/10)*10));if(typeof x.follow==="boolean")state.follow=x.follow;if(Number.isFinite(x.distance))state.distance=Math.max(4,Math.min(90,x.distance));if(Number.isFinite(x.camSens))state.camSens=Math.max(.3,Math.min(2,Math.round(x.camSens*10)/10));for(const k of ["camInvX","camInvY"])if(typeof x[k]==="boolean")state[k]=x[k]}catch{}
  w.options=state;const save=()=>{try{localStorage.setItem("postech.options.v1",JSON.stringify(state))}catch{}};
  function applyQuality(){const max={auto:1.5,low:.75,mid:1.25,high:2}[state.quality];w.renderer.setPixelRatio(Math.min(devicePixelRatio,max));w.renderer.setSize(innerWidth,innerHeight,false)}
  const distanceValue=document.createElement("span");
@@ -61,7 +62,13 @@ PRPG.initOptions=function(w){
    range.setAttribute("aria-valuetext",range.value+"미터");
  }
  quality.value=state.quality;labels.checked=state.labels;follow.checked=state.follow;range.value=state.distance;w.view.dist=state.distance;showDistance();applyQuality();
- quality.onchange=()=>{state.quality=quality.value;applyQuality();save()};labels.onchange=()=>{state.labels=labels.checked;save()};follow.onchange=()=>{state.follow=follow.checked;save()};range.oninput=()=>{state.distance=Number(range.value);w.view.dist=state.distance;showDistance();save()};
+ quality.onchange=()=>{state.quality=quality.value;applyQuality();save()};labels.onchange=()=>{state.labels=labels.checked;syncLabelRange();save()};follow.onchange=()=>{state.follow=follow.checked;save()};range.oninput=()=>{state.distance=Number(range.value);w.view.dist=state.distance;showDistance();save()};
+ // Direct Gwanak ui-options.js @ 4112853af38250c55cf95aeb461d596e49b2c530: original rng template and output binding.
+ const rng=(k,t,min,max,step,unit,id)=>`<label class="ui-sl"${id?` id="${id}"`:""}><span>${t}</span><input type="range" min="${min}" max="${max}" step="${step}" data-uor="${k}" data-unit="${unit}"><output></output></label>`;
+ labels.closest("label").insertAdjacentHTML("afterend",rng("lbNear","이름표 표시 거리",30,300,10,"m","uo-near"));
+ const labelRange=d.querySelector('[data-uor="lbNear"]');
+ function syncLabelRange(){labelRange.value=state.lbNear;labelRange.nextElementSibling.textContent=labelRange.value+(labelRange.dataset.unit||"");labelRange.disabled=!state.labels;labelRange.setAttribute("aria-valuetext",labelRange.value+"미터");}
+ labelRange.oninput=()=>{state.lbNear=+labelRange.value;syncLabelRange();save();};syncLabelRange();
  // Direct Gwanak ui-options.js @ 3365589be279bdf36c92b5545a6fc77186d2ede6: camK, percentage slider (30–200%) and independent inversion.
  const get=k=>state[k];
  w.camK=()=>{const s=Math.max(0.2,Math.min(3,+get("camSens")||1));return [s*(get("camInvX")?-1:1),s*(get("camInvY")?-1:1)];};
