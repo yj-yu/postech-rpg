@@ -50,7 +50,8 @@ function runDialogTests(code,assert){
  const open=aside.children[0],dialog=body.children[0],root=dialog.children[5];
  open.onclick();eq(dialog.open,false);ok(msg.textContent.includes("차량"));
  w.avatar.visible=true;open.onclick();eq(dialog.open,true);eq(P.keys.size,0);eq(root.children.length,2);
- root.children[1].onclick();eq(frames.size,1);
+ const staleStart=root.children[1];staleStart.onclick();eq(frames.size,1);
+ const staleTake=root.children[4];
  const frame=(dt=250)=>{now+=dt;const f=[...frames];frames.clear();for(const [,fn] of f)fn(now);};
  frame();const startClock=root.children[1].textContent;
  document.hidden=true;docEvents.visibilitychange();for(let i=0;i<10;i++)frame();eq(root.children[1].textContent,startClock);
@@ -58,8 +59,12 @@ function runDialogTests(code,assert){
  root.children[4].onclick();const after=root.children[1].textContent;root.children[4].onclick();eq(root.children[1].textContent,after);
  for(let i=0;i<145;i++)frame();
  eq(frames.size,0);ok(root.children[0].textContent.includes("최고"));ok(Number(storage.get("postech.club.recruit.best.v1"))>=20);eq(storage.get("postech.activities.v1"),"[\"pond\"]");
- root.children[1].onclick();eq(frames.size,1);dialog.close();eq(frames.size,0);eq(open.focused,true);
- open.onclick();eq(dialog.open,true);eq(root.children.length,2);dialog.close();eq(frames.size,0);
+ const retry=root.children[1],menuButton=root.children[2];retry.onclick();eq(frames.size,1);
+ const replay=root.children,scoreBefore=root.children[1].textContent;menuButton.onclick();staleTake.onclick();eq(root.children,replay);eq(root.children[1].textContent,scoreBefore);
+ dialog.close();eq(frames.size,0);eq(open.focused,true);
+ open.onclick();eq(dialog.open,true);eq(root.children.length,2);const newMenu=root.children;staleStart.onclick();retry.onclick();eq(root.children,newMenu);
+ // Delayed native close after reopening must not cancel the new RAF loop.
+ newMenu[1].onclick();eq(frames.size,1);dialog.events.close();eq(frames.size,1);frame();eq(frames.size,1);dialog.close();eq(frames.size,0);
  return checks;
 }
 
