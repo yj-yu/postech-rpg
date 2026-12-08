@@ -80,3 +80,16 @@ check(P.vehicleBoardingPoints(boardingBus,{x:10,z:23},()=>null).length===0);
 boardingBus.id="avante";
 check(P.vehicleBoardingPoints(boardingBus,{x:10,z:17},()=>{throw Error("ordinary car should retain donor approach")}).length===2);
 console.log('Gwanak shuttle model door approach checks passed');
+
+ // Both imported shuttle gates precede the generic side/bumpers when exiting.
+const shuttleWindow={};vm.runInNewContext(fs.readFileSync('fleet-shuttle.js','utf8'),{window:shuttleWindow});
+const gates=shuttleWindow.FleetShuttle.gates.map(([a,b])=>({x:-1.47,z:(a+b)/2}));
+const shuttleExitCar={id:"shuttle",g:{position:{x:0,z:0}},heading:Math.PI,radius:Math.hypot(5,1.25)+.1,visual:{spec:{length:10,width:2.5}}};
+const shuttleExitWorld={ground:()=>0,bounds:104,solids:[]};
+const firstGate=P.vehicleLanding(shuttleExitWorld,shuttleExitCar,[shuttleExitCar],gates);
+check(firstGate&&firstGate.x<0&&Math.abs(firstGate.z-gates[0].z)<1e-8);
+shuttleExitWorld.solids=[{x0:-5,x1:-.8,z0:2,z1:6}];
+const rearGate=P.vehicleLanding(shuttleExitWorld,shuttleExitCar,[shuttleExitCar],gates);
+check(rearGate&&rearGate.x<0&&Math.abs(rearGate.z-gates[1].z)<1e-8);
+check(P.canStand(rearGate.x,rearGate.z,.65,shuttleExitWorld.solids.concat(P.vehicleObstacles([shuttleExitCar]))));
+console.log('Shuttle front gate, blocked front and rear gate fallback passed');

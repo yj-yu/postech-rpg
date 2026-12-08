@@ -237,6 +237,32 @@ with sync_playwright() as p:
  assert page.evaluate('w.vehicles.length===2 && w.vehicles[1].g.position.z===25')
  print('parking radius remains separate from heading')
  page.close()
+ # Native E and touch action exercise both shuttle gates and reboarding.
+ # Isolated flat terrain and model stubs; use the imported gate coordinates.
+ for mobile in (False, True):
+  page=browser.new_page(viewport={'width':390,'height':844},is_mobile=mobile,has_touch=mobile)
+  page.set_content(html);page.add_script_tag(content=stub)
+  page.add_script_tag(path=ROOT/'fleet-shuttle.js')
+  page.evaluate("""()=>{FleetSpecs.shuttle={name:'bus',length:10,width:2.5,mass:10.2,kind:'car'};
+   FleetModels.entry=(_mesh,i)=>{const [a,b]=FleetShuttle.gates[i>=10?1:0];return {x:-1.47,z:(a+b)/2}};}""")
+  for name in ['collision.js','camera.js','player.js','fleet-adapter.js','vehicles.js']:page.add_script_tag(path=ROOT/name)
+  page.add_script_tag(content=setup.replace("['avante']","['shuttle']").replace('roadPoints:[[0,10]]','parkingPoints:[[0,10,Math.PI]]'))
+  def bus_action():
+   if mobile:page.locator('#action').tap()
+   else:page.keyboard.press('e')
+  page.evaluate('w.avatar.position.set(4.5,1.1,14.28)')
+  bus_action();assert page.evaluate('!w.activeVehicle && w.avatar.visible')
+  page.evaluate('w.avatar.position.set(-4.5,1.1,14.28)')
+  bus_action();assert page.evaluate('w.activeVehicle?.id==="shuttle" && !w.avatar.visible')
+  bus_action();assert page.evaluate('!w.activeVehicle && w.avatar.visible && w.avatar.position.x<0 && Math.abs(w.avatar.position.z-14.28)<1e-8')
+  # Collision-safe front exit is outside the old centre-distance cutoff.
+  bus_action();assert page.evaluate('w.activeVehicle?.id==="shuttle" && !w.avatar.visible')
+  page.evaluate('w.solids=[{x0:-5,x1:-.8,z0:12,z1:16}]')
+  bus_action();assert page.evaluate('!w.activeVehicle && w.avatar.visible && w.avatar.position.x<0 && Math.abs(w.avatar.position.z-9.845)<1e-8')
+  assert page.evaluate('PRPG.canStand(w.avatar.position.x,w.avatar.position.z,.65,w.solids.concat(PRPG.vehicleObstacles(w.vehicles)),w.bounds)')
+  bus_action();assert page.evaluate('w.activeVehicle?.id==="shuttle" && !w.avatar.visible')
+  page.close()
+  print('Shuttle front/rear entry, closed side rejection and safe reboarding', 'touch' if mobile else 'keyboard')
  # Native input, offset parked target; verify mesh heading follows donor spin.
  for mobile in (False, True):
   page=browser.new_page(viewport={'width':390,'height':844},is_mobile=mobile,has_touch=mobile)
