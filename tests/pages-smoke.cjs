@@ -673,6 +673,33 @@ async function captureBuildingAudits(page){
    }finally{await page.keyboard.up('w')}
    await page.waitForFunction(()=>!PRPG.keys.has('KeyW'));
  }else await touchMove(page,initial,touchSession);
+ // Direct Gwanak IME/editor guard for global UI shortcuts, not an OS-level IME test.
+ if(name==='desktop'){
+  const checkClosed=async()=>{
+   assert.equal(await page.locator('#gm-menu').count(),0,'typing opened game menu');
+   assert(!(await page.locator('#ui-map').isVisible()),'typing opened map');
+   assert(!(await page.locator('#game-options').evaluate(d=>d.open)),'typing opened settings');
+  };
+  await page.evaluate(()=>{
+   for(const [key,code] of [['c','KeyC'],['q','KeyQ'],['m','KeyM'],['o','KeyO'],['Tab','Tab']])
+    document.body.dispatchEvent(new KeyboardEvent('keydown',{key,code,bubbles:true,cancelable:true,isComposing:true}));
+  });
+  await checkClosed();
+  await page.evaluate(()=>{
+   const ed=document.createElement('div');ed.id='smoke-ui-editor';ed.contentEditable='plaintext-only';
+   ed.style.cssText='position:fixed;left:40%;top:40%;z-index:99999;background:white;color:black';
+   ed.innerHTML='<span id="smoke-ui-editor-child" tabindex="0">edit</span>';
+   document.body.append(ed);ed.querySelector('span').focus();
+  });
+  try{
+   assert(await page.evaluate(()=>document.activeElement.id==='smoke-ui-editor-child'&&document.activeElement.isContentEditable),'nested native editable fixture not focused');
+   for(const key of ['c','q','m','o'])await page.keyboard.press(key);
+   await checkClosed();
+  }finally{await page.evaluate(()=>document.getElementById('smoke-ui-editor')?.remove());}
+  await page.keyboard.press('o');await page.locator('#game-options[open]').waitFor({state:'visible'});
+  await activate('#game-options form[method=dialog] button');await page.locator('#game-options[open]').waitFor({state:'hidden'});
+  console.log('desktop: UI shortcuts preserve IME and nested editor input; settings recovers');
+ }
  // Gwanak quests shortcut toggles the same book; switching from another tab opens quests.
  if(name==="desktop"){
   await page.keyboard.press("c");await page.locator("#gm-menu").waitFor({state:"visible"});
