@@ -113,6 +113,20 @@ class CampusArtifactTest(unittest.TestCase):
                     self.assertNotIn("floor_source_url", b)
 
 
+    def test_nint_fab1_floor_target(self):
+        root = Path(os.environ.get('POSTECH_BUILD_DIR', Path(__file__).resolve().parents[1]))
+        data = json.loads((root / 'campus-real.json').read_text())
+        b = next(b for b in data['b'] if b.get('osm') == 639992759)
+        self.assertIn(b['hs'], ('default', 'height', 'levels'))
+        if b['hs'] == 'default':
+            self.assertEqual(b['fl'], 6)
+            self.assertAlmostEqual(b['h'], 23.2, places=1)
+            self.assertEqual(b['floor_source'], 'official')
+            self.assertEqual(b['floor_source_url'], 'https://nano.or.kr/new2025/page/intro/sub0102.php')
+        else:
+            self.assertNotIn('floor_source', b)
+            self.assertNotIn('floor_source_url', b)
+
     def test_dorm_floor_targets(self):
         """Audit the 19 ordinary dorms without treating midpoint estimates as facts."""
         root = Path(os.environ.get("POSTECH_BUILD_DIR", Path(__file__).resolve().parents[1]))

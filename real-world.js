@@ -1509,7 +1509,53 @@ PRPG.giftFacadePlan=function(b,ring,height,ground,baseY){
  return out.length<=10000?out:[];
 };
 
+// NINT FAB I: public exterior only. Official overview documents six above-ground
+// storeys; POSTECH photos show blue/teal ribbon glazing, pale cladding,
+// horizontal silver rails and a narrow-window upper storey.
+// https://nano.or.kr/new2025/page/intro/sub0102.php
+// https://www.postech.ac.kr/kor/research-industry-academia/research_infrastructure.do
+// https://brochure.postech.ac.kr/en/sub/campus.php
+// Long-wall placement, bay widths and colours are schematic. Entrance direction,
+// curved canopy, roof setback and unseen facades are not surveyed. No photo pixels.
+PRPG.nintDetailVersion="nint-fab1-ribbon-v1";
+PRPG.nintFacadePlan=function(b,ring,height){
+ if(Number(b?.osm)!==639992759||!Number.isInteger(b.fl)||b.fl<2||b.fl>16||
+    !Number.isFinite(height)||height<3||height>80||!Array.isArray(ring)||ring.length<3||
+    !ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))return [];
+ const area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
+ if(!Number.isFinite(area)||Math.abs(area)<.01)return [];
+ const lengths=ring.map((a,i)=>Math.hypot(ring[(i+1)%ring.length][0]-a[0],ring[(i+1)%ring.length][1]-a[1]));
+ const longest=Math.max(...lengths),sign=Math.sign(area),story=height/b.fl,out=[];
+ for(let i=0;i<ring.length;i++){
+  const a=ring[i],q=ring[(i+1)%ring.length],len=lengths[i];if(len<.15)continue;
+  const ux=(q[0]-a[0])/len,uz=(q[1]-a[1])/len,nx=sign*uz,nz=-sign*ux;
+  function panel(x1,x2,y1,y2,depth,colour,role,part,floor){
+   x1=Math.max(0,x1);x2=Math.min(len,x2);y1=Math.max(0,y1);y2=Math.min(height,y2);
+   if(x2-x1<.025||y2-y1<.025)return;
+   out.push({a:[...a],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour,role,part,edge:i,floor});
+  }
+  panel(0,len,0,height,.032,"#d9d9d3","wall","pale-cladding",-1);
+  if(len>=2.4){
+   const ribbon=len>=Math.max(8,longest*.42),inset=Math.min(.9,len*.16),left=inset,right=len-inset;
+   const count=Math.max(1,Math.min(24,Math.round((right-left)/(ribbon?2.3:3.4)))),dx=(right-left)/count;
+   for(let j=0;j<b.fl;j++){
+    const topStorey=j===b.fl-1,lo=j*story,hi=(j+1)*story;
+    const bottom=lo+story*(topStorey?.20:.18),top=hi-story*(topStorey?.17:.23);
+    for(let k=0;k<count;k++){
+     const x=left+k*dx,m=x+dx/2,half=dx*(ribbon&&!topStorey?.47:.25);
+     panel(m-half-.035,m+half+.035,bottom-.035,top+.035,.075,"#7f979d","metal","window-frame",j);
+     panel(m-half,m+half,bottom,top,.115,topStorey?"#31545f":"#397f95","glass",ribbon&&!topStorey?"ribbon-glass":"punched-glass",j);
+     if(ribbon&&!topStorey&&dx>1)panel(m-.024,m+.024,bottom,top,.15,"#b6c2c3","metal","mullion",j);
+    }
+    if(ribbon&&!topStorey)panel(left,right,top+.025,top+.115,.19,"#b6c2c3","metal","horizontal-rail",j);
+   }
+  }
+  panel(0,len,height-.12,height,.13,"#c8cbca","ledge","roof-edge",b.fl-1);
+ }
+ return out.length<=10000?out:[];
+};
 PRPG.residenceFacadePlan=function(b,ring,height,frontage,libraryCenter,ground,baseY){
+ if(Number(b.osm)===639992759)return PRPG.nintFacadePlan(b,ring,height);
  if(Number(b.osm)===137110020)return PRPG.giftFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136961695)return PRPG.lgResearchFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136186601)return PRPG.boicFacadePlan(b,ring,height,frontage);
@@ -1709,15 +1755,15 @@ function addMemorialClock(T,detail,beams,cache){
  group.userData={schematicDimensions:true,source:"https://postech-brochure.com/img/map_107.jpg",beamCount:beams.length};
  detail.add(group);
 }
-PRPG.residenceFacadeName=id=>Number(id)===137110020?"gift-reference-facade":Number(id)===136961695?"lg-research-reference-facade":Number(id)===136186601?"boic-reference-facade":Number(id)===136961597?"piai-reference-facade":Number(id)===136189135?"engineering1-reference-facade":Number(id)===942763731?"changeup-reference-facade":Number(id)===136179047?"posplex-reference-facade":Number(id)===136961863?"gym-reference-facade":Number(id)===397201294?"c5-reference-facade":Number(id)===136182168?"library-reference-facade":Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
-PRPG.residenceFacadeReference=id=>Number(id)===137110020?{url:"https://gift.postech.ac.kr/",page:null}:Number(id)===136961695?{url:"https://masilwide.smilecast.co.kr/Image/backissues/V34-362.compressed.pdf#page=37",page:37}:Number(id)===136186601?{url:"https://brochure.postech.ac.kr/sub/theFirst.php",page:null}:Number(id)===136961597?{url:"https://www.aitimes.com/news/articleView.html?idxno=138045",page:null}:Number(id)===136189135?{url:"https://postech.ac.kr/kor/newscenter/notice.do?articleNo=15699&attachNo=8823&mode=download#page=177",page:177}:Number(id)===942763731?{url:"https://postech-brochure.com/img/map_112.jpg",page:null}:Number(id)===136179047?{url:"https://www.postech.ac.kr/kor/college-life/popsplex.do",page:null}:Number(id)===136961863?{url:"https://adm-iu.postech.ac.kr/user/comm/menu/9a5a815c64cbd043ee4096a973bf82c5/content/index.do",page:null}:Number(id)===397201294?{url:"https://ifdesign.com/en/winner-ranking/project/postech-c5/171771",page:null}:Number(id)===136182168?{url:"https://www.postech.ac.kr/kor/college-life/digital_library.do",page:null}:Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
+PRPG.residenceFacadeName=id=>Number(id)===639992759?"nint-fab1-reference-facade":Number(id)===137110020?"gift-reference-facade":Number(id)===136961695?"lg-research-reference-facade":Number(id)===136186601?"boic-reference-facade":Number(id)===136961597?"piai-reference-facade":Number(id)===136189135?"engineering1-reference-facade":Number(id)===942763731?"changeup-reference-facade":Number(id)===136179047?"posplex-reference-facade":Number(id)===136961863?"gym-reference-facade":Number(id)===397201294?"c5-reference-facade":Number(id)===136182168?"library-reference-facade":Number(id)===136242911?"rc21-reference-facade":Number(id)===136240952?"sangnam20-reference-facade":Number(id)===136187755?"community14-reference-facade":Number(id)===136188889?"mueunjae-reference-facade":null;
+PRPG.residenceFacadeReference=id=>Number(id)===639992759?{url:"https://www.postech.ac.kr/kor/research-industry-academia/research_infrastructure.do",page:null}:Number(id)===137110020?{url:"https://gift.postech.ac.kr/",page:null}:Number(id)===136961695?{url:"https://masilwide.smilecast.co.kr/Image/backissues/V34-362.compressed.pdf#page=37",page:37}:Number(id)===136186601?{url:"https://brochure.postech.ac.kr/sub/theFirst.php",page:null}:Number(id)===136961597?{url:"https://www.aitimes.com/news/articleView.html?idxno=138045",page:null}:Number(id)===136189135?{url:"https://postech.ac.kr/kor/newscenter/notice.do?articleNo=15699&attachNo=8823&mode=download#page=177",page:177}:Number(id)===942763731?{url:"https://postech-brochure.com/img/map_112.jpg",page:null}:Number(id)===136179047?{url:"https://www.postech.ac.kr/kor/college-life/popsplex.do",page:null}:Number(id)===136961863?{url:"https://adm-iu.postech.ac.kr/user/comm/menu/9a5a815c64cbd043ee4096a973bf82c5/content/index.do",page:null}:Number(id)===397201294?{url:"https://ifdesign.com/en/winner-ranking/project/postech-c5/171771",page:null}:Number(id)===136182168?{url:"https://www.postech.ac.kr/kor/college-life/digital_library.do",page:null}:Number(id)===136187755?{url:"https://times.postech.ac.kr/news/articleView.html?idxno=21977",page:null}:Number(id)===136188889?{url:"https://postech-brochure.com/img/map_107.jpg",page:null}:{url:RC_GUIDE,page:2};
 function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor,libraryCenter){
  const frontage=Number(b.osm)===136187755?PRPG.communityFrontage(ring,height,b.fl,ground,floor):Number(b.osm)===136188889?PRPG.memorialFrontage(ring,ground,floor):Number(b.osm)===136179047?PRPG.posplexFrontage(ring,height,ground,floor):Number(b.osm)===136186601?PRPG.boicPortalPlan(b,ring,height,ground,floor):null;
  const plan=PRPG.residenceFacadePlan(b,ring,height,frontage,libraryCenter,ground,floor);if(!plan.length)return;
  // Keep the original indexed quad mesh, but match the Blender PBR roles for
  // Engineering 1. Four contiguous groups bound the far LOD to four draws;
  // vertex colours retain the exact same sRGB-to-linear Three.js conversion.
- const engineering=[136189135,136961597,136186601,136961695,137110020].includes(Number(b.osm));
+ const engineering=[136189135,136961597,136186601,136961695,137110020,639992759].includes(Number(b.osm));
  const specs={wall:[.84,0],glass:[.23,.18],metal:[.38,.42],ledge:[.72,.02]};
  const roles=engineering?Object.keys(specs):["default"];
  const out=BuildingGeometry.acc(true),colors=new Map(),groups=[],materials=[];
@@ -1755,6 +1801,7 @@ function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor,libraryCente
  if(engineering)for(const g of groups)geo.addGroup(g.start,g.count,g.materialIndex);
  const detail=new T.Mesh(geo,engineering?materials:materials[0]);detail.name=PRPG.residenceFacadeName(b.osm);
  detail.userData={source:PRPG.residenceFacadeReference(b.osm).url,page:PRPG.residenceFacadeReference(b.osm).page,schematicDimensions:true,panelCount:plan.length};
+ if(Number(b.osm)===639992759)detail.userData.planVersion=PRPG.nintDetailVersion;
  if(Number(b.osm)===137110020)detail.userData.planVersion=PRPG.giftDetailVersion;
  if(Number(b.osm)===136189135)detail.userData.planVersion=PRPG.engineering1DetailVersion;
  if(Number(b.osm)===136961597)detail.userData.planVersion=PRPG.piaiDetailVersion;
@@ -1791,7 +1838,7 @@ PRPG.initBlenderResidences=async function(w){
   // A cached GLB can retain the same footprint and height while the floor
   // count or facade plan changes. Do not hide the current procedural facade.
   if(!fallback||!Number.isInteger(row.floors)||row.floors!==(id===136182168?6:b.fl)||!Number.isInteger(row.panels)||row.panels<=0||row.panels!==fallback.userData?.panelCount)continue;
-  if((id===942763731||id===136189135||id===136961597||id===136186601||id===136961695||id===137110020)&&(!row.planVersion||row.planVersion!==fallback.userData.planVersion))continue;
+  if((id===942763731||id===136189135||id===136961597||id===136186601||id===136961695||id===137110020||id===639992759)&&(!row.planVersion||row.planVersion!==fallback.userData.planVersion))continue;
   if((id===136187755||id===136188889||id===136179047||id===136186601)&&(row.frontage!==fallback.userData?.frontage||
    !Number.isFinite(row.portalBottom)||Math.abs(row.portalBottom-fallback.userData.portalBottom)>1e-7))continue;
   if(id===136188889&&(!Number.isInteger(row.towerBeams)||row.towerBeams!==fallback.userData.towerBeams))continue;
