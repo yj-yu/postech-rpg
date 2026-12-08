@@ -1,0 +1,20 @@
+// Gwanak ui-options.js nearby-distance adapter; no browser or WebGL needed.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const PRPG={},label={textContent:""};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../campus-ui.js'),'utf8'),{PRPG,THREE:{},document:{getElementById:()=>label}});
+const b=(n,x)=>({n,p:[[x-1,0],[x,0],[x,1]],c:[x,0]});
+const w={D:{b:[b("A",30),b("B",50),...Array.from({length:15},(_,i)=>b("C"+i,60+i))]},avatar:{position:{x:0,z:0}},options:{labels:true,lbNear:30}};
+const tick=PRPG.initBuildingLabels(w);
+for(const e of w.namedBuildings)e.sprite={visible:false};
+tick(0);
+assert.equal(w.namedBuildings[0].sprite.visible,true);
+assert.equal(w.namedBuildings[1].sprite.visible,false);
+w.options.lbNear=50;tick(300);
+assert.equal(w.namedBuildings[1].sprite.visible,true);
+w.options.lbNear=300;tick(600);
+assert.equal(w.namedBuildings.filter(e=>e.sprite.visible).length,14);
+w.options.labels=false;tick(900);
+assert.equal(w.namedBuildings.filter(e=>e.sprite.visible).length,0);
+w.options={labels:true};tick(1200);
+assert.equal(w.namedBuildings.filter(e=>e.sprite.visible).length,14);
+console.log('building label range: boundary, expansion, cap, off, legacy default passed');
