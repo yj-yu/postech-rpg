@@ -11,7 +11,7 @@ with sync_playwright() as p:
  # Exercise inactive pointer capture and nested editable/control targets in a
  # real browser. Then verify a fresh CDP touch still drives and releases KeyW.
  guard=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
- guard.set_content(html+'<div contenteditable="true"><span id="nested-editor" tabindex="0">editor</span></div><button><span id="nested-button" tabindex="0">control</span></button>')
+ guard.set_content(html+'<div contenteditable="true"><span id="nested-editor" tabindex="0">editor</span></div><button><span id="nested-button" tabindex="0">control</span></button><div id="neutral-input" tabindex="-1"></div>')
  guard.add_script_tag(content="window.interactions=0;window.PRPG={interact(){window.interactions++}}")
  guard.add_script_tag(path=ROOT/'player.js')
  errors=[];guard.on('pageerror',lambda error:errors.append(str(error)))
@@ -30,14 +30,19 @@ with sync_playwright() as p:
  guard.evaluate("""()=>{const ed=document.createElement('div');ed.contentEditable='plaintext-only';ed.id='plain-editor';ed.textContent='editor';document.body.append(ed)}""")
  guard.keyboard.down('w');assert guard.evaluate("PRPG.keys.has('KeyW')")==False
  guard.keyboard.up('w')
- guard.evaluate("document.getElementById('nested-editor').blur()")
+ # Blurring a nested editing host can transfer focus to its editable parent.
+ # Explicitly move focus to a non-editable target before testing recovery.
+ guard.locator('#neutral-input').focus()
+ assert guard.evaluate("document.activeElement.id==='neutral-input'")
  guard.keyboard.down('w');assert guard.evaluate("PRPG.keys.has('KeyW')")
  guard.locator('#plain-editor').focus()
  assert guard.evaluate('PRPG.keys.size===0')
  guard.keyboard.up('w')
+ guard.keyboard.press('w');assert guard.evaluate('PRPG.keys.size===0')
  guard.evaluate("""()=>document.getElementById('plain-editor').dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',bubbles:true,cancelable:true}))""")
  assert guard.evaluate('PRPG.keys.size===0 && interactions===0')
- guard.evaluate("document.getElementById('plain-editor').blur()")
+ guard.locator('#neutral-input').focus()
+ assert guard.evaluate("document.activeElement.id==='neutral-input'")
  guard.keyboard.press('e');assert guard.evaluate('interactions===1 && PRPG.keys.size===0')
  guard.locator('#nested-button').focus()
  guard.evaluate("""()=>document.getElementById('nested-button').dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true,cancelable:true}))""")
