@@ -64,3 +64,19 @@ check(alternateExit&&alternateExit.x<0);
 landingWorld.solids=[{x0:-9,x1:9,z0:-9,z1:9}];
 check(P.vehicleLanding(landingWorld,landingCar,[landingCar],landingDoor)===null);
 console.log('Gwanak door-first landing, blocked door fallback and safe collision passed');
+
+ // Reuse the imported shuttle's actual left-side front and rear gate positions.
+const boardingBus={id:"shuttle",g:{position:{x:10,z:20}},heading:Math.PI,visual:{mesh:{},spec:{width:2.5,length:10}}};
+const queried=[],entry=(mesh,index)=>{check(mesh===boardingBus.visual.mesh);queried.push(index);return {x:-1.47,z:index===0?3.5:-1.5}};
+let doors=P.vehicleBoardingPoints(boardingBus,{x:7,z:20},entry);
+assert.deepEqual(Array.from(queried),[0,10]);
+check(doors.length===2&&Math.abs(doors[0][0]-8.53)<1e-8&&doors[0][1]===23.5&&doors[1][1]===18.5);
+check(P.vehicleBoardingPoints(boardingBus,{x:13,z:20},entry).length===0);
+boardingBus.heading=Math.PI/2;
+doors=P.vehicleBoardingPoints(boardingBus,{x:10,z:23},entry);
+check(doors.length===2&&Math.abs(doors[0][0]-13.5)<1e-8&&Math.abs(doors[0][1]-21.47)<1e-8);
+check(P.vehicleBoardingPoints(boardingBus,{x:10,z:17},entry).length===0);
+check(P.vehicleBoardingPoints(boardingBus,{x:10,z:23},()=>null).length===0);
+boardingBus.id="avante";
+check(P.vehicleBoardingPoints(boardingBus,{x:10,z:17},()=>{throw Error("ordinary car should retain donor approach")}).length===2);
+console.log('Gwanak shuttle model door approach checks passed');
