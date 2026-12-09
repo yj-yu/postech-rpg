@@ -44,6 +44,7 @@ PRPG.initResearchGames=function(w){
  PRPG.initPage8Game(w);
  PRPG.initGpuGame(w);
  PRPG.initReviewerGame(w);
+ PRPG.initFitGame(w);
 };
 
 /* Direct port: yj-yu/gwanak-rpg researchgames.js @ 37063cd67ece23a19c0705f2f87fcad272d9181a.
@@ -334,4 +335,91 @@ PRPG.initReviewerGame=function(w){
  },true);
  document.addEventListener("visibilitychange",()=>{last=null;});
  dialog.addEventListener("close",()=>{if(dialog.open)return;stop();game=null;PRPG.keys.clear();open.focus();});
+};
+
+/* Direct reuse: yj-yu/gwanak-rpg researchgames.js, blob d545e9dd4a67b08538caca1818bb4eb208b56593, fitGame.
+ * Same-owner requested reuse of the original four-round data generation, least-squares
+ * computation and score/round progression. Native range controls replace drag input.
+ * Official context: https://postech.ac.kr/kor/education/department.do
+ * Mathematical background: https://en.wikipedia.org/wiki/Least_squares
+ * All data are synthetic; not actual research results, course marks or campus policy.
+ */
+PRPG.fitRecord=function(old,score){
+ const valid=n=>Number.isInteger(n)&&n>=0&&n<=400;
+ return Math.max(valid(old)?old:0,valid(score)?score:0);
+};
+PRPG.createFitGame=function(rng=Math.random){
+ const rr=rng,GOAL={fit:300},rec=()=>({best:0}),MG={tip(){},sub(){},snd(){}};
+ const done=(st,id,score,result)=>{st.over=true;st.result=result;};
+function fitGame(){const W=360,H=420,ROUNDS=4,PX0=40,PX1=340,PY0=60,PY1=360;let st;
+  const newRound=()=>{const n=12+Math.floor(rr()*5),m=(rr()-.5)*1.4,b0=PY0+60+rr()*(PY1-PY0-120),noise=12+st.round*6;st.pts=[];
+    for(let i=0;i<n;i++){const x=PX0+15+rr()*(PX1-PX0-30);const y=b0+m*(x-(PX0+PX1)/2)+(rr()+rr()+rr()-1.5)*noise*1.4;st.pts.push([x,Math.max(PY0+5,Math.min(PY1-5,y))]);}
+    if(st.round===ROUNDS-1){st.pts.push([PX0+40+rr()*(PX1-PX0-80),rr()<.5?PY0+8:PY1-8]);st.note="이상한 점이 하나 있다. 빼지 말고 그대로 두자";}else st.note="";
+    const N=st.pts.length,mx=st.pts.reduce((a,p)=>a+p[0],0)/N,my=st.pts.reduce((a,p)=>a+p[1],0)/N;let sxy=0,sxx=0;for(const [x,y] of st.pts){sxy+=(x-mx)*(y-my);sxx+=(x-mx)*(x-mx);}
+    const bm=sxx>0?sxy/sxx:0;st.best=[bm,my-bm*mx];st.line=null;st.drawing=false;st.res=null;st.resT=0;};
+  const sse=(m,b)=>st.pts.reduce((a,[x,y])=>a+(y-(m*x+b))**2,0);
+  const g={id:"fit",title:"📉 추세선 긋기",w:W,h:H,buttons:[["다시",()=>g.start(),true]],
+   start(){st={round:0,score:0,over:false,clock:0};newRound();MG.tip("점들 사이로 눌러서 끌면 직선이 그어진다. 손을 떼면 채점, 최소제곱 직선과 비교한다.");MG.sub(`최고 ${rec("fit").best}점, 성과 기준 ${GOAL.fit}점`);},
+   tap(x,y){if(st.over||st.resT>0)return;st.drawing=true;st.line=[x,y,x,y];},drag(x,y,down){if(st.drawing&&down){st.line[2]=x;st.line[3]=y;}},
+   release(){if(!st.drawing)return;st.drawing=false;const [x1,y1,x2,y2]=st.line;if(Math.abs(x2-x1)<30){st.line=null;st.note="옆으로 더 길게 그어 보자";return;}
+     const m=(y2-y1)/(x2-x1),b=y1-m*x1;const best=sse(...st.best),mine=sse(m,b);const s=Math.round(100*(mine===0?1:Math.min(1,best/mine)));st.score+=s;st.round++;
+     st.res={s,m:s>=95?"최소제곱법이 울고 갔다":s>=80?"리뷰어가 고개를 끄덕일 추세선":s>=55?"대략 맞는 방향":"이건 상관관계가 아니라 희망 사항"};st.resT=1.7;MG.snd(s>=80?"good":"click");},
+   step(dt){st.clock+=dt;if(st.over)return;if(st.resT>0){st.resT-=dt;if(st.resT<=0){if(st.round>=ROUNDS){const s=st.score;done(st,"fit",s,s>=360?"눈대중 회귀분석의 달인":s>=280?"통계 수업 A":"엑셀 추세선 기능을 쓰자",{name:"추세선",xp:40,div:9,good:s>=GOAL.fit,titles:[[s>=370,"눈대중 회귀분석"]]});}else newRound();}}},
+   get state(){return st;}};return g;}
+ return fitGame();
+};
+PRPG.initFitGame=function(w){
+ const key="postech.research.fit.best.v1";
+ let best=0,game=null,epoch=0;
+ const sync=()=>{try{best=PRPG.fitRecord(best,JSON.parse(localStorage.getItem(key)||"0"))}catch{}};
+ const el=(tag,label)=>{const e=document.createElement(tag);if(label!==undefined)e.textContent=label;return e;};
+ const btn=(label,fn)=>{const b=el("button",label);b.type="button";b.onclick=fn;return b;};
+ const dialog=el("dialog");dialog.id="fit-practice";dialog.setAttribute("aria-labelledby","fit-title");
+ const title=el("h2","연구실 · 추세선 긋기");title.id="fit-title";
+ const note=el("p","가상의 실험 데이터에 직선을 맞춰 보세요. 네 라운드, 시간 제한 없음. 마지막 라운드의 이상치도 포함합니다. 실제 연구 결과나 성적이 아닙니다.");
+ const source=el("a","포스텍 공식 학과 및 연구실 안내");source.href="https://postech.ac.kr/kor/education/department.do";source.target="_blank";source.rel="noopener noreferrer";
+ const root=el("section");dialog.append(title,note,source,root,btn("캠퍼스로 돌아가기",()=>dialog.close()));document.body.append(dialog);
+ const open=btn("연구실 추세선 긋기",()=>{
+  if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 연구실 놀이에 참여하세요.";return;}
+  if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
+ });open.id="fit-open";document.querySelector("aside").append(open);
+ function menu(){game=null;sync();const token=++epoch;root.replaceChildren(el("p","최고 "+best+"/400점"+(best>=300?" · 연구 성과 도장":"")),btn("분석 시작",()=>{if(dialog.open&&epoch===token)start()}));}
+ function start(){game=PRPG.createFitGame();game.start();render();}
+ function render(){
+  const token=++epoch,st=game.state,live=()=>dialog.open&&epoch===token;
+  if(st.over){const replay=btn("다시 도전",()=>{if(live())start()});root.replaceChildren(el("h3","분석 결과 "+st.score+"/400점"),el("p",st.result),el("p","최고 "+best+"점"+(st.score>=300?" · 연구 성과 도장 획득!":"")),replay,btn("연습 메뉴",()=>{if(live())menu()}));replay.focus();return;}
+  const canvas=el("canvas");canvas.width=360;canvas.height=420;canvas.style.cssText="width:100%;max-width:360px;height:auto;background:#fff";canvas.setAttribute("aria-label","가상 실험 산점도, 아래 데이터 목록으로도 확인 가능");
+  const c=canvas.getContext("2d");
+  const values=[150,150],controls=values.map((v,i)=>{
+   const label=el("label"),out=el("span"),input=el("input");input.type="range";input.min="0";input.max="300";input.step="1";input.value=String(v);
+   label.style.cssText="display:grid;gap:4px";input.style.width="100%";
+   const name=i===0?"왼쪽 끝 (x=0)":"오른쪽 끝 (x=300)";
+   const refresh=()=>{out.textContent=name+" · y="+values[i];};
+   refresh();label.append(out,input);input.oninput=()=>{if(!live()||st.resT>0)return;values[i]=Number(input.value);refresh();draw(false)};
+   return {label,input};
+  });
+  function draw(result){
+   if(!c)return;c.fillStyle="#fff";c.fillRect(0,0,360,420);c.strokeStyle="#adb5bd";c.lineWidth=1;c.strokeRect(40,60,300,300);
+   c.font="12px sans-serif";c.fillStyle="#343a40";c.textAlign="center";
+   for(let i=0;i<=3;i++){const x=40+i*100,y=360-i*100;c.fillText(String(i*100),x,378);c.fillText(String(i*100),20,y+4);if(i>0&&i<3){c.beginPath();c.moveTo(40,y);c.lineTo(340,y);c.stroke();}}
+   c.fillText("가상 입력값 x",190,401);c.fillText("가상 측정값 y",190,40);
+   c.fillStyle="#5f3dc4";for(const [x,y] of st.pts){c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill();}
+   const line=(y1,y2,color)=>{c.save();c.beginPath();c.rect(40,60,300,300);c.clip();c.strokeStyle=color;c.lineWidth=3;c.beginPath();c.moveTo(40,y1);c.lineTo(340,y2);c.stroke();c.restore();};
+   line(360-values[0],360-values[1],"#d9480f");
+   if(result)line(st.best[0]*40+st.best[1],st.best[0]*340+st.best[1],"#2b8a3e");
+  }
+  const data=el("details"),summary=el("summary","데이터 좌표 보기 (x, y)"),list=el("p",st.pts.map(([x,y])=>"("+Math.round(x-40)+", "+Math.round(360-y)+")").join(" · "));data.append(summary,list);
+  const submit=btn("추세선 채점",()=>{
+   if(!live()||st.resT>0)return;
+   game.tap(40,360-values[0]);game.drag(340,360-values[1],true);game.release();
+   // Persist a completed fourth answer even if the player closes the feedback.
+   if(st.round===4){sync();best=PRPG.fitRecord(best,st.score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}}
+   const owner=++epoch;for(const v of controls)v.input.disabled=true;submit.disabled=true;draw(true);
+   const result=el("p",st.res.s+"점 · "+st.res.m+" · 주황: 내 직선 / 초록: 최소제곱 직선");result.setAttribute("role","status");
+   const next=btn(st.round===4?"최종 결과":"다음 데이터",()=>{if(dialog.open&&epoch===owner){game.step(1.71);render()}});root.append(result,next);next.focus();
+  });
+  root.replaceChildren(el("h3","데이터 "+(st.round+1)+"/4 · 누적 "+st.score+"점"),el("p",st.note||"두 끝점의 y 값을 조절하세요."),canvas,data,...controls.map(v=>v.label),submit);draw(false);
+ }
+ for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();e.stopImmediatePropagation()}},true);
+ dialog.addEventListener("close",()=>{if(dialog.open)return;++epoch;game=null;PRPG.keys.clear();open.focus()});
 };
