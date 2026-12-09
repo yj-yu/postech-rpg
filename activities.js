@@ -687,8 +687,9 @@ PRPG.initSpectatorPractice=function(w){
  open.id="spectator-open";document.querySelector("aside").append(open);
  function menu(){stop();game=null;phase="menu";best=PRPG.spectatorRecord(best,read());root.replaceChildren(el("p","최고 "+best+"명 · 30초 동안 빈자리에 친구를 안내하세요. 예약석을 누르면 잠시 안내할 수 없습니다. 화면을 벗어나면 시간이 멈춥니다."),owned("안내 시작",start));}
  function start(){if(!dialog.open||!["menu","finished"].includes(phase))return;stop();game=PRPG.createSpectatorGame();game.start();phase="playing";const token=epoch;
-  status=el("p");grid=el("div");grid.setAttribute("role","group");grid.setAttribute("aria-label","가상 관중석");grid.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px";
-  cells=Array.from({length:30},(_,i)=>owned("자리 "+(i+1),()=>{if(phase!=="playing"||document.hidden||game.state.over)return;game.choose(i);render();}));grid.append(...cells);root.replaceChildren(status,grid);render();raf=requestAnimationFrame(t=>frame(t,token));
+  // Keep target positions stable when the status message or seat label changes.
+  status=el("p");status.style.cssText="min-height:4.8em;line-height:1.2";grid=el("div");grid.setAttribute("role","group");grid.setAttribute("aria-label","가상 관중석");grid.style.cssText="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px";
+  cells=Array.from({length:30},(_,i)=>{const cell=owned("자리 "+(i+1),()=>{if(phase!=="playing"||document.hidden||game.state.over)return;game.choose(i);render();});cell.style.cssText="height:56px;min-height:44px;min-width:0;padding:2px;white-space:normal;overflow-wrap:anywhere;line-height:1.2";return cell;});grid.append(...cells);root.replaceChildren(status,grid);render();raf=requestAnimationFrame(t=>frame(t,token));
  }
  function render(){const st=game.state;status.textContent=Math.max(0,Math.ceil(30-st.clock))+"초 · 안내 "+st.score+"명 · 예약석 실수 "+st.bad+"회"+(st.msgT>0?" · "+st.msg:"");
   const labels={p:"착석 중",b:"예약석",e:"빈자리",me:"안내 완료"};st.seats.forEach((s,i)=>{const label=(i+1)+" "+labels[s.s];if(cells[i].textContent!==label)cells[i].textContent=label;cells[i].style.borderColor=s.s==="e"?"#4aa66b":s.s==="b"?"#c89b58":"";});}
