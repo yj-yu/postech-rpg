@@ -19,7 +19,7 @@ function validateManifest(m){
   if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
   if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-ribbon-schematic-v1');
   if(r.osm===136961597)assert.equal(r.planVersion,'piai-cladding-window-groups-v1');
-  if(r.osm===639992759)assert.equal(r.planVersion,'nint-fab1-ribbon-v1');
+  if(r.osm===639992759)assert.equal(r.planVersion,'nint-fab1-cornice-v2');
   if(r.osm===137110020){assert.equal(r.planVersion,'gift-entry-framing-v5');assert.equal(r.floors,5);}
   if(r.osm===136961695)assert.equal(r.planVersion,'lg-granite-stepped-glazing-v2');
   if(r.osm===136186601)assert.equal(r.planVersion,'boic-curtainwall-v3');
@@ -422,7 +422,8 @@ async function run(){
       }
       if(row.osm===639992759){
        const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.nintFacadePlan(mapped,row.ring,row.height);
-       if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!['pale-cladding','ribbon-glass','punched-glass','horizontal-rail','mullion','roof-edge'].every(part=>plan.some(p=>p.part===part)))throw Error('NINT FAB I plan/export mismatch');
+       if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!['pale-cladding','ribbon-glass','punched-glass','horizontal-rail','lower-horizontal-rail','mullion','roof-fascia','roof-edge'].every(part=>plan.some(p=>p.part===part)))throw Error('NINT FAB I plan/export mismatch');
+        if(plan.filter(p=>p.part==='roof-fascia').length!==plan.filter(p=>p.part==='roof-edge').length||plan.filter(p=>p.part==='lower-horizontal-rail').length!==plan.filter(p=>p.part==='horizontal-rail').length)throw Error('NINT fascia/rail pairing mismatch');
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('NINT far PBR material groups');
       }
       if(row.osm===137110020){
