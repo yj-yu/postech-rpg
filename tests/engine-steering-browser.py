@@ -84,6 +84,26 @@ with sync_playwright() as p:
   camera_session.detach()
  assert not camera_errors,camera_errors
  print('Camera rejected inactive capture and recovered native CDP touch orbit')
+ # KAIST pinch deadband: actual Chromium touch events must not zoom on 1px jitter.
+ pinch_session=page.context.new_cdp_session(page)
+ def pinch_touch(kind, xs):
+  pinch_session.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':x,'y':300,'id':i+10} for i,x in enumerate(xs)]})
+  page.wait_for_timeout(50)
+ try:
+  before=page.evaluate('PRPG.world.view.dist')
+  pinch_touch('touchStart',[140,240]);pinch_touch('touchMove',[140,241])
+  assert page.evaluate('PRPG.world.view.dist')==before
+  pinch_touch('touchMove',[140,260])
+  page.wait_for_function('(d)=>PRPG.world.view.dist<d-.5',arg=before)
+  pinch_touch('touchStart',[140,260,330]);held=page.evaluate('PRPG.world.view.dist')
+  pinch_touch('touchMove',[120,280,330]);assert page.evaluate('PRPG.world.view.dist')==held
+  pinch_touch('touchEnd',[])
+  pinch_touch('touchStart',[140,240]);pinch_touch('touchMove',[140,260])
+  page.wait_for_function('(d)=>PRPG.world.view.dist<d-.5',arg=held)
+ finally:
+  pinch_touch('touchEnd',[]);pinch_session.detach()
+ assert not camera_errors,camera_errors
+ print('Native pinch jitter, three-finger suspension and fresh pinch passed')
  # KAIST focus ownership: an already-held camera touch must stop when an editor gains focus.
  page.evaluate("""()=>{const editor=document.createElement('input');editor.id='camera-editor';editor.style.cssText='position:fixed;right:0;top:40px';document.body.append(editor)}""")
  focus_session=page.context.new_cdp_session(page)
