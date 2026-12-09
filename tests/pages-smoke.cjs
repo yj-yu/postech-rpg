@@ -1313,6 +1313,47 @@ async function captureBuildingAudits(page){
    const basicQuiz=page.locator('#research-games');
    await basicQuiz.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
    const basicContent=basicQuiz.locator('#research-content');
+   // A wrong answer reveals the actual correct choice; closing a partial quiz
+   // must not create a record. Detached buttons model queued stale events.
+   const beforePartial=await page.evaluate(()=>localStorage.getItem('postech.research.v1'));
+   await activate(basicContent.getByRole('button',{name:/^재현성 수호자 · 최고 /}));
+   const oldAnswer=await basicContent.getByRole('button').nth(1).elementHandle();
+   await activate(basicContent.getByRole('button').nth(1));
+   assert((await basicContent.getByRole('status').textContent()).includes('아쉽! 정답: 실패한 결과도 기록한다'));
+   const oldFeedback=await basicContent.getByRole('button',{name:'다음 문제',exact:true}).elementHandle();
+   await activate(basicQuiz.getByRole('button',{name:'닫기',exact:true}));
+   await basicQuiz.waitFor({state:'hidden'});
+   assert.equal(await page.evaluate(()=>localStorage.getItem('postech.research.v1')),beforePartial);
+   await openMission('연구 기본기 취재 의뢰');
+   await activate(lex.getByRole('button',{name:'연구실 미니게임 열기',exact:true}));
+   await basicQuiz.waitFor({state:'visible'});
+   await activate(basicContent.getByRole('button',{name:/^재현성 수호자 · 최고 /}));
+   const currentQuestion=await basicContent.textContent();
+   await oldAnswer.evaluate(b=>b.click());
+   await oldFeedback.evaluate(b=>b.click());
+   assert.equal(await basicContent.textContent(),currentQuestion,'research quiz stale feedback changed a fresh attempt');
+   await oldAnswer.dispose();await oldFeedback.dispose();
+   await activate(basicContent.getByRole('button').nth(1));
+   await activate(basicContent.getByRole('button',{name:'다음 문제',exact:true}));
+   await activate(basicContent.getByRole('button').nth(1));
+   await activate(basicContent.getByRole('button',{name:'다음 문제',exact:true}));
+   await activate(basicContent.getByRole('button').nth(2));
+   await activate(basicContent.getByRole('button',{name:'결과 보기',exact:true}));
+   assert((await basicContent.textContent()).includes('결과 2/3'));
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.v1')).ethics),2);
+   const oldRetry=await basicContent.getByRole('button',{name:'다시 도전',exact:true}).elementHandle();
+   await activate(basicContent.getByRole('button',{name:'다시 도전',exact:true}));
+   assert((await basicContent.getByRole('heading').textContent()).includes('1/3'));
+   const retryQuestion=await basicContent.textContent();
+   await oldRetry.evaluate(b=>b.click());
+   assert.equal(await basicContent.textContent(),retryQuestion);
+   await oldRetry.dispose();
+   await activate(basicQuiz.getByRole('button',{name:'닫기',exact:true}));
+   await basicQuiz.waitFor({state:'hidden'});
+   await openMission('연구 기본기 취재 의뢰');
+   await activate(lex.getByRole('button',{name:'연구실 미니게임 열기',exact:true}));
+   await basicQuiz.waitFor({state:'visible'});
+   assert((await basicContent.textContent()).includes('재현성 수호자 · 최고 2/3'));
    for(const title of ['재현성 수호자','논문 8쪽의 기적','GPU 예약 전쟁','리뷰어 2의 답장']){
     await activate(basicContent.getByRole('button',{name:new RegExp('^'+title+' · 최고 ')}));
     for(const index of [0,1,2]){
@@ -1327,6 +1368,17 @@ async function captureBuildingAudits(page){
    assert((await basicContent.textContent()).includes('연구 성과 도장 4/4'));
    const basicsSaved=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.v1')));
    assert.deepEqual(basicsSaved,{ethics:3,paper:3,gpu:3,review:3});
+   // A poorer run must not overwrite the best. Close final feedback without
+   // pressing result: the existing immediate-save contract still applies.
+   await activate(basicContent.getByRole('button',{name:/^재현성 수호자 · 최고 /}));
+   for(const index of [1,0,0]){
+    await activate(basicContent.getByRole('button').nth(index));
+    assert((await basicContent.getByRole('status').textContent()).startsWith('아쉽!'));
+    if(await basicContent.getByRole('button',{name:'다음 문제',exact:true}).count())
+     await activate(basicContent.getByRole('button',{name:'다음 문제',exact:true}));
+   }
+   assert(await basicContent.getByRole('button',{name:'결과 보기',exact:true}).isVisible());
+   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.v1'))),basicsSaved);
    await activate(basicQuiz.getByRole('button',{name:'닫기',exact:true}));
    await basicQuiz.waitFor({state:'hidden'});
    await openMission('연구 기본기 취재 의뢰 ✓');
