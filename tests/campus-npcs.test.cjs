@@ -36,3 +36,33 @@ assert.equal(route.length,25);
 assert.ok(route.every((p,i)=>!i||P.npcSegmentClear(route[i-1],p,w)));
 assert.equal(P.advanceCampusNpc(make(route),NaN,w,[]),0);
 console.log('NPC upstream routing, safe patrol and moving-vehicle avoidance passed');
+
+/* Exercise the installed NPC update, not just advanceCampusNpc with prebuilt
+ * obstacles: ambient traffic joins the same Gwanak three-circle envelopes. */
+{
+ const meshes=[],gaits=[];
+ ctx.document={createElement:()=>({setAttribute(){}}),querySelector:()=>({append(){}})};
+ ctx.localStorage={getItem:()=>null};
+ P.makeStudent=()=>({position:{set(x,y,z){Object.assign(this,{x,y,z});}},rotation:{},visible:true});
+ P.humanGait=(_g,_phase,_run,_air,amount)=>gaits.push(amount);
+ const local=()=>{const w=world([road([[0,0],[20,0]])]);w.D.poi=[{id:'stairs',c:[-9,-7]}];
+  w.avatar={visible:true,position:{x:-40,z:-40}};w.scene={add:g=>meshes.push(g)};w.trafficVehicles=[];return w;};
+ const car={g:{position:{x:0,z:0}},radius:.5};
+ const seeded=local();seeded.trafficVehicles.push(car);
+ P.initCampusNPCs(seeded);
+ assert.ok(meshes.length===1);
+ assert.ok(P.canStand(meshes[0].position.x,meshes[0].position.z,.4,P.vehicleObstacles([car]),seeded.bounds),'initial NPC must not spawn inside traffic');
+ const live=local(),update=P.initCampusNPCs(live),g=meshes.at(-1),start=g.position.x;
+ assert.ok(Math.abs(start)<1e-8);
+ car.g.position.x=start+1;live.trafficVehicles.push(car);
+ for(let i=0;i<30;i++)update(.05);
+ assert.ok(g.position.x<=start+.100001,'ambient traffic must stop pedestrian');
+ assert.equal(gaits.at(-1),0);
+ // Claim transfers the same obstacle from traffic to parked; no gap in avoidance.
+ live.trafficVehicles.length=0;live.vehicles.push(car);
+ const stopped=g.position.x;update(.05);assert.equal(g.position.x,stopped);
+ car.g.position.z=10;update(.1);
+ assert.ok(g.position.x>stopped);assert.equal(gaits.at(-1),1);
+ assert.equal(live.vehicles[0],car);assert.equal(live.trafficVehicles.length,0);
+ console.log('NPC installed update: safe traffic spawn, approach, claim transfer, and resume passed');
+}
