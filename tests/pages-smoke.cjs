@@ -1394,6 +1394,51 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('연구 기본기 취재 완료 · 연구 기본기 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: research basics real quiz UI, four perfect records and badge passed');
+   // Trend-line game: solve the actual displayed synthetic dataset, not a seeded score.
+   const fitDialog=page.locator('#fit-practice');
+   const fitButton=page.locator('#fit-open');
+   if(!await fitButton.isVisible())await activate('#hx-life');
+   await activate(fitButton);await fitDialog.waitFor({state:'visible'});
+   const fitStart=fitDialog.getByRole('button',{name:'분석 시작',exact:true});
+   await activate(fitStart);
+   const fitRanges=fitDialog.locator('input[type=range]');
+   assert.equal(await fitRanges.count(),2);
+   const firstValue=Number(await fitRanges.first().inputValue());
+   await fitRanges.first().press('ArrowRight');
+   assert.equal(Number(await fitRanges.first().inputValue()),firstValue+1,'native range keyboard input blocked');
+   let fitTotal=0;
+   for(let i=0;i<4;i++){
+    assert((await fitDialog.locator('section h3').textContent()).includes('데이터 '+(i+1)+'/4'));
+    if(i===3)assert((await fitDialog.textContent()).includes('빼지 말고'));
+    await activate(fitDialog.locator('summary'));
+    const dataText=await fitDialog.locator('details p').textContent();
+    const pts=[...dataText.matchAll(/\((\d+), (\d+)\)/g)].map(m=>[Number(m[1]),Number(m[2])]);
+    assert(pts.length>=12);
+    const mx=pts.reduce((s,p)=>s+p[0],0)/pts.length,my=pts.reduce((s,p)=>s+p[1],0)/pts.length;
+    const xx=pts.reduce((s,p)=>s+(p[0]-mx)**2,0);
+    const m=xx?pts.reduce((s,p)=>s+(p[0]-mx)*(p[1]-my),0)/xx:0;
+    const b=my-m*mx;
+    const values=[b,b+m*300].map(v=>Math.max(0,Math.min(300,Math.round(v))));
+    for(let j=0;j<2;j++)await fitRanges.nth(j).fill(String(values[j]));
+    await activate(fitDialog.getByRole('button',{name:'추세선 채점',exact:true}));
+    const feedback=await fitDialog.getByRole('status').textContent();
+    const score=Number(feedback.match(/^(\d+)점/)?.[1]);
+    assert(Number.isInteger(score)&&score>=0&&score<=100,feedback);
+    fitTotal+=score;
+    assert(await fitRanges.first().isDisabled());
+    await activate(fitDialog.getByRole('button',{name:i===3?'최종 결과':'다음 데이터',exact:true}));
+   }
+   assert(fitTotal>0&&fitTotal<=400);
+   assert((await fitDialog.textContent()).includes('분석 결과 '+fitTotal+'/400점'));
+   const fitSaved=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.fit.best.v1')));
+   assert.equal(fitSaved,fitTotal);
+   await activate(fitDialog.getByRole('button',{name:'다시 도전',exact:true}));
+   assert((await fitDialog.locator('section h3').textContent()).includes('데이터 1/4 · 누적 0점'));
+   await activate(fitDialog.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+   await fitDialog.waitFor({state:'hidden'});
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.fit.best.v1'))),fitSaved);
+   console.log('desktop: trend-line native range keyboard, four data rounds, score and replay persistence passed');
+
    // Computing field assignment: both discoveries were earned during earlier
    // student/research visits. Use actual visible queue loads and no RNG override.
    await openMission('연구 컴퓨팅 취재 의뢰');
