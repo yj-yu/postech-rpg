@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const {audit,distance}=require('../tools/audit_building_grade.cjs');
+const building={osm:1,h:12,hs:'default',fl:3,p:[[20,20],[40,20],[40,40],[20,40]]};
+const D={origin:[0,0],bounds:[0,0,100,100],hm:{n:3,v:[0,50,100,0,50,100,0,50,100]},b:[building,...Array(10).fill({})],r:[{t:'service',p:[[20,10],[40,10]]},{t:'service',p:[[20,50],[40,50]],tu:1},{t:'waterway',p:[[20,50],[40,50]]},{t:'service',p:[[25,25],[35,25]]},...Array(7).fill({})]};
+assert.equal(distance([5,2],[0,0],[10,0]),2);
+assert.equal(distance([5,0],[0,0],[0,0]),5);
+const report=audit(D,1);
+assert.equal(report.floor,20);
+assert.deepEqual(report.gridSpacingM,[50,50]);
+assert.equal(report.perimeterRelativeM.min,0);
+assert.equal(report.perimeterRelativeM.max,20);
+assert.equal(report.nearbyRoadRelativeM.count,11);
+assert.equal(report.nearbyRoadRelativeM.max,20);
+assert.equal(report.source,'same-rendered-dem-not-independent-survey');
+assert.equal(audit({...D,r:Array(11).fill({})},1).nearbyRoadRelativeM,null);
+assert.throws(()=>audit({...D,b:[{...building,p:[[-1,20],[40,20],[40,40]]},...Array(10).fill({})]},1),/coverage/);
+assert.throws(()=>audit(D,99),/footprint/);
+console.log('building grade audit regression passed');
