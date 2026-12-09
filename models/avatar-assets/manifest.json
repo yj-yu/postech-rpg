@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "note": "캐릭터 부품 목록. bodies(체형)마다 뼈대와 동작 파일 하나, parts는 머리(헤어), 상의, 하의, 신발 부품. presets는 처음 고르기 편한 조합. parts 순서는 멀티 전송 번호라 바꾸지 않는다(tools/avatar_pack.mjs가 지킨다). POSTECH opt-in pilot: four donor outfits; other donor parts not yet imported. No network look transmission.",
+  "note": "캐릭터 부품 목록. bodies(체형)마다 뼈대와 동작 파일 하나, parts는 머리(헤어), 상의, 하의, 신발 부품. presets는 처음 고르기 편한 조합. parts 순서는 멀티 전송 번호라 바꾸지 않는다(tools/avatar_pack.mjs가 지킨다). POSTECH opt-in pilot: six donor outfits; other donor parts not yet imported. No network look transmission.",
   "license": "CC0-1.0",
   "originalSources": [
     "https://quaternius.com/packs/ultimatemodularcharacters.html",
@@ -52,6 +52,30 @@
       "label": [
         "캐주얼 B",
         "Casual B"
+      ]
+    },
+    {
+      "id": "office",
+      "body": "m",
+      "head": "m-suit-head",
+      "top": "m-suit-top",
+      "legs": "m-suit-legs",
+      "feet": "m-suit-feet",
+      "label": [
+        "정장 A",
+        "Suit A"
+      ]
+    },
+    {
+      "id": "office-f",
+      "body": "f",
+      "head": "f-suit-head",
+      "top": "f-suit-top",
+      "legs": "f-suit-legs",
+      "feet": "f-suit-feet",
+      "label": [
+        "정장 B",
+        "Suit B"
       ]
     }
   ],
@@ -271,13 +295,110 @@
         "Formal"
       ],
       "source": "public/models/Female/Formal.glb"
+    },
+    {
+      "id": "m-suit-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "suit",
+      "file": "parts/m-suit-top.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Male/Suit.glb"
+    },
+    {
+      "id": "m-suit-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "suit",
+      "file": "parts/m-suit-feet.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Male/Suit.glb"
+    },
+    {
+      "id": "m-suit-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "suit",
+      "file": "parts/m-suit-head.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Male/Suit.glb"
+    },
+    {
+      "id": "m-suit-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "suit",
+      "file": "parts/m-suit-legs.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Male/Suit.glb"
+    },
+    {
+      "id": "f-suit-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "suit",
+      "file": "parts/f-suit-top.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Female/Suit.glb"
+    },
+    {
+      "id": "f-suit-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "suit",
+      "file": "parts/f-suit-feet.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Female/Suit.glb"
+    },
+    {
+      "id": "f-suit-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "suit",
+      "file": "parts/f-suit-head.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Female/Suit.glb"
+    },
+    {
+      "id": "f-suit-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "suit",
+      "file": "parts/f-suit-legs.glb",
+      "label": [
+        "정장",
+        "Suit"
+      ],
+      "source": "public/models/Female/Suit.glb"
     }
   ],
   "everyday": [
     "casualhoodie",
     "casual2",
     "casual",
-    "formal"
+    "formal",
+    "suit"
   ],
   "unlocks": {}
 }

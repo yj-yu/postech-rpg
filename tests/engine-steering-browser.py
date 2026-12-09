@@ -706,11 +706,14 @@ with sync_playwright() as p:
   assert state['status']=='ready' and state['skins']>=4 and not state['classic'] and state['attached'] and state['frame']>0,state
   changed=page.evaluate("""async()=>{const a=PRPG.avatarBridge.avatar,w=PRPG.world;const original=w.avatar;const ok=await a.apply({body:'f',preset:'casual-f',colors:{top:'#96344d'}});const b=JSON.parse(localStorage.getItem('postech.avatar.v1')||'null');return {ok,body:a.profile?.body,saved:b?.body,root:w.avatar===original,student:w.student.parent===original,skin:a.skinCount,oldKey:localStorage.getItem('etaverse.avatar.v1')}}""")
   assert changed=={'ok':True,'body':'f','saved':'f','root':True,'student':True,'skin':changed['skin'],'oldKey':None} and changed['skin']>=4,changed
+  for body,preset in [('m','office'),('f','office-f')]:
+   suit=page.evaluate("""async ([body,preset])=>{const a=PRPG.avatarBridge.avatar;const ok=await a.apply({body,preset});const p=a.profile;return {ok,body:p.body,parts:['head','top','legs','feet'].map(s=>p[s]),skin:a.skinCount}}""",[body,preset])
+   assert suit['ok'] and suit['body']==body and suit['skin']>=4 and suit['parts']==[body+'-suit-'+s for s in ['head','top','legs','feet']],suit
   page.reload(wait_until='load')
   page.wait_for_function("PRPG.avatarBridge?.avatar?.status==='ready'",timeout=60000)
-  assert page.evaluate("PRPG.avatarBridge.avatar.profile.body==='f' && !PRPG.world.student.userData.figure.visible")
+  assert page.evaluate("PRPG.avatarBridge.avatar.profile.body==='f' && PRPG.avatarBridge.avatar.profile.top==='f-suit-top' && !PRPG.world.student.userData.figure.visible")
   assert not errors,errors
-  print('Live WebGL skeletal avatar: donor GLBs, mobile viewport, body switch and namespaced reload passed')
+  print('Live WebGL skeletal avatar: donor GLBs, mobile viewport, body switch, both suit presets and namespaced reload passed')
   page.close()
 
  browser.close()
