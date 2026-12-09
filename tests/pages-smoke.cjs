@@ -443,49 +443,79 @@ async function captureBuildingAudits(page){
  await page.locator('#game-options').waitFor({state:'hidden'});
  await page.locator('#pn-editbar').waitFor({state:'visible'});
  assert(await page.evaluate(()=>Panels.editing));
+ // Keep one CDP session for raw touch input until page.close(). Detaching a temporary
+ // session in CI was followed by coarse=false/maxTouchPoints=0, despite hasTouch.
+ const touchSession=name==='mobile'?await page.context().newCDPSession(page):null;
+ const ensureTouchDevice=async()=>{
+  await touchSession.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+  await page.waitForFunction(()=>matchMedia('(pointer:coarse)').matches&&navigator.maxTouchPoints>0,null,{polling:100,timeout:10000});
+ };
  // Exercise the donor's real pointer-driven panel positioning and debounced save, not Panels._data mutation.
- if(name==='desktop'){
+ {
+  const device=name==='mobile'?'phone':'desk';
+  assert.equal(await page.evaluate(()=>Panels.device()),device);
   const hud=page.locator('#hud');
   const before=await hud.boundingBox();
   assert(before&&before.width>0&&before.height>0,'HUD missing in layout editor');
+  if(touchSession){
+   await ensureTouchDevice();
+   assert.equal(await hud.evaluate(el=>getComputedStyle(el).touchAction),'none','touch editing surface must own the gesture');
+  }
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const start=await hud.evaluate(el=>{
    const r=el.getBoundingClientRect();
-   for(const fy of [.5,.25,.75])for(const fx of [.25,.5,.75]){
+   for(const fy of [.5,.25,.75,.1,.9])for(const fx of [.25,.5,.75,.05,.95]){
     const x=r.left+r.width*fx,y=r.top+r.height*fy;
     if(document.elementFromPoint(x,y)===el)return {x,y};
    }
    return null;
   });
   assert(start,'HUD drag surface obstructed');
-  await page.mouse.move(start.x,start.y);
-  await page.mouse.down();
-  try{
-   await page.mouse.move(start.x+96,start.y+72,{steps:8});
-   await page.waitForFunction(()=>document.getElementById('hud').classList.contains('pn-dragging'));
-  }finally{await page.mouse.up();}
-  await page.waitForFunction(()=>{
-   const el=document.getElementById('hud'),s=JSON.parse(localStorage.getItem('postech.panels.v1')||'{}').desk?.hud;
+  const waitDragging=()=>page.waitForFunction(()=>document.getElementById('hud').classList.contains('pn-dragging'));
+  if(touchSession){
+   // Genuine Chromium touch input; edit mode uses the donor's immediate pointer drag.
+   const id=1,p={x:Math.round(start.x),y:Math.round(start.y)};
+   await page.waitForFunction(({x,y})=>document.elementFromPoint(x,y)?.id==='hud',p);
+   try{
+    await touchSession.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...p,id}]});
+    await touchSession.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:p.x+25,y:p.y+38,id}]});
+    await waitDragging();
+    await touchSession.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:p.x+50,y:p.y+76,id}]});
+   }finally{await touchSession.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+  }else{
+   await page.mouse.move(start.x,start.y);
+   await page.mouse.down();
+   try{
+    await page.mouse.move(start.x+96,start.y+72,{steps:8});
+    await waitDragging();
+   }finally{await page.mouse.up();}
+  }
+  await page.waitForFunction(device=>{
+   const el=document.getElementById('hud'),s=JSON.parse(localStorage.getItem('postech.panels.v1')||'{}')[device]?.hud;
    return el.classList.contains('pn-moved')&&!el.classList.contains('pn-dragging')&&!document.body.classList.contains('pn-drag-any')&&Number.isFinite(s?.fx)&&Number.isFinite(s?.fy);
-  });
-  const moved=await hud.evaluate(el=>{
-   const r=el.getBoundingClientRect(),s=JSON.parse(localStorage.getItem('postech.panels.v1')).desk.hud;
+  },device);
+  const moved=await hud.evaluate((el,device)=>{
+   const r=el.getBoundingClientRect(),s=JSON.parse(localStorage.getItem('postech.panels.v1'))[device].hud;
    return {x:r.left,y:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,fx:s.fx,fy:s.fy,vw:document.documentElement.clientWidth,vh:document.documentElement.clientHeight};
-  });
+  },device);
+  assert(await page.evaluate(device=>{const other=JSON.parse(localStorage.getItem('postech.panels.v1'))[device==='phone'?'desk':'phone']?.hud;return other?.fx==null&&other?.fy==null;},device),'HUD position leaked into other device layout');
+  if(touchSession)assert(Math.abs(moved.width-before.width)<=2&&Math.abs(moved.height-before.height)<=2,'mobile HUD changed size on drag '+JSON.stringify({before,moved}));
   assert(Math.hypot(moved.x-before.x,moved.y-before.y)>40,'HUD did not move '+JSON.stringify(moved));
   assert(moved.x>=-1&&moved.y>=-1&&moved.right<=moved.vw+1&&moved.bottom<=moved.vh+1,'HUD moved outside viewport '+JSON.stringify(moved));
   assert(Math.abs(moved.x-moved.fx*(moved.vw-moved.width))<=2&&Math.abs(moved.y-moved.fy*(moved.vh-moved.height))<=2,'saved normalized HUD position differs from rendered position '+JSON.stringify(moved));
-  await page.screenshot({path:'smoke-output/desktop-hud-moved.png'});
+  await page.screenshot({path:'smoke-output/'+name+'-hud-moved.png'});
   await activate('#pn-editbar [data-a="reset"]');
-  await page.waitForFunction(()=>{
-   const el=document.getElementById('hud'),s=JSON.parse(localStorage.getItem('postech.panels.v1')||'{}').desk?.hud;
+  await page.waitForFunction(device=>{
+   const el=document.getElementById('hud'),s=JSON.parse(localStorage.getItem('postech.panels.v1')||'{}')[device]?.hud;
    return !el.classList.contains('pn-moved')&&s?.fx==null&&s?.fy==null;
-  });
+  },device);
   const reset=await hud.boundingBox();
   assert(reset&&Math.abs(reset.x-before.x)<=2&&Math.abs(reset.y-before.y)<=2,'HUD reset did not restore CSS default position');
  }
  await activate('#pn-editbar [data-a="done"]');
  await page.locator('#pn-editbar').waitFor({state:'hidden'});
  assert(!(await page.evaluate(()=>Panels.editing)));
+ if(touchSession)assert.equal(await page.locator('#hud').evaluate(el=>getComputedStyle(el).touchAction),'pan-y','normal HUD scrolling must be restored');
  await activate('#hx-settings');
  if(layoutWasLocked)await layoutLock.check();
  // Direct Gwanak calm setting controls the existing imported sheet animation rules.
@@ -545,13 +575,7 @@ async function captureBuildingAudits(page){
  const canvasPoint=await page.evaluate(({dx,dy})=>{for(const y of [.40,.45,.5,.55,.6])for(const x of [.55,.6,.65,.7]){const p={x:Math.round(innerWidth*x),y:Math.round(innerHeight*y)};if([0,.5,1].every(k=>document.elementFromPoint(p.x+dx*k,p.y+dy*k)?.id==='view'))return p;}return null;},{dx,dy});
  assert(canvasPoint,'camera drag canvas obstructed');
  const orbit=()=>page.evaluate(()=>[__g.world.view.yaw,__g.world.view.pitch]);
- // Keep one CDP session for raw touch input until page.close(). Detaching a temporary
- // session in CI was followed by coarse=false/maxTouchPoints=0, despite hasTouch.
- const touchSession=name==='mobile'?await page.context().newCDPSession(page):null;
- const ensureTouchDevice=async()=>{
-  await touchSession.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
-  await page.waitForFunction(()=>matchMedia('(pointer:coarse)').matches&&navigator.maxTouchPoints>0,null,{polling:100,timeout:10000});
- };
+ // Reuse the same raw touch session created for HUD editing above.
  if(touchSession)await ensureTouchDevice();
  let touchId=10;
  const drag=async(a,b)=>{
