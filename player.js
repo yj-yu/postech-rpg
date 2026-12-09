@@ -8,9 +8,13 @@
  let lastForwardPress=-Infinity, sprintSource=null;
  const changes=[];
  const now=()=>typeof performance!=="undefined"?performance.now():0;
+ // KAIST player.js @ d10faf00520b0b36c0784711f4db166976d1afce uses
+ // recordInput(e.timeStamp) so a queued tap survives a busy render frame.
+ // The browser event and rAF clocks share the performance time origin.
+ const eventTime=e=>{const t=now(),v=e.timeStamp;return Number.isFinite(v)&&v>=0&&v<=t?v:t;};
  class InputKeys extends Set {
-  add(key){super.add(key);recordInput(now());return this}
-  delete(key){const removed=super.delete(key);if(removed)recordInput(now());return removed}
+  add(key,time=now()){super.add(key);recordInput(time);return this}
+  delete(key,time=now()){const removed=super.delete(key);if(removed)recordInput(time);return removed}
   clear(){stick={x:0,z:0,run:false};lastForwardPress=-Infinity;sprintSource=null;sources.clear();super.clear();resetFootInput()}
  }
  const keys=PRPG.keys=new InputKeys();
@@ -28,30 +32,30 @@
   const w=PRPG.world||lastWorld;
   if(w&&(w.activeVehicle||w.uiPaused||w.avatar?.visible===false)){resetFootInput();return}
   const input=readInput(),last=changes[changes.length-1]||footInput;
-  if(last.x!==input.x||last.z!==input.z||last.run!==input.run)changes.push({...input,time});
+  if(last.x!==input.x||last.z!==input.z||last.run!==input.run)changes.push({...input,time:Math.max(time,last.time??0)});
   // Bound the history even when rendering is suspended.
   if(changes.length>256)footInput=changes.shift();
  }
- function press(source,key){if(sources.has(source))return;sources.set(source,key);keys.add(key)}
- function release(source){const key=sources.get(source);if(!key)return;sources.delete(source);if(!Array.from(sources.values()).includes(key))keys.delete(key)}
+ function press(source,key,time){if(sources.has(source))return;sources.set(source,key);keys.add(key,time)}
+ function release(source,time){const key=sources.get(source);if(!key)return;sources.delete(source);if(!Array.from(sources.values()).includes(key))keys.delete(key,time)}
  // KAIST player.js @ 74630179d9de57838794efb2ab995a8c8f07400e:
  // focused descendants of controls must receive their native input.
  const within=(target,selector)=>target?.closest?.(selector)||target?.matches?.(selector);
  // Gwanak vehicles.js @ 4ded23f934f9ba06c2778984c9d2fed5edef5b7a: IME composition and native editable ownership.
  const blocked=e=>e.isComposing||e.target?.isContentEditable||document.querySelector("dialog[open]")||within(e.target,"input,textarea,select,[contenteditable=true]")||(e.code==="Space"&&within(e.target,"button,a"));
- addEventListener("keydown",e=>{if(blocked(e))return;const key=aliases[e.code]||e.code;if(aliases[e.code]||e.code==="Space")e.preventDefault();const source="keyboard:"+e.code;
+ addEventListener("keydown",e=>{if(blocked(e))return;const key=aliases[e.code]||e.code;if(aliases[e.code]||e.code==="Space")e.preventDefault();const source="keyboard:"+e.code,time=eventTime(e);
   // A held key must not restart movement after focus or visibility cleared input.
   if (e.repeat) return;
   if(key==="KeyW"&&!e.repeat&&!keys.has(key)){
-   const w=PRPG.world||lastWorld,time=now();
+   const w=PRPG.world||lastWorld;
    if(w?.activeVehicle||w?.uiPaused||w?.avatar?.visible===false)lastForwardPress=-Infinity;
    else {if(time-lastForwardPress<=280)sprintSource=source;lastForwardPress=time;}
   }
-  press(source,key);if(e.code==="KeyE"&&!e.repeat)PRPG.interact?.()});
+  press(source,key,time);if(e.code==="KeyE"&&!e.repeat)PRPG.interact?.()});
  addEventListener("keyup",e=>{
-  const source="keyboard:"+e.code;
-  if(source===sprintSource){sprintSource=null;recordInput(now());}
-  release(source);
+  const source="keyboard:"+e.code,time=eventTime(e);
+  if(source===sprintSource){sprintSource=null;recordInput(time);}
+  release(source,time);
  });
  const clearFootControls=()=>keys.clear();
  addEventListener("blur",clearFootControls);addEventListener("pagehide",clearFootControls);
@@ -70,9 +74,9 @@
    if(document.querySelector("dialog[open]")||e.button!==0)return;
    // KAIST player.js stick/brake: do not claim an inactive pointer.
    try { b.setPointerCapture(e.pointerId); } catch (_) { return; }
-   e.preventDefault();press("pointer:"+e.pointerId,b.dataset.key);
+   e.preventDefault();press("pointer:"+e.pointerId,b.dataset.key,eventTime(e));
   });
-  for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>release("pointer:"+e.pointerId));
+  for(const type of ["pointerup","pointercancel","lostpointercapture"])b.addEventListener(type,e=>release("pointer:"+e.pointerId,eventTime(e)));
  });
  // Source: KAIST player.js walk/walkFrame; use swept
  // circle collision, root height and camera conventions. As in KAIST's
