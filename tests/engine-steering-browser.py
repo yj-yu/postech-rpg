@@ -46,7 +46,10 @@ with sync_playwright() as p:
  guard.keyboard.press('e');assert guard.evaluate('interactions===1 && PRPG.keys.size===0')
  guard.keyboard.press('Enter');assert guard.evaluate('interactions===2 && PRPG.keys.size===0')
  # A native button must receive its own Enter click, not the world interaction.
- guard.evaluate("window.controlClicks=0;document.getElementById('nested-button').parentElement.onclick=()=>controlClicks++")
+ # Playwright invokes a returned function; install the handler inside a block
+ # so fixture setup cannot accidentally increment the click count.
+ guard.evaluate("()=>{window.controlClicks=0;document.getElementById('nested-button').parentElement.onclick=()=>controlClicks++}")
+ assert guard.evaluate('controlClicks===0')
  guard.locator('#nested-button').locator('..').focus()
  guard.keyboard.press('Enter')
  assert guard.evaluate('controlClicks===1 && interactions===2 && PRPG.keys.size===0')
