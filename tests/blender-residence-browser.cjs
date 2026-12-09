@@ -897,6 +897,48 @@ async function run(){
         samples.push({side:'ground-front',lod,calls:info.calls,triangles:info.triangles});
        }
       }
+      if(row.osm===639992759){
+       // Reuse the shared DEM audit, not a guessed entrance or a new map.
+       // The two longest edges are repeatable viewpoints; neighboring buildings,
+       // trees and props remain visible. No claim of a surveyed walking route.
+       const sides=PRPG.facadeGroundAudit(row.ring,row.height,y,w.ground);
+       if(sides.length!==row.ring.length||!sides.every(s=>s.candidates.length===3))throw Error('Invalid NINT ground audit');
+       const length=i=>Math.hypot(row.ring[(i+1)%row.ring.length][0]-row.ring[i][0],row.ring[(i+1)%row.ring.length][1]-row.ring[i][1]);
+       const selected=sides.slice().sort((a,b)=>length(b.edge)-length(a.edge)||a.edge-b.edge).slice(0,2);
+       const plan=PRPG.nintFacadePlan(w.D.b.find(b=>b.osm===row.osm),row.ring,row.height);
+       // Measure ground-floor pane sill clearance in actual rendered world coordinates.
+       // A negative sample is a follow-up modeling defect, not a failed audit.
+       const glazing=plan.filter(p=>p.role==='glass'&&p.floor===0).map(p=>{
+        const n=Math.max(1,Math.ceil((p.x2-p.x1)/.5));let worst=Infinity;
+        for(let k=0;k<=n;k++){
+         const x=p.x1+(p.x2-p.x1)*k/n;
+         const ground=w.ground(p.a[0]+p.ux*x+p.nx*p.depth,p.a[1]+p.uz*x+p.nz*p.depth);
+         if(!Number.isFinite(ground))throw Error('Invalid NINT glazing DEM sample');
+         worst=Math.min(worst,y+p.y1-ground);
+        }
+        return {edge:p.edge,minSillClearanceM:worst};
+       });
+       if(!glazing.length||!glazing.every(p=>Number.isFinite(p.minSillClearanceM)))throw Error('Missing NINT ground-floor glazing audit');
+       const buriedGlazing=glazing.filter(p=>p.minSillClearanceM<0).length;
+       groundView={schematic:true,terrainOnly:true,eyeHeightM:1.7,sides,
+        currentBlocked:sides.flatMap(s=>s.candidates).filter(c=>c.terrainObstructed).length,
+        glazing,buriedGlazing,worstSillClearanceM:Math.min(...glazing.map(p=>p.minSillClearanceM)),
+        screenshotEdges:selected.map(s=>s.edge)};
+       for(const s of selected){
+        const view=s.candidates.slice().sort((a,b)=>Number(a.terrainObstructed)-Number(b.terrainObstructed)||
+         Math.abs(a.offsetM-12)-Math.abs(b.offsetM-12))[0];
+        const side='ground-edge-'+s.edge;
+        camera.position.set(...view.camera);camera.lookAt(...view.target);camera.updateMatrixWorld(true);
+        for(const lod of ['near','far']){
+         o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
+         w.renderer.render(w.scene,camera);
+         const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+         if(!png.startsWith('data:image/png;base64,'))throw Error('No NINT pedestrian screenshot');
+         shots.push({osm:row.osm,side,lod,png:png.slice(22)});
+         samples.push({side,lod,calls:info.calls,triangles:info.triangles,viewOffsetM:view.offsetM,terrainObstructed:view.terrainObstructed});
+        }
+       }
+      }
       if(row.osm===136961597){
        // Reuse the existing terrain-only facade audit. No entrance location
        // or surveyed threshold is inferred from these schematic views.
@@ -943,7 +985,7 @@ async function run(){
     assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
     fs.writeFileSync(path.join(output,'blender-'+name+'-'+shot.osm+'-'+shot.side+'-'+shot.lod+'.png'),bytes);
    }
-   assert.equal(report.shots.length,IDS.length*4+40);
+   assert.equal(report.shots.length,IDS.length*4+44);
    const gift=report.results.find(r=>r.osm===137110020)?.groundView;
    assert.equal(gift?.schematic,true);
    assert.equal(gift.candidates.length,15);
@@ -971,6 +1013,20 @@ async function run(){
    }
    assert.equal(boic.currentBlocked,boic.sides.flatMap(s=>s.candidates).filter(c=>c.terrainObstructed).length);
    for(const edge of boic.screenshotEdges)assert.deepEqual(report.shots.filter(s=>s.osm===136186601&&s.side==='ground-edge-'+edge).map(s=>s.lod).sort(),['far','near']);
+   const nint=report.results.find(r=>r.osm===639992759)?.groundView;
+   assert.equal(nint?.terrainOnly,true);
+   assert.equal(nint.eyeHeightM,1.7);
+   assert.equal(nint.sides.length,manifest.models.find(r=>r.osm===639992759).ring.length);
+   assert.equal(new Set(nint.screenshotEdges).size,2);
+   for(const side of nint.sides){
+    assert.equal(side.candidates.length,3);
+    assert(side.candidates.every(c=>Number.isFinite(c.minGroundClearanceM)&&c.camera.every(Number.isFinite)&&c.target.every(Number.isFinite)&&c.terrainObstructed===(c.minGroundClearanceM<=0)));
+   }
+   assert.equal(nint.currentBlocked,nint.sides.flatMap(s=>s.candidates).filter(c=>c.terrainObstructed).length);
+   assert(nint.glazing.length>0&&nint.glazing.every(p=>Number.isFinite(p.minSillClearanceM)));
+   assert.equal(nint.buriedGlazing,nint.glazing.filter(p=>p.minSillClearanceM<0).length);
+   assert.equal(nint.worstSillClearanceM,Math.min(...nint.glazing.map(p=>p.minSillClearanceM)));
+   for(const edge of nint.screenshotEdges)assert.deepEqual(report.shots.filter(s=>s.osm===639992759&&s.side==='ground-edge-'+edge).map(s=>s.lod).sort(),['far','near']);
    const piai=report.results.find(r=>r.osm===136961597)?.groundView;
    assert.equal(piai?.terrainOnly,true);
    assert.equal(piai.eyeHeightM,1.7);
