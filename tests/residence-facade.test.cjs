@@ -85,7 +85,7 @@ console.log("Residence reference facade and roof plans passed");
  assert(p.length>100&&p.length<=10000);
  assert.equal(JSON.stringify(shape),snapshot);
  assert.equal(P.residenceFacadeName(b.osm),"piai-reference-facade");
- assert.equal(P.piaiDetailVersion,"piai-cladding-window-groups-v1");
+ assert.equal(P.piaiDetailVersion,"piai-cladding-window-groups-grade-v2");
  assert.equal(new Set(p.map(x=>x.role)).size,4);
  for(const part of ["cladding","vertical-joint","horizontal-joint","window-frame","glazing","mullion","window-sill","roof-edge"])assert(p.some(x=>x.part===part));
  for(const x of p){assert([x.x1,x.x2,x.y1,x.y2,x.depth,x.nx,x.nz].every(Number.isFinite));assert(x.x1>=0&&x.x2>x.x1&&x.y1>=0&&x.y2>x.y1&&x.y2<=h);assert(Math.abs(Math.hypot(x.nx,x.nz)-1)<1e-8)}
