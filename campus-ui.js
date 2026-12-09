@@ -52,7 +52,7 @@ PRPG.initBuildingLabels=function(w){
 PRPG.initOptions=function(w){
  const d=document.getElementById("game-options"),btn=document.getElementById("settings-open"),quality=document.getElementById("graphics-quality"),labels=document.getElementById("building-labels"),follow=document.getElementById("camera-follow"),range=document.getElementById("camera-distance");
  const DEF={labels:true,lbNear:220};
- const state={quality:"auto",...DEF,follow:true,distance:14,camSens:1,camInvX:false,camInvY:false};try{const x=JSON.parse(localStorage.getItem("postech.options.v1")||"{}");if(["auto","low","mid","high"].includes(x.quality))state.quality=x.quality;if(typeof x.labels==="boolean")state.labels=x.labels;if(Number.isFinite(x.lbNear))state.lbNear=Math.max(30,Math.min(300,Math.round(x.lbNear/10)*10));if(typeof x.follow==="boolean")state.follow=x.follow;if(Number.isFinite(x.distance))state.distance=Math.max(4,Math.min(90,x.distance));if(Number.isFinite(x.camSens))state.camSens=Math.max(.3,Math.min(2,Math.round(x.camSens*10)/10));for(const k of ["camInvX","camInvY"])if(typeof x[k]==="boolean")state[k]=x[k]}catch{}
+ const state={quality:"auto",...DEF,follow:true,distance:14,camSens:1,camInvX:false,camInvY:false,calm:false};try{const x=JSON.parse(localStorage.getItem("postech.options.v1")||"{}");if(["auto","low","mid","high"].includes(x.quality))state.quality=x.quality;if(typeof x.labels==="boolean")state.labels=x.labels;if(Number.isFinite(x.lbNear))state.lbNear=Math.max(30,Math.min(300,Math.round(x.lbNear/10)*10));if(typeof x.follow==="boolean")state.follow=x.follow;if(Number.isFinite(x.distance))state.distance=Math.max(4,Math.min(90,x.distance));if(Number.isFinite(x.camSens))state.camSens=Math.max(.3,Math.min(2,Math.round(x.camSens*10)/10));for(const k of ["camInvX","camInvY","calm"])if(typeof x[k]==="boolean")state[k]=x[k]}catch{}
  w.options=state;const save=()=>{try{localStorage.setItem("postech.options.v1",JSON.stringify(state))}catch{}};
  function applyQuality(){const max={auto:1.5,low:.75,mid:1.25,high:2}[state.quality];w.renderer.setPixelRatio(Math.min(devicePixelRatio,max));w.renderer.setSize(innerWidth,innerHeight,false)}
  const distanceValue=document.createElement("span");
@@ -89,6 +89,13 @@ PRPG.initOptions=function(w){
  // Gwanak ui-options.js @ c67116c3e2ddea3eeea3a8bdf5225efa08dd3125: section jump navigation.
  // Native POSTECH dialog adapter: map only to existing sections and honor reduced motion.
  const L=(ko,en)=>ko;
+ // Direct Gwanak ui-options.js blob c5c27a39b7ffa47e6e390e491922d4b3958e2a1d: chk("calm", ...); ui.js blob 454c580d51516a60fe04de6281f43a90b00bae74: setA11y body class.
+ // POSTECH uses the already-imported ui-polish CSS; camera shake/flashing are not part of this option.
+ const chk=(k,t)=>`<label class="ui-chk"><input type="checkbox" data-uo="${k}"> ${t}</label>`;
+ invY.closest("label").insertAdjacentHTML("afterend",chk("calm",L("창 애니메이션 줄이기","Reduce window animations")));
+ const calm=d.querySelector('[data-uo="calm"]');
+ const applyCalm=()=>{const B=document.body;if(!B)return;B.classList.toggle("ui-calm",!!state.calm);};
+ calm.checked=state.calm;applyCalm();calm.onchange=()=>{state.calm=calm.checked;applyCalm();save();};
  // Gwanak ui-options.js blob c5c27a39b7ffa47e6e390e491922d4b3958e2a1d: dispHTML / bind dispdef.
  // Only reset implemented label settings and the real Panels minimap; keep quality, camera and environment.
  minimap.closest("label").insertAdjacentHTML("afterend",`<p class="note"><button type="button" data-uoa="dispdef">${L("표시 기본값","Display defaults")}</button></p>`);
@@ -101,7 +108,7 @@ PRPG.initOptions=function(w){
  d.insertBefore(nav,quality.closest("section"));
  // Direct Gwanak ui-options.js (blob c5c27a39b7ffa47e6e390e491922d4b3958e2a1d): convHTML / bind keys action.
  // POSTECH already has the real help sheet on hx-help; close the native dialog before opening it.
- invY.closest("label").insertAdjacentHTML("afterend",`<div class="uo-row"><button type="button" data-uoa="keys">⌨️ ${L("단축키 보기","Shortcuts")}</button></div>`);
+ calm.closest("label").insertAdjacentHTML("afterend",`<div class="uo-row"><button type="button" data-uoa="keys">⌨️ ${L("단축키 보기","Shortcuts")}</button></div>`);
  d.querySelector('[data-uoa="keys"]').onclick=()=>{const help=document.getElementById("hx-help");if(!help)return;d.close();help.click();};
  function open(){PRPG.keys.clear();range.value=w.view.dist;showDistance();syncMinimap();d.showModal()}btn.onclick=open;addEventListener("keydown",e=>{const t=e.target;if(e.isComposing||t?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName))return;if(e.code==="KeyO"&&!e.repeat&&!document.querySelector("dialog[open]"))open()}); // Opening/focus already clears input; a queued close event must not clear a new movement press.
 };
