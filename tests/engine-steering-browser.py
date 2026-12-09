@@ -44,6 +44,15 @@ with sync_playwright() as p:
  guard.locator('#neutral-input').focus()
  assert guard.evaluate("document.activeElement.id==='neutral-input'")
  guard.keyboard.press('e');assert guard.evaluate('interactions===1 && PRPG.keys.size===0')
+ guard.keyboard.press('Enter');assert guard.evaluate('interactions===2 && PRPG.keys.size===0')
+ # A native button must receive its own Enter click, not the world interaction.
+ guard.evaluate("window.controlClicks=0;document.getElementById('nested-button').parentElement.onclick=()=>controlClicks++")
+ guard.locator('#nested-button').locator('..').focus()
+ guard.keyboard.press('Enter')
+ assert guard.evaluate('controlClicks===1 && interactions===2 && PRPG.keys.size===0')
+ guard.evaluate("""()=>{const e=document.createElement('div');e.id='custom-enter';e.tabIndex=0;e.setAttribute('role','button');e.addEventListener('keydown',x=>{if(x.code==='Enter'){x.preventDefault();controlClicks++}});document.body.append(e)}""")
+ guard.locator('#custom-enter').focus();guard.keyboard.press('Enter')
+ assert guard.evaluate('controlClicks===2 && interactions===2 && PRPG.keys.size===0')
  guard.locator('#nested-button').focus()
  guard.evaluate("""()=>document.getElementById('nested-button').dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true,cancelable:true}))""")
  assert guard.evaluate('PRPG.keys.size')==0
