@@ -145,7 +145,8 @@ function make(el,o){if(!el||!o||!o.id)return null;css();if(P.has(o.id)){const q=
     get state(){return Object.assign({},st(o.id));}};
   p.api=api;P.set(o.id,p);
   // 크기가 0일 때(숨김) 저장 위치를 못 맞췄으면 보일 때 다시
-  if(window.ResizeObserver)new ResizeObserver(()=>{const s=st(o.id);if(s.fx!=null&&!el.classList.contains("pn-dragging")){const r=el.getBoundingClientRect();if(r.width&&(r.right>vw()+1||r.bottom>vh()+1||!el.style.left))applyOne(p);}}).observe(el);
+  // POSTECH HUD adapter opt-in: dynamic status content can resize after loading; keep the saved ratio without changing it.
+  if(window.ResizeObserver)new ResizeObserver(()=>{const s=st(o.id);if(s.fx!=null&&!el.classList.contains("pn-dragging")){const r=el.getBoundingClientRect();if(r.width&&(r.right>vw()+1||r.bottom>vh()+1||!el.style.left||(o.followSize&&s.fy!=null&&(Math.abs(r.left-s.fx*Math.max(0,vw()-r.width))>1.5||Math.abs(r.top-s.fy*Math.max(0,vh()-r.height))>1.5))))applyOne(p);}}).observe(el);
   applyOne(p);emit();return api;}
 
 let rT=0,lastDev=device();

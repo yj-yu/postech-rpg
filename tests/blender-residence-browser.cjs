@@ -17,7 +17,7 @@ function validateManifest(m){
   assert(Array.isArray(r.ring)&&r.ring.length>=3&&r.ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)));
   assert.equal(r.status,'reference-informed-schematic');
   if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
-  if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-ribbon-schematic-v1');
+  if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-grade-contact-v2');
   if(r.osm===136961597)assert.equal(r.planVersion,'piai-cladding-window-groups-v1');
   if(r.osm===639992759)assert.equal(r.planVersion,'nint-fab1-grade-contact-v3');
   if(r.osm===137110020){assert.equal(r.planVersion,'gift-entry-framing-v5');assert.equal(r.floors,5);}
@@ -473,8 +473,15 @@ async function run(){
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('PIAI far PBR material groups');
       }
       if(row.osm===136189135){
-       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.engineering1FacadePlan(mapped,row.ring,row.height);
+       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.engineering1FacadePlan(mapped,row.ring,row.height,w.ground,y);
        if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||row.floors!==4||!['wall','glass','metal','ledge'].every(role=>plan.some(p=>p.role===role)))throw Error('Engineering 1 plan/export mismatch');
+       for(const p of plan.filter(q=>q.role==='glass'||q.role==='metal'||(q.role==='ledge'&&q.depth===.17))){
+        const n=Math.max(1,Math.ceil((p.x2-p.x1)/.05));
+        for(let k=0;k<=n;k++)for(const d of [Math.max(.005,p.depth-.11),p.depth]){
+         const x=p.x1+(p.x2-p.x1)*k/n;
+         if(y+p.y1<w.ground(p.a[0]+p.ux*x+p.nx*d,p.a[1]+p.uz*x+p.nz*d))throw Error('Engineering 1 buried window assembly');
+        }
+       }
        const roles=['wall','glass','metal','ledge'],far=o.fallback,groups=far.geometry.groups;
        const nearMaterials=[];
        o.detail.traverse(x=>{if(x.isMesh)nearMaterials.push(x.material)});
