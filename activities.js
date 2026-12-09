@@ -13,6 +13,7 @@ PRPG.initActivities=function(w){
  PRPG.initPenaltyPractice(w);
  PRPG.initFestivalSnack(w);
  PRPG.initRelayPractice(w);
+ PRPG.initSpectatorPractice(w);
  const games={festival:["축제 응원","응원 박수"],sports:["단합대회","계주 응원 박수"],marine:["가상 훈련장","체력 훈련 박수"],steel:["가상 물류 지구","안전 점검 확인"],pond:["연못 산책","추억 사진 기록"]};
  const key="postech.activities.v1";
  const b=document.createElement("button"),out=document.createElement("div");
@@ -625,6 +626,69 @@ PRPG.initUmbrellaPractice=function(w){
   root.replaceChildren(el("h3",st.result),el("p",st.score+"점 / 최고 "+best+"점"+(st.badge?" · 우산 명탐정 도장":"")),owned("다시 도전",start),owned("처음으로",menu));
  }
  document.addEventListener("visibilitychange",()=>{last=null;});
+ dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
+};
+})();
+
+/* Direct core port: Gwanak minigames.js seatGame @ 9ba2234341645460b20cbdad3ea8d79a92912742.
+ * Source: https://github.com/yj-yu/gwanak-rpg/blob/9ba2234341645460b20cbdad3ea8d79a92912742/minigames.js
+ * Same-owner requested reuse; original grid, spawn intervals, seat lifetimes,
+ * hit testing, timing and penalties retained. No external assets or upstream save.
+ * Fictional spectator guidance inspired by the official Science War basketball event;
+ * this is not the actual gym seating plan, reservation system or student data.
+ */
+(function(){
+"use strict";
+PRPG.createSpectatorGame=function(rng=Math.random){
+ const rr=()=>rng(),pk=a=>a[Math.floor(rr()*a.length)],tip=()=>{},sub=()=>{},snd=()=>{},D={seat:{best:0}};
+ function seatGame(){const W=360,H=400,C=6,RW=5,DUR=30;let st=null;
+  const pos=i=>({x:16+(i%C)*55,y:84+Math.floor(i/C)*60});
+  const say=(t,s)=>{st.msg=t;st.msgT=s||1.8;};
+  const BAG=["이미 주인이 있는 자리예요","예약된 자리는 비워 두세요","다른 관중의 자리를 존중해요"];
+  function end(){st.over=true;const n=st.score;st.result=n>=12?"응원석 안내 완료!":n>=8?"친구들이 자리를 찾았어요":"다음 경기에는 더 잘 안내해 봐요";st.badge=n>=8&&st.bad===0;}
+  const g={id:"spectator",title:"포카전 관중 안내",w:W,h:H,buttons:[["다시",()=>g.start(),true]],
+   start(){st={clock:0,score:0,miss:0,bad:0,freeze:0,next:0.5,seats:Array.from({length:C*RW},()=>({s:"p",t:0,c:pk(["#5b7aa6","#a65b5b","#5ba67a","#8a6aa6","#a68a5b","#4d8f99"])})),over:false,msg:"",msgT:0,hard:false};
+     tip("빈자리를 눌러 친구를 안내한다. 예약석은 건드리지 않는다.");sub(`최고 ${D.seat.best}자리`);say("경기 전 관중을 안내해요",2);},
+   step(dt){st.clock+=dt;st.msgT-=dt;if(st.over)return;st.freeze-=dt;
+     if(st.clock>=DUR){end();return;}
+     if(!st.hard&&st.clock>=15){st.hard=true;say("경기 직전! 빈자리가 빨리 찬다",2.2);}
+     st.next-=dt;if(st.next<=0){st.next=(st.hard?0.4:0.7)*(0.7+rr()*0.6);const ps=[];st.seats.forEach((s,i)=>{if(s.s==="p")ps.push(i);});
+       if(ps.length){const s=st.seats[pk(ps)];if(rr()<0.32){s.s="b";s.t=st.hard?1.5:1.9;}else{s.s="e";s.t=st.hard?0.8:1.25;}}}
+     for(const s of st.seats)if(s.s!=="p"){s.t-=dt;if(s.t<=0){if(s.s==="e")st.miss++;s.s="p";s.c=pk(["#5b7aa6","#a65b5b","#5ba67a","#8a6aa6","#a68a5b","#4d8f99"]);}}},
+   tap(x,y){if(!st||st.over||st.freeze>0)return;for(let i=0;i<st.seats.length;i++){const p=pos(i);if(x<p.x||x>p.x+50||y<p.y||y>p.y+52)continue;const s=st.seats[i];
+       if(s.s==="e"){s.s="me";s.t=0.7;st.score++;snd("good");if(st.score===5)say("좋아, 감 잡았다");if(st.score===10)say("친구 열 명을 안내했어요");if(st.score===15)say("안내 솜씨가 좋아요");}
+       else if(s.s==="b"){st.bad++;st.freeze=0.8;say(pk(BAG),1.6);snd("click");}return;}},
+   get state(){return st;}};return g;}
+
+ const g=seatGame();g.choose=i=>{if(Number.isInteger(i)&&i>=0&&i<30)g.tap(16+(i%6)*55+25,84+Math.floor(i/6)*60+26);};return g;
+};
+PRPG.spectatorRecord=function(a,b){const valid=n=>Number.isInteger(n)&&n>=0&&n<=100;return Math.max(valid(a)?a:0,valid(b)?b:0);};
+PRPG.initSpectatorPractice=function(w){
+ const key="postech.spectator.best.v1",read=()=>{try{return JSON.parse(localStorage.getItem(key)||"0")}catch{return 0}};
+ let best=PRPG.spectatorRecord(read(),0),game=null,raf=0,last=null,epoch=0,phase="closed",status,grid,cells;
+ const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
+ const btn=(label,fn)=>{const e=el("button",label);e.type="button";e.onclick=fn;e.style.minHeight="44px";return e;};
+ const dialog=el("dialog");dialog.id="spectator-practice";dialog.setAttribute("aria-labelledby","spectator-title");
+ const title=el("h2","포카전 · 관중 안내");title.id="spectator-title";
+ const intro=el("p","포카전 농구 경기에서 영감을 받은 창작 안내 게임입니다. 실제 체육관 좌석이나 예약 정보가 아닙니다.");
+ const source=el("a","포카전 공식 행사 안내");source.href="https://www.postech.ac.kr/kor/college-life/festival.do";source.target="_blank";source.rel="noopener noreferrer";
+ const root=el("section");dialog.append(title,intro,source,root,btn("캠퍼스로 돌아가기",()=>dialog.close()));document.body.append(dialog);
+ function stop(){if(raf)cancelAnimationFrame(raf);raf=0;last=null;epoch++;}
+ const owned=(label,fn)=>{const token=epoch;return btn(label,()=>{if(dialog.open&&token===epoch)fn();});};
+ const open=btn("포카전 관중 안내",()=>{if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 참여하세요.";return;}if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();});
+ open.id="spectator-open";document.querySelector("aside").append(open);
+ function menu(){stop();game=null;phase="menu";best=PRPG.spectatorRecord(best,read());root.replaceChildren(el("p","최고 "+best+"명 · 30초 동안 빈자리에 친구를 안내하세요. 예약석을 누르면 잠시 안내할 수 없습니다. 화면을 벗어나면 시간이 멈춥니다."),owned("안내 시작",start));}
+ function start(){if(!dialog.open||!["menu","finished"].includes(phase))return;stop();game=PRPG.createSpectatorGame();game.start();phase="playing";const token=epoch;
+  status=el("p");grid=el("div");grid.setAttribute("role","group");grid.setAttribute("aria-label","가상 관중석");grid.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px";
+  cells=Array.from({length:30},(_,i)=>owned("자리 "+(i+1),()=>{if(phase!=="playing"||document.hidden||game.state.over)return;game.choose(i);render();}));grid.append(...cells);root.replaceChildren(status,grid);render();raf=requestAnimationFrame(t=>frame(t,token));
+ }
+ function render(){const st=game.state;status.textContent=Math.max(0,Math.ceil(30-st.clock))+"초 · 안내 "+st.score+"명 · 예약석 실수 "+st.bad+"회"+(st.msgT>0?" · "+st.msg:"");
+  const labels={p:"착석 중",b:"예약석",e:"빈자리",me:"안내 완료"};st.seats.forEach((s,i)=>{const label=(i+1)+" "+labels[s.s];if(cells[i].textContent!==label)cells[i].textContent=label;cells[i].style.borderColor=s.s==="e"?"#4aa66b":s.s==="b"?"#c89b58":"";});}
+ function frame(t,token){if(token!==epoch||phase!=="playing"||!dialog.open)return;raf=0;if(document.hidden)last=null;else{if(last!==null)game.step(Math.min(.25,Math.max(0,(t-last)/1000)));last=t;if(game.state.over){finish();return;}render();}raf=requestAnimationFrame(n=>frame(n,token));}
+ function finish(){const st=game.state;stop();phase="finished";best=PRPG.spectatorRecord(PRPG.spectatorRecord(best,read()),st.score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+  root.replaceChildren(el("h3",st.result),el("p","안내 "+st.score+"명 · 최고 "+best+"명"+(st.badge?" · 배려하는 응원단 도장":"")),owned("다시 도전",start),owned("처음으로",menu));}
+ document.addEventListener("visibilitychange",()=>{last=null;});
+ for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();if(type==="keydown"&&e.repeat&&(e.key===" "||e.key==="Enter"))e.preventDefault();e.stopImmediatePropagation();}},true);
  dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
 };
 })();
