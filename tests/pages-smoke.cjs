@@ -819,8 +819,11 @@ async function captureBuildingAudits(page){
   if(name==='desktop'){
    // Deterministic flyer selection only; the real game's input, timer and save run.
    await page.evaluate(()=>{const factory=PRPG.createRecruitGame;PRPG.createRecruitGame=()=>factory(()=>.3);});
+   const recruitControls=await recruit.evaluateHandle(d=>[...d.querySelectorAll('section button')]);
    await activate(recruit.getByRole('button',{name:'연습 시작',exact:true}));
    const accept=recruit.getByRole('button',{name:'받기 (←)',exact:true});
+   await accept.waitFor({state:'visible'});
+   await recruit.evaluate((d,controls)=>controls.push(...d.querySelectorAll('section button')),recruitControls);
    for(let i=0;i<6;i++){
     // Wait for a real accepted input; repeat if an input was rate-limited.
     const expected=(i+1)*15;
@@ -834,6 +837,29 @@ async function captureBuildingAudits(page){
    }
    await recruit.getByRole('button',{name:'다시 도전',exact:true}).waitFor({state:'visible',timeout:120000});
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.club.recruit.best.v1'))),90,'real mini-game result was not persisted');
+   try{
+    const checked=await recruit.evaluate((d,controls)=>{
+     const section=d.querySelector('section');
+     const button=name=>[...section.querySelectorAll('button')].find(b=>b.textContent===name);
+     const retry=button('다시 도전'),menu=button('처음으로');
+     if(!retry||!menu||controls.length!==3)throw Error('Missing recruit ownership controls');
+     retry.click();
+     const take=button('받기 (←)'),pass=button('괜찮아요 (→)');
+     if(!take||!pass||!section.querySelectorAll('p')[1]?.textContent.endsWith(' · 0점'))throw Error('Recruit replay did not reset score');
+     for(const stale of [...controls,retry,menu]){
+      if(stale.isConnected)throw Error('Expected detached recruit control');
+      const before=section.textContent;
+      stale.click();
+      if(!d.open||!take.isConnected||!pass.isConnected||section.textContent!==before)throw Error('Detached recruit control changed replay');
+     }
+     // The live controls still work after all five old controls were rejected.
+     take.click();
+     if(!section.querySelectorAll('p')[1]?.textContent.endsWith(' · 15점'))throw Error('Live recruit control did not score');
+     return controls.length+2;
+    },recruitControls);
+    assert.equal(checked,5);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.club.recruit.best.v1'))),90,'replay changed completed best');
+   }finally{await recruitControls.dispose();}
   }
   await activate(recruit.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
   await recruit.waitFor({state:'hidden'});
