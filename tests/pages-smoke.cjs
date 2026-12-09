@@ -514,6 +514,47 @@ async function captureBuildingAudits(page){
   assert(moved.x>=-1&&moved.y>=-1&&moved.right<=moved.vw+1&&moved.bottom<=moved.vh+1,'HUD moved outside viewport '+JSON.stringify(moved));
   assert(Math.abs(moved.x-moved.fx*(moved.vw-moved.width))<=2&&Math.abs(moved.y-moved.fy*(moved.vh-moved.height))<=2,'saved normalized HUD position differs from rendered position '+JSON.stringify(moved));
   await page.screenshot({path:'smoke-output/'+name+(expandedPhone?'-expanded':'')+'-hud-moved.png'});
+  // The last real drag on each device must survive a new document, not just the
+  // donor's in-memory state. Do not seed or rewrite the persisted coordinates.
+  if(!touchSession||expandedPhone){
+   const saved=await page.evaluate(device=>{
+    const data=JSON.parse(localStorage.getItem('postech.panels.v1'));
+    return {hud:data[device].hud,lock:data.lock,folded:document.getElementById('hud').classList.contains('pn-min')};
+   },device);
+   await activate('#pn-editbar [data-a="done"]');
+   await page.locator('#pn-editbar').waitFor({state:'hidden'});
+   await page.reload({waitUntil:'load'});
+   await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,{},{timeout:30000});
+   if(touchSession)await ensureTouchDevice();
+   await page.locator('#gm-title').waitFor({state:'visible'});
+   await activate('#gm-title [data-a="play"]');
+   await page.waitForFunction(()=>!document.getElementById('gm-title')&&!__g.world.uiPaused);
+   await hud.waitFor({state:'visible'});
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   const restored=await hud.evaluate((el,device)=>{
+    const data=JSON.parse(localStorage.getItem('postech.panels.v1'));
+    const r=el.getBoundingClientRect();
+    return {device:Panels.device(),editing:Panels.editing,locked:Panels.locked,moved:el.classList.contains('pn-moved'),
+     folded:el.classList.contains('pn-min'),hud:data[device]?.hud,lock:data.lock,
+     x:r.left,y:r.top,w:r.width,h:r.height,right:r.right,bottom:r.bottom,
+     vw:document.documentElement.clientWidth,vh:document.documentElement.clientHeight};
+   },device);
+   assert.equal(restored.device,device,'device layout changed after reload');
+   assert(!restored.editing&&restored.moved,'saved HUD position not applied in normal gameplay after reload');
+   assert.deepEqual(restored.hud,saved.hud,'reload changed saved HUD state');
+   assert.equal(restored.lock,saved.lock,'reload changed saved lock state');
+   assert.equal(restored.locked,saved.lock,'reload did not restore donor lock state');
+   assert.equal(restored.folded,saved.folded,'reload did not restore folded state');
+   assert(restored.w>0&&restored.h>0&&restored.x>=-1&&restored.y>=-1&&restored.right<=restored.vw+1&&restored.bottom<=restored.vh+1,'restored HUD outside viewport '+JSON.stringify(restored));
+   assert(Math.abs(restored.x-saved.hud.fx*(restored.vw-restored.w))<=2&&Math.abs(restored.y-saved.hud.fy*(restored.vh-restored.h))<=2,'reload restored wrong normalized HUD position '+JSON.stringify(restored));
+   await page.screenshot({path:'smoke-output/'+name+'-hud-reloaded.png'});
+   console.log(name+' actual document reload restored HUD position, folded and lock state');
+   // Re-enter via the original UI so the existing reset and later tests run unchanged.
+   await activate('#hx-settings');
+   await activate('#game-options [data-a="edit"]');
+   await page.locator('#game-options').waitFor({state:'hidden'});
+   await page.locator('#pn-editbar').waitFor({state:'visible'});
+  }
   await activate('#pn-editbar [data-a="reset"]');
   await page.waitForFunction(device=>{
    const el=document.getElementById('hud'),s=JSON.parse(localStorage.getItem('postech.panels.v1')||'{}')[device]?.hud;
