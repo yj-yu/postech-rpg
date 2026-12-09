@@ -17,6 +17,7 @@ function validateManifest(m){
   assert(Array.isArray(r.ring)&&r.ring.length>=3&&r.ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)));
   assert.equal(r.status,'reference-informed-schematic');
   if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
+  if(r.osm===136961863)assert.equal(r.planVersion,'gym-grade-contact-v2');
   if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-grade-contact-v2');
   if(r.osm===136961597)assert.equal(r.planVersion,'piai-cladding-window-groups-grade-v2');
   if(r.osm===639992759)assert.equal(r.planVersion,'nint-fab1-grade-contact-v3');
