@@ -387,7 +387,17 @@ PRPG.computingFieldProgress=function(words,gpu){
  const b={need:{words:2,gpu:40}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
-// Reuse Gwanak rpg-life.js bundleOk threshold adapter (see clubFieldProgress).
+// Reuse Gwanak bundleOk and the directly ported fitGame; existing local records only.
+ // https://postech.ac.kr/kor/research-industry-academia/research_infrastructure.do
+ // https://ko.wikipedia.org/wiki/포항가속기연구소 ; fictional assignment and data.
+ PRPG.fitFieldProgress=function(words,talks,score){
+  const seen=new Set(Array.isArray(words)?words:[]),met=new Set(Array.isArray(talks)?talks:[]);
+  const counts={words:["pal","library"].filter(id=>seen.has(id)).length,talk:met.has("researcher")?1:0,
+   fit:Number.isInteger(score)&&score>=0&&score<=400?score:0};
+  const b={need:{words:2,talk:1,fit:300}};
+  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+ };
+ // Reuse Gwanak rpg-life.js bundleOk threshold adapter (see clubFieldProgress).
 // Freshman mission tour: existing discoveries and fictional NPC dialogue only.
 // No new storage, XP, currency, actual student information or network mutations.
 PRPG.orientationFieldProgress=function(words,talks){
@@ -631,6 +641,10 @@ PRPG.initCampusLexicon=function(w,hearRumor){
  function computingProgress(){
   syncWords();
   return PRPG.computingFieldProgress(S.w,read("postech.research.gpu.queue.best.v1"));
+ }
+ function fitFieldProgress(){
+  syncWords();
+  return PRPG.fitFieldProgress(S.w,read("postech.npc.talk.v1"),read("postech.research.fit.best.v1"));
  }
  function rainyProgress(){
   syncWords();
@@ -925,6 +939,29 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   appendLifeAction("gpu-queue-open","GPU 줄서기 연습 열기");
   root.append(button("사전으로",book));
  }
+ function fitFieldCard(){
+  const owner=++reviewGeneration;
+  const {counts,complete}=fitFieldProgress();
+  const official=el("a","학교 공식 연구 인프라 안내");official.href="https://postech.ac.kr/kor/research-industry-academia/research_infrastructure.do";official.target="_blank";official.rel="noopener noreferrer";
+  const wiki=el("a","포항가속기연구소 공개 위키 (비공식)");wiki.href="https://ko.wikipedia.org/wiki/포항가속기연구소";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  const hints=["research","library"].map(id=>w.D.poi.find(p=>p.id===id)?.n).filter(Boolean);
+  root.replaceChildren(el("h3","실험 데이터 취재 의뢰"),
+   el("p","창작 의뢰 · 방사광은 물질 구조 연구에 활용됩니다. 가상 연구원과 인사하고 창작 산점도 네 개에 추세선을 맞춰 보세요. 실제 방사광 측정 자료, 연구 성적이나 시설 출입 허가가 아닙니다."),
+   el("p","생활 사전: 포항가속기연구소, 박태준학술정보관 "+counts.words+"/2"),
+   el("p","가상 연구원과 대화 "+counts.talk+"/1"),
+   el("p","게임 내 발견 힌트: "+(hints.join(" / ")||"현재 지도에 표시되지 않음")),
+   el("p","추세선 긋기 최고 "+counts.fit+"/300점"),
+   el("p",complete?"✓ 실험 데이터 취재 완료 · 데이터 분석 배지 (기존 기록으로 판정)":"진행 중 · 발견, 대화 및 연습 최고 기록이 자동 반영됩니다."),official,wiki);
+  if(typeof PRPG.talkCampusFriend==="function"&&!counts.talk){
+   const status=el("p","연구원 가까이에서 대화하세요.");status.setAttribute("role","status");root.append(status,button("근처 친구와 대화",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=PRPG.talkCampusFriend(w);
+    if(result?.ok)fitFieldCard();else if(result)status.textContent=result.text;
+   }));
+  }
+  appendLifeAction("fit-open","추세선 긋기 연습 열기");
+  root.append(button("사전으로",book));
+ }
  // Optional fictional newsroom assignment, using existing culture field-note discoveries.
  // PBS official https://pbs.postech.ac.kr/ ; public wiki https://m.namu.moe/w/포항공과대학교%20방송국
  // Official clubs and university symbol pages are linked from the existing lexicon.
@@ -1089,6 +1126,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const anniversary=anniversaryProgress();root.append(button(anniversary.complete?"개교 40주년 추억 취재 의뢰 ✓":"개교 40주년 추억 취재 의뢰",anniversaryCard));
   const rainy=rainyProgress();root.append(button(rainy.complete?"비 오는 날 도서관 취재 의뢰 ✓":"비 오는 날 도서관 취재 의뢰",rainyCard));
   const computing=computingProgress();root.append(button(computing.complete?"연구 컴퓨팅 취재 의뢰 ✓":"연구 컴퓨팅 취재 의뢰",computingCard));
+   const fit=fitFieldProgress();root.append(button(fit.complete?"실험 데이터 취재 의뢰 ✓":"실험 데이터 취재 의뢰",fitFieldCard));
   const broadcast=broadcastProgress();root.append(button(broadcast.complete?"캠퍼스 방송 취재 의뢰 ✓":"캠퍼스 방송 취재 의뢰",broadcastCard));
   const orientation=orientationProgress();root.append(button(orientation.complete?"새내기 미션투어 취재 의뢰 ✓":"새내기 미션투어 취재 의뢰",orientationCard));
   const rc=rcProgress();root.append(button(rc.complete?"RC 공동생활 취재 의뢰 ✓":"RC 공동생활 취재 의뢰",rcCard));
