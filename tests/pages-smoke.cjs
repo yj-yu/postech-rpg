@@ -430,15 +430,26 @@ async function captureBuildingAudits(page){
  await activate(help.getByRole('button',{name:'닫기',exact:true}));assert.equal(await help.count(),0,'close button failed');
 
  await activate('#hx-settings');assert(await page.locator('#game-options').evaluate(d=>d.open));
+ // Direct Gwanak calm setting controls the existing imported sheet animation rules.
+ const calmMotion=page.locator('#game-options [data-uo="calm"]');
+ assert(!(await calmMotion.isChecked()),"fresh calm setting should be off");
+ await calmMotion.check();
+ assert(await page.evaluate(()=>document.body.classList.contains("ui-calm")));
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("postech.options.v1")).calm),true);
  // Direct donor settings shortcut must open the existing help sheet, not a second overlay.
  await activate('#game-options [data-uoa="keys"]');
  await page.locator('#game-options').waitFor({state:'hidden'});
  assert(await help.isVisible(),'settings shortcut did not open existing help');
+ assert.equal(await help.locator('.ui-sheet').evaluate(el=>getComputedStyle(el).animationName),'none','calm setting failed to suppress donor sheet animation');
  assert.equal(await help.locator('.hx-keys dt').count(),16);
  assert.equal(await page.locator('#gm-menu').count(),0,'settings shortcut opened menu');
  await activate(help.getByRole('button',{name:'닫기',exact:true}));
  assert.equal(await help.count(),0);
  await activate('#hx-settings');assert(await page.locator('#game-options').evaluate(d=>d.open));
+ assert(await calmMotion.isChecked(),"calm setting lost on reopening options");
+ await calmMotion.uncheck();
+ assert(!(await page.evaluate(()=>document.body.classList.contains("ui-calm"))));
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("postech.options.v1")).calm),false);
  // Original SNU section navigation, wired to existing native POSTECH options.
  const optionNav=page.locator('#game-options .uo-nav');
  assert.equal(await optionNav.getByRole('button').count(),3);
