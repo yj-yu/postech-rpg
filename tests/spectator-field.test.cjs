@@ -1,0 +1,20 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const PRPG={};for(const f of ["activities.js","memes.js"])vm.runInNewContext(fs.readFileSync(f,"utf8"),{PRPG});
+const words=["pokawar","pokajun","cheero"],make=()=>{const g=PRPG.createSpectatorGame(()=>.8);g.start();return g;};
+const g=make();
+for(let k=0;k<120;k++){g.step(.25);for(let j=0;j<30;j++)if(g.state.seats[j].s==="e")g.choose(j);}
+assert(g.state.over);assert(g.state.score>=8);assert(PRPG.spectatorCleanRound(g.state));
+const score=g.state.score,done=(w,t,s,c)=>PRPG.spectatorFieldProgress(w,t,s,c).complete;
+assert(done(words,["runner"],score,true));assert(done(words,["club"],8,true));
+assert(!done(words,["reader"],score,true));assert(!done(words.slice(1),["runner"],score,true));
+assert(!done(words,["runner"],7,true));assert(!done(words,["runner"],score,null));
+assert(!done(words,["runner"],score,"true"));assert(!done(words,["runner"],101,true));assert(!done(words,["runner"],"44",true));
+assert(!done(null,null,null,true));assert(!done(["pokawar","pokawar","cheero"],["club"],score,true));
+assert(!PRPG.spectatorCleanRound({...g.state,bad:1}));
+assert(!PRPG.spectatorCleanRound({...g.state,score:7}));
+assert(!PRPG.spectatorCleanRound({...g.state,over:false}));
+assert(!PRPG.spectatorCleanRound({...g.state,badge:false}));
+assert(!PRPG.spectatorCleanRound(null));
+g.start();assert(!PRPG.spectatorCleanRound(g.state));
+assert.equal(PRPG.spectatorRecord(score,1),score);
+console.log("spectator field: actual donor simulation, clean badge, separate legacy score, NPC fallback, invalid inputs");

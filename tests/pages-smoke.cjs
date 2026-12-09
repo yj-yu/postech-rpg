@@ -977,19 +977,44 @@ async function captureBuildingAudits(page){
    assert.equal(await spectator.locator('[aria-label="가상 관중석"] button').count(),30);
    await close();await spectator.waitFor({state:'hidden'});
    assert.equal(await page.evaluate(()=>localStorage.getItem('postech.spectator.best.v1')),null,'aborted spectator run saved a score');
-   await activate(entry);await start();
+   assert.equal(await page.evaluate(()=>localStorage.getItem('postech.spectator.clean.v1')),null,'aborted run granted clean achievement');
+   // The assignment must use the existing lifecycle-safe activity handoff.
+   await activate(page.locator('#side').getByRole('button',{name:'포스텍 생활 사전',exact:true}));
+   const assignmentBook=page.locator('#campus-lexicon');
+   await assignmentBook.waitFor({state:'visible'});
+   await activate(assignmentBook.getByRole('button',{name:'포카전 응원석 취재 의뢰',exact:true}));
+   assert.match(await assignmentBook.textContent(),/예약석 실수 없는 완료 도장 0\/1/);
+   await activate(assignmentBook.getByRole('button',{name:'관중 안내 연습 열기',exact:true}));
+   await spectator.waitFor({state:'visible'});
+   assert.equal(await assignmentBook.evaluate(d=>d.open),false,'lexicon remained open over spectator');
+   await start();
    if(name==='desktop'){
-    const vacant=spectator.getByRole('button',{name:/^\d+ 빈자리$/});
-    let scored=false;
-    for(let attempt=0;attempt<5&&!scored;attempt++){
-     await vacant.first().waitFor({state:'visible',timeout:5000});
-     try{await activate(vacant.first());}catch(err){if(!String(err).includes('Timeout'))throw err;}
-     scored=/안내 [1-9]\d*명/.test(await spectator.locator('section > p').textContent());
+    // Observe the rendered seat labels and send real mouse input, without
+    // Playwright's two-frame actionability wait on a short-lived target.
+    // No game clock, score, seat state, or save is injected.
+    const deadline=Date.now()+28000;
+    let score=0,clicks=0;
+    while(Date.now()<deadline&&score<8){
+     const snapshot=await spectator.evaluate(d=>{
+      const status=d.querySelector('section > p')?.textContent||'';
+      const score=Number(status.match(/안내 (\d+)명/)?.[1]||0);
+      for(const b of d.querySelectorAll('[aria-label="가상 관중석"] button')){
+       if(!/^\d+ 빈자리$/.test(b.textContent))continue;
+       const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+       if(document.elementFromPoint(x,y)===b)return {score,point:{x,y}};
+      }
+      return {score,point:null};
+     });
+     score=snapshot.score;
+     if(score>=8)break;
+     if(snapshot.point){await page.mouse.click(snapshot.point.x,snapshot.point.y);clicks++;}
+     else await page.waitForTimeout(50);
     }
-    assert(scored,'real spectator seat input did not score');
     await spectator.getByRole('button',{name:'다시 도전',exact:true}).waitFor({state:'visible',timeout:65000});
     const best=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.spectator.best.v1')));
-    assert(Number.isInteger(best)&&best>=1,'spectator score was not persisted');
+    assert(Number.isInteger(best)&&best>=8,'real spectator seat input did not achieve clean threshold: '+JSON.stringify({best,clicks}));
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.spectator.clean.v1'))),true,'completed clean round did not persist');
+    assert.match(await spectator.locator('section > p').textContent(),/배려하는 응원단 도장/);
     await activate(spectator.getByRole('button',{name:'다시 도전',exact:true}));
     assert.match(await spectator.locator('section > p').textContent(),/안내 0명/);
     await close();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.spectator.best.v1'))),best);
