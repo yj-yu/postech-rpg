@@ -1429,61 +1429,6 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('연구 기본기 취재 완료 · 연구 기본기 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: research basics real quiz UI, four perfect records and badge passed');
-   // Trend-line game: solve the actual displayed synthetic dataset, not a seeded score.
-   const fitDialog=page.locator('#fit-practice');
-   // Actual fictional NPC proximity and life-panel handoff.
-    await page.evaluate(()=>{const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]==='researcher');if(!c)throw Error('Missing researcher cast');const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);if(!npc)throw Error('researcher NPC did not spawn');w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);});
-    await openMission('실험 데이터 취재 의뢰');
-    assert((await lex.textContent()).includes('생활 사전: 포항가속기연구소, 박태준학술정보관 2/2'));
-    assert((await lex.textContent()).includes('추세선 긋기 최고 0/300점'));
-    await activate(lex.getByRole('button',{name:'근처 친구와 대화',exact:true}));
-    assert((await lex.textContent()).includes('가상 연구원과 대화 1/1'));
-    await activate(lex.getByRole('button',{name:'추세선 긋기 연습 열기',exact:true}));
-    await fitDialog.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
-   const fitStart=fitDialog.getByRole('button',{name:'분석 시작',exact:true});
-   await activate(fitStart);
-   const fitRanges=fitDialog.locator('input[type=range]');
-   assert.equal(await fitRanges.count(),2);
-   const firstValue=Number(await fitRanges.first().inputValue());
-   await fitRanges.first().press('ArrowRight');
-   assert.equal(Number(await fitRanges.first().inputValue()),firstValue+1,'native range keyboard input blocked');
-   let fitTotal=0;
-   for(let i=0;i<4;i++){
-    assert((await fitDialog.locator('section h3').textContent()).includes('데이터 '+(i+1)+'/4'));
-    if(i===3)assert((await fitDialog.textContent()).includes('빼지 말고'));
-    await activate(fitDialog.locator('summary'));
-    const dataText=await fitDialog.locator('details p').textContent();
-    const pts=[...dataText.matchAll(/\((\d+), (\d+)\)/g)].map(m=>[Number(m[1]),Number(m[2])]);
-    assert(pts.length>=12);
-    const mx=pts.reduce((s,p)=>s+p[0],0)/pts.length,my=pts.reduce((s,p)=>s+p[1],0)/pts.length;
-    const xx=pts.reduce((s,p)=>s+(p[0]-mx)**2,0);
-    const m=xx?pts.reduce((s,p)=>s+(p[0]-mx)*(p[1]-my),0)/xx:0;
-    const b=my-m*mx;
-    const values=[b,b+m*300].map(v=>Math.max(0,Math.min(300,Math.round(v))));
-    for(let j=0;j<2;j++)await fitRanges.nth(j).fill(String(values[j]));
-    await activate(fitDialog.getByRole('button',{name:'추세선 채점',exact:true}));
-    const feedback=await fitDialog.getByRole('status').textContent();
-    const score=Number(feedback.match(/^(\d+)점/)?.[1]);
-    assert(Number.isInteger(score)&&score>=0&&score<=100,feedback);
-    fitTotal+=score;
-    assert(await fitRanges.first().isDisabled());
-    await activate(fitDialog.getByRole('button',{name:i===3?'최종 결과':'다음 데이터',exact:true}));
-   }
-   assert(fitTotal>0&&fitTotal<=400);
-   assert((await fitDialog.textContent()).includes('분석 결과 '+fitTotal+'/400점'));
-   const fitSaved=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.fit.best.v1')));
-   assert.equal(fitSaved,fitTotal);
-   await activate(fitDialog.getByRole('button',{name:'다시 도전',exact:true}));
-   assert((await fitDialog.locator('section h3').textContent()).includes('데이터 1/4 · 누적 0점'));
-   await activate(fitDialog.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
-   await fitDialog.waitFor({state:'hidden'});
-   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.fit.best.v1'))),fitSaved);
-   await openMission(fitSaved>=300?'실험 데이터 취재 의뢰 ✓':'실험 데이터 취재 의뢰');
-    assert((await lex.textContent()).includes('추세선 긋기 최고 '+fitSaved+'/300점'));
-    assert.equal((await lex.textContent()).includes('실험 데이터 취재 완료 · 데이터 분석 배지'),fitSaved>=300);
-    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
-    console.log('desktop: trend-line native range keyboard, four data rounds, score and replay persistence passed');
-
    // Computing field assignment: both discoveries were earned during earlier
    // student/research visits. Use actual visible queue loads and no RNG override.
    await openMission('연구 컴퓨팅 취재 의뢰');
@@ -1587,11 +1532,11 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('동아리 홍보왕'),'friend dex lost the actual club contact');
    assert.equal(await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1')),oldTalks,'friend dex must not rewrite dialogue save');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
-   // Pick a third genuinely spawned NPC; never seed dialogue storage.
+   // Pick a third genuinely spawned NPC; reserve the researcher for the later fit mission. Never seed dialogue storage.
    const third=await page.evaluate(()=>{
     const w=__g.world,seen=new Set(JSON.parse(localStorage.getItem('postech.npc.talk.v1')||'[]'));
     for(const c of PRPG.CAMPUS_CAST){
-     if(seen.has(c[0]))continue;
+     if(c[0]==='researcher'||seen.has(c[0]))continue;
      const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);
      if(npc){w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);return {id:c[0],name:c[1]};}
     }
@@ -1649,7 +1594,7 @@ async function captureBuildingAudits(page){
    const fourth=await page.evaluate(()=>{
     const w=__g.world,seen=new Set(JSON.parse(localStorage.getItem('postech.npc.talk.v1')||'[]'));
     for(const c of PRPG.CAMPUS_CAST){
-     if(seen.has(c[0]))continue;
+     if(c[0]==='researcher'||seen.has(c[0]))continue;
      const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);
      if(npc){w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);return {id:c[0],name:c[1]};}
     }
@@ -1671,6 +1616,63 @@ async function captureBuildingAudits(page){
    await recruit.waitFor({state:'hidden'});
    assert.deepEqual(await fairSnapshot(),afterFair,'opening recruitment mutated existing saves');
    console.log('desktop: club fair real discovery action, four dialogues, persisted recruitment score, badge and modal handoff passed');
+
+   // Run the research contact after the fair's three-to-four-friend transition.
+   // Trend-line game: solve the actual displayed synthetic dataset, not a seeded score.
+   const fitDialog=page.locator('#fit-practice');
+   // Actual fictional NPC proximity and life-panel handoff.
+    await page.evaluate(()=>{const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]==='researcher');if(!c)throw Error('Missing researcher cast');const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);if(!npc)throw Error('researcher NPC did not spawn');w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);});
+    await openMission('실험 데이터 취재 의뢰');
+    assert((await lex.textContent()).includes('생활 사전: 포항가속기연구소, 박태준학술정보관 2/2'));
+    assert((await lex.textContent()).includes('추세선 긋기 최고 0/300점'));
+    assert((await lex.textContent()).includes('가상 연구원과 대화 0/1'));
+    await activate(lex.getByRole('button',{name:'근처 친구와 대화',exact:true}));
+    assert((await lex.textContent()).includes('가상 연구원과 대화 1/1'));
+    await activate(lex.getByRole('button',{name:'추세선 긋기 연습 열기',exact:true}));
+    await fitDialog.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
+   const fitStart=fitDialog.getByRole('button',{name:'분석 시작',exact:true});
+   await activate(fitStart);
+   const fitRanges=fitDialog.locator('input[type=range]');
+   assert.equal(await fitRanges.count(),2);
+   const firstValue=Number(await fitRanges.first().inputValue());
+   await fitRanges.first().press('ArrowRight');
+   assert.equal(Number(await fitRanges.first().inputValue()),firstValue+1,'native range keyboard input blocked');
+   let fitTotal=0;
+   for(let i=0;i<4;i++){
+    assert((await fitDialog.locator('section h3').textContent()).includes('데이터 '+(i+1)+'/4'));
+    if(i===3)assert((await fitDialog.textContent()).includes('빼지 말고'));
+    await activate(fitDialog.locator('summary'));
+    const dataText=await fitDialog.locator('details p').textContent();
+    const pts=[...dataText.matchAll(/\((\d+), (\d+)\)/g)].map(m=>[Number(m[1]),Number(m[2])]);
+    assert(pts.length>=12);
+    const mx=pts.reduce((s,p)=>s+p[0],0)/pts.length,my=pts.reduce((s,p)=>s+p[1],0)/pts.length;
+    const xx=pts.reduce((s,p)=>s+(p[0]-mx)**2,0);
+    const m=xx?pts.reduce((s,p)=>s+(p[0]-mx)*(p[1]-my),0)/xx:0;
+    const b=my-m*mx;
+    const values=[b,b+m*300].map(v=>Math.max(0,Math.min(300,Math.round(v))));
+    for(let j=0;j<2;j++)await fitRanges.nth(j).fill(String(values[j]));
+    await activate(fitDialog.getByRole('button',{name:'추세선 채점',exact:true}));
+    const feedback=await fitDialog.getByRole('status').textContent();
+    const score=Number(feedback.match(/^(\d+)점/)?.[1]);
+    assert(Number.isInteger(score)&&score>=0&&score<=100,feedback);
+    fitTotal+=score;
+    assert(await fitRanges.first().isDisabled());
+    await activate(fitDialog.getByRole('button',{name:i===3?'최종 결과':'다음 데이터',exact:true}));
+   }
+   assert(fitTotal>0&&fitTotal<=400);
+   assert((await fitDialog.textContent()).includes('분석 결과 '+fitTotal+'/400점'));
+   const fitSaved=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.fit.best.v1')));
+   assert.equal(fitSaved,fitTotal);
+   await activate(fitDialog.getByRole('button',{name:'다시 도전',exact:true}));
+   assert((await fitDialog.locator('section h3').textContent()).includes('데이터 1/4 · 누적 0점'));
+   await activate(fitDialog.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+   await fitDialog.waitFor({state:'hidden'});
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.fit.best.v1'))),fitSaved);
+   await openMission(fitSaved>=300?'실험 데이터 취재 의뢰 ✓':'실험 데이터 취재 의뢰');
+    assert((await lex.textContent()).includes('추세선 긋기 최고 '+fitSaved+'/300점'));
+    assert.equal((await lex.textContent()).includes('실험 데이터 취재 완료 · 데이터 분석 배지'),fitSaved>=300);
+    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+    console.log('desktop: trend-line native range keyboard, four data rounds, score and replay persistence passed');
 
    // Science War venue walk: generated map, registered discovery action and real quest UI.
    // Only avatar position is assisted; no save keys or reward state are seeded.
