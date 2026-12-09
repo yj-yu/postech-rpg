@@ -10,7 +10,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
   const document={createElement:el,getElementById(id){return elements[id]??=el()}};
   const context={PRPG:{keys:new Set()},document,window:{addEventListener(){}},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}};
   load(source,context);
-  for(const fn of ["initPage8Game","initGpuGame","initReviewerGame"])context.PRPG[fn]=()=>{};
+  for(const fn of ["initPage8Game","initGpuGame","initReviewerGame","initFitGame"])context.PRPG[fn]=()=>{};
   context.PRPG.initResearchGames({avatar:{position:{x:0,z:0},visible:true},D:{poi:[{id:"research",c:[0,0]}]}});
   const root=elements["research-content"];
   return {open(){elements["research-open"].onclick()},close(){elements["research-games"].close()},root,play(index,choices){root.children[index+1].onclick();for(const choice of choices){root.children[choice+2].onclick();root.children[1].onclick()}},menu(){root.children[1].onclick()}};
@@ -80,3 +80,19 @@ console.log("research quiz shared record regression passed");
  const immutable=Object.freeze({...perfect});
  assert.equal(basics(Object.freeze(words),immutable).complete,true);
  console.log("research basics derived badge and legacy record regression passed");
+
+ // Direct-fit donor rules: four rounds, short drags do not score, last-round outlier retained.
+ const fit=c.PRPG;let seed=123;
+ const rng=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
+ const game=fit.createFitGame(rng);game.start();
+ game.tap(40,100);game.drag(45,100,true);game.release();assert.equal(game.state.round,0);
+ for(let i=0;i<4;i++){
+  const st=game.state;assert.equal(st.round,i);assert(st.pts.every(p=>p.every(Number.isFinite)));
+  if(i===3)assert.match(st.note,/빼지 말고/);
+  const [m,b]=st.best;game.tap(40,m*40+b);game.drag(340,m*340+b,true);game.release();
+  assert.equal(st.res.s,100);game.release();assert.equal(st.round,i+1);game.step(1.71);
+ }
+ assert.equal(game.state.score,400);assert.equal(game.state.over,true);
+ assert.equal(fit.fitRecord(400,20),400);assert.equal(fit.fitRecord(20,401),20);assert.equal(fit.fitRecord("400",30),30);
+ const degenerate=fit.createFitGame(()=>0.5);degenerate.start();degenerate.tap(40,210);degenerate.drag(340,210,true);degenerate.release();assert(Number.isFinite(degenerate.state.score));
+ console.log("fit donor progression and best-record tests passed");
