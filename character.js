@@ -128,3 +128,41 @@ PRPG.installStudent=function(w){
  const student=PRPG.makeStudent("#96344d", "#e8e3d5");student.position.y=-1.1;root.add(student);w.avatar=root;w.student=student;
  return student;
 };
+
+/* KAIST campus-avatar.js bridge: pilot behind ?avatar=skeletal. No UI/server/map
+   edits; keep the collision root, classic fallback and existing save keys. */
+(function(){
+ const source=document.currentScript?.src;
+ PRPG.startCampusAvatar=function(w){
+  if(!source||!THREE.GLTFLoader||new URLSearchParams(location.search).get("avatar")!=="skeletal"||w.avatarBridge)return;
+  let frame=null,speed=0;
+  const P={
+   get mesh(){return w.student},get pos(){return w.avatar.position},get cam(){return w.view},
+   get yaw(){return w.student.rotation.y},get speed(){return speed},
+   get run(){return PRPG.isFootRunning?.()||false},get jumping(){return false},
+   get hasControlInput(){return !!PRPG.keys?.size||speed>.15},
+   clearInput(){PRPG.keys?.clear()},
+   blocked(x,z){return !PRPG.canStand(x,z,.2,w.solids,w.bounds)}
+  };
+  const bridge={player:P,scene:w.scene,camera:w.camera,renderer:w.renderer,dock:window.CampusDock,
+   avatarLocalOnly:true,avatarManualOnly:true,
+   vehicles:{get active(){return w.activeVehicle}},
+   onBuilt(fn){fn()},onFrame(fn){frame=fn}
+  };
+  w.avatarBridge=PRPG.avatarBridge=bridge;
+  w.tickCampusAvatar=(dt,footSpeed)=>{
+   speed=Number.isFinite(footSpeed)?footSpeed:0;
+   if(!frame)return;
+   try{frame(dt)}catch(error){
+    frame=null;bridge.runtimeError=String(error.message||error);
+    w.student.userData.figure.visible=true;
+    w.student.getObjectByName("etaverse-avatar")?.removeFromParent();
+    console.warn("POSTECH avatar fallback:",bridge.runtimeError);
+   }
+  };
+  const script=document.createElement("script"),url=new URL("campus-avatar.js",source);
+  url.search=new URL(source).search;script.src=url.href;
+  script.onerror=()=>{bridge.runtimeError="avatar module load failed";};
+  document.head.append(script);
+ };
+})();
