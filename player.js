@@ -42,7 +42,8 @@
  // focused descendants of controls must receive their native input.
  const within=(target,selector)=>target?.closest?.(selector)||target?.matches?.(selector);
  // Gwanak vehicles.js @ 4ded23f934f9ba06c2778984c9d2fed5edef5b7a: IME composition and native editable ownership.
- const blocked=e=>e.isComposing||e.target?.isContentEditable||document.querySelector("dialog[open]")||within(e.target,"input,textarea,select,[contenteditable=true]")||(e.code==="Space"&&within(e.target,"button,a"));
+ // KAIST player.js @ 2a252d04f550cd95065e24769717e97dfcbb78e2: Enter/E act; native control activation takes precedence.
+ const blocked=e=>(e.code==="Enter"&&e.defaultPrevented)||e.isComposing||e.target?.isContentEditable||document.querySelector("dialog[open]")||within(e.target,"input,textarea,select,[contenteditable=true]")||((e.code==="Space"||e.code==="Enter")&&within(e.target,"button,a,[role=button],[role=link]"));
  addEventListener("keydown",e=>{if(blocked(e))return;const key=aliases[e.code]||e.code;if(aliases[e.code]||e.code==="Space")e.preventDefault();const source="keyboard:"+e.code,time=eventTime(e);
   // A held key must not restart movement after focus or visibility cleared input.
   if (e.repeat) return;
@@ -51,7 +52,7 @@
    if(w?.activeVehicle||w?.uiPaused||w?.avatar?.visible===false)lastForwardPress=-Infinity;
    else {if(time-lastForwardPress<=280)sprintSource=source;lastForwardPress=time;}
   }
-  press(source,key,time);if(e.code==="KeyE"&&!e.repeat)PRPG.interact?.()});
+  press(source,key,time);if((e.code==="KeyE"||e.code==="Enter")&&!e.repeat)PRPG.interact?.()});
  addEventListener("keyup",e=>{
   const source="keyboard:"+e.code,time=eventTime(e);
   if(source===sprintSource){sprintSource=null;recordInput(time);}
