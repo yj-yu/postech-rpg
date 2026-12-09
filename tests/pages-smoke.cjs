@@ -1431,9 +1431,15 @@ async function captureBuildingAudits(page){
    console.log('desktop: research basics real quiz UI, four perfect records and badge passed');
    // Trend-line game: solve the actual displayed synthetic dataset, not a seeded score.
    const fitDialog=page.locator('#fit-practice');
-   const fitButton=page.locator('#fit-open');
-   if(!await fitButton.isVisible())await activate('#hx-life');
-   await activate(fitButton);await fitDialog.waitFor({state:'visible'});
+   // Actual fictional NPC proximity and life-panel handoff.
+    await page.evaluate(()=>{const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]==='researcher');if(!c)throw Error('Missing researcher cast');const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);if(!npc)throw Error('researcher NPC did not spawn');w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);});
+    await openMission('실험 데이터 취재 의뢰');
+    assert((await lex.textContent()).includes('생활 사전: 포항가속기연구소, 박태준학술정보관 2/2'));
+    assert((await lex.textContent()).includes('추세선 긋기 최고 0/300점'));
+    await activate(lex.getByRole('button',{name:'근처 친구와 대화',exact:true}));
+    assert((await lex.textContent()).includes('가상 연구원과 대화 1/1'));
+    await activate(lex.getByRole('button',{name:'추세선 긋기 연습 열기',exact:true}));
+    await fitDialog.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
    const fitStart=fitDialog.getByRole('button',{name:'분석 시작',exact:true});
    await activate(fitStart);
    const fitRanges=fitDialog.locator('input[type=range]');
@@ -1472,7 +1478,11 @@ async function captureBuildingAudits(page){
    await activate(fitDialog.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
    await fitDialog.waitFor({state:'hidden'});
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.research.fit.best.v1'))),fitSaved);
-   console.log('desktop: trend-line native range keyboard, four data rounds, score and replay persistence passed');
+   await openMission(fitSaved>=300?'실험 데이터 취재 의뢰 ✓':'실험 데이터 취재 의뢰');
+    assert((await lex.textContent()).includes('추세선 긋기 최고 '+fitSaved+'/300점'));
+    assert.equal((await lex.textContent()).includes('실험 데이터 취재 완료 · 데이터 분석 배지'),fitSaved>=300);
+    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+    console.log('desktop: trend-line native range keyboard, four data rounds, score and replay persistence passed');
 
    // Computing field assignment: both discoveries were earned during earlier
    // student/research visits. Use actual visible queue loads and no RNG override.
