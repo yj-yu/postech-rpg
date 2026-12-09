@@ -284,7 +284,13 @@ PRPG.WIKI_LEXICON.push(
  ["exhibit-art","게르브와","학교 동아리 목록에 소개된 미술 동아리.","가상 친구: 오늘은 캔버스에 색을 채우는 날.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
  ["exhibit-photo","빛노을","학교 동아리 목록에 소개된 사진 동아리.","가상 친구: 빛이 좋은 순간을 기억해 두자.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
  ["exhibit-letter","참글","학교 동아리 목록에 소개된 서예 동아리.","가상 친구: 한 획씩 천천히 써 보자.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"]);
-// Gwanak rpg-life.js bundleOk pattern: derive completion from existing collected IDs.
+// Official sports club list cross-checked with the public club wiki, 2026-12-10.
+ // Discovery hints are not claims of club rooms, meetings or access.
+ PRPG.WIKI_LEXICON.push(
+  ["sport-tachyons","TACHYONS","공식 동아리 목록에 등재된 야구 동아리.","가상 친구: 공 하나에도 팀워크가 필요해.",["sports","student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
+  ["sport-pobba","POBBA","공식 동아리 목록에 등재된 농구 동아리.","가상 친구: 패스가 이어지면 팀도 가까워져.",["gym","student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
+  ["sport-passing","PASSING","공식 동아리 목록에 등재된 테니스 동아리.","가상 친구: 랠리를 길게 이어 가 보자.",["tennis","student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"]);
+ // Gwanak rpg-life.js bundleOk pattern: derive completion from existing collected IDs.
 // No reward mutations or new storage keys; older collections can count immediately.
 const POSTECH_FIELD_NOTES=[["캠퍼스 문화 취재",["pbs","bluepeanuts","zinnia"]],["연구와 귀향 취재",["pal","pohang-station"]]];
 /* Gwanak rpg-life.js @ 0f8ea669821b1422319851343edfc4e9ccb29716:
@@ -314,7 +320,16 @@ PRPG.clubFieldProgress=function(words,talks,score){
  const complete=Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n);
  return {counts,complete};
 };
-// Same Gwanak bundleOk threshold check as clubFieldProgress; existing scores are read only.
+// Existing Gwanak rpg-life.js bundleOk adapter + directly ported recruit and relay games.
+ // Derived local badge: no new score key, XP, membership or network write.
+ PRPG.sportsClubFieldProgress=function(words,talks,recruit,relay){
+  const seen=new Set(Array.isArray(words)?words:[]),met=new Set(Array.isArray(talks)?talks:[]);
+  const counts={words:["sport-tachyons","sport-pobba","sport-passing"].filter(id=>seen.has(id)).length,talk:met.has("club")?1:0,
+   recruit:PRPG.clubFieldProgress([],[],recruit).counts.practice,relay:PRPG.teamFieldProgress([],relay).counts.relay};
+  const b={need:{words:3,talk:1,recruit:90,relay:1}};
+  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+ };
+ // Same Gwanak bundleOk threshold check as clubFieldProgress; existing scores are read only.
 PRPG.scienceWarFieldProgress=function(words,quiz,penalty){
  const seen=new Set(Array.isArray(words)?words:[]);
  const valid=n=>Number.isInteger(n)&&n>=0&&n<=5?n:0;
@@ -649,6 +664,10 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   syncWords();
   return PRPG.teamFieldProgress(S.w,read("postech.relay.best.v1"));
  }
+ function sportsClubProgress(){
+  syncWords();
+  return PRPG.sportsClubFieldProgress(S.w,read("postech.npc.talk.v1"),read("postech.club.recruit.best.v1"),read("postech.relay.best.v1"));
+ }
  function anniversaryProgress(){
   syncWords();
   return PRPG.anniversaryFieldProgress(S.w,read("postech.group.photo.best.v1"));
@@ -932,6 +951,31 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   appendLifeAction("relay-practice-open","계주 연습 열기");
   root.append(button("사전으로",book));
  }
+ function sportsClubCard(){
+  const owner=++reviewGeneration;
+  const {counts,complete}=sportsClubProgress();
+  const official=el("a","학교 공식 동아리 안내");official.href="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";official.target="_blank";official.rel="noopener noreferrer";
+  const courts=el("a","학교 공식 테니스장 안내");courts.href="https://www.postech.ac.kr/kor/college-life/tennis-futsal_court.do";courts.target="_blank";courts.rel="noopener noreferrer";
+  const wiki=el("a","공개 동아리 위키 (비공식)");wiki.href="https://www.namu.moe/w/포항공과대학교/동아리";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","체육 동아리 교류 취재"),
+   el("p","창작 의뢰 · 야구·농구·테니스 동아리를 알아보고 친구들과 가상의 교류 행사를 준비하세요. 실제 대회 종목, 가입, 훈련이나 시설 이용 허가가 아닙니다."),
+   el("p","생활 사전: TACHYONS, POBBA, PASSING "+counts.words+"/3 · 학생회관 또는 각 체육시설에서 발견"),
+   el("p","가상 동아리 홍보왕과 대화 "+counts.talk+"/1"),
+   el("p","리크루팅 최고 "+counts.recruit+"점 · 목표 90점"),
+   el("p","계주 48초 이내 기록 "+counts.relay+"/1"),
+   el("p",complete?"✓ 체육 동아리 교류 완료 · 스포츠 교류 배지":"진행 중 · 기존 발견과 연습 기록이 자동 반영됩니다."),official,courts,wiki);
+  if(typeof PRPG.talkCampusFriend==="function"&&!counts.talk){
+   const status=el("p","학생회관의 가상 홍보왕 가까이에서 대화하세요.");status.setAttribute("role","status");
+   root.append(status,button("근처 친구와 대화",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=PRPG.talkCampusFriend(w);
+    if(result?.ok)sportsClubCard();else if(result)status.textContent=result.text;
+   }));
+  }
+  appendLifeAction("club-recruit-open","리크루팅 연습 열기");
+  appendLifeAction("relay-practice-open","계주 연습 열기");
+  root.append(button("사전으로",book));
+ }
  function anniversaryCard(){
   reviewGeneration++;
   const {counts,complete}=anniversaryProgress();
@@ -1163,6 +1207,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const festival=festivalProgress();root.append(button(festival.complete?"해맞이한마당 부스 취재 의뢰 ✓":"해맞이한마당 부스 취재 의뢰",festivalCard));
   const stage=stageProgress();root.append(button(stage.complete?"해맞이한마당 무대 리허설 ✓":"해맞이한마당 무대 리허설",stageCard));
   const team=teamProgress();root.append(button(team.complete?"친구들과 단합대회 취재 의뢰 ✓":"친구들과 단합대회 취재 의뢰",teamCard));
+  const sportsClub=sportsClubProgress();root.append(button(sportsClub.complete?"체육 동아리 교류 취재 ✓":"체육 동아리 교류 취재",sportsClubCard));
   const anniversary=anniversaryProgress();root.append(button(anniversary.complete?"개교 40주년 추억 취재 의뢰 ✓":"개교 40주년 추억 취재 의뢰",anniversaryCard));
   const rainy=rainyProgress();root.append(button(rainy.complete?"비 오는 날 도서관 취재 의뢰 ✓":"비 오는 날 도서관 취재 의뢰",rainyCard));
   const computing=computingProgress();root.append(button(computing.complete?"연구 컴퓨팅 취재 의뢰 ✓":"연구 컴퓨팅 취재 의뢰",computingCard));

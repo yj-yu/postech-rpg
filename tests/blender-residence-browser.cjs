@@ -18,7 +18,7 @@ function validateManifest(m){
   assert.equal(r.status,'reference-informed-schematic');
   if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
   if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-grade-contact-v2');
-  if(r.osm===136961597)assert.equal(r.planVersion,'piai-cladding-window-groups-v1');
+  if(r.osm===136961597)assert.equal(r.planVersion,'piai-cladding-window-groups-grade-v2');
   if(r.osm===639992759)assert.equal(r.planVersion,'nint-fab1-grade-contact-v3');
   if(r.osm===137110020){assert.equal(r.planVersion,'gift-entry-framing-v5');assert.equal(r.floors,5);}
   if(r.osm===136961695)assert.equal(r.planVersion,'lg-granite-stepped-glazing-v2');
@@ -468,8 +468,16 @@ async function run(){
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('LG research far PBR material groups');
       }
       if(row.osm===136961597){
-       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.piaiFacadePlan(mapped,row.ring,row.height);
+       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.piaiFacadePlan(mapped,row.ring,row.height,w.ground,y);
        if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!plan.some(p=>p.part==='vertical-joint')||!plan.some(p=>p.part==='mullion'))throw Error('PIAI plan/export mismatch');
+       for(const p of plan.filter(q=>['glazing','window-frame','mullion','window-sill'].includes(q.part))){
+        const n=Math.max(1,Math.ceil((p.x2-p.x1)/.05));
+        for(let k=0;k<=n;k++)for(const d of [Math.max(.005,p.depth-.11),p.depth]){
+         const x=p.x1+(p.x2-p.x1)*k/n;
+         const h=w.ground(p.a[0]+p.ux*x+p.nx*d,p.a[1]+p.uz*x+p.nz*d);
+         if(!Number.isFinite(h)||y+p.y1<h)throw Error('PIAI buried window assembly '+p.part);
+        }
+       }
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('PIAI far PBR material groups');
       }
       if(row.osm===136189135){
