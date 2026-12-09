@@ -993,6 +993,13 @@ async function captureBuildingAudits(page){
   await openMission('동아리 취재 의뢰');
   assert((await lex.textContent()).includes('G-POS, POSCAT, CHEERO 3/3'),'student POI did not discover club words');
   assert((await lex.textContent()).includes('동아리 홍보왕 NPC와 대화 0/1'),'fresh NPC save unexpectedly populated');
+  // Fresh student-union discovery for sports clubs, without seeded scores.
+  await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
+  await activate(lex.getByRole('button',{name:'체육 동아리 교류 취재',exact:true}));
+  assert((await lex.textContent()).includes('TACHYONS, POBBA, PASSING 3/3'));
+  assert((await lex.textContent()).includes('계주 48초 이내 기록 0/1'));
+  await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
+  await activate(lex.getByRole('button',{name:'동아리 취재 의뢰',exact:true}));
   // The released OSM map may lack both sports and gym; the Student Union
   // must still unlock all event words for a new player without seeded saves.
   if(await page.evaluate(()=>!__g.world.D.poi.some(p=>['sports','gym'].includes(p.id)))){
@@ -1194,6 +1201,20 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('단합대회 취재 완료 · 팀워크 취재 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: team field discovery, actual relay timer, detached controls, 47.20s save and assignment completion passed');
+   // All records above were earned through the actual game and NPC UI.
+   await openMission('체육 동아리 교류 취재 ✓');
+   assert((await lex.textContent()).includes('✓ 체육 동아리 교류 완료 · 스포츠 교류 배지'));
+   const sportsKeys=['postech.lexicon.v1','postech.npc.talk.v1','postech.club.recruit.best.v1','postech.relay.best.v1'];
+   const sportsSaved=await page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),sportsKeys);
+   await activate(lex.getByRole('button',{name:'계주 연습 열기',exact:true}));
+   await relay.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
+   await activate(relay.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+   await relay.waitFor({state:'hidden'});
+   await openMission('체육 동아리 교류 취재 ✓');
+   assert((await lex.textContent()).includes('✓ 체육 동아리 교류 완료 · 스포츠 교류 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   assert.deepEqual(await page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),sportsKeys),sportsSaved);
+   console.log('desktop: sports club discovery, earned badge, native relay handoff and unchanged saves passed');
    // Anniversary assignment: real mapped discoveries and original group-photo UI.
    // Use a fixed initial blink pattern only; native timer and score/save remain real.
    for(const id of ['stairs','pond','nobel']){
