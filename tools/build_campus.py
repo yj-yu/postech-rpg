@@ -10,6 +10,7 @@ import json, math, re, glob, os, collections
 import xml.etree.ElementTree as ET
 from PIL import Image
 from campus_facts import fallback_floors
+from terrarium_sampling import elevation
 import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'data', 'raw')
@@ -51,10 +52,7 @@ for f in glob.glob(os.path.join(RAW, 'dem', '*.png')):
     a = np.asarray(Image.open(f).convert('RGB')).astype(float)
     tiles[(x, y)] = a[:, :, 0] * 256 + a[:, :, 1] + a[:, :, 2] / 256 - 32768
 def elev(lon, lat):
-    n = 2 ** 15; fx = (lon + 180) / 360 * n; fy = (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * n
-    tx, ty = int(fx), int(fy); px = (fx - tx) * 256; py = (fy - ty) * 256
-    t = tiles[(tx, ty)]; i, j = min(254, int(py)), min(254, int(px)); u, v = px - int(px), py - int(py)
-    return t[i, j] * (1 - u) * (1 - v) + t[i, j + 1] * u * (1 - v) + t[i + 1, j] * (1 - u) * v + t[i + 1, j + 1] * u * v
+    return elevation(tiles, lon, lat)
 x0, z0 = P(W, N); x1, z1 = P(E, S)
 G = CFG.get('grid', 160)
 HA = np.array([[elev(W + (E - W) * c / G, N + (S - N) * r / G) for c in range(G + 1)] for r in range(G + 1)])

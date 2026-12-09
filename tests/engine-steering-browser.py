@@ -694,4 +694,23 @@ with sync_playwright() as p:
    assert json.loads(report.read_text(encoding='utf-8'))==payload,'invalid production vehicle audit JSON'
    print('Live production drive',mode,json.dumps(driven))
    page.close()
+ # Opt-in skeletal pilot: real packaged GLBs, renderer and storage in Chromium.
+ if (ROOT/'_site/campus.json').is_file():
+  page=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+  errors=[]
+  page.on('pageerror',lambda error:errors.append(str(error)))
+  url='http://localhost:8765/postech-rpg/?title=1&server=off&avatar=skeletal'
+  page.goto(url,wait_until='load')
+  page.wait_for_function("PRPG.avatarBridge?.avatar?.status==='ready' || PRPG.avatarBridge?.avatar?.status==='failed' || PRPG.avatarBridge?.runtimeError",timeout=60000)
+  state=page.evaluate("""()=>{const a=PRPG.avatarBridge.avatar,w=PRPG.world;return {status:a?.status,error:a?.error||PRPG.avatarBridge.runtimeError,skins:a?.skinCount,classic:w.student.userData.figure.visible,attached:w.student.getObjectByName('etaverse-avatar')!==undefined,frame:w.renderer.info.render.frame}}""")
+  assert state['status']=='ready' and state['skins']>=4 and not state['classic'] and state['attached'] and state['frame']>0,state
+  changed=page.evaluate("""async()=>{const a=PRPG.avatarBridge.avatar,w=PRPG.world;const original=w.avatar;const ok=await a.apply({body:'f',preset:'casual-f',colors:{top:'#96344d'}});const b=JSON.parse(localStorage.getItem('postech.avatar.v1')||'null');return {ok,body:a.profile?.body,saved:b?.body,root:w.avatar===original,student:w.student.parent===original,skin:a.skinCount,oldKey:localStorage.getItem('etaverse.avatar.v1')}}""")
+  assert changed=={'ok':True,'body':'f','saved':'f','root':True,'student':True,'skin':changed['skin'],'oldKey':None} and changed['skin']>=4,changed
+  page.reload(wait_until='load')
+  page.wait_for_function("PRPG.avatarBridge?.avatar?.status==='ready'",timeout=60000)
+  assert page.evaluate("PRPG.avatarBridge.avatar.profile.body==='f' && !PRPG.world.student.userData.figure.visible")
+  assert not errors,errors
+  print('Live WebGL skeletal avatar: donor GLBs, mobile viewport, body switch and namespaced reload passed')
+  page.close()
+
  browser.close()

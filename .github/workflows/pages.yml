@@ -33,6 +33,7 @@ jobs:
         run: |
           python -m pip install numpy rasterio==1.4.3
           python -m unittest discover -s tests -p 'test_compare_public_grade.py'
+          python -m unittest discover -s tests -p 'test_terrarium_sampling.py'
       - name: Generate real campus from OSM and elevation
         run: |
           python -m pip install numpy Pillow
