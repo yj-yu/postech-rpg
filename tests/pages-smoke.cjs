@@ -430,6 +430,15 @@ async function captureBuildingAudits(page){
  await activate(help.getByRole('button',{name:'닫기',exact:true}));assert.equal(await help.count(),0,'close button failed');
 
  await activate('#hx-settings');assert(await page.locator('#game-options').evaluate(d=>d.open));
+ // Direct donor settings shortcut must open the existing help sheet, not a second overlay.
+ await activate('#game-options [data-uoa="keys"]');
+ await page.locator('#game-options').waitFor({state:'hidden'});
+ assert(await help.isVisible(),'settings shortcut did not open existing help');
+ assert.equal(await help.locator('.hx-keys dt').count(),16);
+ assert.equal(await page.locator('#gm-menu').count(),0,'settings shortcut opened menu');
+ await activate(help.getByRole('button',{name:'닫기',exact:true}));
+ assert.equal(await help.count(),0);
+ await activate('#hx-settings');assert(await page.locator('#game-options').evaluate(d=>d.open));
  // Original SNU section navigation, wired to existing native POSTECH options.
  const optionNav=page.locator('#game-options .uo-nav');
  assert.equal(await optionNav.getByRole('button').count(),3);
