@@ -254,6 +254,10 @@ PRPG.advanceCampusNpc=function(n,dt,w,solids){
 };
 
 })();
+// POSTECH fleet adapter: the donor pedestrian movement must see both parked
+// and locally simulated traffic bodies. A claimed traffic body moves into
+// w.vehicles, so rebuild from the two live arrays before each NPC step.
+function npcSolids(w){return w.solids.concat(PRPG.vehicleObstacles((w.vehicles||[]).concat(w.trafficVehicles||[])));}
 PRPG.initCampusNPCs=function(w){
  const people=[],seen=new Set();
  // Preserve existing dialogue IDs when another tab has met a friend since startup.
@@ -262,7 +266,7 @@ PRPG.initCampusNPCs=function(w){
  syncSeen();
  const names=new Map(w.D.poi.map(p=>[p.id,p]));
  const cast=PRPG.CAMPUS_CAST.filter(c=>names.has(c[2])).map(c=>({c,anchor:[names.get(c[2]).c[0]+9,names.get(c[2]).c[1]+7]}));
- const graph=PRPG.npcPathGraph(w,cast.map(n=>n.anchor)),initial=w.solids.concat(PRPG.vehicleObstacles(w.vehicles||[]));
+ const graph=PRPG.npcPathGraph(w,cast.map(n=>n.anchor)),initial=npcSolids(w);
  for(const {c:[id,name,place,color,lines],anchor} of cast){
   const route=PRPG.npcPatrol(graph,anchor,w,initial);if(!route)continue;
   const g=PRPG.makeStudent(color),[x,z]=route[0];
@@ -285,7 +289,7 @@ PRPG.initCampusNPCs=function(w){
  PRPG.talkCampusFriend=world=>world===w?talk():null;
 
  return dt=>{
-  const solids=w.solids.concat(PRPG.vehicleObstacles(w.vehicles||[]));
+  const solids=npcSolids(w);
   for(const n of people){
    const moved=PRPG.advanceCampusNpc(n,dt,w,solids);
    n.g.position.set(n.x,(w.ground?.(n.x,n.z)??0)+.1,n.z);n.g.rotation.y=n.yaw;
