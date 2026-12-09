@@ -61,6 +61,27 @@ with sync_playwright() as p:
  assert not errors,errors
  guard.close()
  print('Inactive pointer capture, nested input ownership and fresh CDP touch passed')
+ # Reproduce two browser keyboard events queued behind a render stall. The
+ # timestamps are intentionally supplied by the fixture; normal CDP input is
+ # covered separately below. Both events dispatch in one JS task.
+ timing=browser.new_page()
+ timing.set_content(html)
+ timing.add_script_tag(content="window.PRPG={cameraMove:(x,z)=>[x,z],slideMove:(x,z,dx,dz)=>({x:x+dx,z:z+dz})}")
+ timing.add_script_tag(path=ROOT/'player.js')
+ timing.wait_for_function('performance.now()>80')
+ travel=timing.evaluate("""()=>{
+  const end=performance.now(),w={avatar:{position:{x:0,y:1.1,z:0},visible:true},solids:[],ground:()=>0};
+  PRPG.world=w;PRPG.move(w,.02,end-60);
+  for(const [type,ts] of [['keydown',end-50],['keyup',end-10]]){
+   const event=new KeyboardEvent(type,{code:'KeyW',bubbles:true,cancelable:true});
+   Object.defineProperty(event,'timeStamp',{value:ts});document.body.dispatchEvent(event);
+  }
+  PRPG.move(w,.05,end);
+  return {travel:w.footTravel,keys:PRPG.keys.size};
+ }""")
+ assert abs(travel['travel']-8*.05*40/60)<1e-6 and travel['keys']==0,travel
+ timing.close()
+ print('Browser queued key tap timing passed')
  # Native keyboard and CDP touch exercise the production player/camera and
  # touch-stick adapter in an isolated DOM fixture (no real terrain or WebGL).
  page=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
