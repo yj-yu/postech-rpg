@@ -96,3 +96,15 @@ console.log("research quiz shared record regression passed");
  assert.equal(fit.fitRecord(400,20),400);assert.equal(fit.fitRecord(20,401),20);assert.equal(fit.fitRecord("400",30),30);
  const degenerate=fit.createFitGame(()=>0.5);degenerate.start();degenerate.tap(40,210);degenerate.drag(340,210,true);degenerate.release();assert(Number.isFinite(degenerate.state.score));
  console.log("fit donor progression and best-record tests passed");
+
+ // Trend-line assignment: existing discoveries, contact and best only.
+ const field=c.PRPG.fitFieldProgress;
+ assert.equal(field(["pal","library"],["researcher"],300).complete,true);
+ assert.equal(field(["pal","library"],["researcher"],400).complete,true);
+ assert.equal(field(["pal","library"],["researcher"],299).complete,false);
+ assert.equal(field(["pal","pal"],["researcher"],400).counts.words,1);
+ assert.equal(field(["pal","library"],["club"],400).complete,false);
+ for(const invalid of ["400",401,-1,NaN,Infinity,300.5,null])assert.equal(field(["pal","library"],["researcher"],invalid).counts.fit,0);
+ assert.equal(field(null,null,null).complete,false);
+ assert.equal(field(Object.freeze(["pal","library"]),Object.freeze(["researcher"]),300).complete,true);
+ console.log("fit field assignment existing-record validation passed");
