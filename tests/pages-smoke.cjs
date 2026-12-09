@@ -593,6 +593,8 @@ async function captureBuildingAudits(page){
   const shortcut=page.locator('#ph-chatbtn');
   assert(await page.evaluate(()=>document.body.classList.contains('postech-touch')),'donor touch capability latch missing');
   assert(await shortcut.isVisible(),'Gwanak mobile chat shortcut missing');
+  assert.equal(await shortcut.getAttribute('aria-controls'),'net-box');
+  assert.equal(await shortcut.getAttribute('aria-expanded'),'false','closed mobile chat disclosure state');
   const chatAbovePad=()=>page.evaluate(()=>{const b=document.getElementById('ph-chatbtn'),r=b.getBoundingClientRect(),p=document.getElementById('touch').getBoundingClientRect();return r.width>=40&&r.bottom<=p.top&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
   // Require the same geometry and hit-test after the camera/settings transition.
   // Software WebGL can leave layout/compositor updates between input and the first probe.
@@ -611,6 +613,9 @@ async function captureBuildingAudits(page){
   assert(await chatAbovePad(),'chat shortcut overlaps joystick or is blocked '+JSON.stringify(await chatShortcutProbe()));
   await activate('#ph-chatbtn');
   assert(!(await shortcut.isVisible()),'shortcut should hide while sheet is open');
+  assert.equal(await shortcut.getAttribute('aria-expanded'),'true','open mobile chat disclosure state');
+  assert.equal(await page.locator('#hx-chat-fold').getAttribute('aria-expanded'),'true','open chat fold control state');
+  assert.equal(await page.locator('#hx-chat-fold').getAttribute('aria-controls'),'postech-chat-body');
   await assertPortraitChat();
   await assertChatKeyboardInset();
   await assertPortraitChat();
@@ -622,6 +627,8 @@ async function captureBuildingAudits(page){
   await page.screenshot({path:'smoke-output/mobile-landscape-chat-sheet.png'});
   await activate('#hx-chat-fold');
   assert(!(await page.locator('#mp-chat-form').isVisible()),'landscape chat did not fold');
+  assert.equal(await shortcut.getAttribute('aria-expanded'),'false','fold after rotation updates disclosure state');
+  assert.equal(await page.locator('#hx-chat-fold').getAttribute('aria-expanded'),'false');
   assert(await chatAbovePad(),'landscape chat shortcut overlaps joystick or is blocked');
   const zones=await page.evaluate(()=>{
    const rect=id=>document.getElementById(id).getBoundingClientRect();
@@ -652,11 +659,13 @@ async function captureBuildingAudits(page){
   assert(await chatInput.isVisible(),'IME Escape closed the chat');
   await page.keyboard.press('Escape');
   assert(!(await page.locator('#mp-chat-form').isVisible()),'mobile Escape did not fold chat');
+  assert.equal(await shortcut.getAttribute('aria-expanded'),'false','Escape updates disclosure state');
   assert(!(await chatInput.evaluate(el=>document.activeElement===el)),'folded chat retained input focus');
   assert.equal(await page.locator('#gm-menu').count(),0,'chat Escape opened game menu');
   await openChat();await chatInput.focus();
   await activate('#hx-chat-fold');
   assert(!(await page.locator('#mp-chat-form').isVisible()),'portrait chat did not fold after rotation');
+  assert.equal(await shortcut.getAttribute('aria-expanded'),'false','fold after reopening through dock updates disclosure state');
   assert(!(await chatInput.evaluate(el=>document.activeElement===el)),'chat fold retained input focus');
   assert(await page.locator('#touch').isVisible(),'touch controls hidden after rotation');
   console.log('mobile: real chat sheet portrait, landscape and portrait recovery passed');
