@@ -19,10 +19,18 @@ const expected={
   "parts/f-formal-head.glb": "85df7064c4dce4b88a29635b685254070a6459cc",
   "parts/f-formal-top.glb": "a9a5a484fd576dc489853bc17ffb49102298ffcd",
   "parts/f-formal-feet.glb": "b52eae5bd1daf09607c58ccc6f51d55b0ac15bd5",
-  "parts/f-formal-legs.glb": "fc8c4f7e1baddfc03bed6b07d7a4ae1bb69db1d6"
+  "parts/f-formal-legs.glb": "fc8c4f7e1baddfc03bed6b07d7a4ae1bb69db1d6",
+  "parts/m-suit-top.glb": "03e025b23a3674b9ec8c8352f3e3c2d8e41af86e",
+  "parts/m-suit-feet.glb": "3506ae0746386117c1108433af39aa19fc24e1ed",
+  "parts/m-suit-head.glb": "6dcab1fdde4b09fd1e0474d1ea07143143a9dd1a",
+  "parts/m-suit-legs.glb": "c894fc555286e5980b132abcc7bd8310cc8b35b5",
+  "parts/f-suit-top.glb": "48f186c7d912e181663491af82f1b415d4a0b888",
+  "parts/f-suit-feet.glb": "66f1967438e11c956990552b7bd71e4e126621c4",
+  "parts/f-suit-head.glb": "a381c3c1725efa2fb6a360bca8f3d6dc071d9dc1",
+  "parts/f-suit-legs.glb": "0bcabb935e5fd7923f7e98546c778de6a0949222"
 };
 assert.equal(m.license,"CC0-1.0");
-assert.equal(m.parts.length,16);
+assert.equal(m.parts.length,24);
 const listed=[...Object.values(m.bodies).map(x=>x.anims),...m.parts.map(x=>x.file)];
 assert.deepEqual([...new Set(listed)].sort(),Object.keys(expected).sort());
 for(const file of listed){
@@ -33,7 +41,7 @@ for(const file of listed){
  assert.equal(crypto.createHash("sha1").update("blob "+b.length+"\0").update(b).digest("hex"),expected[file],file);
 }
 for(const p of m.presets)for(const slot of ["head","top","legs","feet"])assert(m.parts.some(q=>q.id===p[slot]&&q.body===p.body&&q.slot===slot));
-for(const body of Object.keys(m.bodies))for(const slot of ["head","top","legs","feet"])assert.equal(m.parts.filter(p=>p.body===body&&p.slot===slot).length,2);
+for(const body of Object.keys(m.bodies))for(const slot of ["head","top","legs","feet"])assert.equal(m.parts.filter(p=>p.body===body&&p.slot===slot).length,3);
 assert(fs.readFileSync(path.join(root,"LICENSE-Quaternius.txt"),"utf8").includes("CC0"));
 assert(fs.readFileSync(path.join(root,"LICENSE-THREE.txt"),"utf8").includes("MIT"));
 console.log("KAIST donor GLB byte identity, manifest coverage and license passed");
