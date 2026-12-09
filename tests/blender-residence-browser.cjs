@@ -19,7 +19,7 @@ function validateManifest(m){
   if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
   if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-ribbon-schematic-v1');
   if(r.osm===136961597)assert.equal(r.planVersion,'piai-cladding-window-groups-v1');
-  if(r.osm===639992759)assert.equal(r.planVersion,'nint-fab1-cornice-v2');
+  if(r.osm===639992759)assert.equal(r.planVersion,'nint-fab1-grade-contact-v3');
   if(r.osm===137110020){assert.equal(r.planVersion,'gift-entry-framing-v5');assert.equal(r.floors,5);}
   if(r.osm===136961695)assert.equal(r.planVersion,'lg-granite-stepped-glazing-v2');
   if(r.osm===136186601)assert.equal(r.planVersion,'boic-curtainwall-v3');
@@ -421,7 +421,7 @@ async function run(){
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('BOIC far PBR material groups');
       }
       if(row.osm===639992759){
-       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.nintFacadePlan(mapped,row.ring,row.height);
+       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.nintFacadePlan(mapped,row.ring,row.height,w.ground,y);
        if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!['pale-cladding','ribbon-glass','punched-glass','horizontal-rail','lower-horizontal-rail','mullion','roof-fascia','roof-edge'].every(part=>plan.some(p=>p.part===part)))throw Error('NINT FAB I plan/export mismatch');
         if(plan.filter(p=>p.part==='roof-fascia').length!==plan.filter(p=>p.part==='roof-edge').length||plan.filter(p=>p.part==='lower-horizontal-rail').length!==plan.filter(p=>p.part==='horizontal-rail').length)throw Error('NINT fascia/rail pairing mismatch');
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('NINT far PBR material groups');
@@ -905,24 +905,30 @@ async function run(){
        if(sides.length!==row.ring.length||!sides.every(s=>s.candidates.length===3))throw Error('Invalid NINT ground audit');
        const length=i=>Math.hypot(row.ring[(i+1)%row.ring.length][0]-row.ring[i][0],row.ring[(i+1)%row.ring.length][1]-row.ring[i][1]);
        const selected=sides.slice().sort((a,b)=>length(b.edge)-length(a.edge)||a.edge-b.edge).slice(0,2);
-       const plan=PRPG.nintFacadePlan(w.D.b.find(b=>b.osm===row.osm),row.ring,row.height);
-       // Measure ground-floor pane sill clearance in actual rendered world coordinates.
-       // A negative sample is a follow-up modeling defect, not a failed audit.
-       const glazing=plan.filter(p=>p.role==='glass'&&p.floor===0).map(p=>{
-        const n=Math.max(1,Math.ceil((p.x2-p.x1)/.5));let worst=Infinity;
+       const mapped=w.D.b.find(b=>b.osm===row.osm);
+       const baseline=PRPG.nintFacadePlan(mapped,row.ring,row.height);
+       const plan=PRPG.nintFacadePlan(mapped,row.ring,row.height,w.ground,y);
+       // Keep the original audit to expose the unresolved DEM discrepancy.
+       const auditGlazing=panels=>panels.map(p=>{
+        const n=Math.max(1,Math.ceil((p.x2-p.x1)/.25));let worst=Infinity;
         for(let k=0;k<=n;k++){
          const x=p.x1+(p.x2-p.x1)*k/n;
          const ground=w.ground(p.a[0]+p.ux*x+p.nx*p.depth,p.a[1]+p.uz*x+p.nz*p.depth);
          if(!Number.isFinite(ground))throw Error('Invalid NINT glazing DEM sample');
          worst=Math.min(worst,y+p.y1-ground);
         }
-        return {edge:p.edge,minSillClearanceM:worst};
+        return {edge:p.edge,floor:p.floor,minSillClearanceM:worst};
        });
+       const glazing=auditGlazing(baseline.filter(p=>p.role==='glass'&&p.floor===0));
+       const adaptedGlazing=auditGlazing(plan.filter(p=>p.role==='glass'));
+       if(!adaptedGlazing.length||adaptedGlazing.some(p=>p.minSillClearanceM<.1))throw Error('NINT adapted glazing intersects grade');
        if(!glazing.length||!glazing.every(p=>Number.isFinite(p.minSillClearanceM)))throw Error('Missing NINT ground-floor glazing audit');
        const buriedGlazing=glazing.filter(p=>p.minSillClearanceM<0).length;
        groundView={schematic:true,terrainOnly:true,eyeHeightM:1.7,sides,
         currentBlocked:sides.flatMap(s=>s.candidates).filter(c=>c.terrainObstructed).length,
         glazing,buriedGlazing,worstSillClearanceM:Math.min(...glazing.map(p=>p.minSillClearanceM)),
+        adaptedGlazing,removedPanes:baseline.filter(p=>p.role==='glass').length-adaptedGlazing.length,
+        adaptedWorstSillClearanceM:Math.min(...adaptedGlazing.map(p=>p.minSillClearanceM)),
         screenshotEdges:selected.map(s=>s.edge)};
        for(const s of selected){
         const view=s.candidates.slice().sort((a,b)=>Number(a.terrainObstructed)-Number(b.terrainObstructed)||
@@ -1026,6 +1032,9 @@ async function run(){
    assert(nint.glazing.length>0&&nint.glazing.every(p=>Number.isFinite(p.minSillClearanceM)));
    assert.equal(nint.buriedGlazing,nint.glazing.filter(p=>p.minSillClearanceM<0).length);
    assert.equal(nint.worstSillClearanceM,Math.min(...nint.glazing.map(p=>p.minSillClearanceM)));
+   assert(nint.adaptedGlazing.length>0&&nint.adaptedGlazing.every(p=>p.minSillClearanceM>=.1));
+   assert(nint.removedPanes>=0);
+   assert.equal(nint.adaptedWorstSillClearanceM,Math.min(...nint.adaptedGlazing.map(p=>p.minSillClearanceM)));
    for(const edge of nint.screenshotEdges)assert.deepEqual(report.shots.filter(s=>s.osm===639992759&&s.side==='ground-edge-'+edge).map(s=>s.lod).sort(),['far','near']);
    const piai=report.results.find(r=>r.osm===136961597)?.groundView;
    assert.equal(piai?.terrainOnly,true);
