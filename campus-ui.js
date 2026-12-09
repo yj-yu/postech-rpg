@@ -110,5 +110,15 @@ PRPG.initOptions=function(w){
  // POSTECH already has the real help sheet on hx-help; close the native dialog before opening it.
  calm.closest("label").insertAdjacentHTML("afterend",`<div class="uo-row"><button type="button" data-uoa="keys">⌨️ ${L("단축키 보기","Shortcuts")}</button></div>`);
  d.querySelector('[data-uoa="keys"]').onclick=()=>{const help=document.getElementById("hx-help");if(!help)return;d.close();help.click();};
+ // Direct Gwanak ui-polish.js blob 65998d631e4a58a8bc6d821187716f3f2934ac39: settingsHook UI layout section and Panels handlers.
+ // Native POSTECH dialog adapter: help already exists; use the same Panels instance as the dock.
+ if(window.Panels){
+  const layout=document.createElement("section");layout.innerHTML=`<h3>UI 배치</h3><div class="hx-row"><button type="button" data-a="edit" class="pri">✥ UI 배치 편집 (F2)</button><label class="ui-chk"><input type="checkbox" data-a="lock"> 배치 잠금</label><button type="button" data-a="reset">↺ 배치 초기화</button></div><p class="note">패널(상태판, 미니맵, 목표, 채팅, 행동 버튼)을 끌어서 옮기고 지원하는 패널은 — 로 접을 수 있어요. 배치는 컴퓨터와 휴대폰에 따로 저장돼요.</p>`;
+  const lk=layout.querySelector('[data-a="lock"]');const syncL=()=>{lk.checked=!!Panels.locked;};syncL();
+  layout.querySelector('[data-a="edit"]').onclick=()=>{d.close();Panels.edit(true);};
+  lk.onchange=()=>{Panels.lock(lk.checked);};Panels.on("change",syncL);
+  layout.querySelector('[data-a="reset"]').onclick=()=>{Panels.resetAll();};
+  d.insertBefore(layout,d.querySelector("form[method=dialog]"));
+ }
  function open(){PRPG.keys.clear();range.value=w.view.dist;showDistance();syncMinimap();d.showModal()}btn.onclick=open;addEventListener("keydown",e=>{const t=e.target;if(e.isComposing||t?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName))return;if(e.code==="KeyO"&&!e.repeat&&!document.querySelector("dialog[open]"))open()}); // Opening/focus already clears input; a queued close event must not clear a new movement press.
 };
