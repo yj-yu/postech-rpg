@@ -1141,8 +1141,8 @@ PRPG.posplexFacadePlan=function(b,ring,height,frontage){
 // Engineering Building 1: 2025 POSTECH building register, p.177 (four
 // above-ground floors, RC). Brochure depicts the engineering block as a group;
 // the individual window rhythm, colours and parapet are schematic, not surveyed.
-PRPG.engineering1DetailVersion="engineering1-ribbon-schematic-v1";
-PRPG.engineering1FacadePlan=function(b,ring,height){
+PRPG.engineering1DetailVersion="engineering1-grade-contact-v2";
+PRPG.engineering1FacadePlan=function(b,ring,height,ground,baseY){
  if(Number(b?.osm)!==136189135||!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3)return [];
  const area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
  if(!Number.isFinite(area)||Math.abs(area)<.01)return [];
@@ -1159,13 +1159,27 @@ PRPG.engineering1FacadePlan=function(b,ring,height){
   panel(0,len,0,height,.032,wall,"wall");
   const bays=Math.max(1,Math.min(60,Math.round(len/3.4))),bw=len/bays;
   for(let j=0;j<floors;j++){
-   const y=j*story,lo=y+story*.30,hi=y+story*.78;
+   const y=j*story,nominalLo=y+story*.30,hi=y+story*.78;
    panel(0,len,y+.035,Math.min(y+.12,y+story),.085,ledge,"ledge");
    for(let k=0;k<bays;k++){
     const x=k*bw;
     // Keep short return walls solid rather than invent narrow windows.
     if(len<2.2||bw<1.4)continue;
     const l=x+bw*.09,r=x+bw*.91,m=(l+r)/2;
+    // Reuse LG Research's grade-aware bay sampling: preserve shell and storey
+    // head, only trim or omit buried window assemblies. The game DEM is
+    // not evidence of real basement/finished-floor elevations.
+    let lo=nominalLo;
+    if(typeof ground==="function"&&Number.isFinite(baseY)){
+     const left=Math.max(0,l-.04),right=Math.min(len,r+.04);
+     const n=Math.max(1,Math.ceil((right-left)/.25));let grade=-Infinity;
+     for(let sample=0;sample<=n;sample++)for(const d of [.005,.05,.085,.115,.145,.17]){
+      const s=left+(right-left)*sample/n,g=ground(a[0]+ux*s+nx*d,a[1]+uz*s+nz*d)-baseY;
+      grade=Number.isFinite(g)?Math.max(grade,g):Infinity;
+     }
+     lo=Math.max(lo,grade+.25);
+    }
+    if(hi-lo<.35)continue;
     panel(l,r,lo,hi,.085,frame,"metal");
     panel(l+.075,m-.035,lo+.075,hi-.075,.115,glass,"glass");
     panel(m+.035,r-.075,lo+.075,hi-.075,.115,glass,"glass");
@@ -1592,7 +1606,7 @@ PRPG.residenceFacadePlan=function(b,ring,height,frontage,libraryCenter,ground,ba
  if(Number(b.osm)===136961695)return PRPG.lgResearchFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136186601)return PRPG.boicFacadePlan(b,ring,height,frontage);
  if(Number(b.osm)===136961597)return PRPG.piaiFacadePlan(b,ring,height);
- if(Number(b.osm)===136189135)return PRPG.engineering1FacadePlan(b,ring,height);
+ if(Number(b.osm)===136189135)return PRPG.engineering1FacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136179047)return PRPG.posplexFacadePlan(b,ring,height,frontage);
  if(Number(b.osm)===136961863)return PRPG.gymFacadePlan(b,ring,height);
  if(Number(b.osm)===397201294)return PRPG.c5FacadePlan(ring,height,Number(b.fl),libraryCenter);
