@@ -430,6 +430,24 @@ async function captureBuildingAudits(page){
  await activate(help.getByRole('button',{name:'닫기',exact:true}));assert.equal(await help.count(),0,'close button failed');
 
  await activate('#hx-settings');assert(await page.locator('#game-options').evaluate(d=>d.open));
+ // Direct donor settingsHook must use the same persisted Panels instance as the dock.
+ const layoutLock=page.locator('#game-options [data-a="lock"]');
+ const layoutWasLocked=await page.evaluate(()=>Panels.locked);
+ assert.equal(await layoutLock.isChecked(),layoutWasLocked);
+ await layoutLock.setChecked(!layoutWasLocked);
+ await page.waitForFunction(v=>Panels.locked===v&&JSON.parse(localStorage.getItem('postech.panels.v1')).lock===v,!layoutWasLocked);
+ await layoutLock.setChecked(layoutWasLocked);
+ await page.waitForFunction(v=>Panels.locked===v,layoutWasLocked);
+ // Close the native settings before activating the donor edit bar, then return via its real Done control.
+ await activate('#game-options [data-a="edit"]');
+ await page.locator('#game-options').waitFor({state:'hidden'});
+ await page.locator('#pn-editbar').waitFor({state:'visible'});
+ assert(await page.evaluate(()=>Panels.editing));
+ await activate('#pn-editbar [data-a="done"]');
+ await page.locator('#pn-editbar').waitFor({state:'hidden'});
+ assert(!(await page.evaluate(()=>Panels.editing)));
+ await activate('#hx-settings');
+ if(layoutWasLocked)await layoutLock.check();
  // Direct Gwanak calm setting controls the existing imported sheet animation rules.
  const calmMotion=page.locator('#game-options [data-uo="calm"]');
  assert(!(await calmMotion.isChecked()),"fresh calm setting should be off");
@@ -563,6 +581,12 @@ async function captureBuildingAudits(page){
  assert(await minimapToggle.isChecked());
  assert.deepEqual(await page.evaluate(()=>{const {labels,lbNear,...rest}=__g.world.options;return rest;}),beforeDefaults);
  assert.deepEqual(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('postech.options.v1'));return [s.labels,s.lbNear];}),[true,220]);
+ // Reset reopens a closed minimap using the donor API, without changing game options.
+ await minimapToggle.uncheck();
+ assert(!(await minimapToggle.isChecked()));
+ await activate('#game-options [data-a="reset"]');
+ assert(await minimapToggle.isChecked());
+ assert.deepEqual(await page.evaluate(()=>{const {labels,lbNear,...rest}=__g.world.options;return rest;}),beforeDefaults);
  await activate('#game-options form button');
  await page.locator('#pn-mini').waitFor({state:'visible'});
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
