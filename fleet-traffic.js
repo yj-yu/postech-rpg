@@ -735,8 +735,11 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
  function step(dt,observe){
   if(!(dt>0)||!Number.isFinite(dt))return;
   dt=Math.min(.1,dt);
+  // Gwanak people() visibility filter via the local NPC adapter.
+  // Use the same swept collision gate for cruise, turn, skid, rejoin and recycle.
+  const pedestrians=w.campusPedestrianObstacles?.()||[];
   for(const c of cars){
-   const q=c.traffic,p=w.avatar.position,solids=w.solids.concat(P.vehicleObstacles(parked.concat(cars),c));
+   const q=c.traffic,p=w.avatar.position,solids=w.solids.concat(P.vehicleObstacles(parked.concat(cars),c),pedestrians);
    if(!w.activeVehicle)solids.push({circle:true,x:p.x,z:p.z,radius:.65});
    const x=q.x,z=q.z,yaw=q.yaw,road=q.road;
    let steering=false,state="skid";
