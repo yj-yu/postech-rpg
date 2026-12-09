@@ -889,6 +889,39 @@ async function captureBuildingAudits(page){
  }
  await activate('#hx-life');await activate('#letter-open');assert(await page.locator('#player-letter').evaluate(d=>d.open));
  await activate('#player-letter form button');assert(!(await page.locator('#player-letter').evaluate(d=>d.open)));
+ // Spectator guidance: real native dialog input; only RNG is deterministic.
+ {
+  const spectator=page.locator('#spectator-practice');
+  const entry=page.locator('#spectator-open');
+  const start=()=>activate(spectator.getByRole('button',{name:'안내 시작',exact:true}));
+  const close=()=>activate(spectator.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+  await page.evaluate(()=>{PRPG.__spectatorTestFactory=PRPG.createSpectatorGame;PRPG.createSpectatorGame=()=>PRPG.__spectatorTestFactory(()=>.8);});
+  try{
+   await activate(entry);await spectator.waitFor({state:'visible'});await start();
+   assert.equal(await spectator.locator('[aria-label="가상 관중석"] button').count(),30);
+   await close();await spectator.waitFor({state:'hidden'});
+   assert.equal(await page.evaluate(()=>localStorage.getItem('postech.spectator.best.v1')),null,'aborted spectator run saved a score');
+   await activate(entry);await start();
+   if(name==='desktop'){
+    const vacant=spectator.getByRole('button',{name:/^\d+ 빈자리$/});
+    let scored=false;
+    for(let attempt=0;attempt<5&&!scored;attempt++){
+     await vacant.first().waitFor({state:'visible',timeout:5000});
+     try{await activate(vacant.first());}catch(err){if(!String(err).includes('Timeout'))throw err;}
+     scored=/안내 [1-9]\d*명/.test(await spectator.locator('section > p').textContent());
+    }
+    assert(scored,'real spectator seat input did not score');
+    await spectator.getByRole('button',{name:'다시 도전',exact:true}).waitFor({state:'visible',timeout:65000});
+    const best=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.spectator.best.v1')));
+    assert(Number.isInteger(best)&&best>=1,'spectator score was not persisted');
+    await activate(spectator.getByRole('button',{name:'다시 도전',exact:true}));
+    assert.match(await spectator.locator('section > p').textContent(),/안내 0명/);
+    await close();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.spectator.best.v1'))),best);
+   }else await close();
+   await spectator.waitFor({state:'hidden'});
+   console.log(name+': spectator dialog, abort/reopen'+(name==='desktop'?', real seat input, timer, score and replay':' via touch')+' passed');
+  }finally{await page.evaluate(()=>{PRPG.createSpectatorGame=PRPG.__spectatorTestFactory;delete PRPG.__spectatorTestFactory;});}
+ }
  // Campus-life browser regression: use the actual generated map and real UI.
  // Test positions are moved directly (not a walking/navigation test), no saves are seeded.
  const originalPosition=await page.evaluate(()=>__g.world.avatar.position.toArray());
