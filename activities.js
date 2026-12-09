@@ -669,6 +669,8 @@ PRPG.advanceSpectatorClock=function(game,elapsed){
  while(remaining>0&&!game.state.over){const dt=Math.min(.25,remaining);game.step(dt);remaining-=dt;}
 };
 PRPG.spectatorRecord=function(a,b){const valid=n=>Number.isInteger(n)&&n>=0&&n<=100;return Math.max(valid(a)?a:0,valid(b)?b:0);};
+// Keep the numeric best record; a clean round is a separate monotonic local achievement.
+PRPG.spectatorCleanRound=function(st){return st?.over===true&&st.badge===true&&st.bad===0&&Number.isInteger(st.score)&&st.score>=8&&st.score<=100;};
 PRPG.initSpectatorPractice=function(w){
  const key="postech.spectator.best.v1",read=()=>{try{return JSON.parse(localStorage.getItem(key)||"0")}catch{return 0}};
  let best=PRPG.spectatorRecord(read(),0),game=null,raf=0,last=null,epoch=0,phase="closed",status,grid,cells;
@@ -692,6 +694,7 @@ PRPG.initSpectatorPractice=function(w){
   const labels={p:"착석 중",b:"예약석",e:"빈자리",me:"안내 완료"};st.seats.forEach((s,i)=>{const label=(i+1)+" "+labels[s.s];if(cells[i].textContent!==label)cells[i].textContent=label;cells[i].style.borderColor=s.s==="e"?"#4aa66b":s.s==="b"?"#c89b58":"";});}
  function frame(t,token){if(token!==epoch||phase!=="playing"||!dialog.open)return;raf=0;if(document.hidden)last=null;else{if(last!==null)PRPG.advanceSpectatorClock(game,(t-last)/1000);last=t;if(game.state.over){finish();return;}render();}raf=requestAnimationFrame(n=>frame(n,token));}
  function finish(){const st=game.state;stop();phase="finished";best=PRPG.spectatorRecord(PRPG.spectatorRecord(best,read()),st.score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+   if(PRPG.spectatorCleanRound(st)){try{localStorage.setItem("postech.spectator.clean.v1","true")}catch{}}
   root.replaceChildren(el("h3",st.result),el("p","안내 "+st.score+"명 · 최고 "+best+"명"+(st.badge?" · 배려하는 응원단 도장":"")),owned("다시 도전",start),owned("처음으로",menu));}
  document.addEventListener("visibilitychange",()=>{last=null;});
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();if(type==="keydown"&&e.repeat&&(e.key===" "||e.key==="Enter"))e.preventDefault();e.stopImmediatePropagation();}},true);
