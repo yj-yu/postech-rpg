@@ -94,3 +94,28 @@ console.log('Engineering 1 terrain audit fixture checks passed');
  assert.equal(JSON.stringify(ctx.PRPG.buildingPlinthPlan(dorm,footprint,ground,16,0)),JSON.stringify(ctx.PRPG.dormPlinthPlan(dorm,footprint,ground,16,0)));
  console.log("Engineering 1 estimated plinth fixture checks passed");
 }
+
+ // Grade-aware window assemblies use the same plan for runtime and Blender.
+ // A synthetic slope is a regression fixture, not a measured campus grade.
+ {
+  const square=[[0,0],[18,0],[18,12],[0,12]],base=100;
+  const terrain=(x,z)=>base+Math.max(0,x*.4);
+  const flat=ctx.PRPG.engineering1FacadePlan(b,square,b.h);
+  const graded=ctx.PRPG.engineering1FacadePlan(b,square,b.h,terrain,base);
+  const glasses=p=>p.filter(q=>q.role==='glass');
+  assert(glasses(graded).length>0&&glasses(graded).length<glasses(flat).length);
+  assert.equal(graded.filter(p=>p.role==='wall').length,flat.filter(p=>p.role==='wall').length);
+  for(const p of graded.filter(q=>q.role==='glass'||q.role==='metal'||(q.role==='ledge'&&q.depth===.17))){
+   const n=Math.max(1,Math.ceil((p.x2-p.x1)/.05));
+   for(let k=0;k<=n;k++)for(const d of [Math.max(.005,p.depth-.11),p.depth]){
+    const x=p.x1+(p.x2-p.x1)*k/n;
+    assert(base+p.y1>=terrain(p.a[0]+p.ux*x+p.nx*d,p.a[1]+p.uz*x+p.nz*d)-1e-8);
+   }
+  }
+  assert.equal(JSON.stringify(ctx.PRPG.residenceFacadePlan(b,square,b.h,null,null,terrain,base)),JSON.stringify(graded));
+  assert.equal(JSON.stringify(ctx.PRPG.engineering1FacadePlan(b,square,b.h,()=>base,base)),JSON.stringify(flat));
+  assert.equal(glasses(ctx.PRPG.engineering1FacadePlan(b,square,b.h,()=>NaN,base)).length,0);
+  assert.equal(glasses(ctx.PRPG.engineering1FacadePlan(b,square,b.h,()=>base+100,base)).length,0);
+  assert.equal(glasses(ctx.PRPG.engineering1FacadePlan(b,square.slice().reverse(),b.h,terrain,base)).length,glasses(graded).length);
+  console.log('Engineering 1 grade-aware glazing fixture checks passed');
+ }
