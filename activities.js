@@ -669,6 +669,8 @@ PRPG.advanceSpectatorClock=function(game,elapsed){
  while(remaining>0&&!game.state.over){const dt=Math.min(.25,remaining);game.step(dt);remaining-=dt;}
 };
 PRPG.spectatorRecord=function(a,b){const valid=n=>Number.isInteger(n)&&n>=0&&n<=100;return Math.max(valid(a)?a:0,valid(b)?b:0);};
+// Keep the numeric best record; a clean round is a separate monotonic local achievement.
+PRPG.spectatorCleanRound=function(st){return st?.over===true&&st.badge===true&&st.bad===0&&Number.isInteger(st.score)&&st.score>=8&&st.score<=100;};
 PRPG.initSpectatorPractice=function(w){
  const key="postech.spectator.best.v1",read=()=>{try{return JSON.parse(localStorage.getItem(key)||"0")}catch{return 0}};
  let best=PRPG.spectatorRecord(read(),0),game=null,raf=0,last=null,epoch=0,phase="closed",status,grid,cells;
@@ -685,13 +687,15 @@ PRPG.initSpectatorPractice=function(w){
  open.id="spectator-open";document.querySelector("aside").append(open);
  function menu(){stop();game=null;phase="menu";best=PRPG.spectatorRecord(best,read());root.replaceChildren(el("p","최고 "+best+"명 · 30초 동안 빈자리에 친구를 안내하세요. 예약석을 누르면 잠시 안내할 수 없습니다. 화면을 벗어나면 시간이 멈춥니다."),owned("안내 시작",start));}
  function start(){if(!dialog.open||!["menu","finished"].includes(phase))return;stop();game=PRPG.createSpectatorGame();game.start();phase="playing";const token=epoch;
-  status=el("p");grid=el("div");grid.setAttribute("role","group");grid.setAttribute("aria-label","가상 관중석");grid.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px";
-  cells=Array.from({length:30},(_,i)=>owned("자리 "+(i+1),()=>{if(phase!=="playing"||document.hidden||game.state.over)return;game.choose(i);render();}));grid.append(...cells);root.replaceChildren(status,grid);render();raf=requestAnimationFrame(t=>frame(t,token));
+  // Keep target positions stable when the status message or seat label changes.
+  status=el("p");status.style.cssText="min-height:4.8em;line-height:1.2";grid=el("div");grid.setAttribute("role","group");grid.setAttribute("aria-label","가상 관중석");grid.style.cssText="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px";
+  cells=Array.from({length:30},(_,i)=>{const cell=owned("자리 "+(i+1),()=>{if(phase!=="playing"||document.hidden||game.state.over)return;game.choose(i);render();});cell.style.cssText="height:56px;min-height:44px;min-width:0;padding:2px;white-space:normal;overflow-wrap:anywhere;line-height:1.2";return cell;});grid.append(...cells);root.replaceChildren(status,grid);render();raf=requestAnimationFrame(t=>frame(t,token));
  }
  function render(){const st=game.state;status.textContent=Math.max(0,Math.ceil(30-st.clock))+"초 · 안내 "+st.score+"명 · 예약석 실수 "+st.bad+"회"+(st.msgT>0?" · "+st.msg:"");
   const labels={p:"착석 중",b:"예약석",e:"빈자리",me:"안내 완료"};st.seats.forEach((s,i)=>{const label=(i+1)+" "+labels[s.s];if(cells[i].textContent!==label)cells[i].textContent=label;cells[i].style.borderColor=s.s==="e"?"#4aa66b":s.s==="b"?"#c89b58":"";});}
  function frame(t,token){if(token!==epoch||phase!=="playing"||!dialog.open)return;raf=0;if(document.hidden)last=null;else{if(last!==null)PRPG.advanceSpectatorClock(game,(t-last)/1000);last=t;if(game.state.over){finish();return;}render();}raf=requestAnimationFrame(n=>frame(n,token));}
  function finish(){const st=game.state;stop();phase="finished";best=PRPG.spectatorRecord(PRPG.spectatorRecord(best,read()),st.score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
+   if(PRPG.spectatorCleanRound(st)){try{localStorage.setItem("postech.spectator.clean.v1","true")}catch{}}
   root.replaceChildren(el("h3",st.result),el("p","안내 "+st.score+"명 · 최고 "+best+"명"+(st.badge?" · 배려하는 응원단 도장":"")),owned("다시 도전",start),owned("처음으로",menu));}
  document.addEventListener("visibilitychange",()=>{last=null;});
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();if(type==="keydown"&&e.repeat&&(e.key===" "||e.key==="Enter"))e.preventDefault();e.stopImmediatePropagation();}},true);
