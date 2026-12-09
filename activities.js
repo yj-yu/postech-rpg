@@ -662,6 +662,12 @@ PRPG.createSpectatorGame=function(rng=Math.random){
 
  const g=seatGame();g.choose=i=>{if(Number.isInteger(i)&&i>=0&&i<30)g.tap(16+(i%6)*55+25,84+Math.floor(i/6)*60+26);};return g;
 };
+// Preserve elapsed visible time even on slow WebGL frames; bound each donor simulation step.
+PRPG.advanceSpectatorClock=function(game,elapsed){
+ if(!Number.isFinite(elapsed)||elapsed<=0)return;
+ let remaining=Math.min(30,elapsed);
+ while(remaining>0&&!game.state.over){const dt=Math.min(.25,remaining);game.step(dt);remaining-=dt;}
+};
 PRPG.spectatorRecord=function(a,b){const valid=n=>Number.isInteger(n)&&n>=0&&n<=100;return Math.max(valid(a)?a:0,valid(b)?b:0);};
 PRPG.initSpectatorPractice=function(w){
  const key="postech.spectator.best.v1",read=()=>{try{return JSON.parse(localStorage.getItem(key)||"0")}catch{return 0}};
@@ -684,7 +690,7 @@ PRPG.initSpectatorPractice=function(w){
  }
  function render(){const st=game.state;status.textContent=Math.max(0,Math.ceil(30-st.clock))+"초 · 안내 "+st.score+"명 · 예약석 실수 "+st.bad+"회"+(st.msgT>0?" · "+st.msg:"");
   const labels={p:"착석 중",b:"예약석",e:"빈자리",me:"안내 완료"};st.seats.forEach((s,i)=>{const label=(i+1)+" "+labels[s.s];if(cells[i].textContent!==label)cells[i].textContent=label;cells[i].style.borderColor=s.s==="e"?"#4aa66b":s.s==="b"?"#c89b58":"";});}
- function frame(t,token){if(token!==epoch||phase!=="playing"||!dialog.open)return;raf=0;if(document.hidden)last=null;else{if(last!==null)game.step(Math.min(.25,Math.max(0,(t-last)/1000)));last=t;if(game.state.over){finish();return;}render();}raf=requestAnimationFrame(n=>frame(n,token));}
+ function frame(t,token){if(token!==epoch||phase!=="playing"||!dialog.open)return;raf=0;if(document.hidden)last=null;else{if(last!==null)PRPG.advanceSpectatorClock(game,(t-last)/1000);last=t;if(game.state.over){finish();return;}render();}raf=requestAnimationFrame(n=>frame(n,token));}
  function finish(){const st=game.state;stop();phase="finished";best=PRPG.spectatorRecord(PRPG.spectatorRecord(best,read()),st.score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
   root.replaceChildren(el("h3",st.result),el("p","안내 "+st.score+"명 · 최고 "+best+"명"+(st.badge?" · 배려하는 응원단 도장":"")),owned("다시 도전",start),owned("처음으로",menu));}
  document.addEventListener("visibilitychange",()=>{last=null;});
