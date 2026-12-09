@@ -1820,16 +1820,21 @@ function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor,libraryCente
 
 // Optional Blender-authored high-detail facade overlays. OSM shell and collisions
 // stay intact; the reference-informed procedural facade is the distant fallback.
+// Content-addressed URLs prevent a newly published manifest from selecting a cached older GLB.
+PRPG.blenderResidenceAssetURL=function(row){
+ if(!Number.isInteger(row?.osm)||row.osm<=0||row.file!==row.osm+".glb"||typeof row.sha256!=="string"||!/^[a-f0-9]{64}$/.test(row.sha256))return null;
+ return "models/blender-buildings/"+row.file+"?v="+row.sha256;
+};
 PRPG.initBlenderResidences=async function(w){
- const T=THREE,manifest=await fetch("models/blender-buildings/manifest.json").then(r=>{if(!r.ok)throw Error("Blender manifest "+r.status);return r.json()});
+ const T=THREE,manifest=await fetch("models/blender-buildings/manifest.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Blender manifest "+r.status);return r.json()});
  const result=[];w.blenderResidences=result;
  if(manifest?.schema!==1||!Array.isArray(manifest.models)||!manifest.models.length)return result;
  // A missing optional asset must not strand previously loaded residences or
  // disable the other building's near LOD. Keep its procedural facade visible.
  const seen=new Set();let loader;
  for(const row of manifest.models){
-  const id=row?.osm;
-  if(!Number.isInteger(id)||!PRPG.residenceFacadeName(id)||row.file!==id+".glb"||seen.has(id))continue;
+  const id=row?.osm,assetURL=PRPG.blenderResidenceAssetURL(row);
+  if(!assetURL||!Number.isInteger(id)||!PRPG.residenceFacadeName(id)||row.file!==id+".glb"||seen.has(id))continue;
   if(row.status!=="reference-informed-schematic"||!Number.isInteger(row.triangles)||row.triangles<=0||row.triangles>300000||!Number.isInteger(row.bytes)||row.bytes<=20||row.bytes>=12000000)continue;
   const b=w.D.b.find(b=>b.osm===id);
   if(!b||JSON.stringify(b.p)!==JSON.stringify(row.ring)||JSON.stringify(b.c)!==JSON.stringify(row.center)||Math.max(2,Math.min(80,Number(b.h)||8))!==row.height)continue;
@@ -1845,7 +1850,7 @@ PRPG.initBlenderResidences=async function(w){
   seen.add(id);
   try{
    loader ||= new T.GLTFLoader();
-   const asset=await loader.loadAsync("models/blender-buildings/"+row.file);
+   const asset=await loader.loadAsync(assetURL);
    const detail=asset?.scene;
    if(!detail?.isObject3D)throw Error("Invalid GLTF scene");
    // GLTFLoader can resolve an empty scene or a stale/wrong mesh successfully.
