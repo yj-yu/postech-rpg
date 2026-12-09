@@ -104,6 +104,31 @@ with sync_playwright() as p:
   pinch_touch('touchEnd',[]);pinch_session.detach()
  assert not camera_errors,camera_errors
  print('Native pinch jitter, three-finger suspension and fresh pinch passed')
+ # Hybrid input ownership: only touch pointers may form a pinch.
+ # Controlled capture in this fixture permits otherwise hardware-dependent
+ # overlapping mouse/pen/touch sequences. Native CDP pinch is tested above.
+ page.evaluate("""()=>{
+  const cv=document.getElementById('view'),capture=cv.setPointerCapture,w=PRPG.world;
+  cv.setPointerCapture=()=>{};
+  const send=(type,id,pointerType,x)=>cv.dispatchEvent(new PointerEvent(type,{pointerId:id,pointerType,clientX:x,clientY:100,button:0,bubbles:true}));
+  const check=(ok,why)=>{if(!ok)throw Error(why)};
+  try{
+   const d=w.view.dist,y=w.view.yaw;
+   send('pointerdown',101,'mouse',100);send('pointerdown',102,'touch',200);send('pointermove',102,'touch',250);
+   check(w.view.dist===d&&w.view.yaw===y,'touch stole mouse drag');
+   send('pointermove',101,'mouse',130);check(w.view.yaw<y-.1,'mouse lost drag');
+   send('pointerup',102,'touch',250);send('pointermove',101,'mouse',150);check(w.view.yaw<y-.2,'unrelated release ended drag');
+   send('pointerup',101,'mouse',150);
+   send('pointerdown',103,'touch',100);send('pointerdown',104,'touch',200);send('pointerdown',105,'pen',300);
+   send('pointermove',104,'touch',240);check(w.view.dist<d,'pen blocked pinch');
+   const zoom=w.view.dist;send('pointermove',105,'pen',350);check(w.view.dist===zoom,'pen changed pinch');
+   window.dispatchEvent(new Event('blur'));
+   const yaw=w.view.yaw;send('pointerdown',106,'mouse',100);send('pointermove',106,'mouse',130);
+   check(w.view.yaw<yaw-.1,'fresh drag after blur failed');send('pointerup',106,'mouse',130);
+  }finally{window.dispatchEvent(new Event('blur'));cv.setPointerCapture=capture;}
+ }""")
+ assert not camera_errors,camera_errors
+ print('Hybrid pointer ownership and blur recovery passed (controlled capture)')
  # KAIST focus ownership: an already-held camera touch must stop when an editor gains focus.
  page.evaluate("""()=>{const editor=document.createElement('input');editor.id='camera-editor';editor.style.cssText='position:fixed;right:0;top:40px';document.body.append(editor)}""")
  focus_session=page.context.new_cdp_session(page)

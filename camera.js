@@ -21,7 +21,17 @@ PRPG.initView=function(w){
   if(points.size===2){const [a,b]=[...points.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y);}
  }
  // KAIST player.js @ b11c20e16dcb74a02d45002b79311b4a6e77d3c8: failed capture must not own a drag.
- cv.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch"&&e.button!==0)return;try { cv.setPointerCapture(e.pointerId); } catch (_) { return; } points.set(e.pointerId,{x:e.clientX,y:e.clientY});resetPinch();});
+ // KAIST player.js @ 0ea0b9d27280a915d49524ded5a4593f130249cb:
+ // separate the single non-touch drag owner from the multi-touch gesture.
+ // A mouse/pen must never become the second finger of a pinch.
+ let drag=null;
+ cv.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="touch"){if(drag!==null)return;}
+  else if(e.button!==0||drag!==null||points.size)return;
+  try { cv.setPointerCapture(e.pointerId); } catch (_) { return; }
+  if(e.pointerType!=="touch")drag=e.pointerId;
+  points.set(e.pointerId,{x:e.clientX,y:e.clientY});resetPinch();
+ });
  cv.addEventListener("pointermove",e=>{const old=points.get(e.pointerId);if(!old)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});freeLook=2;
   if(points.size>=2){
    if(points.size!==2)return;
@@ -34,10 +44,10 @@ PRPG.initView=function(w){
    return;
   }
   if(points.size===1){const [kx,ky]=w.camK?.()||[1,1];cam.yaw-=(e.clientX-old.x)*.005*kx;cam.pitch=clamp(cam.pitch+(e.clientY-old.y)*.004*ky,.05,1.35)}});
- for(const type of ["pointerup","pointercancel","lostpointercapture"])cv.addEventListener(type,e=>{if(points.delete(e.pointerId))resetPinch();});
+ for(const type of ["pointerup","pointercancel","lostpointercapture"])cv.addEventListener(type,e=>{if(points.delete(e.pointerId)){if(drag===e.pointerId)drag=null;resetPinch();}});
  cv.addEventListener("wheel",e=>{e.preventDefault();cam.dist=clamp(cam.dist*Math.exp(clamp(e.deltaY,-500,500)*.001),4,90);chase={}},{passive:false});
  addEventListener("keydown",e=>{if(!e.isComposing&&!e.target?.isContentEditable&&e.code==="KeyV"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.closest?.("input,textarea,select,[contenteditable=true]"))cycle()});
- const clearViewInput=()=>{points.clear();pinch=0;};
+ const clearViewInput=()=>{points.clear();pinch=0;drag=null;};
  // KAIST player.js @ 612f5a47a0ff87466c5917edbf533d8302a83ecd: editors take ownership of gameplay input.
  document.addEventListener("focusin", e => {
       if (e.target?.isContentEditable || e.target.closest?.("input, textarea, select, [contenteditable=true], dialog[open]")) clearViewInput();
