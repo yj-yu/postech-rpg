@@ -99,5 +99,9 @@ PRPG.initOptions=function(w){
  const jumps=[["🖥",L("화면","Graphics"),()=>quality.closest("section")],["🎥",L("카메라","Camera"),()=>range.closest("section")],["🌤",L("환경","Environment"),()=>document.getElementById("season-mode").closest("section")]];
  for(const [i,n,f] of jumps){const b=document.createElement("button");b.type="button";b.textContent=i+" "+n;b.onclick=()=>{const el=f();if(el)el.scrollIntoView({block:"start",behavior:(document.body.classList.contains("ui-calm")||matchMedia("(prefers-reduced-motion: reduce)").matches)?"auto":"smooth"});};nav.appendChild(b);}
  d.insertBefore(nav,quality.closest("section"));
+ // Direct Gwanak ui-options.js (blob c5c27a39b7ffa47e6e390e491922d4b3958e2a1d): convHTML / bind keys action.
+ // POSTECH already has the real help sheet on hx-help; close the native dialog before opening it.
+ invY.closest("label").insertAdjacentHTML("afterend",`<div class="uo-row"><button type="button" data-uoa="keys">⌨️ ${L("단축키 보기","Shortcuts")}</button></div>`);
+ d.querySelector('[data-uoa="keys"]').onclick=()=>{const help=document.getElementById("hx-help");if(!help)return;d.close();help.click();};
  function open(){PRPG.keys.clear();range.value=w.view.dist;showDistance();syncMinimap();d.showModal()}btn.onclick=open;addEventListener("keydown",e=>{const t=e.target;if(e.isComposing||t?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName))return;if(e.code==="KeyO"&&!e.repeat&&!document.querySelector("dialog[open]"))open()}); // Opening/focus already clears input; a queued close event must not clear a new movement press.
 };
