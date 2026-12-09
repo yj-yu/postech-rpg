@@ -1517,8 +1517,8 @@ PRPG.giftFacadePlan=function(b,ring,height,ground,baseY){
 // https://brochure.postech.ac.kr/en/sub/campus.php
 // Long-wall placement, bay widths and colours are schematic. Entrance direction,
 // curved canopy, roof setback and unseen facades are not surveyed. No photo pixels.
-PRPG.nintDetailVersion="nint-fab1-cornice-v2";
-PRPG.nintFacadePlan=function(b,ring,height){
+PRPG.nintDetailVersion="nint-fab1-grade-contact-v3";
+PRPG.nintFacadePlan=function(b,ring,height,ground,baseY){
  if(Number(b?.osm)!==639992759||!Number.isInteger(b.fl)||b.fl<2||b.fl>16||
     !Number.isFinite(height)||height<3||height>80||!Array.isArray(ring)||ring.length<3||
     !ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))return [];
@@ -1534,6 +1534,20 @@ PRPG.nintFacadePlan=function(b,ring,height){
    if(x2-x1<.025||y2-y1<.025)return;
    out.push({a:[...a],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour,role,part,edge:i,floor});
   }
+  // Reuse LG Research's DEM grade sampling convention. Game grade is
+  // not surveyed finished-floor or basement data. Keep the shell intact.
+  const hasGrade=typeof ground==="function"&&Number.isFinite(baseY);
+  function grade(l,r){
+   if(!hasGrade)return -Infinity;
+   l=Math.max(0,l);r=Math.min(len,r);
+   const n=Math.max(1,Math.ceil((r-l)/.25));let max=-Infinity;
+   for(let k=0;k<=n;k++)for(const d of [.05,.075,.115,.15,.19]){
+    const x=l+(r-l)*k/n,g=ground(a[0]+ux*x+nx*d,a[1]+uz*x+nz*d)-baseY;
+    if(!Number.isFinite(g))return Infinity;
+    max=Math.max(max,g);
+   }
+   return max;
+  }
   panel(0,len,0,height,.032,"#d9d9d3","wall","pale-cladding",-1);
   if(len>=2.4){
    const ribbon=len>=Math.max(8,longest*.42),inset=Math.min(.9,len*.16),left=inset,right=len-inset;
@@ -1541,13 +1555,23 @@ PRPG.nintFacadePlan=function(b,ring,height){
    for(let j=0;j<b.fl;j++){
     const topStorey=j===b.fl-1,lo=j*story,hi=(j+1)*story;
     const bottom=lo+story*(topStorey?.20:.18),top=hi-story*(topStorey?.17:.23);
+    const interrupted=ribbon&&!topStorey&&grade(left,right)+.25>bottom;
     for(let k=0;k<count;k++){
      const x=left+k*dx,m=x+dx/2,half=dx*(ribbon&&!topStorey?.47:.25);
-     panel(m-half-.035,m+half+.035,bottom-.035,top+.035,.075,"#7f979d","metal","window-frame",j);
-     panel(m-half,m+half,bottom,top,.115,topStorey?"#31545f":"#397f95","glass",ribbon&&!topStorey?"ribbon-glass":"punched-glass",j);
-     if(ribbon&&!topStorey&&dx>1)panel(m-.024,m+.024,bottom,top,.15,"#b6c2c3","metal","mullion",j);
+     const sill=Math.max(bottom,grade(m-half-.035,m+half+.035)+.25);
+     // Preserve the original head and width; omit wholly buried or tiny panes.
+     if(top-sill<.35)continue;
+     panel(m-half-.035,m+half+.035,sill-.035,top+.035,.075,"#7f979d","metal","window-frame",j);
+     panel(m-half,m+half,sill,top,.115,topStorey?"#31545f":"#397f95","glass",ribbon&&!topStorey?"ribbon-glass":"punched-glass",j);
+     if(ribbon&&!topStorey&&dx>1)panel(m-.024,m+.024,sill,top,.15,"#b6c2c3","metal","mullion",j);
+     // Keep paired rails across visible bays where grade interrupts a ribbon.
+     if(interrupted){
+      const l=m-half,r=m+half;
+      panel(l,r,top+.025,top+.115,.19,"#b6c2c3","metal","horizontal-rail",j);
+      panel(l,r,sill-.115,sill-.025,.19,"#b6c2c3","metal","lower-horizontal-rail",j);
+     }
     }
-    if(ribbon&&!topStorey){
+    if(ribbon&&!topStorey&&!interrupted){
      // Paired silver bands visible in official exterior photographs; offsets are schematic.
      panel(left,right,top+.025,top+.115,.19,"#b6c2c3","metal","horizontal-rail",j);
      panel(left,right,bottom-.115,bottom-.025,.19,"#b6c2c3","metal","lower-horizontal-rail",j);
@@ -1563,7 +1587,7 @@ PRPG.nintFacadePlan=function(b,ring,height){
  return out.length<=10000?out:[];
 };
 PRPG.residenceFacadePlan=function(b,ring,height,frontage,libraryCenter,ground,baseY){
- if(Number(b.osm)===639992759)return PRPG.nintFacadePlan(b,ring,height);
+ if(Number(b.osm)===639992759)return PRPG.nintFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===137110020)return PRPG.giftFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136961695)return PRPG.lgResearchFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136186601)return PRPG.boicFacadePlan(b,ring,height,frontage);
