@@ -76,7 +76,7 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
    repository does not yet declare a general redistribution license. No external assets. */
 @media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
  body{--ph-cb:12px}
- html body #hud:not(.pn-min):not(.pn-moved){right:auto!important;width:min(300px,38vw)!important;padding:5px 8px}
+ html body #hud:not(.pn-min){right:auto!important;width:min(300px,38vw)!important;padding:5px 8px}
  html body #pn-mini .mb #mini{width:96px!important;height:107px!important}
  html body #pn-mini{width:102px}
  body{--hud-right-w:108px}
@@ -178,4 +178,8 @@ body.pn-edit .pn{touch-action:none!important}
 /* Keep minimized mobile HUD at intrinsic width before and after a drag.
    The donor stores position against the pre-drag rectangle; opposing fixed
    insets stretch the default chip, but setPos clears the right inset. */
-@media(max-width:760px){#hud.pn-min{right:auto!important}}
+@media(max-width:760px){
+ #hud.pn-min{right:auto!important}
+ /* Preserve the original left/right reserved width when Panels.setPos clears right. */
+ #hud:not(.pn-min){box-sizing:border-box;right:auto!important;width:calc(100% - max(10px,env(safe-area-inset-left,0px)) - 134px)}
+}
