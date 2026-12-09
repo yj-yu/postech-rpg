@@ -6,14 +6,14 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  const key="postech.research.v1";
  function tab(){
   const elements={};
-  function el(){return {children:[],textContent:"",open:false,append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes},addEventListener(){},focus(){},showModal(){this.open=true},close(){this.open=false}}}
+  function el(){return {children:[],textContent:"",open:false,append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes},addEventListener(){},setAttribute(){},focus(){},showModal(){this.open=true},close(){this.open=false}}}
   const document={createElement:el,getElementById(id){return elements[id]??=el()}};
   const context={PRPG:{keys:new Set()},document,window:{addEventListener(){}},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}};
   load(source,context);
   for(const fn of ["initPage8Game","initGpuGame","initReviewerGame"])context.PRPG[fn]=()=>{};
   context.PRPG.initResearchGames({avatar:{position:{x:0,z:0},visible:true},D:{poi:[{id:"research",c:[0,0]}]}});
   const root=elements["research-content"];
-  return {open(){elements["research-open"].onclick()},close(){elements["research-games"].close()},root,play(index,choices){root.children[index+1].onclick();for(const choice of choices)root.children[choice+2].onclick()},menu(){root.children[1].onclick()}};
+  return {open(){elements["research-open"].onclick()},close(){elements["research-games"].close()},root,play(index,choices){root.children[index+1].onclick();for(const choice of choices){root.children[choice+2].onclick();root.children[1].onclick()}},menu(){root.children[1].onclick()}};
  }
  const a=tab(),b=tab();
  a.open();b.open();
@@ -37,16 +37,29 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
  assert.equal(JSON.parse(store.get(key)).review,3);
  // Detached buttons must never answer a new card or write after close.
  const guard=tab();guard.open();const menuButton=guard.root.children[1];menuButton.onclick();
- const answer=guard.root.children[2];answer.onclick();const question2=guard.root.children;
- answer.onclick();menuButton.onclick();assert.equal(guard.root.children,question2);
+ const answer=guard.root.children[2];answer.onclick();const feedback=guard.root.children;
+ assert.match(feedback[0].textContent,/정답!.*검증 가능성/);
+ answer.onclick();menuButton.onclick();assert.equal(guard.root.children,feedback);
+ const next=feedback[1];next.onclick();const question2=guard.root.children;
+ next.onclick();answer.onclick();assert.equal(guard.root.children,question2);
  assert.match(question2[0].textContent,/2\/3/);
  const nextAnswer=question2[3];guard.close();const before=store.get(key);nextAnswer.onclick();
  assert.equal(guard.root.children,question2);assert.equal(store.get(key),before);
  guard.open();guard.root.children[1].onclick();const reopened=guard.root.children;
  nextAnswer.onclick();assert.equal(guard.root.children,reopened);
- reopened[2].onclick();guard.root.children[3].onclick();guard.root.children[4].onclick();
+ reopened[3].onclick();assert.match(guard.root.children[0].textContent,/아쉽! 정답: 실패한 결과도 기록한다/);
+ guard.root.children[1].onclick();guard.root.children[3].onclick();guard.root.children[1].onclick();
+ guard.root.children[4].onclick();assert.equal(guard.root.children[1].textContent,"결과 보기");
+ assert.equal(JSON.parse(store.get(key)).ethics,3,"best remains valid before opening result");
+ guard.root.children[1].onclick();
  const oldReplay=guard.root.children[2];oldReplay.onclick();const replay=guard.root.children;
  oldReplay.onclick();assert.equal(guard.root.children,replay);assert.match(replay[0].textContent,/1\/3/);
+ // Fresh final answer must persist even when the result button is not clicked.
+ store.set(key,"{}");const final=tab();final.open();final.root.children[1].onclick();
+ for(const choice of [0,1]){final.root.children[choice+2].onclick();final.root.children[1].onclick()}
+ final.root.children[4].onclick();const resultButton=final.root.children[1];assert.equal(JSON.parse(store.get(key)).ethics,3);
+ final.close();resultButton.onclick();assert.equal(final.root.children[1],resultButton);
+ final.open();assert.equal(final.root.children[0].textContent,"연구 성과 도장 1/4");
  }
 
 checkSharedQuizRecords(fs.readFileSync("research-games.js","utf8"),(source,context)=>{vm.createContext(context);vm.runInContext(source,context)},assert);

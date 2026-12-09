@@ -1315,7 +1315,12 @@ async function captureBuildingAudits(page){
    const basicContent=basicQuiz.locator('#research-content');
    for(const title of ['재현성 수호자','논문 8쪽의 기적','GPU 예약 전쟁','리뷰어 2의 답장']){
     await activate(basicContent.getByRole('button',{name:new RegExp('^'+title+' · 최고 ')}));
-    for(const index of [0,1,2])await activate(basicContent.getByRole('button').nth(index));
+    for(const index of [0,1,2]){
+     await activate(basicContent.getByRole('button').nth(index));
+     assert((await basicContent.getByRole('status').textContent()).startsWith('정답!'));
+     const next=basicContent.getByRole('button',{name:index===2?'결과 보기':'다음 문제',exact:true});
+     await activate(next);
+    }
     assert((await basicContent.textContent()).includes('연구 성과 도장 획득'));
     await activate(basicContent.getByRole('button',{name:'다른 연구',exact:true}));
    }

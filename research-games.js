@@ -1,5 +1,13 @@
 /* Original POSTECH research puzzles inspired by campus-life game design. */
 PRPG.RESEARCH_GAMES=[{"id":"ethics","title":"재현성 수호자","questions":[["실험 결과가 예상과 다르다.",["실패한 결과도 기록한다","결과를 몰래 삭제한다","그래프만 바꾼다"],0],["동료의 그림을 사용하려 한다.",["그냥 붙인다","허락과 출처를 확인한다","색만 바꾼다"],1],["실험이 한 번에 성공했다.",["즉시 최종 결론","조건 기록 없이 반복","조건을 기록하고 재현한다"],2]]},{"id":"paper","title":"논문 8쪽의 기적","questions":[["논문이 한 페이지 초과했다.",["중복 문장을 줄인다","글자를 지나치게 작게 한다","여백 규칙을 무시한다"],0],["그림 설명이 너무 길다.",["그림을 삭제한다","핵심 설명만 남긴다","설명을 읽을 수 없게 한다"],1],["제출 직전이다.",["아무거나 제출","제목만 확인","형식과 참고문헌을 확인한다"],2]]},{"id":"gpu","title":"GPU 예약 전쟁","questions":[["빈 GPU 한 대, 짧은 테스트와 긴 학습이 대기 중이다.",["공유 예약 규칙을 확인한다","남의 작업을 종료한다","모든 GPU를 예약한다"],0],["학습 작업이 메모리 부족으로 종료됐다.",["무한 재시작","배치 크기와 메모리 사용을 점검한다","다른 사용자 작업을 삭제한다"],1],["실험이 끝났다.",["GPU를 계속 점유","예약표를 숨긴다","자원을 반납하고 기록을 남긴다"],2]]},{"id":"review","title":"리뷰어 2의 답장","questions":[["리뷰어가 설명 부족을 지적했다.",["설명을 보완하고 근거를 제시한다","리뷰어를 비난한다","무시한다"],0],["추가 실험 요구가 들어왔다.",["하지 않은 실험을 했다고 한다","가능한 범위와 한계를 정직하게 설명한다","결과를 꾸민다"],1],["오류를 발견했다.",["숨긴다","남 탓을 한다","정정하고 영향을 설명한다"],2]]}];
+// Fictional scenarios, not official test questions or local GPU/conference rules.
+// Research integrity background: https://postech.ac.kr/kor/usage-guide/research_ethics.do
+const RESEARCH_FEEDBACK={
+ ethics:["예상과 다른 결과도 남겨야 연구의 검증 가능성이 유지됩니다.","타인의 자료를 사용할 때는 이용 조건과 출처를 확인해야 합니다.","실험 조건을 기록하고 반복하면 결과를 검증하기 쉬워집니다."],
+ paper:["중복을 줄이면 핵심 근거를 보존하면서 분량을 줄일 수 있습니다.","그림 설명에는 그림을 이해하는 데 필요한 정보가 남아야 합니다.","제출 전에 해당 학회의 형식과 인용을 확인하는 것이 좋습니다."],
+ gpu:["공유 자원은 합의된 이용 규칙에 따라 배정하는 것이 공정합니다.","메모리 사용량을 점검하면 원인을 좁히고 적절한 배치 크기를 찾을 수 있습니다.","사용하지 않는 자원을 반납하면 동료의 작업도 진행할 수 있습니다."],
+ review:["근거를 들어 설명을 보완하면 독자가 결과를 평가하기 쉬워집니다.","수행하지 않은 실험을 주장하지 말고 가능한 범위와 한계를 밝힙니다.","발견한 오류를 정정하고 결과에 미친 영향을 설명해야 합니다."]
+};
 PRPG.researchScore=function(game,answers){return game.questions.reduce((s,q,i)=>s+(answers[i]===q[2]?1:0),0)};
 PRPG.initResearchGames=function(w){
  const key="postech.research.v1",records={};
@@ -10,9 +18,26 @@ PRPG.initResearchGames=function(w){
  const dialog=document.getElementById("research-games"),root=document.getElementById("research-content"),open=document.getElementById("research-open");let game=null,answers=[],generation=0;
  const button=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b};
  // Reuse the existing POSTECH Science War adapter of Gwanak rpg-life.js lifeCardGuard.
- function menu(){generation++;game=null;syncRecords();root.replaceChildren();const info=document.createElement("p");info.textContent="연구 성과 도장 "+Object.values(records).filter(s=>s===3).length+"/4";root.append(info);const owner=generation;for(const g of PRPG.RESEARCH_GAMES)root.append(button(g.title+" · 최고 "+(records[g.id]||0)+"/3",()=>{if(!dialog.open||generation!==owner)return;game=g;answers=[];render()}))}
- function render(){const owner=++generation,current=()=>dialog.open&&generation===owner;root.replaceChildren();if(answers.length===game.questions.length){const score=PRPG.researchScore(game,answers);syncRecords();records[game.id]=Math.max(records[game.id]||0,score);try{localStorage.setItem(key,JSON.stringify(records))}catch{}const p=document.createElement("p");p.textContent=score===3?"완벽한 연구! 연구 성과 도장 획득.":"결과 "+score+"/3. 다시 도전해 보세요.";root.append(p,button("다른 연구",()=>{if(current())menu()}),button("다시 도전",()=>{if(!current())return;answers=[];render()}));return}
- const q=game.questions[answers.length],heading=document.createElement("h3");heading.textContent=game.title+" · "+(answers.length+1)+"/3";const p=document.createElement("p");p.textContent=q[0];root.append(heading,p);q[1].forEach((label,i)=>root.append(button(label,()=>{if(!current())return;answers.push(i);render()})))}
+ function menu(){generation++;game=null;syncRecords();root.replaceChildren();const info=document.createElement("p");info.textContent="연구 성과 도장 "+Object.values(records).filter(s=>s===3).length+"/4";root.append(info);const owner=generation;for(const g of PRPG.RESEARCH_GAMES)root.append(button(g.title+" · 최고 "+(records[g.id]||0)+"/3",()=>{if(!dialog.open||generation!==owner)return;game=g;answers=[];render()}));
+ const note=document.createElement("p");note.textContent="창작 연구실 상황 퀴즈 · 실제 시험이나 GPU 예약·학회 규정이 아닙니다.";
+ const source=document.createElement("a");source.textContent="포스텍 공식 연구윤리 안내";source.href="https://postech.ac.kr/kor/usage-guide/research_ethics.do";source.target="_blank";source.rel="noopener noreferrer";root.append(note,source);}
+ function record(){const score=PRPG.researchScore(game,answers);syncRecords();records[game.id]=Math.max(records[game.id]||0,score);try{localStorage.setItem(key,JSON.stringify(records))}catch{}return score;}
+ function render(){const owner=++generation,current=()=>dialog.open&&generation===owner;root.replaceChildren();if(answers.length===game.questions.length){const score=PRPG.researchScore(game,answers);const p=document.createElement("p");p.textContent=score===3?"완벽한 연구! 연구 성과 도장 획득.":"결과 "+score+"/3. 다시 도전해 보세요.";root.append(p,button("다른 연구",()=>{if(current())menu()}),button("다시 도전",()=>{if(!current())return;answers=[];render()}));return}
+ const q=game.questions[answers.length],heading=document.createElement("h3");heading.textContent=game.title+" · "+(answers.length+1)+"/3";const p=document.createElement("p");p.textContent=q[0];root.append(heading,p);// Direct quizCard answered/advanced guard flow from Gwanak rpg-life.js
+ // blob 1521838f1bad307b7c680991db20589503336c47; native generation replaces lifeCardGuard.
+ let answered=false;
+ q[1].forEach((label,i)=>root.append(button(label,()=>{
+  if(answered||!current())return;answered=true;const index=answers.length,right=i===q[2];answers.push(i);
+  const finished=answers.length===game.questions.length;
+  // Preserve existing persistence point: a final answer saves even if feedback is closed.
+  if(finished)record();
+  const feedbackOwner=++generation,feedback=()=>dialog.open&&generation===feedbackOwner;
+  const result=document.createElement("p");result.setAttribute("role","status");
+  result.textContent=(right?"정답! ":"아쉽! 정답: "+q[1][q[2]]+" · ")+RESEARCH_FEEDBACK[game.id][index];
+  let advanced=false;
+  const next=button(finished?"결과 보기":"다음 문제",()=>{if(advanced||!feedback())return;advanced=true;render()});
+  root.replaceChildren(result,next);next.focus();
+ })))}
  open.onclick=()=>{const p=w.avatar.position,near=w.D.poi.some(q=>["research","library","eng2","eng3","eng4","eng5"].includes(q.id)&&Math.hypot(q.c[0]-p.x,q.c[1]-p.z)<17);if(!near||!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="연구동, 공학관 또는 학술정보관 근처에서 도보로 참여하세요.";return}if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal()};
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();e.stopImmediatePropagation()}},true);
  dialog.addEventListener("close",()=>{if(dialog.open)return;generation++;game=null;PRPG.keys.clear();open.focus()});
