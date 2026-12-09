@@ -54,6 +54,9 @@ console.log('NPC upstream routing, safe patrol and moving-vehicle avoidance pass
  assert.ok(P.canStand(meshes[0].position.x,meshes[0].position.z,.4,P.vehicleObstacles([car]),seeded.bounds),'initial NPC must not spawn inside traffic');
  const live=local(),update=P.initCampusNPCs(live),g=meshes.at(-1),start=g.position.x;
  assert.ok(Math.abs(start)<1e-8);
+ const snapshot=live.campusPedestrianObstacles();
+ assert.equal(snapshot.length,1);assert.equal(snapshot[0].x,start);assert.equal(snapshot[0].z,g.position.z);assert.equal(snapshot[0].radius,.4);
+ g.visible=false;assert.equal(live.campusPedestrianObstacles().length,0);g.visible=true;
  car.g.position.x=start+1;live.trafficVehicles.push(car);
  for(let i=0;i<30;i++)update(.05);
  assert.ok(g.position.x<=start+.100001,'ambient traffic must stop pedestrian');

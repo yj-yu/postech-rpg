@@ -155,6 +155,18 @@ const target=fleet.cars[0],x0=target.g.position.x;
 fleet.step(.05);assert.notEqual(target.g.position.x,x0);near(target.heading,Math.PI-target.g.rotation.y);assert(wheels.some(d=>d>0));
 near(target.traffic.vx,(target.g.position.x-x0)/.05);near(target.traffic.vz,0);
 const q=target.traffic;
+ // Live fleet adapter: an outdoor pedestrian in the lane is a swept obstacle.
+ // Keep the pedestrian just outside the car's current circular envelope.
+ const ped={circle:true,x:q.x+q.t.dir*(target.radius+.4+.01),z:q.z,radius:.4};
+ w.campusPedestrianObstacles=()=>[ped];
+ const held=[q.x,q.z,q.t.s];
+ for(let i=0;i<5;i++)fleet.step(.05);
+ assert.deepEqual([q.x,q.z,q.t.s],held,'traffic must yield before overlapping the pedestrian');
+ assert.equal(target.speed,0);
+ w.campusPedestrianObstacles=()=>[];
+ fleet.step(.05);
+ assert.notEqual(q.x,held[0],'traffic must resume when the pedestrian clears');
+ assert.ok(target.speed>0);
 assert.equal(fleet.detach(target,{vx:0,vz:-3,spin:.2}),true);assert.equal(q.t.skidding,true);
 for(let i=0;i<500&&q.t.skidding;i++)fleet.step(.05);
 assert.equal(q.t.skidding,false);near(q.z,q.t.dir*q.t.lane);
