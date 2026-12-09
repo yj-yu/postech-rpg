@@ -450,8 +450,18 @@ async function captureBuildingAudits(page){
   await touchSession.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
   await page.waitForFunction(()=>matchMedia('(pointer:coarse)').matches&&navigator.maxTouchPoints>0,null,{polling:100,timeout:10000});
  };
- // Exercise the donor's real pointer-driven panel positioning and debounced save, not Panels._data mutation.
- {
+ // Exercise both the default phone chip and its expanded panel; desktop starts expanded.
+ for(const expandedPhone of (touchSession?[false,true]:[false])){
+  if(expandedPhone){
+   await activate('#pn-editbar [data-a="done"]');
+   await page.locator('#pn-editbar').waitFor({state:'hidden'});
+   await activate('#hud .pn-minb');
+   await page.waitForFunction(()=>!document.getElementById('hud').classList.contains('pn-min'));
+   await activate('#hx-settings');
+   await activate('#game-options [data-a="edit"]');
+   await page.locator('#game-options').waitFor({state:'hidden'});
+   await page.locator('#pn-editbar').waitFor({state:'visible'});
+  }
   const device=name==='mobile'?'phone':'desk';
   assert.equal(await page.evaluate(()=>Panels.device()),device);
   const hud=page.locator('#hud');
@@ -503,7 +513,7 @@ async function captureBuildingAudits(page){
   assert(Math.hypot(moved.x-before.x,moved.y-before.y)>40,'HUD did not move '+JSON.stringify(moved));
   assert(moved.x>=-1&&moved.y>=-1&&moved.right<=moved.vw+1&&moved.bottom<=moved.vh+1,'HUD moved outside viewport '+JSON.stringify(moved));
   assert(Math.abs(moved.x-moved.fx*(moved.vw-moved.width))<=2&&Math.abs(moved.y-moved.fy*(moved.vh-moved.height))<=2,'saved normalized HUD position differs from rendered position '+JSON.stringify(moved));
-  await page.screenshot({path:'smoke-output/'+name+'-hud-moved.png'});
+  await page.screenshot({path:'smoke-output/'+name+(expandedPhone?'-expanded':'')+'-hud-moved.png'});
   await activate('#pn-editbar [data-a="reset"]');
   await page.waitForFunction(device=>{
    const el=document.getElementById('hud'),s=JSON.parse(localStorage.getItem('postech.panels.v1')||'{}')[device]?.hud;
@@ -511,6 +521,7 @@ async function captureBuildingAudits(page){
   },device);
   const reset=await hud.boundingBox();
   assert(reset&&Math.abs(reset.x-before.x)<=2&&Math.abs(reset.y-before.y)<=2,'HUD reset did not restore CSS default position');
+  if(touchSession)assert(await hud.evaluate(el=>el.classList.contains('pn-min')),'phone reset must restore the default folded HUD');
  }
  await activate('#pn-editbar [data-a="done"]');
  await page.locator('#pn-editbar').waitFor({state:'hidden'});
