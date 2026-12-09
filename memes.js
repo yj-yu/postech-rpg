@@ -322,6 +322,17 @@ PRPG.scienceWarFieldProgress=function(words,quiz,penalty){
  const b={need:{words:3,quiz:5,penalty:5}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Reuse the existing Gwanak rpg-life.js bundleOk threshold adapter.
+// https://pokawar.postech.ac.kr/pokawar/index.do ; official club guide linked in card.
+// Fictional supporter assignment, not actual membership or seating data.
+PRPG.spectatorFieldProgress=function(words,talks,score,clean){
+ const seen=new Set(Array.isArray(words)?words:[]),met=new Set(Array.isArray(talks)?talks:[]);
+ const counts={words:["pokawar","pokajun","cheero"].filter(id=>seen.has(id)).length,
+  talk:["runner","club"].some(id=>met.has(id))?1:0,
+  best:Number.isInteger(score)&&score>=0&&score<=100?score:0,clean:clean===true?1:0};
+ const b={need:{words:3,talk:1,best:8,clean:1}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 // Same Gwanak rpg-life.js bundleOk threshold check; only existing discoveries and scores.
 PRPG.researchFieldProgress=function(words,page8,reviewer){
  const seen=new Set(Array.isArray(words)?words:[]);
@@ -618,6 +629,10 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   syncWords();
   return PRPG.scienceWarFieldProgress(S.w,read("postech.sciencewar.best.v1"),read("postech.penalty.best.v1"));
  }
+ function spectatorProgress(){
+  syncWords();
+  return PRPG.spectatorFieldProgress(S.w,read("postech.npc.talk.v1"),read("postech.spectator.best.v1"),read("postech.spectator.clean.v1"));
+ }
  function researchProgress(){
   syncWords();
   return PRPG.researchFieldProgress(S.w,read("postech.research.page8.best.v1"),read("postech.research.reviewer.best.v1"));
@@ -785,6 +800,30 @@ PRPG.initCampusLexicon=function(w,hearRumor){
    source);
   appendLifeAction("science-war-open","과학퀴즈 연습 열기");
   appendLifeAction("penalty-open","승부차기 연습 열기");
+  root.append(button("사전으로",book));
+ }
+ function spectatorCard(){
+  const owner=++reviewGeneration;
+  const {counts,complete}=spectatorProgress();
+  const source=el("a","학생대제전 공식 일정");source.href="https://pokawar.postech.ac.kr/pokawar/index.do";source.target="_blank";source.rel="noopener noreferrer";
+  const clubs=el("a","학교 공식 동아리 안내");clubs.href="https://postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";clubs.target="_blank";clubs.rel="noopener noreferrer";
+  const wiki=el("a","포카전 공개 위키 (비공식)");wiki.href="https://www.namu.moe/w/포카전";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","포카전 응원석 취재 의뢰"),
+   el("p","창작 의뢰 · 포카전의 응원 문화를 취재하고 빈 관중석을 안내하세요. 실제 응원단 가입, 경기 성적, 좌석이나 예약 정보가 아닙니다."),
+   el("p","생활 사전: 포카전, 포준위, CHEERO "+counts.words+"/3"),
+   el("p","가상 응원단원 또는 동아리 홍보왕과 대화 "+counts.talk+"/1 · 학생회관의 홍보왕도 인정됩니다."),
+   el("p","관중 안내 최고 "+counts.best+"명 · 목표 8명"),
+   el("p","예약석 실수 없는 완료 도장 "+counts.clean+"/1 · 기존 최고 점수만으로는 도장을 판정할 수 없습니다."),
+   el("p",complete?"✓ 응원석 취재 완료 · 배려하는 응원단 배지":"진행 중 · 발견, NPC 대화, 최고 기록과 실수 없는 완료 도장을 반영합니다."),source,clubs,wiki);
+  if(typeof PRPG.talkCampusFriend==="function"&&!counts.talk){
+   const status=el("p","가상 친구 가까이에서 대화하세요.");status.setAttribute("role","status");
+   root.append(status,button("근처 친구와 대화",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=PRPG.talkCampusFriend(w);
+    if(result?.ok)spectatorCard();else if(result)status.textContent=result.text;
+   }));
+  }
+  appendLifeAction("spectator-open","관중 안내 연습 열기");
   root.append(button("사전으로",book));
  }
  function researchCard(){
@@ -1118,6 +1157,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const fair=fairProgress();root.append(button(fair.complete?"동아리 박람회 순례 ✓":"동아리 박람회 순례",fairCard));
   const exhibit=exhibitionProgress();root.append(button(exhibit.complete?"전시분과 추억 액자 ✓":"전시분과 추억 액자",exhibitionCard));
   const war=scienceWarProgress();root.append(button(war.complete?"포카전 취재 의뢰 ✓":"포카전 취재 의뢰",scienceWarCard));
+  const spectator=spectatorProgress();root.append(button(spectator.complete?"포카전 응원석 취재 의뢰 ✓":"포카전 응원석 취재 의뢰",spectatorCard));
   const research=researchProgress();root.append(button(research.complete?"연구 생활 취재 의뢰 ✓":"연구 생활 취재 의뢰",researchCard));
   const basics=researchBasicsProgress();root.append(button(basics.complete?"연구 기본기 취재 의뢰 ✓":"연구 기본기 취재 의뢰",researchBasicsCard));
   const festival=festivalProgress();root.append(button(festival.complete?"해맞이한마당 부스 취재 의뢰 ✓":"해맞이한마당 부스 취재 의뢰",festivalCard));
