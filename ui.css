@@ -174,3 +174,8 @@ body.hx-imm #hx-move>:not(#hx-vh){visibility:hidden!important}
    normal HUD allows vertical scrolling, but the entire panel owns touch in edit
    mode. Restore its ordinary touch behavior as soon as editing ends. */
 body.pn-edit .pn{touch-action:none!important}
+
+/* Keep minimized mobile HUD at intrinsic width before and after a drag.
+   The donor stores position against the pre-drag rectangle; opposing fixed
+   insets stretch the default chip, but setPos clears the right inset. */
+@media(max-width:760px){#hud.pn-min{right:auto!important}}
