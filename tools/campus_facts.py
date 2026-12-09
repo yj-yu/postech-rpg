@@ -8,6 +8,7 @@ RC_SOURCE = "https://freshman.postech.ac.kr/freshman/rc-program/about_rc.do"
 GYM_SOURCE = "https://postech.ac.kr/kor/college-life/gym.do"
 POSPLEX_SOURCE = "https://www.postech.ac.kr/kor/newscenter/university-news.do?articleNo=4371&mode=view"
 MUEUNJAE_SOURCE = "https://tjpark.postech.ac.kr/news/press-items/669.html"
+NINT_SOURCE = "https://nano.or.kr/new2025/page/intro/sub0102.php"
 TIMES = "https://times.postech.ac.kr/news/articleView.html?idxno="
 NAMU_CAMPUS = "https://namu.wiki/w/%ED%8F%AC%ED%95%AD%EA%B3%B5%EA%B3%BC%EB%8C%80%ED%95%99%EA%B5%90/%EC%BA%A0%ED%8D%BC%EC%8A%A4"
 
@@ -16,6 +17,8 @@ NAMU_CAMPUS = "https://namu.wiki/w/%ED%8F%AC%ED%95%AD%EA%B3%B5%EA%B3%BC%EB%8C%80
 # re-tagged or renamed way falls back to the default instead of inheriting.
 BUILDING_REGISTER_2025 = "https://postech.ac.kr/kor/newscenter/notice.do?articleNo=15699&attachNo=8823&mode=download#page=177"
 _REPORTED = {
+    # FAB I only: mapped way 639992759; official six above-ground floors.
+    "639992759": ({"나노융합기술원", "나노융합기술원본원", "nationalinstitutefornanomaterialstechnology", "nationalinstituteofnanomaterialstechnology", "nanoconvergencetechnologyinstitute", "nint"}, 6, "official", NINT_SOURCE),
     "136189135": ({"제1공학관", "sciencebuilding1", "sciencebuildingi"}, 4, "official", BUILDING_REGISTER_2025),
     "136961597": ({"인공지능연구원", "postechinstituteofartificialintelligence"}, 4, "official", BUILDING_REGISTER_2025),
     "137110020": ({"포스텍철강대학원", "graduateinstituteofferroustechnology"}, 5, "published_report", TIMES + "4395"),

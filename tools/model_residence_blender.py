@@ -49,7 +49,7 @@ def needs_chamfer(building_id, role, colour):
     if role not in ("metal", "ledge"):
         return False
     if role == "metal":
-        if int(building_id) in (136242911, 136186601, 136961695, 137110020):
+        if int(building_id) in (136242911, 136186601, 136961695, 137110020, 639992759):
             return False
         # C5: the repeated curtain-wall grid dominates the near mesh. Keep the
         # separate central glazed-core framing (#344b50) and all ledges chamfered.

@@ -1,6 +1,6 @@
 // Real exported assets, not a synthetic mesh test. Run after site assembly.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const IDS=[136242911,136240952,136187755,136188889,136182168,397201294,136961863,136179047,942763731,136189135,136961597,136186601,136961695,137110020],root='_site/models/blender-buildings',output='smoke-output';
+const IDS=[136242911,136240952,136187755,136188889,136182168,397201294,136961863,136179047,942763731,136189135,136961597,136186601,136961695,137110020,639992759],root='_site/models/blender-buildings',output='smoke-output';
 function validateManifest(m){
  assert.equal(m.schema,1);
  assert.match(m.generator,/^Blender \d/);
@@ -18,6 +18,7 @@ function validateManifest(m){
   if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
   if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-ribbon-schematic-v1');
   if(r.osm===136961597)assert.equal(r.planVersion,'piai-cladding-window-groups-v1');
+  if(r.osm===639992759)assert.equal(r.planVersion,'nint-fab1-ribbon-v1');
   if(r.osm===137110020){assert.equal(r.planVersion,'gift-entry-framing-v5');assert.equal(r.floors,5);}
   if(r.osm===136961695)assert.equal(r.planVersion,'lg-granite-stepped-glazing-v2');
   if(r.osm===136186601)assert.equal(r.planVersion,'boic-curtainwall-v3');
@@ -80,6 +81,11 @@ function validateGLB(buf,row){
   assert(tris>=row.panels*12,'RC21 lost solid facade panels');
   assert(tris<100000,'RC21 repeated-frame triangle budget exceeded');
   assert(buf.length<6300000,'RC21 repeated-frame GLB byte budget exceeded');
+ }
+ if(row.osm===639992759){
+  assert(tris>=row.panels*12,'NINT lost closed solid panels');
+  assert(tris<=row.panels*12+64*row.ring.length,'NINT repeated-frame triangle budget exceeded');
+  assert(g.materials.length<=8&&g.meshes.length<=8,'NINT material batching regressed');
  }
  if(row.osm===136186601){
   // All facade panels remain closed 12-triangle boxes. Only roof/entry
@@ -411,6 +417,11 @@ async function run(){
         if(!entry||Math.abs(entry.y1-frontage.portalBottom)>1e-7||Math.abs(entry.y2-frontage.portalTop)>1e-7)throw Error('BOIC portal plan mismatch');
        if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!['curtain-pane','mullion','transom','roof-edge'].every(part=>plan.some(p=>p.part===part)))throw Error('BOIC plan/export mismatch');
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('BOIC far PBR material groups');
+      }
+      if(row.osm===639992759){
+       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.nintFacadePlan(mapped,row.ring,row.height);
+       if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!['pale-cladding','ribbon-glass','punched-glass','horizontal-rail','mullion','roof-edge'].every(part=>plan.some(p=>p.part===part)))throw Error('NINT FAB I plan/export mismatch');
+       if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('NINT far PBR material groups');
       }
       if(row.osm===137110020){
        const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.giftFacadePlan(mapped,row.ring,row.height,w.ground,y);

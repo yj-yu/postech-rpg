@@ -36,6 +36,12 @@ class CampusFactsTests(unittest.TestCase):
             self.assertTrue(provenance['floor_source_url'].endswith('#page=177'))
             self.assertEqual(fallback_floors(name, en, {}, 3, 1), (3, {}))
             self.assertEqual(fallback_floors(name, 'Annex', {}, 3, way), (3, {}))
+    def test_nint_fab1_identity(self):
+        expected = (6, {'floor_source': 'official', 'floor_source_url': 'https://nano.or.kr/new2025/page/intro/sub0102.php'})
+        self.assertEqual(fallback_floors('나노융합기술원', '', {}, 4, 639992759), expected)
+        self.assertEqual(fallback_floors('나노융합기술원', 'National Institute for Nanomaterials Technology', {}, 4, 639992759), expected)
+        for name, en, way in [('나노융합기술원', '', 1), ('첨단기술사업화센터', '', 639992759), ('나노융합기술원', 'FAB II', 639992759), ('나노융합기술원 별관', '', 639992759)]:
+            self.assertEqual(fallback_floors(name, en, {}, 4, way), (4, {}))
     def test_reported_floors_need_way_and_name(self):
         self.assertEqual(fallback_floors('포스텍 철강대학원', 'Graduate Institute of Ferrous Technology', {}, 4, 137110020)[0], 5)
         self.assertEqual(fallback_floors('바이오오픈이노베이션센터', '', {}, 9, '136186601'), (4, {'floor_source': 'published_report', 'floor_source_url': 'https://www.yna.co.kr/view/AKR20201126051700053'}))
