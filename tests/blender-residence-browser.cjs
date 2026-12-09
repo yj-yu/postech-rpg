@@ -1,5 +1,5 @@
 // Real exported assets, not a synthetic mesh test. Run after site assembly.
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const IDS=[136242911,136240952,136187755,136188889,136182168,397201294,136961863,136179047,942763731,136189135,136961597,136186601,136961695,137110020,639992759],root='_site/models/blender-buildings',output='smoke-output';
 function validateManifest(m){
  assert.equal(m.schema,1);
@@ -7,6 +7,7 @@ function validateManifest(m){
  assert.deepEqual(m.models.map(r=>r.osm).sort((a,b)=>a-b),[...IDS].sort((a,b)=>a-b));
  for(const r of m.models){
   assert.equal(r.file,r.osm+'.glb');
+  assert.match(r.sha256,/^[a-f0-9]{64}$/);
   assert(Number.isFinite(r.height)&&r.height>=3&&r.height<=80);
   assert(Number.isInteger(r.floors)&&r.floors>0);
   assert(Number.isInteger(r.panels)&&r.panels>0&&r.panels<=10000);
@@ -31,6 +32,7 @@ function validateManifest(m){
 }
 function validateGLB(buf,row){
  assert.equal(buf.length,row.bytes,'GLB size mismatch');
+ assert.equal(crypto.createHash('sha256').update(buf).digest('hex'),row.sha256,'GLB content hash mismatch');
  assert.equal(buf.toString('ascii',0,4),'glTF');
  assert.equal(buf.readUInt32LE(4),2);
  assert.equal(buf.readUInt32LE(8),buf.length);

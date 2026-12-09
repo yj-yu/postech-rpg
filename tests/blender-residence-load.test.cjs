@@ -2,14 +2,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const source=fs.readFileSync(path.join(__dirname,'../real-world.js'),'utf8');
 const ids=[136242911,136240952];
 const buildings=ids.map((osm,i)=>({osm,c:[i*200,0],p:[[i*200,0],[i*200+10,0],[i*200,10]],h:15,fl:5}));
-const rows=buildings.map(b=>({osm:b.osm,file:b.osm+'.glb',center:b.c,ring:b.p,height:b.h,floors:b.fl,panels:12,triangles:120,bytes:1024,status:'reference-informed-schematic'}));
+const rows=buildings.map(b=>({osm:b.osm,file:b.osm+'.glb',sha256:(b.osm===ids[0]?'a':'b').repeat(64),center:b.c,ring:b.p,height:b.h,floors:b.fl,panels:12,triangles:120,bytes:1024,status:'reference-informed-schematic'}));
 function fixture(models,fail=[],invalid=[],wrongMesh=[]){
- const loads=[],warn=[],shells=buildings.map(b=>{const fallback={visible:true,userData:{panelCount:12}};return {userData:{osmWayId:b.osm},fallback,children:[],getObjectByName(){return fallback},add(o){this.children.push(o)}}});
+ const loads=[],urls=[],warn=[],shells=buildings.map(b=>{const fallback={visible:true,userData:{panelCount:12}};return {userData:{osmWayId:b.osm},fallback,children:[],getObjectByName(){return fallback},add(o){this.children.push(o)}}});
  let constructors=0,updates=0;
  const w={D:{b:buildings},scene:{traverse(fn){shells.forEach(fn)}},avatar:{position:{x:0,z:0}},options:{quality:'low'},updateLandmarks(){updates++}};
- const PRPG={},THREE={GLTFLoader:class{constructor(){constructors++}async loadAsync(url){const id=Number(url.split('/').pop().split('.')[0]);loads.push(id);if(fail.includes(id))throw Error('mock missing GLB');return {scene:invalid.includes(id)?null:{isObject3D:true,position:{set(...v){this.value=v}},traverse(fn){if(wrongMesh.includes(id))return;fn({isMesh:true,geometry:{index:{count:360},getAttribute(){return {count:100}}}})}}}}}};
+ const PRPG={},THREE={GLTFLoader:class{constructor(){constructors++}async loadAsync(url){const id=Number(url.split('/').pop().split('.')[0]);loads.push(id);urls.push(url);if(fail.includes(id))throw Error('mock missing GLB');return {scene:invalid.includes(id)?null:{isObject3D:true,position:{set(...v){this.value=v}},traverse(fn){if(wrongMesh.includes(id))return;fn({isMesh:true,geometry:{index:{count:360},getAttribute(){return {count:100}}}})}}}}}};
  vm.runInNewContext(source,{PRPG,THREE,fetch:async()=>({ok:true,json:async()=>({schema:1,models})}),console:{warn(...a){warn.push(a)}}});
- return {w,shells,loads,warn,run:()=>PRPG.initBlenderResidences(w),get constructors(){return constructors},get updates(){return updates}};
+ return {w,shells,loads,urls,warn,run:()=>PRPG.initBlenderResidences(w),get constructors(){return constructors},get updates(){return updates}};
 }
 async function run(){
  for(const bad of ids){
@@ -21,7 +21,9 @@ async function run(){
   f.w.avatar.position.x+=65;f.w.updateLandmarks(0);assert.equal(a[0].detail.visible,true);
   f.w.avatar.position.x+=10;f.w.updateLandmarks(0);assert.equal(a[0].detail.visible,false);assert.equal(a[0].fallback.visible,true);assert.equal(f.updates,3);
  }
- const duplicate=fixture([rows[0],rows[0],rows[1]]),a=await duplicate.run();assert.equal(a.length,2);assert.deepEqual(duplicate.loads,ids);
+ const duplicate=fixture([rows[0],rows[0],rows[1]]),a=await duplicate.run();assert.equal(a.length,2);assert.deepEqual(duplicate.loads,ids);assert.deepEqual(duplicate.urls,rows.map(r=>'models/blender-buildings/'+r.file+'?v='+r.sha256));
+ const missingDigest=fixture([{...rows[0],sha256:undefined},rows[1]]);assert.equal((await missingDigest.run()).length,1);assert.deepEqual(missingDigest.loads,[ids[1]]);assert.equal(missingDigest.shells[0].fallback.visible,true);
+ const badDigest=fixture([{...rows[0],sha256:'bad'},{...rows[1],sha256:'a'.repeat(63)}]);assert.equal((await badDigest.run()).length,0);assert.equal(badDigest.constructors,0);assert.equal(badDigest.shells.every(s=>s.fallback.visible),true);
  const wrong=fixture([{...rows[0],bytes:12000000},{...rows[1],center:[999,999]},null]);assert.equal((await wrong.run()).length,0);assert.equal(wrong.constructors,0);
  const stale=fixture([{...rows[0],floors:4},{...rows[1],panels:13}]);assert.equal((await stale.run()).length,0);assert.equal(stale.constructors,0);assert.equal(stale.shells.every(s=>s.fallback.visible),true);
  const emptyScene=fixture(rows,[],[],[ids[0]]);assert.equal((await emptyScene.run()).length,1);assert.equal(emptyScene.shells[0].fallback.visible,true);assert.equal(emptyScene.shells[0].children.length,0);
