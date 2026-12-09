@@ -273,6 +273,15 @@ PRPG.initCampusNPCs=function(w){
   g.position.set(x,(w.ground?.(x,z)??0)+.1,z);w.scene.add(g);
   people.push({id,name,lines,g,route,x,z,way:1,dir:1,yaw:0,phase:people.length*1.7,next:0});
  }
+ // Gwanak vehicles.js people() (blob 258d9cb66f87448d32a3462dc60b6661291c3af7):
+ // collect visible, outdoor NPC positions. All eight local actors are cheap
+ // to include; the same snapshot also protects off-screen traffic recycling.
+ w.campusPedestrianObstacles=()=>{
+  const out=[];
+  for(const n of people)if(n.g.visible!==false&&!n.inside&&Number.isFinite(n.x)&&Number.isFinite(n.z))
+   out.push({circle:true,x:n.x,z:n.z,radius:.4});
+  return out;
+ };
  const b=document.createElement("button"),out=document.createElement("p");b.type="button";b.textContent="학생과 대화";out.setAttribute("role","status");document.querySelector("aside").append(b,out);
  function closest(){if(!w.avatar.visible||w.activeVehicle)return null;const p=w.avatar.position;let best=null,d=6;for(const n of people){if(!n.g.visible)continue;const r=Math.hypot(n.g.position.x-p.x,n.g.position.z-p.z);if(r<d){best=n;d=r}}return best}
  // Both the original life button and the friend book call the same nearby NPC interaction.
