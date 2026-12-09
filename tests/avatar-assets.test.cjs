@@ -37,3 +37,45 @@ for(const body of Object.keys(m.bodies))for(const slot of ["head","top","legs","
 assert(fs.readFileSync(path.join(root,"LICENSE-Quaternius.txt"),"utf8").includes("CC0"));
 assert(fs.readFileSync(path.join(root,"LICENSE-THREE.txt"),"utf8").includes("MIT"));
 console.log("KAIST donor GLB byte identity, manifest coverage and license passed");
+
+
+async function verifyRecovery(source,manifest,assert){
+ const cut=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i+1);if(i<0||j<0)throw Error("missing production block "+a);return source.slice(i,j)};
+ const reg=cut(" function register(def={}){","\n function firstPreset(");
+ const open=cut("  function open(first){","\n  if(K.dock?.section)");
+ const bootStart=source.includes("  function loadInitialAvatar()")?"  if(classic)return;\n  function loadInitialAvatar()":"  if(classic)return;\n  const school=";
+ const boot=cut(bootStart,"\n });\n})();");
+ const badUrl={...manifest,parts:[{...manifest.parts[0],id:"qa-invalid-order"},{...manifest.parts[1],file:"http://["}]};
+ const incomplete={...manifest,parts:manifest.parts.filter(p=>p.slot==="head")};
+ for(const bad of [null,badUrl,incomplete]){
+  const run=new Function("assert","manifest","bad", "return (async()=>{"+
+   'const parts=new Map(),bodies=new Map(),presets=new Map(),PARTS=["head","top","legs","feet"];let order=[];'+
+   'const K={toast(){toasts++}},L=(a,b)=>b,classic=false,KEY="postech.avatar.v1",BLACK_HAIR="#1d1b1a";'+
+   'const dialog={open:false},document={querySelector(){return null}},window={},console={warn(){}};'+
+   'let camBefore=null,status="loading",error="",pending=null,initialProfile=null,clipNames={},everyday=null,unlocks={},calls=0,toasts=0,wears=0,unblock;'+
+   'const url=x=>{if(x==="http://[")throw TypeError("Invalid URL");return x};'+
+   'const localStorage={getItem(){return \'{"body":"f","colors":{"hair":"#123456"}}\'}};'+
+   'const normalize=p=>p;const wear=async p=>{wears++;assert.equal(p.body,"f");assert.equal(p.colors.hair,"#123456");status="ready";return true};'+
+   'const fetch=()=>{calls++;if(calls===1)return Promise.resolve(bad?{ok:true,json:async()=>bad}:{ok:false,status:503});return new Promise(resolve=>{unblock=()=>resolve({ok:true,json:async()=>manifest})})};'+reg+open+boot+
+   'assert.equal(await pending,false);assert.equal(status,"failed");assert.equal(parts.size,0);assert.equal(bodies.size,0);assert.equal(presets.size,0);assert.deepEqual(order,[]);assert.deepEqual(clipNames,{});assert.deepEqual(unlocks,{});assert.equal(everyday,null);assert.equal(wears,0);'+
+   'open(true);assert.equal(calls,1);open(false);assert.equal(calls,2);assert.equal(status,"loading");const attempt=pending;open(false);assert.equal(calls,2);assert.equal(attempt,pending);assert.equal(toasts,2);assert.equal(dialog.open,false);unblock();assert.equal(await attempt,true);assert.equal(status,"ready");assert.equal(wears,1);assert.equal(initialProfile.body,"f");assert.deepEqual(order,manifest.parts.map(p=>p.id));assert.equal(presets.size,manifest.presets.length);assert.equal(dialog.open,false);})();');
+  await run(assert,manifest,bad);
+ }
+}
+
+function verifyAssetURLs(source,assert){
+ const start=source.indexOf(" const url=f=>{"),end=source.indexOf("\n function register",start);
+ assert(start>=0&&end>start);
+ for(const revision of ["?v=abc123",""]){
+  const resolver=new Function("URL","revision",'const SCRIPT_URL=new URL("https://example.test/postech-rpg/campus-avatar.js"+revision),ROOT=new URL("./models/avatar-assets/",SCRIPT_URL),ASSET_VERSION=SCRIPT_URL.searchParams.get("v");'+source.slice(start,end)+";return url;")(URL,revision);
+  assert.equal(resolver("manifest.json"),"https://example.test/postech-rpg/models/avatar-assets/manifest.json"+revision);
+  assert.equal(resolver("parts/x.glb"),"https://example.test/postech-rpg/models/avatar-assets/parts/x.glb"+revision);
+  assert.equal(resolver("parts/x.glb?v=pin"),"https://example.test/postech-rpg/models/avatar-assets/parts/x.glb?v=pin");
+  assert.equal(resolver("https://other.test/x.glb"),"https://other.test/x.glb");
+  assert.equal(resolver("../other.glb"),"https://example.test/postech-rpg/models/other.glb");
+ }
+}
+
+const avatarSource=fs.readFileSync(path.join(__dirname,"../campus-avatar.js"),"utf8");
+verifyAssetURLs(avatarSource,assert);
+verifyRecovery(avatarSource,m,assert).then(()=>console.log("KAIST manifest recovery and revision URLs passed"),e=>{console.error(e);process.exitCode=1});
