@@ -443,6 +443,46 @@ async function captureBuildingAudits(page){
  await page.locator('#game-options').waitFor({state:'hidden'});
  await page.locator('#pn-editbar').waitFor({state:'visible'});
  assert(await page.evaluate(()=>Panels.editing));
+ // Exercise the donor's real pointer-driven panel positioning and debounced save, not Panels._data mutation.
+ if(name==='desktop'){
+  const hud=page.locator('#hud');
+  const before=await hud.boundingBox();
+  assert(before&&before.width>0&&before.height>0,'HUD missing in layout editor');
+  const start=await hud.evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   for(const fy of [.5,.25,.75])for(const fx of [.25,.5,.75]){
+    const x=r.left+r.width*fx,y=r.top+r.height*fy;
+    if(document.elementFromPoint(x,y)===el)return {x,y};
+   }
+   return null;
+  });
+  assert(start,'HUD drag surface obstructed');
+  await page.mouse.move(start.x,start.y);
+  await page.mouse.down();
+  try{
+   await page.mouse.move(start.x+96,start.y+72,{steps:8});
+   await page.waitForFunction(()=>document.getElementById('hud').classList.contains('pn-dragging'));
+  }finally{await page.mouse.up();}
+  await page.waitForFunction(()=>{
+   const el=document.getElementById('hud'),s=JSON.parse(localStorage.getItem('postech.panels.v1')||'{}').desk?.hud;
+   return el.classList.contains('pn-moved')&&!el.classList.contains('pn-dragging')&&!document.body.classList.contains('pn-drag-any')&&Number.isFinite(s?.fx)&&Number.isFinite(s?.fy);
+  });
+  const moved=await hud.evaluate(el=>{
+   const r=el.getBoundingClientRect(),s=JSON.parse(localStorage.getItem('postech.panels.v1')).desk.hud;
+   return {x:r.left,y:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,fx:s.fx,fy:s.fy,vw:document.documentElement.clientWidth,vh:document.documentElement.clientHeight};
+  });
+  assert(Math.hypot(moved.x-before.x,moved.y-before.y)>40,'HUD did not move '+JSON.stringify(moved));
+  assert(moved.x>=-1&&moved.y>=-1&&moved.right<=moved.vw+1&&moved.bottom<=moved.vh+1,'HUD moved outside viewport '+JSON.stringify(moved));
+  assert(Math.abs(moved.x-moved.fx*(moved.vw-moved.width))<=2&&Math.abs(moved.y-moved.fy*(moved.vh-moved.height))<=2,'saved normalized HUD position differs from rendered position '+JSON.stringify(moved));
+  await page.screenshot({path:'smoke-output/desktop-hud-moved.png'});
+  await activate('#pn-editbar [data-a="reset"]');
+  await page.waitForFunction(()=>{
+   const el=document.getElementById('hud'),s=JSON.parse(localStorage.getItem('postech.panels.v1')||'{}').desk?.hud;
+   return !el.classList.contains('pn-moved')&&s?.fx==null&&s?.fy==null;
+  });
+  const reset=await hud.boundingBox();
+  assert(reset&&Math.abs(reset.x-before.x)<=2&&Math.abs(reset.y-before.y)<=2,'HUD reset did not restore CSS default position');
+ }
  await activate('#pn-editbar [data-a="done"]');
  await page.locator('#pn-editbar').waitFor({state:'hidden'});
  assert(!(await page.evaluate(()=>Panels.editing)));
