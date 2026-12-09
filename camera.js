@@ -24,15 +24,19 @@ PRPG.initView=function(w){
  // KAIST player.js @ 0ea0b9d27280a915d49524ded5a4593f130249cb:
  // separate the single non-touch drag owner from the multi-touch gesture.
  // A mouse/pen must never become the second finger of a pinch.
- let drag=null;
+ // KAIST player.js @ 3a8c6bf962a0de220c6a53208bfc41fa7c559628: only an intentional mouse drag delays chase follow.
+ let drag=null,dragDistance=0;
  cv.addEventListener("pointerdown",e=>{
   if(e.pointerType==="touch"){if(drag!==null)return;}
   else if(e.button!==0||drag!==null||points.size)return;
   try { cv.setPointerCapture(e.pointerId); } catch (_) { return; }
-  if(e.pointerType!=="touch")drag=e.pointerId;
+  if(e.pointerType!=="touch"){drag=e.pointerId;dragDistance=0;}
   points.set(e.pointerId,{x:e.clientX,y:e.clientY});resetPinch();
  });
- cv.addEventListener("pointermove",e=>{const old=points.get(e.pointerId);if(!old)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});freeLook=2;
+ cv.addEventListener("pointermove",e=>{const old=points.get(e.pointerId);if(!old)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const dx=e.clientX-old.x,dy=e.clientY-old.y;
+  if(drag===e.pointerId){dragDistance+=Math.hypot(dx,dy);if(dragDistance>5)freeLook=2;}
+  else freeLook=2;
   if(points.size>=2){
    if(points.size!==2)return;
    const [a,b]=[...points.values()],distance=Math.hypot(a.x-b.x,a.y-b.y);
@@ -47,7 +51,7 @@ PRPG.initView=function(w){
  for(const type of ["pointerup","pointercancel","lostpointercapture"])cv.addEventListener(type,e=>{if(points.delete(e.pointerId)){if(drag===e.pointerId)drag=null;resetPinch();}});
  cv.addEventListener("wheel",e=>{e.preventDefault();cam.dist=clamp(cam.dist*Math.exp(clamp(e.deltaY,-500,500)*.001),4,90);chase={}},{passive:false});
  addEventListener("keydown",e=>{if(!e.isComposing&&!e.target?.isContentEditable&&e.code==="KeyV"&&!e.repeat&&!document.querySelector("dialog[open]")&&!e.target.closest?.("input,textarea,select,[contenteditable=true]"))cycle()});
- const clearViewInput=()=>{points.clear();pinch=0;drag=null;};
+ const clearViewInput=()=>{points.clear();pinch=0;drag=null;dragDistance=0;};
  // KAIST player.js @ 612f5a47a0ff87466c5917edbf533d8302a83ecd: editors take ownership of gameplay input.
  document.addEventListener("focusin", e => {
       if (e.target?.isContentEditable || e.target.closest?.("input, textarea, select, [contenteditable=true], dialog[open]")) clearViewInput();
