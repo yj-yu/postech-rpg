@@ -925,7 +925,17 @@ async function captureBuildingAudits(page){
    assert.equal(await spectator.locator('[aria-label="가상 관중석"] button').count(),30);
    await close();await spectator.waitFor({state:'hidden'});
    assert.equal(await page.evaluate(()=>localStorage.getItem('postech.spectator.best.v1')),null,'aborted spectator run saved a score');
-   await activate(entry);await start();
+   assert.equal(await page.evaluate(()=>localStorage.getItem('postech.spectator.clean.v1')),null,'aborted run granted clean achievement');
+   // The assignment must use the existing lifecycle-safe activity handoff.
+   await activate(page.locator('#side').getByRole('button',{name:'포스텍 생활 사전',exact:true}));
+   const assignmentBook=page.locator('#campus-lexicon');
+   await assignmentBook.waitFor({state:'visible'});
+   await activate(assignmentBook.getByRole('button',{name:'포카전 응원석 취재 의뢰',exact:true}));
+   assert.match(await assignmentBook.textContent(),/예약석 실수 없는 완료 도장 0\/1/);
+   await activate(assignmentBook.getByRole('button',{name:'관중 안내 연습 열기',exact:true}));
+   await spectator.waitFor({state:'visible'});
+   assert.equal(await assignmentBook.evaluate(d=>d.open),false,'lexicon remained open over spectator');
+   await start();
    if(name==='desktop'){
     const vacant=spectator.getByRole('button',{name:/^\d+ 빈자리$/});
     let scored=false;
