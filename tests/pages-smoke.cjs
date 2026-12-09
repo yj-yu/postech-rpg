@@ -322,6 +322,16 @@ async function captureBuildingAudits(page){
  if(name==='desktop')assert(layout.goal.x+layout.goal.w/2>layout.width/2,'desktop goals not on right');else assert(layout.goal.x+layout.goal.w/2<layout.width/2&&layout.goal.h<50,'mobile goals should collapse into a compact left chip');
  if(name==='mobile')assert(await page.locator('#qn-tracker .pn-chipl').textContent().then(t=>t.includes('목표')),'mobile goal chip must remain visible');
  assert(layout.bar.b>layout.height*.8,'dock not at bottom');
+
+ // The donor's compact status panel and live clock must occupy the actual HUD,
+ // not merely exist as hidden DOM elements.
+ assert(await page.locator('#hx-clk').isVisible(),'minimap clock hidden');
+ const clockFit=await page.evaluate(()=>{
+  const c=document.getElementById('hx-clk').getBoundingClientRect(),m=document.getElementById('pn-mini').getBoundingClientRect();
+  return c.width>0&&c.height>0&&c.left>=m.left-1&&c.right<=m.right+1&&c.top>=m.top-1&&c.bottom<=m.bottom+1;
+ });
+ assert(clockFit,'clock outside minimap');
+ if(name==='desktop')assert(layout.hud.w<=320,'desktop status HUD no longer compact');
  // Native Gwanak panel controls must not compete with POSTECH's chat-sheet fold.
  assert.equal(await page.locator('#qn-tracker .pn-minb').count(),1,'one goal minimize control');
  assert.equal(await page.locator('#postech-target-fold').count(),0,'duplicate goal fold control');
@@ -2045,6 +2055,24 @@ async function captureBuildingAudits(page){
  assert.equal(await page.locator('#mp-chat-form').count(),1,'chat sheet must use the original form');
  assert.equal(await page.locator('#mp-chat').getAttribute('enterkeyhint'),'send','native keyboard send hint');
  if(name==='mobile')await assertPortraitChat();
+ else {
+  // Explicit offline chat is the existing working lobby entry, not a fake
+  // connected chat. Capture all five donor HUD regions together.
+  const hudZones=await page.evaluate(()=>{
+   const rect=id=>{const r=document.getElementById(id).getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,w:r.width,h:r.height}};
+   const hit=id=>{const e=document.getElementById(id),r=e.getBoundingClientRect();return r.width>0&&r.height>0&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));};
+   return {hud:rect('hud'),mini:rect('pn-mini'),goal:rect('qn-tracker'),chat:rect('net-box'),dock:rect('hx-bar'),width:innerWidth,height:innerHeight,chatJoin:hit('hx-chat-join'),chatFold:hit('hx-chat-fold'),dockHit:hit('hx-cat-together')};
+  });
+  const {hud,mini,goal,chat,dock,width,height}=hudZones;
+  const inside=r=>r.w>0&&r.h>0&&r.left>=-1&&r.top>=-1&&r.right<=width+1&&r.bottom<=height+1;
+  const separate=(a,b)=>a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1;
+  assert([hud,mini,goal,chat,dock].every(inside),'five HUD zones must fit the viewport '+JSON.stringify(hudZones));
+  assert(chat.left<width*.1&&chat.right<width/2&&chat.bottom>height/2,'desktop chat must be bottom-left '+JSON.stringify(hudZones));
+  assert(chat.bottom<=dock.top+1&&separate(hud,chat)&&separate(mini,goal),'default HUD zones overlap '+JSON.stringify(hudZones));
+  assert(hudZones.chatJoin&&hudZones.chatFold&&hudZones.dockHit,'visible chat or dock controls obstructed '+JSON.stringify(hudZones));
+  await page.screenshot({path:'smoke-output/desktop-five-zone-hud.png'});
+  console.log('desktop: five-zone HUD geometry and chat/dock hit targets passed');
+ }
 
  await activate('#hx-chat-fold');assert(!(await page.locator('#mp-chat-form').isVisible()),'chat fold failed');
  if(name==='mobile'){
