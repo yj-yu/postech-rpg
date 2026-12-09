@@ -499,6 +499,7 @@ async function captureBuildingAudits(page){
    return {x:r.left,y:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,fx:s.fx,fy:s.fy,vw:document.documentElement.clientWidth,vh:document.documentElement.clientHeight};
   },device);
   assert(await page.evaluate(device=>{const other=JSON.parse(localStorage.getItem('postech.panels.v1'))[device==='phone'?'desk':'phone']?.hud;return other?.fx==null&&other?.fy==null;},device),'HUD position leaked into other device layout');
+  if(touchSession)assert(Math.abs(moved.width-before.width)<=2&&Math.abs(moved.height-before.height)<=2,'mobile HUD changed size on drag '+JSON.stringify({before,moved}));
   assert(Math.hypot(moved.x-before.x,moved.y-before.y)>40,'HUD did not move '+JSON.stringify(moved));
   assert(moved.x>=-1&&moved.y>=-1&&moved.right<=moved.vw+1&&moved.bottom<=moved.vh+1,'HUD moved outside viewport '+JSON.stringify(moved));
   assert(Math.abs(moved.x-moved.fx*(moved.vw-moved.width))<=2&&Math.abs(moved.y-moved.fy*(moved.vh-moved.height))<=2,'saved normalized HUD position differs from rendered position '+JSON.stringify(moved));
