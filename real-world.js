@@ -1197,8 +1197,9 @@ PRPG.engineering1FacadePlan=function(b,ring,height,ground,baseY){
 // frontage is evidenced; spacing, depth, colour, all unseen faces and the
 // roof are schematic. No entrance orientation is established or asserted.
 // Reference pixels are NOT distributed and this is not Mapillary evidence.
-PRPG.piaiDetailVersion="piai-cladding-window-groups-v1";
-PRPG.piaiFacadePlan=function(b,ring,height){
+// Grade contact follows the Engineering 1/LG Research bay rule, not new survey evidence.
+PRPG.piaiDetailVersion="piai-cladding-window-groups-grade-v2";
+PRPG.piaiFacadePlan=function(b,ring,height,ground,baseY){
  if(Number(b?.osm)!==136961597||!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3||height>80)return [];
  const area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
  if(!Number.isFinite(area)||Math.abs(area)<.01)return [];
@@ -1218,11 +1219,25 @@ PRPG.piaiFacadePlan=function(b,ring,height){
   const tiles=Math.max(1,Math.min(100,Math.round(len/1.25))),tw=len/tiles;
   for(let k=1;k<tiles;k++)panel(k*tw-.018,k*tw+.018,0,height,.052,joint,"wall","vertical-joint");
   for(let j=0;j<floors;j++){
-   const y=j*story,lo=y+story*.32,hi=y+story*.77;
+   const y=j*story,nominalLo=y+story*.32,hi=y+story*.77;
    for(const h of [.17,.56,.94])panel(0,len,y+story*h-.018,y+story*h+.018,.052,joint,"wall","horizontal-joint");
    if(len<3.2||bw<2.2)continue;
    for(let k=0;k<bays;k++){
     const l=k*bw+bw*.08,r=(k+1)*bw-bw*.08;
+    // Directly reuse the Engineering 1 grade-aware bay sampling envelope.
+    // Keep all three panes aligned, trim from the bottom, and leave buried
+    // bays as solid cladding. The game DEM does not establish real basements.
+    let lo=nominalLo;
+    if(typeof ground==="function"&&Number.isFinite(baseY)){
+     const left=Math.max(0,l-.04),right=Math.min(len,r+.04);
+     const n=Math.max(1,Math.ceil((right-left)/.25));let grade=-Infinity;
+     for(let sample=0;sample<=n;sample++)for(const d of [.005,.05,.085,.115,.145,.17]){
+      const s=left+(right-left)*sample/n,g=ground(a[0]+ux*s+nx*d,a[1]+uz*s+nz*d)-baseY;
+      grade=Number.isFinite(g)?Math.max(grade,g):Infinity;
+     }
+     lo=Math.max(lo,grade+.25);
+    }
+    if(hi-lo<.35)continue;
     panel(l,r,lo,hi,.085,frame,"metal","window-frame");
     const innerL=l+.075,innerR=r-.075,step=(innerR-innerL)/3;
     for(let pane=0;pane<3;pane++){
@@ -1605,7 +1620,7 @@ PRPG.residenceFacadePlan=function(b,ring,height,frontage,libraryCenter,ground,ba
  if(Number(b.osm)===137110020)return PRPG.giftFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136961695)return PRPG.lgResearchFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136186601)return PRPG.boicFacadePlan(b,ring,height,frontage);
- if(Number(b.osm)===136961597)return PRPG.piaiFacadePlan(b,ring,height);
+ if(Number(b.osm)===136961597)return PRPG.piaiFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136189135)return PRPG.engineering1FacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136179047)return PRPG.posplexFacadePlan(b,ring,height,frontage);
  if(Number(b.osm)===136961863)return PRPG.gymFacadePlan(b,ring,height);
