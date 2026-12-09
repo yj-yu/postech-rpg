@@ -51,7 +51,8 @@ PRPG.initBuildingLabels=function(w){
 };
 PRPG.initOptions=function(w){
  const d=document.getElementById("game-options"),btn=document.getElementById("settings-open"),quality=document.getElementById("graphics-quality"),labels=document.getElementById("building-labels"),follow=document.getElementById("camera-follow"),range=document.getElementById("camera-distance");
- const state={quality:"auto",labels:true,lbNear:220,follow:true,distance:14,camSens:1,camInvX:false,camInvY:false};try{const x=JSON.parse(localStorage.getItem("postech.options.v1")||"{}");if(["auto","low","mid","high"].includes(x.quality))state.quality=x.quality;if(typeof x.labels==="boolean")state.labels=x.labels;if(Number.isFinite(x.lbNear))state.lbNear=Math.max(30,Math.min(300,Math.round(x.lbNear/10)*10));if(typeof x.follow==="boolean")state.follow=x.follow;if(Number.isFinite(x.distance))state.distance=Math.max(4,Math.min(90,x.distance));if(Number.isFinite(x.camSens))state.camSens=Math.max(.3,Math.min(2,Math.round(x.camSens*10)/10));for(const k of ["camInvX","camInvY"])if(typeof x[k]==="boolean")state[k]=x[k]}catch{}
+ const DEF={labels:true,lbNear:220};
+ const state={quality:"auto",...DEF,follow:true,distance:14,camSens:1,camInvX:false,camInvY:false};try{const x=JSON.parse(localStorage.getItem("postech.options.v1")||"{}");if(["auto","low","mid","high"].includes(x.quality))state.quality=x.quality;if(typeof x.labels==="boolean")state.labels=x.labels;if(Number.isFinite(x.lbNear))state.lbNear=Math.max(30,Math.min(300,Math.round(x.lbNear/10)*10));if(typeof x.follow==="boolean")state.follow=x.follow;if(Number.isFinite(x.distance))state.distance=Math.max(4,Math.min(90,x.distance));if(Number.isFinite(x.camSens))state.camSens=Math.max(.3,Math.min(2,Math.round(x.camSens*10)/10));for(const k of ["camInvX","camInvY"])if(typeof x[k]==="boolean")state[k]=x[k]}catch{}
  w.options=state;const save=()=>{try{localStorage.setItem("postech.options.v1",JSON.stringify(state))}catch{}};
  function applyQuality(){const max={auto:1.5,low:.75,mid:1.25,high:2}[state.quality];w.renderer.setPixelRatio(Math.min(devicePixelRatio,max));w.renderer.setSize(innerWidth,innerHeight,false)}
  const distanceValue=document.createElement("span");
@@ -88,6 +89,12 @@ PRPG.initOptions=function(w){
  // Gwanak ui-options.js @ c67116c3e2ddea3eeea3a8bdf5225efa08dd3125: section jump navigation.
  // Native POSTECH dialog adapter: map only to existing sections and honor reduced motion.
  const L=(ko,en)=>ko;
+ // Gwanak ui-options.js blob c5c27a39b7ffa47e6e390e491922d4b3958e2a1d: dispHTML / bind dispdef.
+ // Only reset implemented label settings and the real Panels minimap; keep quality, camera and environment.
+ minimap.closest("label").insertAdjacentHTML("afterend",`<p class="note"><button type="button" data-uoa="dispdef">${L("표시 기본값","Display defaults")}</button></p>`);
+ const defaults=d.querySelector('[data-uoa="dispdef"]');
+ defaults.title="건물 이름표·거리와 미니맵 초기화";
+ defaults.onclick=()=>{for(const k in DEF)state[k]=DEF[k];EXT.minimap.set(true);labels.checked=state.labels;syncLabelRange();syncMinimap();save();};
  const nav=document.createElement("nav");nav.className="uo-nav";nav.setAttribute("aria-label",L("설정 칸 바로가기","Jump to settings section"));
  const jumps=[["🖥",L("화면","Graphics"),()=>quality.closest("section")],["🎥",L("카메라","Camera"),()=>range.closest("section")],["🌤",L("환경","Environment"),()=>document.getElementById("season-mode").closest("section")]];
  for(const [i,n,f] of jumps){const b=document.createElement("button");b.type="button";b.textContent=i+" "+n;b.onclick=()=>{const el=f();if(el)el.scrollIntoView({block:"start",behavior:(document.body.classList.contains("ui-calm")||matchMedia("(prefers-reduced-motion: reduce)").matches)?"auto":"smooth"});};nav.appendChild(b);}
