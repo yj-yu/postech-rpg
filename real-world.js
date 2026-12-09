@@ -1517,7 +1517,7 @@ PRPG.giftFacadePlan=function(b,ring,height,ground,baseY){
 // https://brochure.postech.ac.kr/en/sub/campus.php
 // Long-wall placement, bay widths and colours are schematic. Entrance direction,
 // curved canopy, roof setback and unseen facades are not surveyed. No photo pixels.
-PRPG.nintDetailVersion="nint-fab1-ribbon-v1";
+PRPG.nintDetailVersion="nint-fab1-cornice-v2";
 PRPG.nintFacadePlan=function(b,ring,height){
  if(Number(b?.osm)!==639992759||!Number.isInteger(b.fl)||b.fl<2||b.fl>16||
     !Number.isFinite(height)||height<3||height>80||!Array.isArray(ring)||ring.length<3||
@@ -1547,10 +1547,18 @@ PRPG.nintFacadePlan=function(b,ring,height){
      panel(m-half,m+half,bottom,top,.115,topStorey?"#31545f":"#397f95","glass",ribbon&&!topStorey?"ribbon-glass":"punched-glass",j);
      if(ribbon&&!topStorey&&dx>1)panel(m-.024,m+.024,bottom,top,.15,"#b6c2c3","metal","mullion",j);
     }
-    if(ribbon&&!topStorey)panel(left,right,top+.025,top+.115,.19,"#b6c2c3","metal","horizontal-rail",j);
+    if(ribbon&&!topStorey){
+     // Paired silver bands visible in official exterior photographs; offsets are schematic.
+     panel(left,right,top+.025,top+.115,.19,"#b6c2c3","metal","horizontal-rail",j);
+     panel(left,right,bottom-.115,bottom-.025,.19,"#b6c2c3","metal","lower-horizontal-rail",j);
+    }
    }
   }
-  panel(0,len,height-.12,height,.13,"#c8cbca","ledge","roof-edge",b.fl-1);
+  // Public exterior reference shows an expressed pale roof fascia and projecting cap.
+  // Preserve the OSM roof height and footprint; projection and fascia thickness are estimates.
+  const fascia=Math.min(.34,story*.12),cap=Math.min(.12,fascia*.5);
+  panel(0,len,height-fascia,height-cap,.21,"#c8cbca","ledge","roof-fascia",b.fl-1);
+  panel(0,len,height-cap,height,.34,"#c8cbca","ledge","roof-edge",b.fl-1);
  }
  return out.length<=10000?out:[];
 };
