@@ -1,0 +1,283 @@
+{
+  "version": 3,
+  "note": "캐릭터 부품 목록. bodies(체형)마다 뼈대와 동작 파일 하나, parts는 머리(헤어), 상의, 하의, 신발 부품. presets는 처음 고르기 편한 조합. parts 순서는 멀티 전송 번호라 바꾸지 않는다(tools/avatar_pack.mjs가 지킨다). POSTECH opt-in pilot: four donor outfits; other donor parts not yet imported. No network look transmission.",
+  "license": "CC0-1.0",
+  "originalSources": [
+    "https://quaternius.com/packs/ultimatemodularcharacters.html",
+    "https://quaternius.com/packs/ultimatemodularwomen.html"
+  ],
+  "clips": {
+    "idle": "Idle",
+    "walk": "Walk",
+    "run": "Run",
+    "interact": "Interact",
+    "death": "Death",
+    "punchL": "Punch_Left",
+    "punchR": "Punch_Right",
+    "hit": "HitRecieve",
+    "wave": "Wave"
+  },
+  "presets": [
+    {
+      "id": "hoodie",
+      "body": "m",
+      "head": "m-casualhoodie-head",
+      "top": "m-casualhoodie-top",
+      "legs": "m-casualhoodie-legs",
+      "feet": "m-casualhoodie-feet",
+      "label": [
+        "후드티",
+        "Hoodie"
+      ]
+    },
+    {
+      "id": "casual",
+      "body": "m",
+      "head": "m-casual2-head",
+      "top": "m-casual2-top",
+      "legs": "m-casual2-legs",
+      "feet": "m-casual2-feet",
+      "label": [
+        "캐주얼 A",
+        "Casual A"
+      ]
+    },
+    {
+      "id": "casual-f",
+      "body": "f",
+      "head": "f-casual-head",
+      "top": "f-casual-top",
+      "legs": "f-casual-legs",
+      "feet": "f-casual-feet",
+      "label": [
+        "캐주얼 B",
+        "Casual B"
+      ]
+    }
+  ],
+  "loader": {
+    "source": "yj-yu/world-rpg-template/city/gltf-loader.js",
+    "revision": "aa55e74b949d68c09add39962c621676c8e868bb",
+    "sha": "6070ecb5ed063093a599ddbaa9397dba2ff3afa6",
+    "license": "MIT"
+  },
+  "source": "LuanDucate/Ducz.CharacterCreator",
+  "revision": "fcd215b58eec5c9ed97d0ba5f696d0e7dc085e08",
+  "bodies": {
+    "m": {
+      "anims": "anims-m.glb",
+      "label": [
+        "남성",
+        "Male"
+      ]
+    },
+    "f": {
+      "anims": "anims-f.glb",
+      "label": [
+        "여성",
+        "Female"
+      ]
+    }
+  },
+  "parts": [
+    {
+      "id": "m-casualhoodie-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "casualhoodie",
+      "file": "parts/m-casualhoodie-top.glb",
+      "label": [
+        "후드티",
+        "Hoodie"
+      ],
+      "source": "public/models/Male/Casual_Hoodie.glb"
+    },
+    {
+      "id": "m-casualhoodie-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "casualhoodie",
+      "file": "parts/m-casualhoodie-feet.glb",
+      "label": [
+        "후드티",
+        "Hoodie"
+      ],
+      "source": "public/models/Male/Casual_Hoodie.glb"
+    },
+    {
+      "id": "m-casualhoodie-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "casualhoodie",
+      "file": "parts/m-casualhoodie-head.glb",
+      "label": [
+        "후드티",
+        "Hoodie"
+      ],
+      "source": "public/models/Male/Casual_Hoodie.glb"
+    },
+    {
+      "id": "m-casualhoodie-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "casualhoodie",
+      "file": "parts/m-casualhoodie-legs.glb",
+      "label": [
+        "후드티",
+        "Hoodie"
+      ],
+      "source": "public/models/Male/Casual_Hoodie.glb"
+    },
+    {
+      "id": "m-casual2-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "casual2",
+      "file": "parts/m-casual2-top.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Male/Casual_2.glb"
+    },
+    {
+      "id": "m-casual2-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "casual2",
+      "file": "parts/m-casual2-feet.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Male/Casual_2.glb"
+    },
+    {
+      "id": "m-casual2-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "casual2",
+      "file": "parts/m-casual2-head.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Male/Casual_2.glb"
+    },
+    {
+      "id": "m-casual2-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "casual2",
+      "file": "parts/m-casual2-legs.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Male/Casual_2.glb"
+    },
+    {
+      "id": "f-casual-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "casual",
+      "file": "parts/f-casual-top.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Female/Casual.glb"
+    },
+    {
+      "id": "f-casual-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "casual",
+      "file": "parts/f-casual-feet.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Female/Casual.glb"
+    },
+    {
+      "id": "f-casual-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "casual",
+      "file": "parts/f-casual-head.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Female/Casual.glb"
+    },
+    {
+      "id": "f-casual-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "casual",
+      "file": "parts/f-casual-legs.glb",
+      "label": [
+        "캐주얼",
+        "Casual"
+      ],
+      "source": "public/models/Female/Casual.glb"
+    },
+    {
+      "id": "f-formal-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "formal",
+      "file": "parts/f-formal-head.glb",
+      "label": [
+        "원피스",
+        "Formal"
+      ],
+      "source": "public/models/Female/Formal.glb"
+    },
+    {
+      "id": "f-formal-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "formal",
+      "file": "parts/f-formal-top.glb",
+      "label": [
+        "원피스",
+        "Formal"
+      ],
+      "source": "public/models/Female/Formal.glb"
+    },
+    {
+      "id": "f-formal-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "formal",
+      "file": "parts/f-formal-feet.glb",
+      "label": [
+        "원피스",
+        "Formal"
+      ],
+      "source": "public/models/Female/Formal.glb"
+    },
+    {
+      "id": "f-formal-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "formal",
+      "file": "parts/f-formal-legs.glb",
+      "label": [
+        "원피스",
+        "Formal"
+      ],
+      "source": "public/models/Female/Formal.glb"
+    }
+  ],
+  "everyday": [
+    "casualhoodie",
+    "casual2",
+    "casual",
+    "formal"
+  ],
+  "unlocks": {}
+}
