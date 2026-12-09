@@ -533,7 +533,18 @@ async function captureBuildingAudits(page){
  assert(await page.locator('#hx-clk').isVisible(),'restored minimap clock hidden');
  await activate('#hx-settings');
  assert(await minimapToggle.isChecked(),'dock panel recovery must update minimap setting');
+ // Original Gwanak display defaults must restore only real POSTECH display controls.
+ await labelRange.fill('30');await page.locator('#building-labels').uncheck();await minimapToggle.uncheck();
+ const beforeDefaults=await page.evaluate(()=>{const {labels,lbNear,...rest}=__g.world.options;return rest;});
+ await activate('#game-options [data-uoa="dispdef"]');
+ assert(await page.locator('#game-options').evaluate(d=>d.open),'display defaults closed settings');
+ assert(await page.locator('#building-labels').isChecked());assert(await labelRange.isEnabled());
+ assert.equal(await labelRange.inputValue(),'220');assert.equal(await labelRange.locator('..').locator('output').textContent(),'220m');
+ assert(await minimapToggle.isChecked());
+ assert.deepEqual(await page.evaluate(()=>{const {labels,lbNear,...rest}=__g.world.options;return rest;}),beforeDefaults);
+ assert.deepEqual(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('postech.options.v1'));return [s.labels,s.lbNear];}),[true,220]);
  await activate('#game-options form button');
+ await page.locator('#pn-mini').waitFor({state:'visible'});
  await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
  // Keep both chat orientations in the existing real touch rotation. Later smoke
  // exercises raw CDP input and expensive WebGL audits; do not add a second rotation there.
