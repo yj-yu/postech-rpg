@@ -98,13 +98,29 @@ async function run(){
    for(const id of ['pause','spDn','spv','spUp'])assert(await page.locator('#dk-clock-'+id).isDisabled(),'online dock clock control enabled');
    await page.locator('#dk-panel .dk-x').click();
   }
-  stage='keyboard movement and remote pose';await a.bringToFront();
+  // A hidden sender skips pose sends. SwiftShader can render fewer than two
+  // frames in 1500ms, so wait for actual input/frame/receiver state, not a delay.
+  stage='sender foreground and input readiness';activePage=a;await a.bringToFront();
+  await a.waitForFunction(()=>document.visibilityState==='visible'&&document.hasFocus()&&!__g.world.uiPaused&&!document.querySelector('dialog[open]')&&document.getElementById('dk-panel').hidden,null,{polling:250});
+  await a.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const initial=await a.evaluate(()=>({x:__g.world.avatar.position.x,z:__g.world.avatar.position.z}));
-  await a.keyboard.down('w');try{await a.waitForFunction(p=>Math.hypot(__g.world.avatar.position.x-p.x,__g.world.avatar.position.z-p.z)>0.7,initial)}finally{await a.keyboard.up('w')}
+  stage='sender real keyboard movement';
+  await a.keyboard.down('w');try{
+   await a.waitForFunction(()=>PRPG.keys.has('KeyW'),null,{polling:250});
+   await a.waitForFunction(p=>Math.hypot(__g.world.avatar.position.x-p.x,__g.world.avatar.position.z-p.z)>0.7,initial,{polling:250});
+  }finally{await a.keyboard.up('w')}
+  stage='sender release and final rendered pose';
+  await a.waitForFunction(()=>!PRPG.keys.has('KeyW'),null,{polling:250});
+  await a.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const moved=await a.evaluate(()=>({x:__g.world.avatar.position.x,z:__g.world.avatar.position.z}));
-  // Keep sender visible for at least one 600ms pose interval before switching tabs.
-  await a.waitForTimeout(1500);await b.bringToFront();
-  await b.waitForFunction(({id,p})=>{const remote=__g.world.multiplayer.peers.get(id);return remote&&Math.hypot(remote.x-p.x,remote.z-p.z)<0.25},{id:identity.id,p:moved});
+  assert(Math.hypot(moved.x-initial.x,moved.z-initial.z)>0.7,'sender did not move after release');
+  const matchesPose=({id,p})=>{const remote=__g.world.multiplayer.peers.get(id);return remote&&Math.hypot(remote.x-p.x,remote.z-p.z)<0.25};
+  // Receiving WebSocket messages does not require rendering in B; interval
+  // polling avoids background requestAnimationFrame throttling. Keep A visible.
+  stage='receiver WebSocket pose while sender foreground';activePage=b;
+  await b.waitForFunction(matchesPose,{id:identity.id,p:moved},{polling:250});
+  stage='receiver foreground pose';await b.bringToFront();
+  await b.waitForFunction(matchesPose,{id:identity.id,p:moved},{polling:250});
   stage='chat through visible HUD';await chatPanel(a);await chatPanel(b);await a.bringToFront();
   const chatInput=a.locator('#mp-chat');
   await chatInput.fill('브라우저 연결 검사');await a.locator('#mp-chat-send').click();
@@ -141,7 +157,9 @@ async function run(){
     const diagnostic=await activePage.evaluate(()=>{
      const w=window.__g?.world;
      return {world:!!w,frame:w?.renderer?.info?.render?.frame??null,
-      visible:document.visibilityState==='visible',paused:!!w?.uiPaused,
+      visible:document.visibilityState==='visible',focused:document.hasFocus(),paused:!!w?.uiPaused,
+      walkingKey:!!window.PRPG?.keys?.has('KeyW'),dockOpen:document.getElementById('dk-panel')?.hidden===false,
+      panelEditing:document.body.classList.contains('pn-edit'),peerCount:w?.multiplayer?.peers?.size??null,
       title:!!document.getElementById('gm-title'),
       lobby:!!document.getElementById('multiplayer')?.open,
       settings:!!document.getElementById('game-options')?.open,
