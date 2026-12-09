@@ -232,6 +232,23 @@ with sync_playwright() as p:
    assert page.evaluate('!w.activeVehicle && w.avatar.visible && w.avatar.position.x<0')
    page.evaluate('w.solids=[];w.avatar.position.set(0,1.1,6)');interact()
    assert page.evaluate('!!w.activeVehicle && !w.avatar.visible')
+   # KAIST chase grace: a 1px native mouse movement is not intentional free-look.
+   # Run only on desktop; separate native CDP touch and steering tests remain below.
+   if not mobile:
+    page.evaluate("w.activeVehicle.heading=1;w.view.yaw=0")
+    canvas=page.locator('#view').bounding_box()
+    x,y=canvas['x']+50,canvas['y']+50
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+1,y);page.mouse.up()
+    page.evaluate('updateView(.1,true)')
+    assert page.evaluate('w.view.yaw')<-.25,'tiny mouse drag delayed chase follow'
+    page.evaluate('w.view.yaw=0')
+    page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+20,y);page.mouse.up()
+    held=page.evaluate('w.view.yaw')
+    page.evaluate('updateView(.1,true)')
+    assert abs(page.evaluate('w.view.yaw')-held)<1e-8,'intentional drag lost free-look grace'
+    page.evaluate('updateView(2.1,true)')
+    assert abs(page.evaluate('w.view.yaw')+1)<1e-8,'chase follow failed to resume'
+    page.evaluate('w.activeVehicle.heading=0;w.view.yaw=0;updateView(.1,true)')
    def touch(key,id):
     b=page.locator(f'[data-key="{key}"]').bounding_box();return {'x':b['x']+b['width']/2,'y':b['y']+b['height']/2,'id':id}
    up=touch('KeyW',1);turn=touch('KeyD' if right else 'KeyA',2);key='ArrowRight' if right else 'ArrowLeft'
