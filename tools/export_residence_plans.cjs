@@ -12,4 +12,9 @@ for(const id of [136242911,136240952,136187755,136188889,136182168,397201294,136
  assert(panels.length>0&&panels.length<=10000);
  out.push({id,name:b.n,center:b.c,ring:b.p,height,floors:id===136182168?6:b.fl,frontage:frontage?.edge??null,portalBottom:frontage?([136179047,136186601].includes(id)?frontage.portalBottom:id===136188889?ctx.PRPG.memorialPortalBottom(height/Math.max(1,Math.min(16,Math.round(Number(b.fl)||4))),frontage.thresholdDelta):ctx.PRPG.communityPortalBounds(height/Math.max(1,Math.min(16,Math.round(Number(b.fl)||4))),frontage.thresholdDelta).bottom):null,panels,planVersion:id===639992759?ctx.PRPG.nintDetailVersion:id===137110020?ctx.PRPG.giftDetailVersion:id===942763731?ctx.PRPG.changeupDetailVersion:id===136189135?ctx.PRPG.engineering1DetailVersion:id===136961597?ctx.PRPG.piaiDetailVersion:id===136186601?ctx.PRPG.boicDetailVersion:id===136961695?ctx.PRPG.lgResearchDetailVersion:null,tower:id===136188889?ctx.PRPG.memorialClockPlan(b.p,height):[],reference:ctx.PRPG.residenceFacadeReference(id).url,page:ctx.PRPG.residenceFacadeReference(id).page});
 }
-fs.writeFileSync(process.argv[3]||"smoke-output/residence-plans.json",JSON.stringify(out));
+const output=process.argv[3]||"smoke-output/residence-plans.json";
+fs.writeFileSync(output,JSON.stringify(out));
+// Same generated map and runtime floor calculation as the facade export.
+const {audit}=require("./audit_building_grade.cjs");
+const path=require("node:path");
+fs.writeFileSync(path.join(path.dirname(output),"building-grade-audit.json"),JSON.stringify(out.map(p=>audit(D,p.id,ctx.PRPG)),null,2));
