@@ -709,11 +709,18 @@ with sync_playwright() as p:
   for body,preset in [('m','office'),('f','office-f')]:
    suit=page.evaluate("""async ([body,preset])=>{const a=PRPG.avatarBridge.avatar;const ok=await a.apply({body,preset});const p=a.profile;return {ok,body:p.body,parts:['head','top','legs','feet'].map(s=>p[s]),skin:a.skinCount}}""",[body,preset])
    assert suit['ok'] and suit['body']==body and suit['skin']>=4 and suit['parts']==[body+'-suit-'+s for s in ['head','top','legs','feet']],suit
+  # New donor worker parts: exercise every mesh on the actual renderer for both bodies.
+  for body in ['m','f']:
+   worker=page.evaluate("""async body=>{const a=PRPG.avatarBridge.avatar;const slots=['head','top','legs','feet'];const raw={body};for(const s of slots)raw[s]=body+'-worker-'+s;const ok=await a.apply(raw);return {ok,body:a.profile.body,parts:slots.map(s=>a.profile[s]),skin:a.skinCount,error:a.error}}""",body)
+   assert worker['ok'] and worker['body']==body and worker['skin']>=4 and worker['parts']==[body+'-worker-'+s for s in ['head','top','legs','feet']],worker
+  lab=page.evaluate("""async()=>{const a=PRPG.avatarBridge.avatar;const ok=await a.apply({body:'m',preset:'lab'});return {ok,top:a.profile.top,preset:a.profile.preset}}""")
+  assert lab=={'ok':True,'top':'m-worker-top','preset':'lab'},lab
+  assert page.evaluate("PRPG.avatarBridge.avatar.apply({body:'f',preset:'office-f'})")
   page.reload(wait_until='load')
   page.wait_for_function("PRPG.avatarBridge?.avatar?.status==='ready'",timeout=60000)
   assert page.evaluate("PRPG.avatarBridge.avatar.profile.body==='f' && PRPG.avatarBridge.avatar.profile.top==='f-suit-top' && !PRPG.world.student.userData.figure.visible")
   assert not errors,errors
-  print('Live WebGL skeletal avatar: donor GLBs, mobile viewport, body switch, both suit presets and namespaced reload passed')
+  print('Live WebGL skeletal avatar: donor GLBs, mobile viewport, body switch, both suit presets, eight worker meshes, lab preset and namespaced reload passed')
   page.close()
 
  browser.close()
