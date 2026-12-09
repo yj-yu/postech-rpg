@@ -731,6 +731,18 @@ async function run(){
        }
       }
       if(row.osm===136961863){
+       const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.gymFacadePlan(mapped,row.ring,row.height,w.ground,y);
+       if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!plan.some(p=>p.role==='glass'))throw Error('Gym plan/export mismatch');
+       let gradeSamples=0,minPanelClearance=Infinity;
+       for(const p of plan.filter(q=>q.role==='glass'||q.role==='metal')){
+        const n=Math.max(1,Math.ceil((p.x2-p.x1)/.05));
+        for(let k=0;k<=n;k++)for(const d of [Math.max(.008,p.depth-.045),p.depth]){
+         const x=p.x1+(p.x2-p.x1)*k/n;
+         const gap=y+p.y1-w.ground(p.a[0]+p.ux*x+p.nx*d,p.a[1]+p.uz*x+p.nz*d);
+         if(!Number.isFinite(gap)||gap<.1)throw Error('Gym glazing or trim buried in game DEM');
+         minPanelClearance=Math.min(minPanelClearance,gap);gradeSamples++;
+        }
+       }
        // The facade and roof truss share the longest-edge orientation.
        // This is a schematic frontage, not a measured entrance.
        const ring=row.ring,edges=ring.map((a,i)=>{const b=ring[(i+1)%ring.length];return {a,b,dx:b[0]-a[0],dz:b[1]-a[1],len:Math.hypot(b[0]-a[0],b[1]-a[1])}});
@@ -747,7 +759,7 @@ async function run(){
        let clearance=Infinity;
        for(let k=0;k<=20;k++){const t=k/20;clearance=Math.min(clearance,eye+(targetY-eye)*t-w.ground(cx+(x-cx)*t,cz+(z-cz)*t))}
        if(![cx,cz,eye,targetY,clearance].every(Number.isFinite))throw Error('Invalid gym pedestrian view');
-       groundView={schematic:true,eyeHeightM:1.7,camera:[cx,eye,cz],target:[x,targetY,z],trussInstances:truss.count,trussCenter:trussCenter.toArray(),minGroundClearanceM:clearance,terrainObstructed:clearance<=0};
+       groundView={schematic:true,eyeHeightM:1.7,camera:[cx,eye,cz],target:[x,targetY,z],trussInstances:truss.count,trussCenter:trussCenter.toArray(),minGroundClearanceM:clearance,terrainObstructed:clearance<=0,gradeSamples,minPanelClearanceM:minPanelClearance};
        camera.position.set(cx,eye,cz);camera.lookAt(x,targetY,z);camera.updateMatrixWorld(true);
        for(const lod of ['near','far']){
         o.detail.visible=lod==='near';o.fallback.visible=lod==='far';requireState(o,lod==='near');
