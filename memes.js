@@ -302,7 +302,12 @@ PRPG.WIKI_LEXICON.push(
   ["institute-nint","나노융합기술원","반도체 소재와 나노기술 연구개발 및 산업화를 지원하는 연구기관.","가상 연구원: 작은 구조도 크게 확대해서 살펴보자.",["research","library"],"https://postech.ac.kr/kor/research-industry-academia/research_infrastructure.do"],
   ["institute-piai","인공지능연구원","기계학습, 데이터 과학과 사물인터넷 등 융합 기술을 연구하는 기관.","가상 연구원: 모델을 훈련하기 전에 데이터부터 확인하자.",["research","library"],"https://piai.postech.ac.kr/projects"]);
  
-// Gwanak rpg-life.js bundleOk pattern: derive completion from existing collected IDs.
+// Official club directory and public club wiki (hobby section), checked 2026-12-11.
+ // The student union is a discovery hint, not an asserted club room or event venue.
+ PRPG.WIKI_LEXICON.push(
+  ["hobby-bgm","BGM","공식 동아리 안내에 소개된 보드게임 동아리.","가상 친구: 설명서를 읽고 모두 같은 규칙으로 시작하자.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
+  ["hobby-mania","MANIA","공식 동아리 안내에 소개된 만화 동아리.","가상 친구: 각자 좋아하는 작품의 첫 장면을 이야기해 보자.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"]);
+ // Gwanak rpg-life.js bundleOk pattern: derive completion from existing collected IDs.
 // No reward mutations or new storage keys; older collections can count immediately.
 const POSTECH_FIELD_NOTES=[["캠퍼스 문화 취재",["pbs","bluepeanuts","zinnia"]],["연구와 귀향 취재",["pal","pohang-station"]]];
 /* Gwanak rpg-life.js @ 0f8ea669821b1422319851343edfc4e9ccb29716:
@@ -585,6 +590,7 @@ PRPG.exhibitionProgress=function(words,talks,photo){
 PRPG.initCampusLexicon=function(w,hearRumor){
  const KEY="postech.lexicon.v1";
  const BROADCAST_KEY="postech.lexicon.broadcast.best.v1", broadcastIds=["pbs","bluepeanuts","zinnia"];
+ const HOBBY_KEY="postech.lexicon.hobby.best.v1",hobbyIds=["hobby-bgm","hobby-mania","starlovers"];
  const MAP="https://www.postech.ac.kr/kor/university-introduction/campus_map.do";
  const FEST="https://www.postech.ac.kr/kor/college-life/festival.do";
  const CABIN="https://www.postech.ac.kr/kor/newscenter/university-news.do?article.offset=0&articleLimit=10&articleNo=5356&mode=view";
@@ -1176,6 +1182,50 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const start=button("방송 사실 확인 시작",()=>{if(dialog.open&&owner===reviewGeneration&&broadcastProgress().words===3)review(broadcastIds,broadcastResult,broadcastCard);});
   start.disabled=words!==3;root.append(start,button("사전으로",book));
  }
+ // Reuse the existing Gwanak-derived quizCard / review loop and broadcast score adapter.
+ // Fictional hobby fair: real club fields, no actual meeting, membership or student data.
+ let hobbyBest=0;
+ function hobbyProgress(){
+  syncWords();
+  const old=read(HOBBY_KEY);
+  if(Number.isInteger(old)&&old>=0&&old<=3)hobbyBest=Math.max(hobbyBest,old);
+  const words=hobbyIds.filter(has).length,talks=read("postech.npc.talk.v1");
+  const met=Array.isArray(talks)&&talks.includes("club");
+  return {words,met,best:hobbyBest,complete:words===3&&met&&hobbyBest===3};
+ }
+ function hobbyResult(score,total){
+  const {words,met,best}=hobbyProgress();
+  if(!met||words!==3||total!==3||!Number.isInteger(score)||score<0||score>3)return "유효하지 않은 복습 결과";
+  hobbyBest=Math.max(best,score);
+  let saved=true;
+  try{localStorage.setItem(HOBBY_KEY,JSON.stringify(hobbyBest));}catch{saved=false;}
+  return score+"/3 정답 · 최고 "+hobbyBest+"/3"+(saved?" (이 기기에 저장)":" (저장 실패, 이번 실행에만 유지)");
+ }
+ function hobbyCard(){
+  const owner=++reviewGeneration,{words,met,best,complete}=hobbyProgress();
+  const source=el("a","학교 공식 동아리 안내");source.href="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";
+  const wiki=el("a","공개 동아리 위키 참고 (비공식)");wiki.href="https://d.namu.moe/w/포항공과대학교/동아리";
+  for(const a of [source,wiki]){a.target="_blank";a.rel="noopener noreferrer";}
+  root.replaceChildren(el("h3","취미분과 취재 · 취향 지도"),
+   el("p","창작 활동 · 학생회관 주변에서 보드게임, 만화, 천체관측 동아리 정보를 발견하고 가상 홍보왕과 이야기한 뒤 서로의 취향을 연결하는 퀴즈에 도전하세요. 실제 행사나 가입 기록이 아닙니다."),
+   el("p","생활 사전: BGM, MANIA, 별사랑 "+words+"/3"),el("p","동아리 홍보왕과 대화 "+(met?"1/1":"0/1")),
+   el("p","취향 퀴즈 최고 "+best+"/3"),el("p",complete?"✓ 취미분과 취재 완료 · 취향 지도 배지":"진행 중 · 발견과 대화 후 세 문제를 모두 맞히세요."),source,wiki);
+  if(!met&&typeof PRPG.talkCampusFriend==="function"){
+   const status=el("p","홍보왕 근처에서 대화하세요.");status.setAttribute("role","status");
+   root.append(status,button("근처 친구와 대화",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=PRPG.talkCampusFriend(w);
+    if(result?.ok)hobbyCard();else if(result)status.textContent=result.text;
+   }));
+  }
+  const start=button("취향 퀴즈 시작",()=>{
+   if(!dialog.open||owner!==reviewGeneration)return;
+   const progress=hobbyProgress();
+   if(progress.words===3&&progress.met)review(hobbyIds,hobbyResult,hobbyCard);
+  });
+  start.disabled=words!==3||!met;
+  root.append(start,button("사전으로",book));
+ }
  // The official freshman orientation includes a team mission tour.
  // Game route and conversations are fictional, not the official event itinerary.
  function orientationCard(){
@@ -1300,6 +1350,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const mission=clubProgress();root.append(button(mission.complete?"동아리 취재 의뢰 ✓":"동아리 취재 의뢰",clubCard));
   const fair=fairProgress();root.append(button(fair.complete?"동아리 박람회 순례 ✓":"동아리 박람회 순례",fairCard));
   const exhibit=exhibitionProgress();root.append(button(exhibit.complete?"전시분과 추억 액자 ✓":"전시분과 추억 액자",exhibitionCard));
+  const hobby=hobbyProgress();root.append(button(hobby.complete?"취미분과 취재 ✓":"취미분과 취재",hobbyCard));
   const war=scienceWarProgress();root.append(button(war.complete?"포카전 취재 의뢰 ✓":"포카전 취재 의뢰",scienceWarCard));
   const spectator=spectatorProgress();root.append(button(spectator.complete?"포카전 응원석 취재 의뢰 ✓":"포카전 응원석 취재 의뢰",spectatorCard));
   const research=researchProgress();root.append(button(research.complete?"연구 생활 취재 의뢰 ✓":"연구 생활 취재 의뢰",researchCard));
