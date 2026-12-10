@@ -1,6 +1,6 @@
 {
   "version": 3,
-  "note": "캐릭터 부품 목록. bodies(체형)마다 뼈대와 동작 파일 하나, parts는 머리(헤어), 상의, 하의, 신발 부품. presets는 처음 고르기 편한 조합. parts 순서는 멀티 전송 번호라 바꾸지 않는다(tools/avatar_pack.mjs가 지킨다). POSTECH opt-in pilot: six donor outfits; other donor parts not yet imported. No network look transmission.",
+  "note": "캐릭터 부품 목록. bodies(체형)마다 뼈대와 동작 파일 하나, parts는 머리(헤어), 상의, 하의, 신발 부품. presets는 처음 고르기 편한 조합. parts 순서는 멀티 전송 번호라 바꾸지 않는다(tools/avatar_pack.mjs가 지킨다). POSTECH opt-in pilot: eight donor outfits; other donor parts not yet imported. No network look transmission.",
   "license": "CC0-1.0",
   "originalSources": [
     "https://quaternius.com/packs/ultimatemodularcharacters.html",
@@ -76,6 +76,18 @@
       "label": [
         "정장 B",
         "Suit B"
+      ]
+    },
+    {
+      "id": "lab",
+      "body": "m",
+      "head": "m-casual2-head",
+      "top": "m-worker-top",
+      "legs": "m-casualhoodie-legs",
+      "feet": "m-casual2-feet",
+      "label": [
+        "실험실",
+        "Lab day"
       ]
     }
   ],
@@ -391,6 +403,102 @@
         "Suit"
       ],
       "source": "public/models/Female/Suit.glb"
+    },
+    {
+      "id": "m-worker-top",
+      "body": "m",
+      "slot": "top",
+      "outfit": "worker",
+      "file": "parts/m-worker-top.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Male/Worker.glb"
+    },
+    {
+      "id": "m-worker-feet",
+      "body": "m",
+      "slot": "feet",
+      "outfit": "worker",
+      "file": "parts/m-worker-feet.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Male/Worker.glb"
+    },
+    {
+      "id": "m-worker-head",
+      "body": "m",
+      "slot": "head",
+      "outfit": "worker",
+      "file": "parts/m-worker-head.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Male/Worker.glb"
+    },
+    {
+      "id": "m-worker-legs",
+      "body": "m",
+      "slot": "legs",
+      "outfit": "worker",
+      "file": "parts/m-worker-legs.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Male/Worker.glb"
+    },
+    {
+      "id": "f-worker-top",
+      "body": "f",
+      "slot": "top",
+      "outfit": "worker",
+      "file": "parts/f-worker-top.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Female/Worker.glb"
+    },
+    {
+      "id": "f-worker-feet",
+      "body": "f",
+      "slot": "feet",
+      "outfit": "worker",
+      "file": "parts/f-worker-feet.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Female/Worker.glb"
+    },
+    {
+      "id": "f-worker-head",
+      "body": "f",
+      "slot": "head",
+      "outfit": "worker",
+      "file": "parts/f-worker-head.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Female/Worker.glb"
+    },
+    {
+      "id": "f-worker-legs",
+      "body": "f",
+      "slot": "legs",
+      "outfit": "worker",
+      "file": "parts/f-worker-legs.glb",
+      "label": [
+        "작업복",
+        "Workwear"
+      ],
+      "source": "public/models/Female/Worker.glb"
     }
   ],
   "everyday": [
@@ -398,7 +506,8 @@
     "casual2",
     "casual",
     "formal",
-    "suit"
+    "suit",
+    "worker"
   ],
   "unlocks": {}
 }
