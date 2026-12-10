@@ -258,13 +258,16 @@ PRPG.initVehicles=function(w){
  }
  function nearby(){
   const p=w.avatar.position,foot=w.ground?.(p.x,p.z)??0;let best=null,dist=4.8;
+  // Reuse the same Gwanak people() adapter as vehicleLanding: an occupied
+  // boarding path must be treated like an occupied exit path.
+  const pedestrians=w.campusPedestrianObstacles?.()||[];
   // Gwanak nearby() includes both parked and eligible slow ambient vehicles.
   for(const c of allCars()){const q=c.g.position;
    if(c.traffic&&!traffic?.canClaim(c))continue;
    // Long shuttle gates can be within reach even after a conservative collision-safe exit.
    // The exact gate distance and clear door path remain mandatory below.
    if(skids.has(c)||Math.abs(q.y-foot)>2.2||Math.hypot(q.x-p.x,q.z-p.z)>Math.max(6.5,c.radius+(c.id==="shuttle"?4.8:1.3))||Math.abs(c.speed)>4)continue;
-   const solids=w.solids.concat(PRPG.vehicleObstacles(allCars(),c));
+   const solids=w.solids.concat(PRPG.vehicleObstacles(allCars(),c),pedestrians);
    for(const [x,z] of PRPG.vehicleBoardingPoints(c,p,FleetModels.entry)){
     const d=Math.hypot(x-p.x,z-p.z);
     if(d>=dist||!PRPG.vehicleDoorPath(w,p.x,p.z,x,z,solids))continue;
