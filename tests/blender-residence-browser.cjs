@@ -338,6 +338,70 @@ async function auditStudentUnion(page,name){
  fs.writeFileSync(path.join(output,'student-union-pedestrian-'+name+'.json'),JSON.stringify(report,null,2));
  console.log('Student union staged portal pedestrian audit '+name+' (visual review required, not activation)');
 }
+// Actual-map audit of the schematic graduate veranda fallback. No new GLB
+// or photo match is implied. Reuse the existing cloned-camera WebGL audit
+// and fixed-camera draw comparison; run on both desktop and mobile.
+async function auditGraduateApartments(page,name){
+ const report=await page.evaluate(()=>{
+  const w=__g.world,T=THREE,results=[],shots=[];
+  const ids=[136243064,136243065,136243081,136243098];
+  try{
+   for(const id of ids){
+    const b=w.D.b.find(x=>x.osm===id),matches=[];
+    w.scene.traverse(o=>{if(o.isMesh&&o.userData?.osmWayId===id)matches.push(o)});
+    if(!b||matches.length!==1)throw Error('Graduate apartment identity mismatch '+id);
+    const shell=matches[0],detail=shell.getObjectByName('graduate-apartment-schematic-veranda-sills');
+    const ref=shell.userData.graduateApartmentReference;
+    if(!ref?.estimated||ref.individualPhotoMatched!==false||!detail?.isMesh||detail.userData.schematic!==true||!detail.visible)throw Error('Missing schematic veranda fallback '+id);
+    const profile=PRPG.facadeProfile(b,PRPG.facadeObservations?.[String(id)]);
+    const expected=PRPG.dormSillPlan(shell.geometry,profile,20).length;
+    const g=detail.geometry,p=g.getAttribute('position'),n=g.getAttribute('normal'),ix=g.index;
+    if(profile.frontage!=='graduate-veranda'||!Number.isInteger(expected)||expected<1||expected>600||
+       detail.userData.sillCount!==expected||!p||!n||!ix||p.count!==expected*20||n.count!==p.count||
+       ix.count!==expected*30||!p.array.every(Number.isFinite)||!n.array.every(Number.isFinite))
+      throw Error('Graduate veranda geometry/budget mismatch '+id);
+    for(let i=0;i<ix.count;i++)if(ix.getX(i)<0||ix.getX(i)>=p.count)throw Error('Invalid veranda index '+id);
+    const box=new T.Box3().setFromObject(shell),sphere=box.getBoundingSphere(new T.Sphere());
+    if(!Number.isFinite(sphere.radius)||sphere.radius<=0)throw Error('Invalid graduate apartment bounds '+id);
+    const camera=w.camera.clone(),half=T.MathUtils.degToRad(camera.fov/2);
+    const horizontal=Math.atan(Math.tan(half)*camera.aspect);
+    const fit=sphere.radius/Math.sin(Math.min(half,horizontal));
+    const samples=[],was=detail.visible;
+    try{
+     for(const [view,scale] of [['framed',1.15],['distant',1.85]]){
+      camera.position.copy(sphere.center).add(new T.Vector3(1,.38,1).normalize().multiplyScalar(fit*scale));
+      camera.lookAt(sphere.center);camera.updateMatrixWorld(true);
+      // Fixed camera A/B, no device-FPS claim or synthetic LOD toggle.
+      const draw=visible=>{
+       detail.visible=visible;w.renderer.render(w.scene,camera);
+       const {calls,triangles}=w.renderer.info.render;
+       if(!Number.isFinite(calls)||!Number.isFinite(triangles))throw Error('Invalid veranda draw stats '+id);
+       return {calls,triangles};
+      };
+      const off=draw(false),on=draw(true);
+      if(on.calls-off.calls!==1||on.triangles-off.triangles!==ix.count/3)
+       throw Error('Graduate veranda fixed-camera draw mismatch '+id+' '+view);
+      const png=w.renderer.domElement.toDataURL('image/png');
+      if(!png.startsWith('data:image/png;base64,'))throw Error('Missing graduate apartment render '+id);
+      shots.push({id,view,png:png.slice(22)});
+      samples.push({view,distanceM:camera.position.distanceTo(sphere.center),off,on,addedCalls:on.calls-off.calls,addedTriangles:on.triangles-off.triangles});
+     }
+    }finally{detail.visible=was;}
+    results.push({id,floors:profile.floors,estimated:true,individualPhotoMatched:false,sills:expected,triangles:ix.count/3,bufferBytes:p.array.byteLength+n.array.byteLength+ix.array.byteLength,samples});
+   }
+  }finally{w.renderer.render(w.scene,w.camera);}
+  return {results,shots};
+ });
+ assert.equal(report.results.length,4);
+ assert.equal(report.shots.length,8);
+ for(const shot of report.shots){
+  const bytes=Buffer.from(shot.png,'base64');
+  assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
+  fs.writeFileSync(path.join(output,'graduate-'+name+'-'+shot.id+'-'+shot.view+'.png'),bytes);
+ }
+ fs.writeFileSync(path.join(output,'graduate-veranda-'+name+'.json'),JSON.stringify(report.results,null,2));
+ console.log('Graduate veranda actual-map render audit '+name+' '+JSON.stringify(report.results));
+}
 async function run(){
  fs.mkdirSync(output,{recursive:true});
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
@@ -363,6 +427,7 @@ async function run(){
    await page.goto('http://localhost:8765/postech-rpg/?title=1&server=off',{waitUntil:'load'});
    await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,{},{timeout:30000});
    await auditStudentUnion(page,name);
+   await auditGraduateApartments(page,name);
    const report=await page.evaluate(async rows=>{
     const w=__g.world,T=THREE,assets=await w.blenderResidencesReady,start=w.avatar.position.clone(),oldOptions=w.options;
     const results=[],shots=[];
