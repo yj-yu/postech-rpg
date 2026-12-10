@@ -17,7 +17,7 @@ manifest={"schema":1,"generator":"Blender "+bpy.app.version_string,"models":[]}
 def linear(c):
     return c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4
 
-def material(colour,role,portal=False):
+def material(colour,role,portal=False,graduate=False):
     key=role+" "+colour
     m=bpy.data.materials.get(key)
     if m:return m
@@ -36,6 +36,11 @@ def material(colour,role,portal=False):
         rough,metal=props[colour]
         bsdf.inputs["Roughness"].default_value=rough
         bsdf.inputs["Metallic"].default_value=metal
+    # Staged graduate veranda: reduce specular hotspots in prior pedestrian
+    # renders. These values are rendering estimates, not measured PBR data.
+    if graduate and role == "glass":
+        bsdf.inputs["Roughness"].default_value=.48
+        bsdf.inputs["Metallic"].default_value=.02
     return m
 
 def role(p):
@@ -45,10 +50,13 @@ def role(p):
     if p["depth"]>=.07:return "metal"
     return "wall"
 
-def needs_chamfer(building_id, role, colour):
+def needs_chamfer(building_id, role, colour, graduate=False):
     if role not in ("metal", "ledge"):
         return False
     if role == "metal":
+        # Reuse the existing RC21/BOIC straight-solid frame optimization.
+        if graduate:
+            return False
         if int(building_id) in (136242911, 136186601, 136961695, 137110020, 639992759):
             return False
         # C5: the repeated curtain-wall grid dominates the near mesh. Keep the
@@ -80,6 +88,9 @@ for plan in plans:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     portal=(plan["id"]==135973505 and plan.get("scope")=="portal-only-not-runtime"
             and plan.get("materialRevision")=="student-union-pbr-v2")
+    graduate=(int(plan["id"]) in (136243064,136243065,136243081,136243098)
+              and plan.get("scope")=="graduate-candidate-not-runtime"
+              and plan.get("planVersion")=="graduate-veranda-grade-candidate-v3")
     groups=defaultdict(list)
     for p in plan["panels"]:groups[(role(p),p["colour"])].append(p)
     for (r,colour),panels in groups.items():
@@ -89,7 +100,7 @@ for plan in plans:
             polys.extend(tuple(offset+i for i in face) for face in faces)
         mesh=bpy.data.meshes.new(r+"-mesh");mesh.from_pydata(verts,[],polys);mesh.update()
         obj=bpy.data.objects.new(r+"-"+colour[1:],mesh);bpy.context.collection.objects.link(obj)
-        obj.data.materials.append(material(colour,r,portal))
+        obj.data.materials.append(material(colour,r,portal,graduate))
         # Recalculate outward normals for all disconnected solids.
         import bmesh
         bm=bmesh.new();bm.from_mesh(mesh);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(mesh);bm.free()
@@ -97,7 +108,7 @@ for plan in plans:
         # Reuse the BOIC/LG optimization for RC21's two metal frame groups.
         # Keep the full solid depth, material and normals; only metal chamfers
         # are omitted. Sill/roof ledge chamfers and other buildings are unchanged.
-        if needs_chamfer(plan["id"],r,colour):
+        if needs_chamfer(plan["id"],r,colour,graduate):
             bevel=obj.modifiers.new("Architectural edge chamfer","BEVEL")
             # CI 46912579260: two-segment RC21 export exceeded the 12 MB cap
             # (255648 triangles, 15273276 bytes). One planar chamfer retains
@@ -140,6 +151,15 @@ for plan in plans:
     tris=sum(gltf["accessors"][p["indices"]]["count"]//3 for m in gltf["meshes"] for p in m["primitives"] if "indices" in p)
     assert 0<tris<=300000 and len(raw)<12000000,(name,tris,len(raw))
     assert len(gltf.get("materials",[]))>=4
+    if graduate:
+        # Check the actual GLB, including the new bars, rather than just
+        # the chamfer predicate. Preserve ledge bevels and the 4 material groups.
+        metal_count=sum(len(panels) for (r, _), panels in groups.items() if r=="metal")
+        metal=[p for m in gltf["meshes"] for p in m["primitives"]
+               if gltf["materials"][p["material"]]["name"].startswith("metal ")]
+        metal_tris=sum(gltf["accessors"][p["indices"]]["count"]//3 for p in metal)
+        assert metal_count>0 and metal_tris==12*metal_count
+        assert tris<=55000 and len(raw)<=3500000, (name,tris,len(raw))
     if int(plan["id"]) == 397201294:
         # Verify the real GLB, not just the branch predicate: each unchanged
         # disconnected grid box has 12 triangles without the planar bevel.
