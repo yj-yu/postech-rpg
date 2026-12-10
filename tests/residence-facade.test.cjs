@@ -125,3 +125,26 @@ console.log("Residence reference facade and roof plans passed");
  assert.equal(JSON.stringify(select(invalid,"wall")),JSON.stringify(select(flat,"wall")));
  console.log("Gym grade-contact flat, slope and invalid sampler checks passed");
  }
+
+// C5: preserve the mapped envelope and seven-storey glazing rhythm, clip only exposed glass/metal to rendered DEM.
+{
+ const shape=[[0,0],[56,0],[56,23],[0,23]],h=28,b={osm:397201294,fl:7},anchor=[28,-30],base=100;
+ const raw=P.c5FacadePlan(shape,h,7,anchor),ground=(x,z)=>base+Math.max(0,x*.12+z*.05);
+ assert.equal(P.c5DetailVersion,"c5-grade-contact-v1");
+ assert.equal(JSON.stringify(P.c5FacadePlan(shape,h,7,anchor,()=>base-1,base)),JSON.stringify(raw));
+ const fitted=P.residenceFacadePlan(b,shape,h,null,anchor,ground,base);
+ const keep=q=>q.filter(p=>p.role==="wall"||p.role==="ledge");
+ assert.equal(JSON.stringify(keep(fitted)),JSON.stringify(keep(raw)));
+ assert(fitted.filter(p=>p.role==="glass").length<raw.filter(p=>p.role==="glass").length);
+ assert(fitted.some(p=>p.colour==="#3f7476"&&p.y2>h*.8));
+ for(const ring of [shape,[...shape].reverse()])for(const p of P.c5FacadePlan(ring,h,7,anchor,ground,base).filter(p=>p.role==="glass"||p.role==="metal")){
+  const n=Math.max(1,Math.ceil((p.x2-p.x1)/.05));
+  for(let k=0;k<=n;k++)for(const d of [.005,.05,.085,.115,.145,p.depth]){
+   const x=p.x1+(p.x2-p.x1)*k/n;
+   assert(p.y1+base+1e-7>=ground(p.a[0]+p.ux*x+p.nx*d,p.a[1]+p.uz*x+p.nz*d)+.25);
+  }
+ }
+ const invalid=P.c5FacadePlan(shape,h,7,anchor,()=>NaN,base);
+ assert.equal(JSON.stringify(invalid),JSON.stringify(keep(raw)));
+ console.log("C5 grade-contact slope, winding, shell and invalid sampler passed",raw.length,fitted.length);
+}
