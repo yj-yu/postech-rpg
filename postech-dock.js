@@ -18,7 +18,7 @@
       if ($("view-mode")) g.append(mk("dk-view", "🎥", "시점 바꾸기", () => click("view-mode")));
     });
     D.section("together", "이야기", (g, mk) => {
-      if ($("net-box")) g.append(mk("dk-chat", "💬", "채팅", () => { const c = $("net-box"); c.hidden = false; c.classList.add("chat-requested"); c.classList.remove("chat-fold"); window.Panels?.get("chat")?.open(); }));
+      if ($("net-box")) g.append(mk("dk-chat", "💬", "채팅", () => window.__ui.openChat()));
       if ($("letter-open")) g.append(mk("dk-letter", "💌", "개발자 편지", () => click("letter-open")));
       g.append(mk("dk-idea", "💡", "건의함", () => window.open("https://github.com/yj-yu/postech-rpg/issues/new", "_blank", "noopener")));
     });
