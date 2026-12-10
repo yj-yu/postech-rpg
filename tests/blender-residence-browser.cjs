@@ -24,7 +24,7 @@ function validateManifest(m){
   if(r.osm===639992759)assert.equal(r.planVersion,'nint-fab1-grade-contact-v3');
   if(r.osm===137110020){assert.equal(r.planVersion,'gift-entry-framing-v5');assert.equal(r.floors,5);}
   if(r.osm===136961695)assert.equal(r.planVersion,'lg-granite-stepped-glazing-v2');
-  if(r.osm===136186601)assert.equal(r.planVersion,'boic-curtainwall-v3');
+  if(r.osm===136186601)assert.equal(r.planVersion,'boic-curtainwall-grade-v4');
   assert.equal(r.towerBeams,r.osm===136188889?68:0,'clock beam manifest mismatch');
   if(r.osm===136187755||r.osm===136188889||r.osm===136179047||r.osm===136186601){
    assert(Number.isInteger(r.frontage)&&r.frontage>=0&&r.frontage<r.ring.length);
@@ -432,11 +432,24 @@ async function run(){
       if(row.osm===136186601){
        const mapped=w.D.b.find(b=>b.osm===row.osm),frontage=PRPG.boicPortalPlan(mapped,row.ring,row.height,w.ground,y);
         if(!frontage||frontage.edge!==row.frontage||frontage.edge!==o.fallback.userData.frontage||Math.abs(frontage.portalBottom-row.portalBottom)>1e-7||Math.abs(frontage.portalBottom-o.fallback.userData.portalBottom)>1e-7)throw Error('BOIC DEM portal mismatch');
-        const plan=PRPG.boicFacadePlan(mapped,row.ring,row.height,frontage);
+        const plan=PRPG.boicFacadePlan(mapped,row.ring,row.height,frontage,w.ground,y);
         const entry=plan.find(p=>p.part==='schematic-entry');
         if(!entry||Math.abs(entry.y1-frontage.portalBottom)>1e-7||Math.abs(entry.y2-frontage.portalTop)>1e-7)throw Error('BOIC portal plan mismatch');
        if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!['curtain-pane','mullion','transom','roof-edge'].every(part=>plan.some(p=>p.part===part)))throw Error('BOIC plan/export mismatch');
        if(o.fallback.geometry.groups.length!==4||!Array.isArray(o.fallback.material)||o.fallback.material.length!==4)throw Error('BOIC far PBR material groups');
+       // Check the rendered DEM, independently of the planner's 25 cm grid.
+       // Portal and cladding have separate schematic plans and are excluded.
+       let samples=0;
+       for(const p of plan.filter(q=>['glazing-frame','curtain-pane','mullion','transom'].includes(q.part))){
+        const n=Math.max(1,Math.ceil((p.x2-p.x1)/.05));
+        for(let k=0;k<=n;k++)for(const d of [Math.max(.008,p.depth-.045),p.depth]){
+         const x=p.x1+(p.x2-p.x1)*k/n;
+         const gap=y+p.y1-w.ground(p.a[0]+p.ux*x+p.nx*d,p.a[1]+p.uz*x+p.nz*d);
+         if(!Number.isFinite(gap)||gap<.1)throw Error('BOIC glazing or trim buried in game DEM');
+         samples++;
+        }
+       }
+       if(!samples)throw Error('Missing BOIC DEM contact samples');
       }
       if(row.osm===639992759){
        const mapped=w.D.b.find(b=>b.osm===row.osm),plan=PRPG.nintFacadePlan(mapped,row.ring,row.height,w.ground,y);
