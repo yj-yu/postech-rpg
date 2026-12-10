@@ -689,7 +689,9 @@ PRPG.initCampusLexicon=function(w,hearRumor){
  }
  // Port quizCard's guarded one-answer/one-advance flow to the native dialog.
  // Practice only discovered facts, without granting discoveries, XP or stamps.
- const practiced=[];let reviewGeneration=0;
+ const practiced=[];let reviewGeneration=0,visibilityEpoch=0;
+ // RAF may be completely suspended in a hidden tab; invalidate the previous timestamp on either transition.
+ document.addEventListener("visibilitychange",()=>{visibilityEpoch++;});
  // Reuse Gwanak quizCard onDone (rpg-life.js blob 1521838f1bad307b7c680991db20589503336c47).
  function review(ids=null,onDone=null,back=book){
   syncWords();
@@ -1258,7 +1260,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   if(!dialog.open||!hobbyProgress().complete)return;
   const owner=++reviewGeneration,key="postech.lexicon.hobby.match.best.v1";
   const current=()=>dialog.open&&reviewGeneration===owner;
-  let best=PRPG.hobbyMatchRecord(0,read(key)),game=null,last=null,lastInput=-1,shown=null;
+  let best=PRPG.hobbyMatchRecord(0,read(key)),game=null,last=null,lastInput=-1,shown=null,seenVisibility=visibilityEpoch;
   const heading=el("h3","보드게임 조각 맞추기"),status=el("p"),target=el("p"),feedback=el("p"),grid=el("div");
   status.setAttribute("role","status");feedback.setAttribute("aria-live","polite");
   grid.setAttribute("role","group");grid.setAttribute("aria-label","가상 보드게임 조각");
@@ -1289,6 +1291,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   }
   function frame(t){
    if(!current()||!game||game.state.over)return;
+   if(seenVisibility!==visibilityEpoch){seenVisibility=visibilityEpoch;last=null;}
    if(document.hidden)last=null;
    else{
     if(last!==null)game.step(Math.min(.25,Math.max(0,(t-last)/1000)));last=t;
