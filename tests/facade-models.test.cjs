@@ -166,9 +166,9 @@ console.log("Student union staged DEM arrival fit and rejection tests passed");
  console.log("Student union dense terrain clearance and upward winding passed");
 
 
-const grad={osm:136243064,n:"대학원 아파트 1동",k:"dorm",fl:15,h:45};
-for(const id of [136243064,136243065,136243081,136243098]){
- const b={...grad,osm:id};
+const grad={osm:136243064,n:"대학원생 아파트 1동",en:"Graduate student's apartment 1",k:"lecture",fl:15,h:56.5};
+for(const [id,number] of [[136243064,1],[136243065,2],[136243081,3],[136243098,4]]){
+ const b={...grad,osm:id,n:`대학원생 아파트 ${number}동`,en:`Graduate student's apartment ${number}`};
  const profile=P.facadeProfile(b);
  assert.equal(profile.frontage,"graduate-veranda");
  assert.equal(profile.floors,15);
@@ -179,7 +179,9 @@ for(const id of [136243064,136243065,136243081,136243098]){
 }
 assert.equal(P.graduateApartmentReference({...grad,osm:1}),null);
 assert.equal(P.graduateApartmentReference({...grad,n:"교수 아파트 1동"}),null);
-assert(P.graduateApartmentReference({...grad,n:"",en:"Graduate Student Apartment 2"}));
+assert(P.graduateApartmentReference({...grad,n:"",en:"Graduate Student Apartment 1"}));
+assert.equal(P.graduateApartmentReference({...grad,n:"대학원생 아파트 2동"}),null);
+assert.equal(P.graduateApartmentReference({...grad,en:"Graduate Student Apartment 2"}),null);
 assert.equal(P.graduateApartmentReference({...grad,n:"",en:""}),null);
 const tallShell={...shell,getAttribute(name){
  if(name==="position")return attrib([[0,0,0],[6,0,0],[6,45,0],[0,45,0]]);
