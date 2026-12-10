@@ -1306,7 +1306,7 @@ PRPG.piaiFacadePlan=function(b,ring,height,ground,baseY){
 // schematic; no bridge or surveyed stair/entrance location is asserted.
 // Preserve mapped footprint, height and levels; use the existing indexed
 // Gwanak geometry and shared Blender PBR exporter for both LODs.
-PRPG.boicDetailVersion="boic-curtainwall-grade-v4";
+PRPG.boicDetailVersion="boic-curtainwall-fascia-v5";
 // Reuse the existing full-width DEM frontage measurement. Keep terrain and
 // building elevation unchanged; this is a visual portal, not an access route.
 PRPG.boicPortalPlan=function(b,ring,height,ground,baseY){
@@ -1367,7 +1367,11 @@ PRPG.boicFacadePlan=function(b,ring,height,frontage,ground,baseY){
   }
   panel(0,len,0,height,.032,"#d3d5d6","wall","cladding");
   if(len>=2.8){
-   const inset=Math.min(.8,len*.13),left=inset,right=len-inset,bottom=Math.min(.32,story*.12),top=height-Math.min(.85,story*.25);
+   const inset=Math.min(.8,len*.13),left=inset,right=len-inset,bottom=Math.min(.32,story*.12),top=height-Math.min(2,story*.42);
+   // Broad pale cap and horizontal cladding joint are visible in the POSTECH brochure; dimensions and wrap on unseen faces are schematic.
+   panel(0,len,top,height,.08,"#d3d5d6","wall","roof-fascia");
+   const seam=top+(height-top)*.50;
+   panel(0,len,seam-.02,seam+.02,.095,"#b1babc","metal","roof-fascia-joint");
    const cols=Math.max(2,Math.min(60,Math.round((right-left)/1.45))),rows=floors*3,dx=(right-left)/cols,dy=(top-bottom)/rows;
    panel(left-.08,right+.08,bottom,top,.08,"#9ca9ab","metal","glazing-frame");
    for(let k=0;k<cols;k++)for(let j=0;j<rows;j++){

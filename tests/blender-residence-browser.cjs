@@ -24,7 +24,7 @@ function validateManifest(m){
   if(r.osm===639992759)assert.equal(r.planVersion,'nint-fab1-grade-contact-v3');
   if(r.osm===137110020){assert.equal(r.planVersion,'gift-entry-framing-v5');assert.equal(r.floors,5);}
   if(r.osm===136961695)assert.equal(r.planVersion,'lg-granite-stepped-glazing-v2');
-  if(r.osm===136186601)assert.equal(r.planVersion,'boic-curtainwall-grade-v4');
+  if(r.osm===136186601){assert.equal(r.planVersion,'boic-curtainwall-fascia-v5');assert.equal(r.floors,4);}
   assert.equal(r.towerBeams,r.osm===136188889?68:0,'clock beam manifest mismatch');
   if(r.osm===136187755||r.osm===136188889||r.osm===136179047||r.osm===136186601){
    assert(Number.isInteger(r.frontage)&&r.frontage>=0&&r.frontage<r.ring.length);

@@ -21,7 +21,7 @@ const curtain=panels.filter(p=>sameEdge(p)&&["curtain-pane","glazing-frame","mul
 assert(curtain.length>0);
 for(const p of curtain)assert(!(p.x1<header.x2-1e-9&&p.x2>header.x1+1e-9&&p.y1<header.y2-1e-9&&p.y2>1e-9),"Curtain overlaps schematic entry");
 assert(curtain.some(p=>p.y1>=header.y2-1e-9),"Missing glazing above entry");
-assert.equal(P.boicDetailVersion,"boic-curtainwall-grade-v4");
+assert.equal(P.boicDetailVersion,"boic-curtainwall-fascia-v5");
 const grade=P.boicPortalPlan(b,ring,height,()=>1.8,0);
 assert(grade&&grade.samples.length===22);
 assert(Math.abs(grade.portalBottom-1.88)<1e-9);
@@ -60,3 +60,17 @@ console.log("BOIC facade bounds, winding, roles, identity and provenance passed"
  }
  assert(!P.residenceFacadePlan(b,ring,height,null,null,()=>NaN,0).some(isCurtain));
  assert(!P.residenceFacadePlan(b,ring,height,null,null,()=>100,0).some(isCurtain));
+
+// The wide upper cladding band is a schematic interpretation of the official
+// exterior photo. No measured thickness or unseen-face geometry is asserted.
+for(const polygon of [ring,[...ring].reverse()]){
+ const parts=P.boicFacadePlan(b,polygon,height),caps=parts.filter(p=>p.part==="roof-fascia"),joints=parts.filter(p=>p.part==="roof-fascia-joint");
+ assert.equal(caps.length,4);assert.equal(joints.length,caps.length);
+ for(const cap of caps){
+  const same=p=>p.a[0]===cap.a[0]&&p.a[1]===cap.a[1]&&p.ux===cap.ux&&p.uz===cap.uz;
+  assert.equal(cap.y2,height);assert(Math.abs(cap.y1-(height-Math.min(2,height/b.fl*.42)))<1e-9);
+  assert(joints.some(p=>same(p)&&p.y1>cap.y1&&p.y2<cap.y2&&p.depth>cap.depth));
+  for(const p of parts.filter(p=>same(p)&&isCurtain(p)))assert(p.y2<=cap.y1+.026,"Curtain penetrates roof fascia");
+ }
+ assert(new Set(parts.map(p=>p.role+" "+p.colour)).size<=9,"BOIC material budget");
+}
