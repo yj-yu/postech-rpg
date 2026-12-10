@@ -406,7 +406,7 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
    const zone=el("div");zone.style.cssText="position:absolute;top:0;bottom:0;left:72%;width:12%;background:#fff9";
    const runner=el("span","🏃");runner.style.cssText="position:absolute;top:5px;left:0%;transform:translateX(-50%);font-size:22px";track.append(zone,runner);
    const status=el("p","출발! 흰 구간에서 바통을 넘기세요.");
-   const pass=btn("바통 넘기기",()=>{if(live())settle(pos);});pass.style.cssText="min-height:48px;width:100%";
+   const pass=btn("바통 넘기기",()=>{if(live()&&!document.hidden)settle(pos);});pass.style.cssText="min-height:48px;width:100%";
    root.replaceChildren(el("h3",(leg+1)+"번 주자 / 4"),track,status,pass);
    pass.focus();
    function live(){return dialog.open&&phase==="running"&&generation===g;}
@@ -419,8 +419,10 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
    last=performance.now();
    function loop(now){
     if(!live())return;
-    const dt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;
-    if(!document.hidden){pos+=dt*PRPG.relaySpeed(leg);runner.style.left=Math.min(100,pos)+"%";if(pos>=100){settle(100);return;}}
+    if(document.hidden){last=null;}else{
+     const dt=last===null?0:Math.min(0.05,Math.max(0,(now-last)/1000));last=now;
+     pos+=dt*PRPG.relaySpeed(leg);runner.style.left=Math.min(100,pos)+"%";if(pos>=100){settle(100);return;}
+    }
     raf=requestAnimationFrame(loop);
    }
    raf=requestAnimationFrame(loop);
@@ -431,6 +433,7 @@ const LIKE=["단것","짭짤","든든","과일","음료"],CANT=["견과","밀가
    root.replaceChildren(el("h3","계주 완주 · "+time.toFixed(2)+"초"),el("p",history.join(" · ")),el("p",bestText()),btn("다시 도전",owned(generation,start)),btn("연습 메뉴",owned(generation,menu)));
   }
   dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";PRPG.keys.clear();open.focus();});
+  document.addEventListener("visibilitychange",()=>{last=null;});
   dialog.addEventListener("cancel",()=>{stop();phase="closed";});
  };
 })();
