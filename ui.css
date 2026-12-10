@@ -188,3 +188,7 @@ body.pn-edit .pn{touch-action:none!important}
 body #ph-chatbtn .nb{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#e5534b;color:#fff;font:700 11px/19px var(--body,system-ui);text-align:center}
 body #ph-chatbtn .nb:empty{display:none}
 body #ph-chatbtn .nb{pointer-events:none}
+/* Gwanak ui-phone.js b49924e649dcdc4987b3600eadb317de8e3a1be2: offline shortcut and offline guidance. */
+body #ph-chatbtn.off{opacity:.7}
+#net-box .postech-chat-offline{margin:4px 0;color:#d8d2c2;font:13.5px/1.45 var(--body,system-ui)}
+#net-box .postech-chat-offline[hidden]{display:none}
