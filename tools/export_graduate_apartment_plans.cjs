@@ -3,7 +3,7 @@
 // Four independent OSM outlines; official group-level veranda reference only.
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict"),path=require("node:path");
 const ids=[136243064,136243065,136243081,136243098];
-const VERSION="graduate-veranda-grade-candidate-v3";
+const VERSION="graduate-veranda-grade-candidate-v4";
 function runtime(){
  const ctx=vm.createContext({PRPG:{}});
  for(const f of ["real-world.js","facade-models.js"])
@@ -68,11 +68,17 @@ function plan(b,P,ground,baseY){
     panel(left,right,sill,head,.008,.075,"#454c51","metal");
     // Reuse the runtime graduate-veranda atlas quarter divisions. The
     // lighter glass tint is a rendering estimate, not an observed material.
-    panel(left+frame,right-frame,sill+frame,head-frame,.075,.10,"#617680","glass");
+    panel(left+frame,right-frame,sill+frame,head-frame,.075,.10,"#526976","glass");
     for(const f of [.25,.5,.75]){
      const u=left+(right-left)*f;
      panel(u-.025,u+.025,sill+frame,head-frame,.10,.135,"#454c51","metal");
     }
+    // Restore the horizontal division seen in the earlier in-game reference.
+    // It is an enclosed-veranda glazing rail, not an observed exterior railing.
+    // Use the existing straight metal solids and keep the projection inside
+    // the DEM sampling envelope. The position follows the usable pane height.
+    const railY=sill+frame+(head-sill-2*frame)*.28;
+    panel(left+frame,right-frame,railY-.022,railY+.022,.135,.145,"#454c51","metal");
     panel(left-overhang,right+overhang,sill-.065,sill,.008,.10,"#adb4b1","ledge");
    }
   }
@@ -89,7 +95,15 @@ function selfTest(P){
   assert.equal(a.floors,15);assert.equal(a.height,56.5);assert.equal(a.panels.length,reverse.panels.length);
   assert.equal(a.panels.filter(p=>p.role==="metal"&&p.depth===.135).length,
    3*a.panels.filter(p=>p.role==="glass").length,"Atlas quarter mullions");
-  assert(a.panels.filter(p=>p.role==="glass").every(p=>p.colour==="#617680"));
+  const glass=a.panels.filter(p=>p.role==="glass"),rails=a.panels.filter(p=>p.role==="metal"&&p.depth===.145);
+  assert.equal(rails.length,glass.length,"One horizontal rail per surviving pane");
+  for(let k=0;k<glass.length;k++){
+   const g=glass[k],r=rails[k];
+   assert.equal(r.x1,g.x1);assert.equal(r.x2,g.x2);
+   assert(r.y1>g.y1&&r.y2<g.y2&&r.back>=g.depth);
+   assert(Math.abs((r.y1+r.y2)/2-(g.y1+(g.y2-g.y1)*.28))<1e-8);
+  }
+  assert(glass.every(p=>p.colour==="#526976"));
   assert.equal(a.individualPhotoMatched,false);assert.equal(a.scope,"graduate-candidate-not-runtime");
   assert.equal(JSON.stringify(a.ring),JSON.stringify(ring));
   for(const p of a.panels){
@@ -101,6 +115,7 @@ function selfTest(P){
   assert.equal(flat.panels.length,a.panels.length);
   assert.equal(flat.grade.raisedBays+flat.grade.omittedBays,0);
   assert(sloped.grade.omittedBays>0&&sloped.grade.raisedBays>0,"Slope exercises both clipping and omission");
+  assert.equal(sloped.panels.filter(p=>p.role==="metal"&&p.depth===.145).length,sloped.panels.filter(p=>p.role==="glass").length,"No orphan rail on omitted bay");
   for(const p of sloped.panels.filter(p=>p.role!=="wall")){
    for(let i=0;i<=12;i++)for(const d of [p.back,p.depth]){
     const x=p.x1+(p.x2-p.x1)*i/12,worldX=p.a[0]+p.ux*x+p.nx*d;
