@@ -800,6 +800,12 @@ with sync_playwright() as p:
   page.reload(wait_until='load')
   page.wait_for_function("PRPG.avatarBridge?.avatar?.status==='ready'",timeout=60000)
   assert page.evaluate("PRPG.avatarBridge.avatar.profile.body==='f' && PRPG.avatarBridge.avatar.profile.top==='f-suit-top' && !PRPG.world.student.userData.figure.visible")
+  # title=1 deliberately shows the real start overlay on every reload.
+  # Unlike the deterministic rig samples above, native input must enter
+  # gameplay through the actual start button before touching the joystick.
+  assert page.evaluate("!!document.getElementById('gm-title') && PRPG.world.uiPaused")
+  page.locator('#gm-title [data-a="play"]').tap()
+  page.wait_for_function("!document.getElementById('gm-title')&&!PRPG.world.uiPaused",timeout=30000)
   # End-to-end native joystick -> collision-resolved travel -> donor mixer.
   # Keep real map collision, production rAF and the saved female rig intact.
   origin=page.evaluate("""()=>{
@@ -829,12 +835,22 @@ with sync_playwright() as p:
    for name,offset,run in [('Walk',-28,False),('Run',-52,True)]:
     before=page.evaluate("""()=>{const w=PRPG.world;return {x:w.avatar.position.x,z:w.avatar.position.z,frame:w.renderer.info.render.frame}}""")
     session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':y+offset,'id':1}]})
-    page.wait_for_function("""arg=>{
-     const P=PRPG,w=P.world,a=P.avatarBridge.avatar;
-     return P.hasFootControlInput()&&P.isFootRunning()===arg.run&&a.clip===arg.name&&
-      w.renderer.info.render.frame>arg.before.frame&&
-      Math.hypot(w.avatar.position.x-arg.before.x,w.avatar.position.z-arg.before.z)>.25;
-    }""",arg={'name':name,'run':run,'before':before},timeout=30000)
+    try:
+     page.wait_for_function("""arg=>{
+      const P=PRPG,w=P.world,a=P.avatarBridge.avatar;
+      return P.hasFootControlInput()&&P.isFootRunning()===arg.run&&a.clip===arg.name&&
+       w.renderer.info.render.frame>arg.before.frame&&
+       Math.hypot(w.avatar.position.x-arg.before.x,w.avatar.position.z-arg.before.z)>.25;
+     }""",arg={'name':name,'run':run,'before':before},timeout=30000)
+    except Exception:
+     diagnostic=page.evaluate("""()=>{
+      const P=PRPG,w=P.world,a=P.avatarBridge.avatar,p=w.avatar.position;
+      return {paused:!!w.uiPaused,title:!!document.getElementById('gm-title'),
+       input:P.hasFootControlInput(),run:P.isFootRunning(),stick:P.touchStick,
+       clip:a.clip,x:p.x,z:p.z,frame:w.renderer.info.render.frame};
+     }""")
+     print('Native skeletal gait timeout',json.dumps({'expected':name,'before':before,'actual':diagnostic}),flush=True)
+     raise
     native.append(page.evaluate("""()=>{const P=PRPG,w=P.world,a=P.avatarBridge.avatar;return {clip:a.clip,x:w.avatar.position.x,z:w.avatar.position.z,frame:w.renderer.info.render.frame,classic:w.student.userData.figure.visible}}"""))
   finally:
    try:session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
