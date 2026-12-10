@@ -83,7 +83,18 @@ async function run(){
    await page.locator('#dk-panel').waitFor({state:'hidden'});
    assert(await page.locator('#mp-chat-form').isVisible(),'visible chat form required');
   }
-  const a=await open('client A'),code=pin();await create(a,'테스트가',code,'client A');
+  const a=await open('client A'),code=pin();
+  stage='offline mobile chat guidance';await a.setViewportSize({width:390,height:844});
+  const shortcut=a.locator('#ph-chatbtn'),offlineHint=a.locator('#net-box .postech-chat-offline');
+  assert(await shortcut.evaluate(el=>el.classList.contains('off')),'solo shortcut must reflect offline status');
+  await shortcut.click();assert(await offlineHint.isVisible(),'offline chat guidance hidden');
+  assert(await a.locator('#mp-chat-send').isDisabled(),'solo chat must not send');
+  await a.locator('#hx-chat-join').click();assert(await a.locator('#multiplayer').isVisible(),'chat join must open real lobby');
+  await a.locator('#multiplayer form[method=dialog] button').click();
+  await a.locator('#hx-chat-fold').click();await a.setViewportSize({width:960,height:600});
+  await create(a,'테스트가',code,'client A');
+  assert(!(await shortcut.evaluate(el=>el.classList.contains('off'))),'authenticated shortcut still offline');
+  assert(await offlineHint.evaluate(el=>el.hidden),'authenticated guidance not hidden');
   const b=await open('client B');await create(b,'테스트나',pin(),'client B');
   const identity=await a.evaluate(()=>{const u=__g.world.multiplayer.you;return {id:u.id,sid:u.sid}});
   const other=await b.evaluate(()=>__g.world.multiplayer.you.id);assert(identity.id!==other,'characters must differ');
@@ -161,9 +172,13 @@ async function run(){
   await a.waitForFunction(()=>document.getElementById('mp-status').textContent==='서버 저장 완료');
   stage='explicit disconnect and token resume';
   await a.locator('#mp-disconnect').click();
+  assert(await shortcut.evaluate(el=>el.classList.contains('off')),'disconnected shortcut still online');
+  assert(!(await offlineHint.evaluate(el=>el.hidden)),'disconnect did not restore guidance');
   assert(await a.locator('#mp-id').textContent()==='');assert(await a.evaluate(id=>!PRPG.getVisited().has(id),visit),'solo visits must be separate');
   await a.locator('#mp-connect').click();
   await a.waitForFunction(({id,visit})=>__g.world.multiplayer.you?.id===id&&PRPG.getVisited().has(visit),{id:identity.id,visit});
+  assert(!(await shortcut.evaluate(el=>el.classList.contains('off'))),'resumed shortcut still offline');
+  assert(await offlineHint.evaluate(el=>el.hidden),'resume did not hide offline guidance');
   stage='duplicate login and session notice';
   await b.close();const replacement=await open('replacement');await lobby(replacement,'replacement');
   await replacement.locator('#mp-sid').fill(identity.sid);await replacement.locator('#mp-pin').fill(code);await replacement.locator('#mp-login').click();
