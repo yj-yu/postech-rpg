@@ -80,6 +80,12 @@ jobs:
           node tools/export_student_union_plan.cjs campus-real.json smoke-output/student-union-upper-plan.json --upper-grade
           blender -b -t 2 --python-exit-code 1 --python tools/model_residence_blender.py -- smoke-output/student-union-upper-plan.json smoke-output/student-union-upper-candidate smoke-output/student-union-upper-candidate
           python tools/validate_student_union_candidate.py smoke-output/student-union-upper-plan.json smoke-output/student-union-upper-candidate
+      # Unpublished OSM-specific graduate residence candidates; never copied to _site.
+      - name: Build staged graduate apartment facade candidates
+        if: steps.blender-models.outcome == 'success'
+        run: |
+          node tools/export_graduate_apartment_plans.cjs campus-real.json smoke-output/graduate-candidate-plans.json
+          blender -b -t 2 --python-exit-code 1 --python tools/model_residence_blender.py -- smoke-output/graduate-candidate-plans.json smoke-output/graduate-candidate smoke-output/graduate-candidate
       - name: Assemble static site with local Three.js
         env:
           POSTECH_SERVER: ${{ vars.POSTECH_SERVER }}
