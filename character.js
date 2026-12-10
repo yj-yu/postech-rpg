@@ -129,12 +129,12 @@ PRPG.installStudent=function(w){
  return student;
 };
 
-/* KAIST campus-avatar.js bridge: pilot behind ?avatar=skeletal. No UI/server/map
+/* KAIST campus-avatar.js bridge: default skeletal, donor ?avatar=classic escape hatch. No UI/server/map
    edits; keep the collision root, classic fallback and existing save keys. */
 (function(){
  const source=document.currentScript?.src;
  PRPG.startCampusAvatar=function(w){
-  if(!source||!THREE.GLTFLoader||new URLSearchParams(location.search).get("avatar")!=="skeletal"||w.avatarBridge)return;
+  if(!source||!THREE.GLTFLoader||new URLSearchParams(location.search).get("avatar")==="classic"||w.avatarBridge)return;
   let frame=null,speed=0;
   const P={
    get mesh(){return w.student},get pos(){return w.avatar.position},get cam(){return w.view},
