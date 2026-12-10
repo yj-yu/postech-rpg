@@ -33,25 +33,29 @@ PRPG.initMultiplayer=function(w,{createRides,mapSha256=null,expectedParking=null
    rideAttempted=true;rideActive=true;
    if(rides.connect(true,you.id,ch)!==true)resetRides();
  }
- function state(s){status.textContent=s;chip.textContent=you?"멀티 "+(peers.size+1):"멀티";for(const id of ["mp-create","mp-login"])$(id).disabled=!ready||!!you;for(const id of ["mp-chat-send","mp-save","mp-switch","mp-block","mp-report"])$(id).disabled=!you}
+ function state(s){if(!you)rows.dispatchEvent(new Event("postech-chat-reset"));status.textContent=s;chip.textContent=you?"멀티 "+(peers.size+1):"멀티";for(const id of ["mp-create","mp-login"])$(id).disabled=!ready||!!you;for(const id of ["mp-chat-send","mp-save","mp-switch","mp-block","mp-report"])$(id).disabled=!you}
  function remove(id){const p=peers.get(id);if(!p)return;w.scene.remove(p.g);p.label.material.map.dispose();p.label.material.dispose();peers.delete(id)}
  function clear(){for(const id of peers.keys())remove(id);chars.clear()}
  function nameplate(name){const cv=document.createElement("canvas");cv.width=256;cv.height=48;const g=cv.getContext("2d");g.fillStyle="#14213de8";g.fillRect(0,0,256,48);g.font="bold 24px system-ui";g.fillStyle="white";g.textAlign="center";g.textBaseline="middle";g.fillText(name,128,24,240);const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;const sp=new T.Sprite(new T.SpriteMaterial({map:tex,depthWrite:false}));sp.position.y=2.1;sp.scale.set(3.8,.72,1);return sp}
  function pose(id,x,z,mv=0){if(!you||id===you.id||blocked.has(id)||!Number.isFinite(x)||!Number.isFinite(z))return;const c=chars.get(id);if(!c||!c.online||c.ch!==ch)return;let p=peers.get(id);if(!p){const g=new T.Group(),mesh=PRPG.makeStudent("#38678c"),l=nameplate(c.name);g.add(mesh,l);g.position.set(x,w.ground?.(x,z)||0,z);w.scene.add(g);p={g,mesh,label:l,x,z,phase:0};peers.set(id,p)}p.x=x;p.z=z;p.mv=mv}
  function character(c){if(!c?.id)return;chars.set(c.id,c);if(!c.online||c.ch!==ch){remove(c.id);return}if(c.pos&&!peers.has(c.id))pose(c.id,c.pos.x,c.pos.z)}
  function list(cs){clear();for(const c of cs||[])character(c)}
- function chat(m){if(blocked.has(m.id))return;const el=document.createElement("div");el.dataset.peer=m.id||"";el.textContent=(m.name||"학생")+": "+String(m.m||"").slice(0,90);rows.append(el);while(rows.children.length>30)rows.firstElementChild.remove();rows.scrollTop=rows.scrollHeight}
+ function chat(m,live=false){if(blocked.has(m.id))return;const el=document.createElement("div");el.dataset.peer=m.id||"";el.textContent=(m.name||"학생")+": "+String(m.m||"").slice(0,90);rows.append(el);while(rows.children.length>30)rows.firstElementChild.remove();rows.scrollTop=rows.scrollHeight;
+ // Gwanak ui-phone.js hookNet: notify only for fresh, non-self, non-system live chat.
+ // History replay never emits; no chat text, ID or account data is included in this local event.
+ if(live&&you&&m.id&&m.id!==you.id&&!m.sys&&!m.quiet&&!(m.at&&Date.now()-m.at>20000))rows.dispatchEvent(new Event("postech-chat-incoming"));
+ }
  function channelList(list){channels.replaceChildren();for(const n of new Set([ch,...(list||[]).map(c=>c.ch),1,2,3])){const opt=document.createElement("option");opt.value=n;opt.textContent="채널 "+n;channels.append(opt)}channels.value=ch}
  function remember(t){token=t;try{localStorage.setItem(key(),JSON.stringify({token}))}catch{}}
  function forget(){token="";try{localStorage.removeItem(key())}catch{}}
  const signature=()=>JSON.stringify([...PRPG.getVisited()].sort());
- function accept(m){you=m.you;w.clock?.enterOnline(serverSkew===null?null:Date.now()+serverSkew);base=Number(you.saveAt)||0;blocked=new Set(you.blocks||[]);if(m.tok)remember(m.tok);$("mp-id").textContent="게임 학번 "+you.sid+" · "+you.name;let visits=[];try{const b=JSON.parse(you.save||"null");if(b?.format==="postech-rpg-save"&&b.version===2&&Array.isArray(b.ext?.postech?.visits))visits=b.ext.postech.visits}catch{}w.setMultiplayerVisits(visits);dirty=signature();pending=null;lastSave=Date.now();list(m.chars);rows.replaceChildren();for(const r of m.chat||[])chat(r);state("접속 · 채널 "+ch);lastPose=null;retry=0;syncRides(m)}
+ function accept(m){you=m.you;w.clock?.enterOnline(serverSkew===null?null:Date.now()+serverSkew);base=Number(you.saveAt)||0;blocked=new Set(you.blocks||[]);if(m.tok)remember(m.tok);$("mp-id").textContent="게임 학번 "+you.sid+" · "+you.name;let visits=[];try{const b=JSON.parse(you.save||"null");if(b?.format==="postech-rpg-save"&&b.version===2&&Array.isArray(b.ext?.postech?.visits))visits=b.ext.postech.visits}catch{}w.setMultiplayerVisits(visits);dirty=signature();pending=null;lastSave=Date.now();list(m.chars);rows.dispatchEvent(new Event("postech-chat-reset"));rows.replaceChildren();for(const r of m.chat||[])chat(r);state("접속 · 채널 "+ch);lastPose=null;retry=0;syncRides(m)}
  function receive(e){if(e.data==="pong")return;let m;try{m=JSON.parse(e.data)}catch{return}if(m.t==="welcome"||m.t==="created"){clearTimeout(connTimer);if(m.t==="welcome")serverSkew=m.clock?.ms===10000&&Number.isFinite(m.now)&&m.now>0?m.now-Date.now():null;ready=true;ch=m.ch||1;channelList(m.chans);if(m.you)accept(m);else{resetRides();state("캐릭터 생성 또는 로그인");if(token)forget()}return}
  if(m.t==="car"){if(rideActive)rides.receive(m);return}
  if(m.t==="login"){remember(m.tok);send({t:"hello",v:4,tok:token,ch});return}
  if(m.t==="join"||m.t==="char"||m.t==="leave"){character(m.char);if(m.t==="leave")remove(m.id);chip.textContent="멀티 "+(peers.size+1);return}
  if(m.t==="ps"){if(m.sync)for(const id of peers.keys())remove(id);for(const a of m.a||[])pose(a[0],a[1],a[2],a[4]);for(const id of m.out||[])remove(id);return}
- if(m.t==="p"){pose(m.id,m.x,m.z,m.mv);return}if(m.t==="chat"){chat(m);return}
+ if(m.t==="p"){pose(m.id,m.x,m.z,m.mv);return}if(m.t==="chat"){chat(m,true);return}
  if(m.t==="saved"){base=Number(m.at)||base;if(pending!==null)dirty=pending;pending=null;state("서버 저장 완료");return}
  if(m.t==="conflict"||m.t==="kicked"){resetRides();pending=null;manual=true;terminalNotice=m.t==="conflict"?"저장 충돌 · 서버 기록을 다시 불러오세요":"다른 기기에서 같은 캐릭터로 접속";state(terminalNotice);socket?.close();return}
  if(m.t==="err"){if(m.code==="bad_token"||m.code==="banned")forget();pending=null;state(String(m.msg||m.code));return}
