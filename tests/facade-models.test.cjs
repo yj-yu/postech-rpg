@@ -164,3 +164,31 @@ console.log("Student union staged DEM arrival fit and rejection tests passed");
  assert.equal(upperArrival.approachCrossfallM,0);
  assert(blockedUpperArrival.approachRiseM<0);
  console.log("Student union dense terrain clearance and upward winding passed");
+
+
+const grad={osm:136243064,n:"대학원 아파트 1동",k:"dorm",fl:15,h:45};
+for(const id of [136243064,136243065,136243081,136243098]){
+ const b={...grad,osm:id};
+ const profile=P.facadeProfile(b);
+ assert.equal(profile.frontage,"graduate-veranda");
+ assert.equal(profile.floors,15);
+ assert.equal(P.graduateApartmentReference(b).individualPhotoMatched,false);
+ assert.equal(P.graduateApartmentReference(b).estimated,true);
+ assert.equal(P.facadeProfile({...b,col:"#123456",rcol:"#654321"}).wall,"#123456");
+ assert.equal(P.facadeProfile({...b,col:"#123456",rcol:"#654321"}).roof,"#654321");
+}
+assert.equal(P.graduateApartmentReference({...grad,osm:1}),null);
+assert.equal(P.graduateApartmentReference({...grad,n:"교수 아파트 1동"}),null);
+assert(P.graduateApartmentReference({...grad,n:"",en:"Graduate Student Apartment 2"}));
+assert.equal(P.graduateApartmentReference({...grad,n:"",en:""}),null);
+const tallShell={...shell,getAttribute(name){
+ if(name==="position")return attrib([[0,0,0],[6,0,0],[6,45,0],[0,45,0]]);
+ if(name==="uv")return attrib([[0,0],[2,0],[2,15],[0,15]]);
+ return shell.getAttribute(name);
+}};
+const gp=P.facadeProfile(grad);
+assertPlan(P.dormSillPlan(tallShell,gp),0);
+assertPlan(P.dormSillPlan(tallShell,gp,20),30);
+assertPlan(P.dormSillPlan(tallShell,{...gp,floors:21},20),0);
+assert(P.dormSillPlan(tallShell,gp,20).every(q=>q.y>0&&q.y<45));
+console.log("Graduate apartment group reference and bounded donor sill geometry passed");
