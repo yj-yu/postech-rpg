@@ -417,6 +417,110 @@ async function auditGraduateApartments(page,name){
  fs.writeFileSync(path.join(output,'graduate-veranda-'+name+'.json'),JSON.stringify(report.results,null,2));
  console.log('Graduate veranda actual-map render audit '+name+' '+JSON.stringify(report.results));
 }
+async function auditGraduateCandidates(page,name){
+ const dir=path.join(output,'graduate-candidate');
+ const plans=JSON.parse(fs.readFileSync(path.join(output,'graduate-candidate-plans.json'),'utf8'));
+ const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
+ const ids=[136243064,136243065,136243081,136243098],results=[];
+ assert.equal(manifest.schema,1);assert.match(manifest.generator,/^Blender \d/);
+ assert.deepEqual(manifest.models.map(r=>r.osm).sort((a,b)=>a-b),ids);
+ assert.deepEqual(plans.map(p=>p.id).sort((a,b)=>a-b),ids);
+ for(const row of manifest.models){
+  const plan=plans.find(p=>p.id===row.osm);
+  assert.equal(row.file,row.osm+'.glb');
+  assert.equal(plan.scope,'graduate-candidate-not-runtime');
+  assert.equal(plan.individualPhotoMatched,false);assert.equal(plan.estimated,true);
+  assert.equal(plan.planVersion,'graduate-veranda-grade-candidate-v2');
+  assert.equal(plan.grade.source,'game-dem-not-survey');
+  assert(Number.isFinite(plan.grade.baseY)&&Number.isInteger(plan.grade.raisedBays)&&Number.isInteger(plan.grade.omittedBays));
+  assert.equal(row.status,'reference-informed-schematic');
+  assert.equal(row.planVersion,plan.planVersion);assert.equal(row.height,plan.height);
+  assert.equal(row.floors,plan.floors);assert.equal(row.panels,plan.panels.length);
+  assert.deepEqual(row.ring,plan.ring);assert.deepEqual(row.center,plan.center);
+  const raw=fs.readFileSync(path.join(dir,row.file)),exported=validateGLB(raw,row);
+  assert.equal(exported.materials,4);assert.equal(exported.meshes,4);
+  assert(row.triangles<=70000&&row.bytes<=4200000,'Staged graduate budget exceeded');
+  assert.equal(fs.readFileSync(path.join(dir,row.osm+'.blend')).toString('ascii',0,7),'BLENDER');
+  const gltf=JSON.parse(raw.toString('utf8',20,20+raw.readUInt32LE(12)));
+  assert(!gltf.images?.length&&!gltf.textures?.length,'Unexpected source imagery');
+  assert(!gltf.nodes.some(n=>['matrix','translation','rotation','scale'].some(k=>k in n)));
+  const report=await page.evaluate(async ({row,plan,base64})=>{
+   const w=__g.world,T=THREE,b=w.D.b.find(b=>b.osm===row.osm),matches=[];
+   w.scene.traverse(o=>{if(o.isMesh&&o.userData?.osmWayId===row.osm)matches.push(o)});
+   if(!b||matches.length!==1||JSON.stringify(b.p)!==JSON.stringify(row.ring)||JSON.stringify(b.c)!==JSON.stringify(row.center))throw Error('Graduate candidate map identity mismatch');
+   const shell=matches[0],fallback=shell.getObjectByName('graduate-apartment-schematic-veranda-sills');
+   if(!fallback||!shell.userData.graduateApartmentReference?.estimated)throw Error('Missing original graduate fallback');
+   const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+   const asset=await new Promise((resolve,reject)=>new T.GLTFLoader().parse(bytes.buffer,'',resolve,reject));
+   const detail=asset.scene,was=fallback.visible;
+   let triangles=0,meshes=0;
+   detail.traverse(o=>{
+    if(!o.isMesh)return;
+    const g=o.geometry,p=g.getAttribute('position'),n=g.getAttribute('normal');
+    if(!p||!n||p.count!==n.count||!p.array.every(Number.isFinite)||!n.array.every(Number.isFinite)||!o.material?.isMeshStandardMaterial)throw Error('Invalid graduate candidate mesh');
+    triangles+=(g.index?.count??p.count)/3;meshes++;
+   });
+   if(meshes!==4||triangles!==row.triangles)throw Error('Graduate candidate mesh count mismatch');
+   detail.position.set(row.center[0],0,row.center[1]);detail.visible=false;shell.add(detail);
+   const shots=[],samples=[];
+   try{
+    w.scene.updateMatrixWorld(true);
+    const actual=new T.Box3().setFromObject(detail,true),planned=new T.Box3();
+    for(const p of plan.panels)for(const x of [p.x1,p.x2])for(const y of [p.y1,p.y2])for(const d of [p.back,p.depth]){
+     planned.expandByPoint(shell.localToWorld(new T.Vector3(p.a[0]+p.ux*x+p.nx*d,y,p.a[1]+p.uz*x+p.nz*d)));
+    }
+    const error=Math.max(...['x','y','z'].flatMap(k=>[Math.abs(actual.min[k]-planned.min[k]),Math.abs(actual.max[k]-planned.max[k])]));
+    if(!Number.isFinite(error)||error>.03)throw Error('Graduate candidate alignment '+error);
+    const sides=PRPG.facadeGroundAudit(row.ring,row.height,shell.position.y,w.ground);
+    if(sides.length!==row.ring.length||sides.some(s=>s.candidates.length!==3))throw Error('Graduate terrain audit incomplete');
+    const length=i=>Math.hypot(row.ring[(i+1)%row.ring.length][0]-row.ring[i][0],row.ring[(i+1)%row.ring.length][1]-row.ring[i][1]);
+    const selected=sides.slice().sort((a,b)=>length(b.edge)-length(a.edge)||a.edge-b.edge).slice(0,2);
+    const camera=w.camera.clone();
+    for(const s of selected){
+     const view=s.candidates.slice().sort((a,b)=>Number(a.terrainObstructed)-Number(b.terrainObstructed)||Math.abs(a.offsetM-12)-Math.abs(b.offsetM-12))[0];
+     camera.position.set(...view.camera);camera.lookAt(...view.target);camera.updateMatrixWorld(true);
+     for(const mode of ['reference','candidate']){
+      fallback.visible=mode==='reference';detail.visible=mode==='candidate';
+      w.renderer.render(w.scene,camera);
+      const info=w.renderer.info.render,png=w.renderer.domElement.toDataURL('image/png');
+      if(!png.startsWith('data:image/png;base64,'))throw Error('Missing graduate candidate screenshot');
+      shots.push({edge:s.edge,mode,png:png.slice(22)});
+      samples.push({edge:s.edge,mode,view,calls:info.calls,triangles:info.triangles});
+     }
+    }
+    // DEM-only all-storey contact diagnostics; do not infer surveyed entrances.
+    if(Math.abs(plan.grade.baseY-shell.position.y)>1e-6)throw Error('Graduate candidate DEM base mismatch');
+    const contacts=plan.panels.filter(p=>p.role==='glass'||p.role==='metal'||p.role==='ledge').map(p=>{
+     let min=Infinity;
+     const count=Math.max(1,Math.ceil((p.x2-p.x1)/.15));
+     for(let i=0;i<=count;i++)for(const d of [p.back,p.depth]){
+      const x=p.x1+(p.x2-p.x1)*i/count;
+      const y=w.ground(p.a[0]+p.ux*x+p.nx*d,p.a[1]+p.uz*x+p.nz*d);
+      if(!Number.isFinite(y))throw Error('Invalid graduate ground sample');
+      min=Math.min(min,shell.position.y+p.y1-y);
+     }
+     return min;
+    });
+    if(!contacts.length||contacts.some(v=>v<.1))throw Error('Graduate candidate detail intersects DEM');
+    return {shots,samples,sides,eyeHeightM:1.7,maxBoundsErrorM:error,contacts,buriedPanes:contacts.filter(v=>v<0).length,worstClearanceM:Math.min(...contacts)};
+   }finally{
+    shell.remove(detail);fallback.visible=was;
+    detail.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
+    w.renderer.render(w.scene,w.camera);
+   }
+  },{row,plan,base64:raw.toString('base64')});
+  assert.equal(report.shots.length,4);assert.equal(report.samples.length,4);
+  for(const s of report.shots){
+   const bytes=Buffer.from(s.png,'base64');
+   assert(bytes.length>1000&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
+   fs.writeFileSync(path.join(output,'graduate-candidate-'+name+'-'+row.osm+'-edge-'+s.edge+'-'+s.mode+'.png'),bytes);
+  }
+  delete report.shots;results.push({osm:row.osm,exported,...report});
+ }
+ fs.writeFileSync(path.join(output,'graduate-candidate-pedestrian-'+name+'.json'),JSON.stringify({status:'staged-visual-review-required',results},null,2));
+ console.log('Graduate staged GLB pedestrian audit '+name+'; visual review required');
+}
+
 async function run(){
  fs.mkdirSync(output,{recursive:true});
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
@@ -443,6 +547,7 @@ async function run(){
    await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,{},{timeout:30000});
    await auditStudentUnion(page,name);
    await auditGraduateApartments(page,name);
+    await auditGraduateCandidates(page,name);
    const report=await page.evaluate(async rows=>{
     const w=__g.world,T=THREE,assets=await w.blenderResidencesReady,start=w.avatar.position.clone(),oldOptions=w.options;
     const results=[],shots=[];
