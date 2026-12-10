@@ -699,12 +699,12 @@ with sync_playwright() as p:
    assert json.loads(report.read_text(encoding='utf-8'))==payload,'invalid production vehicle audit JSON'
    print('Live production drive',mode,json.dumps(driven))
    page.close()
- # Opt-in skeletal pilot: real packaged GLBs, renderer and storage in Chromium.
+ # Default skeletal avatar: real packaged GLBs, renderer and storage in Chromium.
  if (ROOT/'_site/campus.json').is_file():
   page=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
   errors=[]
   page.on('pageerror',lambda error:errors.append(str(error)))
-  url='http://localhost:8765/postech-rpg/?title=1&server=off&avatar=skeletal'
+  url='http://localhost:8765/postech-rpg/?title=1&server=off'
   page.goto(url,wait_until='load')
   page.wait_for_function("PRPG.avatarBridge?.avatar?.status==='ready' || PRPG.avatarBridge?.avatar?.status==='failed' || PRPG.avatarBridge?.runtimeError",timeout=60000)
   state=page.evaluate("""()=>{const a=PRPG.avatarBridge.avatar,w=PRPG.world;return {status:a?.status,error:a?.error||PRPG.avatarBridge.runtimeError,skins:a?.skinCount,classic:w.student.userData.figure.visible,attached:w.student.getObjectByName('etaverse-avatar')!==undefined,frame:w.renderer.info.render.frame}}""")
@@ -857,6 +857,9 @@ with sync_playwright() as p:
    finally:session.detach()
   page.wait_for_function("""()=>!PRPG.hasFootControlInput()&&!PRPG.isFootRunning()&&PRPG.avatarBridge.avatar.clip==='Idle'""",timeout=30000)
   assert not any(n['classic'] for n in native),native
+  # Keep actual browser pixels for subsequent visual inspection, not a claim of seam quality.
+  (ROOT/'smoke-output').mkdir(exist_ok=True)
+  page.screenshot(path=str(ROOT/'smoke-output'/'skeletal-default-mobile.png'),timeout=30000)
   # Place only the test player beside a real parked vehicle; never move the car
   # or disable collision. Exercise the actual mobile action button twice.
   selected=page.evaluate("""()=>{
@@ -884,7 +887,24 @@ with sync_playwright() as p:
   }"""),'Skeletal rig or safe exit was lost across boarding'
   print('Native mobile skeletal locomotion and boarding',json.dumps({'gait':native,'vehicle':selected}))
   assert not errors,errors
-  print('Live WebGL skeletal avatar: donor GLBs, mobile viewport, body switch, both suit presets, eight worker meshes, lab preset and namespaced reload passed')
+  print('Live WebGL default skeletal avatar: donor GLBs, mobile viewport, body switch, both suit presets, eight worker meshes, lab preset and namespaced reload passed')
   page.close()
+  # The donor classic escape hatch must not load or attach a skeletal rig.
+  classic=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+  classic.goto(url+'&avatar=classic',wait_until='load')
+  classic.wait_for_function("PRPG.world?.student?.userData?.figure?.visible && PRPG.world.renderer.info.render.frame>0",timeout=60000)
+  assert classic.evaluate("!PRPG.avatarBridge && !PRPG.world.student.getObjectByName('etaverse-avatar')")
+  classic.close()
+  # Existing explicit skeletal URLs still work; a failed manifest must leave
+  # the classic figure and collision root attached, without corrupting saves.
+  fallback=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+  fallback.route(lambda u: '/models/avatar-assets/manifest.json' in u,lambda route: route.fulfill(status=503,body='intentional test outage'))
+  fallback.goto(url+'&avatar=skeletal',wait_until='load')
+  fallback.wait_for_function("PRPG.avatarBridge?.avatar?.status==='failed'",timeout=60000)
+  assert fallback.evaluate("""()=>{const w=PRPG.world,a=PRPG.avatarBridge.avatar;return a.error.includes('503')&&w.student.parent===w.avatar&&w.student.userData.figure.visible&&!w.student.getObjectByName('etaverse-avatar')&&localStorage.getItem('postech.avatar.v1')===null;}""")
+  fallback.locator('#gm-title [data-a="play"]').tap()
+  fallback.wait_for_function("!PRPG.world.uiPaused && PRPG.world.avatar.visible",timeout=30000)
+  fallback.close()
+  print('Classic opt-out and manifest outage fallback passed')
 
  browser.close()
