@@ -2129,7 +2129,7 @@ PRPG.buildRealWorld=function(D,canvas){
   scene.add(rims);
   roofEdges.length=0;
  }
- const posplexTreads=[];
+ const posplexTreads=[],graduateVerandas=[];
  for(const b of D.b){if(!Array.isArray(b.p)||b.p.length<3)continue;const ring=b.p.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite));if(ring.length<3)continue;const height=Math.max(2,Math.min(80,Number(b.h)||8)),ys=ring.map(([x,z])=>ground(x,z)),originalFloor=Math.min(...ys);
   const plinth=PRPG.buildingPlinthPlan(b,ring,ground,height,originalFloor),floor=plinth?.baseY??originalFloor;
   const isJigok = b.osm === 136173360;
@@ -2139,6 +2139,8 @@ PRPG.buildRealWorld=function(D,canvas){
   if(roof&&!/^#[0-9a-f]{6}$/i.test(String(b.rcol||"")))facade={...facade,rcol:roof.colour};
   const mesh = PRPG.makeCampusBuilding(T,facade,ring,height,facadeCache,PRPG.facadeObservations?.[String(b.osm)]);
   if(roof)mesh.userData.housingRoofReference=roof;
+  const veranda=mesh.getObjectByName('graduate-apartment-schematic-veranda-sills');
+  if(veranda)graduateVerandas.push({detail:veranda,near:false,x0:Math.min(...ring.map(p=>p[0])),x1:Math.max(...ring.map(p=>p[0])),z0:Math.min(...ring.map(p=>p[1])),z1:Math.max(...ring.map(p=>p[1]))});
   addResidenceFacade(T,mesh,b,ring,height,facadeCache,ground,floor,Number(b.osm)===397201294?D.b.find(q=>q.osm===136182168)?.c:null);
   if(Number(b.osm)===136188889)addMemorialApron(T,scene,D,ring,ground,floor,pavers);
   if(Number(b.osm)===136179047)posplexTreads.push(...addPosplexEntry(T,scene,D,ring,height,ground,floor));
@@ -2173,7 +2175,7 @@ PRPG.buildRealWorld=function(D,canvas){
  PRPG.addGymSouthWalk?.(T,scene,D,ground);
  PRPG.addLibraryParkingDrain?.(T,scene,D,ground);
  PRPG.addAdminArrival?.(T,scene,D,ground);
- const updateLandmarks=PRPG.addAcademicWalk(T,scene,D,ground,solids);
+ const updateAcademicWalk=PRPG.addAcademicWalk(T,scene,D,ground,solids);
  const areaMat=mat(0x528d9b);for(const a of D.a||[]){if(!["water","pond","lake"].includes(a.t)||!a.p||a.p.length<3)continue;const geo=new T.ShapeGeometry(new T.Shape(a.p.map(([x,z])=>new T.Vector2(x,-z))));geo.rotateX(-Math.PI/2);const m=new T.Mesh(geo,areaMat);m.position.y=Math.min(...a.p.map(([x,z])=>ground(x,z)))+.2;if((a.n||"").replace(/\s/g,"")==="지곡연못")styleJigokPond(T,m,a.p,ground);scene.add(m);}
  const clear=(x,z,r=1)=>PRPG.canStand(x,z,r,solids,bounds);
  const spawnCandidates=roadPoints.filter(([x,z])=>clear(x,z,3)&&clear(x-2,z-2,1)&&clear(x,z-2,1)).sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));if(!spawnCandidates.length)throw Error("안전한 실제 도로 시작점 없음");
@@ -2182,7 +2184,9 @@ PRPG.buildRealWorld=function(D,canvas){
  for(const p of D.poi){if(!p.id||!p.c)continue;const m=new T.Mesh(new T.OctahedronGeometry(1.3),markerMat);m.position.set(p.c[0],walkingGround(...p.c)+3,p.c[1]);scene.add(m);}
  function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener("resize",resize);resize();
  const updateLighting=()=>{const d=PRPG.campusLightState(Date.now()).daylight;hemi.intensity=.85+1.15*d;sun.intensity=.32+1.68*d;};updateLighting();
- const w={D,scene,renderer,camera,avatar,solids,bounds,ground,walkingGround,updateLandmarks,spawn,roadPoints:spawnCandidates,parkingPoints:parking.flatMap(lot=>lot.slots),updateLighting};
+ const w={D,scene,renderer,camera,avatar,solids,bounds,ground,walkingGround,spawn,roadPoints:spawnCandidates,parkingPoints:parking.flatMap(lot=>lot.slots),updateLighting};
+ w.updateLandmarks=dt=>{updateAcademicWalk?.(dt);PRPG.updateGraduateVerandaLOD(graduateVerandas,w.avatar.position,w.options?.quality);};
+ PRPG.updateGraduateVerandaLOD(graduateVerandas,w.avatar.position,w.options?.quality);
  w.blenderResidencesReady=PRPG.initBlenderResidences(w).catch(e=>{console.warn("Optional Blender facade unavailable",e.message);return []});
  return w;
 };

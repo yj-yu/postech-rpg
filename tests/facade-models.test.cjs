@@ -194,3 +194,20 @@ assertPlan(P.dormSillPlan(tallShell,gp,20),30);
 assertPlan(P.dormSillPlan(tallShell,{...gp,floors:21},20),0);
 assert(P.dormSillPlan(tallShell,gp,20).every(q=>q.y>0&&q.y<45));
 console.log("Graduate apartment group reference and bounded donor sill geometry passed");
+
+ // The wide footprint envelope, quality and 12m hysteresis mirror the
+ // existing Blender residence policy. A far sill never hides its shell.
+ const lodEntry={x0:0,x1:40,z0:0,z1:20,near:false,detail:{visible:true}};
+ const lodOther={x0:400,x1:440,z0:0,z1:20,near:false,detail:{visible:true}};
+ const move=(x,z,quality)=>P.updateGraduateVerandaLOD([lodEntry,lodOther],{x,z},quality);
+ move(100,10,"low");assert.equal(lodEntry.detail.visible,false);
+ move(99,10,"low");assert.equal(lodEntry.detail.visible,true);
+ move(111,10,"low");assert.equal(lodEntry.detail.visible,true);
+ move(112,10,"low");assert.equal(lodEntry.detail.visible,false);
+ move(100,10,"low");assert.equal(lodEntry.detail.visible,false);
+ move(100,10,"high");assert.equal(lodEntry.detail.visible,true);
+ move(167,10,"high");assert.equal(lodEntry.detail.visible,false);
+ move(20,10,"low");assert.equal(lodEntry.detail.visible,true);
+ move(400,10,"low");assert.equal(lodEntry.detail.visible,false);assert.equal(lodOther.detail.visible,true);
+ move(NaN,10,"low");assert.equal(lodOther.detail.visible,true);
+ console.log("Graduate veranda footprint LOD and hysteresis passed");

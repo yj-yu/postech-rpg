@@ -227,6 +227,20 @@ function addDormSills(T,mesh,profile,cache,graduate=false){
  mesh.add(detail);
 }
 
+// Match the existing Blender residence distance/quality thresholds. For tall
+// blocks use horizontal distance to the mapped footprint envelope rather
+// than the centre or roof; the texture remains visible at every distance.
+PRPG.updateGraduateVerandaLOD=function(entries,position,quality){
+ if(!Number.isFinite(position?.x)||!Number.isFinite(position?.z))return;
+ const limit=quality==="low"?60:115;
+ for(const entry of entries){
+  const {x0,x1,z0,z1,detail}=entry;
+  const dx=Math.max(0,x0-position.x,position.x-x1),dz=Math.max(0,z0-position.z,position.z-z1);
+  entry.near=Math.hypot(dx,dz)<(entry.near?limit+12:limit);
+  detail.visible=entry.near;
+ }
+};
+
 PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
  const profile=PRPG.facadeProfile(b,reviewed),g=BuildingGeometry.shell(ring,height,false);
  const uv=g.getAttribute("uv"),pos=g.getAttribute("position"),wallStart=g.groups[1].start,indices=g.index.array,store=new Set();
