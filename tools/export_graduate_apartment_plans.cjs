@@ -3,14 +3,17 @@
 // Four independent OSM outlines; official group-level veranda reference only.
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict"),path=require("node:path");
 const ids=[136243064,136243065,136243081,136243098];
-const VERSION="graduate-veranda-candidate-v1";
+const VERSION="graduate-veranda-grade-candidate-v2";
 function runtime(){
  const ctx=vm.createContext({PRPG:{}});
  for(const f of ["real-world.js","facade-models.js"])
   vm.runInContext(fs.readFileSync(path.join(__dirname,"..",f),"utf8"),ctx);
  return ctx.PRPG;
 }
-function plan(b,P){
+function plan(b,P,ground,baseY){
+ const hasGrade=typeof ground==="function"&&Number.isFinite(baseY);
+ assert((ground===undefined&&baseY===undefined)||hasGrade,"Invalid DEM grade inputs");
+ const gradeStats={raisedBays:0,omittedBays:0};
  assert(b&&ids.includes(b.osm)&&P.graduateApartmentReference(b),"Unmatched graduate apartment");
  const ring=b.p,center=b.c,height=Math.max(2,Math.min(80,Number(b.h)||8));
  const point=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
@@ -40,19 +43,39 @@ function plan(b,P){
    for(let k=0;k<bays;k++){
     const x=(k+.5)*bay,half=bay*profile.windowWidth/2;
     const left=x-half,right=x+half,frame=Math.min(.055,half/5);
-    panel(left,right,bottom,head,.008,.075,"#454c51","metal");
-    panel(left+frame,right-frame,bottom+frame,head-frame,.075,.10,profile.window,"glass");
-    panel(x-.025,x+.025,bottom+frame,head-frame,.10,.135,"#454c51","metal");
-    // Existing sill silhouette; estimate, never described as recessed glazing.
+    // NINT/LG Research DEM convention: sample the complete bay and
+    // protrusion depths; this is game grade, not surveyed floor levels.
     const overhang=Math.min(.08,(bay/2-half)*.75);
-    panel(left-overhang,right+overhang,bottom-.065,bottom,.008,.10,"#adb4b1","ledge");
+    let grade=-Infinity;
+    if(hasGrade){
+     const l=left-overhang,r=right+overhang,n=Math.max(1,Math.ceil((r-l)/.25));
+     for(let k=0;k<=n;k++)for(const d of [.008,.05,.075,.10,.135,.15,.19]){
+      const u=l+(r-l)*k/n,g=ground(a[0]+ux*u+nx*d,a[1]+uz*u+nz*d)-baseY;
+      assert(Number.isFinite(g),"Invalid DEM sample");grade=Math.max(grade,g);
+     }
+    }
+    const sill=Math.max(bottom,grade+.20);
+    // Omit the entire frame/glass/sill group if usable height is lost.
+    // Opaque wall covers the schematic underlying window texture.
+    if(head-sill<.45+2*frame){
+     panel(left,right,bottom-.065,head,.008,.15,"#d6d3cf","wall");
+     gradeStats.omittedBays++;continue;
+    }
+    if(sill>bottom+1e-8){
+     panel(left,right,bottom-.065,sill-.065,.008,.15,"#d6d3cf","wall");
+     gradeStats.raisedBays++;
+    }
+    panel(left,right,sill,head,.008,.075,"#454c51","metal");
+    panel(left+frame,right-frame,sill+frame,head-frame,.075,.10,profile.window,"glass");
+    panel(x-.025,x+.025,sill+frame,head-frame,.10,.135,"#454c51","metal");
+    panel(left-overhang,right+overhang,sill-.065,sill,.008,.10,"#adb4b1","ledge");
    }
   }
  }
  assert(panels.length>0&&new Set(panels.map(p=>p.role)).size===4,"Empty or incomplete candidate");
  return {id:b.osm,name:b.n||b.en,center:center.slice(),ring:ring.map(p=>p.slice()),height,floors,panels,
   planVersion:VERSION,scope:"graduate-candidate-not-runtime",reference:P.graduateApartmentReference(b).source,page:null,
-  individualPhotoMatched:false,estimated:true,heightSource:b.hs||"unknown"};
+  individualPhotoMatched:false,estimated:true,heightSource:b.hs||"unknown",grade:hasGrade?{baseY,source:"game-dem-not-survey",...gradeStats}:null};
 }
 function selfTest(P){
  for(const [i,id] of ids.entries()){
@@ -66,6 +89,18 @@ function selfTest(P){
    const mid=[p.a[0]+p.ux*(p.x1+p.x2)/2,p.a[1]+p.uz*(p.x1+p.x2)/2];
    assert((mid[0]-10)*p.nx+(mid[1]-5)*p.nz>=0,"Outward normal");
   }
+  const flat=plan(b,P,()=>0,0),slope=x=>1.4+Math.max(0,x)*.20,sloped=plan(b,P,slope,0);
+  assert.equal(flat.panels.length,a.panels.length);
+  assert.equal(flat.grade.raisedBays+flat.grade.omittedBays,0);
+  assert(sloped.grade.omittedBays>0&&sloped.grade.raisedBays>0,"Slope exercises both clipping and omission");
+  for(const p of sloped.panels.filter(p=>p.role!=="wall")){
+   for(let i=0;i<=12;i++)for(const d of [p.back,p.depth]){
+    const x=p.x1+(p.x2-p.x1)*i/12,worldX=p.a[0]+p.ux*x+p.nx*d;
+    assert(p.y1-slope(worldX)>=.1,"Grade-contact fixture");
+   }
+  }
+  assert.throws(()=>plan(b,P,()=>NaN,0),/Invalid DEM sample/);
+  assert.throws(()=>plan(b,P,()=>0),/Invalid DEM grade inputs/);
   assert.throws(()=>plan({...b,n:"Other"},P));assert.throws(()=>plan({...b,p:[[0,0],[1,0],[2,0]]},P));
   assert.throws(()=>plan({...b,fl:30},P));assert.throws(()=>plan({...b,c:[NaN,0]},P));
  }
@@ -78,7 +113,13 @@ if(require.main===module){
   const [input,output]=process.argv.slice(2);
   assert(input&&output,"Usage: node tools/export_graduate_apartment_plans.cjs campus-real.json smoke-output/graduate-candidate-plans.json");
   const D=JSON.parse(fs.readFileSync(input,"utf8"));assert(P.validRealMap(D),"Expected real generated map");
-  const out=ids.map(id=>plan(D.b.find(b=>b.osm===id),P));
+  const ground=P.heightSampler(D);
+  const out=ids.map(id=>{
+   const b=D.b.find(b=>b.osm===id);assert(b,"Missing graduate building "+id);
+   const h=Math.max(2,Math.min(80,Number(b.h)||8)),base=Math.min(...b.p.map(p=>ground(...p)));
+   const floor=P.buildingPlinthPlan(b,b.p,ground,h,base)?.baseY??base;
+   return plan(b,P,ground,floor);
+  });
   fs.mkdirSync(path.dirname(output),{recursive:true});
   fs.writeFileSync(output,JSON.stringify(out));
   console.log("Graduate candidate plans (not runtime)",out.map(p=>[p.id,p.panels.length,p.floors]));
