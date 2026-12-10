@@ -1003,6 +1003,10 @@
     }
     return;
    }
+   // KAIST campus-avatar.js @ 8db60d0c618c7faf7d6c8a8edf06c813982864c9: saved-GLB recovery.
+   // If the manifest succeeded but the saved GLB failed, retry the actual player
+   // on an explicit wardrobe open. Still open the editor so broken parts can be replaced.
+   if(!first&&!profile&&initialProfile&&status==="failed")apply(initialProfile);
    P.clearInput?.();K.dock?.close?.();K.closeCard?.();
    // A manual wardrobe can open while the saved GLB is still loading.
    const baseline=profile||initialProfile;

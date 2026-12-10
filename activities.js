@@ -138,6 +138,8 @@ PRPG.initClubRecruit=function(w){
  document.addEventListener("visibilitychange",()=>{last=null;});
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{
   if(!dialog.open)return;PRPG.keys.clear();e.stopImmediatePropagation();
+  // Match the spectator practice native-button guard: holding a key must not accept successive flyers.
+  if(type==="keydown"&&e.repeat&&(e.key==="Enter"||e.key===" "))e.preventDefault();
   if(type==="keydown"&&phase==="playing"&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();if(!e.repeat)choose(e.key==="ArrowLeft"?0:1);}
  },true);
  dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
