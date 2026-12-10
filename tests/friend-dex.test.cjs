@@ -27,7 +27,7 @@ assert.equal(calc(["runner"]).met[0].name,"응원단원");
 console.log("friend dex: 20 assertions passed");
 
 /* Relationship stories use genuine old contact/score records, never mint points. */
-for(const [id,mid,goal,invalid] of [["club",45,90,2201],["reader",110,220,401],["researcher",5,10,13],["runner",3,5,6],["walker",150,300,301]]){
+for(const [id,mid,goal,invalid] of [["club",45,90,2201],["reader",110,220,401],["researcher",5,10,13],["runner",3,5,6],["walker",150,300,301],["senior",3,5,6]]){
  const p=(talks,score)=>PRPG.friendStoryProgress(id,talks,score);
  assert.equal(p([],goal).stage,0);
  assert.equal(p([id],null).stage,1);
@@ -105,3 +105,19 @@ click("지곡 산책 친구 이야기 · 2/3");click("단체 사진 연습 열�
 store.set("postech.group.photo.best.v1","300");openPhotoBook();click("지곡 산책 친구 이야기 · 3/3");
 assert(has("3. 창작 대화"));assert.equal(writes,0);assert.equal(store.get("postech.npc.talk.v1"),'["club","runner","walker","legacy"]');
 console.log("pond friend story: existing group photo score, contact gate, stale opener, no writes");
+
+// Sixth story: existing science quiz record, contact gate and real opener.
+const quiz=new E("button");quiz.id="science-war-open";let quizLaunches=0;
+quiz.click=()=>{assert.equal(dialog.open,false);quizLaunches++;};
+doc.getElementById=id=>id===quiz.id?quiz:null;
+store.set("postech.sciencewar.best.v1","5");
+openPhotoBook();assert(!has("계단 마스터 선배 이야기"));
+store.set("postech.npc.talk.v1",'["club","runner","walker","senior","legacy"]');
+store.set("postech.sciencewar.best.v1","3");openPhotoBook();click("계단 마스터 선배 이야기 · 2/3");
+assert(has("계단 끝의 다섯 문제"));assert(has("2. 창작 대화"));assert(!has("3. 창작 대화"));
+const staleQuiz=root.children.find(e=>e.textContent==="과학퀴즈 연습 열기");assert.ok(staleQuiz);
+click("친구 수첩으로");staleQuiz.onclick();assert.equal(quizLaunches,0);
+click("계단 마스터 선배 이야기 · 2/3");click("과학퀴즈 연습 열기");assert.equal(quizLaunches,1);
+store.set("postech.sciencewar.best.v1","5");openPhotoBook();click("계단 마스터 선배 이야기 · 3/3");
+assert(has("3. 창작 대화"));assert.equal(writes,0);assert.equal(store.get("postech.npc.talk.v1"),'["club","runner","walker","senior","legacy"]');
+console.log("senior story: existing science quiz score, contact gate, stale opener, no writes");
