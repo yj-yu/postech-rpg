@@ -290,6 +290,12 @@ PRPG.WIKI_LEXICON.push(
   ["sport-tachyons","TACHYONS","공식 동아리 목록에 등재된 야구 동아리.","가상 친구: 공 하나에도 팀워크가 필요해.",["sports","student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
   ["sport-pobba","POBBA","공식 동아리 목록에 등재된 농구 동아리.","가상 친구: 패스가 이어지면 팀도 가까워져.",["gym","student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
   ["sport-passing","PASSING","공식 동아리 목록에 등재된 테니스 동아리.","가상 친구: 랠리를 길게 이어 가 보자.",["tennis","student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"]);
+ // Official academic club directory and public club wiki, checked 2026-12-10.
+ // Student union is an in-game discovery hint, not a claim of club room or meeting.
+ PRPG.WIKI_LEXICON.push(
+  ["academic-poweron","POWER-ON","공식 동아리 안내에서 컴퓨터 프로그래밍 분야로 소개하는 학술 동아리.","가상 친구: 작은 프로그램도 테스트부터 시작하자.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
+  ["academic-poapper","PoApper","공식 동아리 안내에 IT 서비스 분야로 등록된 학술 동아리.","가상 친구: 좋은 서비스는 쓰는 사람부터 생각해야 해.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
+  ["academic-mssa","MSSA","경영전략을 연구하는 학술 동아리.","가상 친구: 한정된 자원으로 무엇을 먼저 할까?",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"]);
  // Gwanak rpg-life.js bundleOk pattern: derive completion from existing collected IDs.
 // No reward mutations or new storage keys; older collections can count immediately.
 const POSTECH_FIELD_NOTES=[["캠퍼스 문화 취재",["pbs","bluepeanuts","zinnia"]],["연구와 귀향 취재",["pal","pohang-station"]]];
@@ -411,6 +417,15 @@ PRPG.computingFieldProgress=function(words,gpu){
  const counts={words:["poscat","pal"].filter(id=>seen.has(id)).length,
   gpu:Number.isInteger(gpu)&&gpu>=0&&gpu<=288?gpu:0};
  const b={need:{words:2,gpu:40}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
+// Existing Gwanak bundleOk and GPU queue score validator; fictional showcase,
+// not real cooperation, equipment allocation, club membership or a new save.
+PRPG.academicClubFieldProgress=function(words,talks,gpu){
+ const seen=new Set(Array.isArray(words)?words:[]),met=new Set(Array.isArray(talks)?talks:[]);
+ const counts={words:["academic-poweron","academic-poapper","academic-mssa"].filter(id=>seen.has(id)).length,
+  talk:met.has("club")?1:0,gpu:PRPG.computingFieldProgress([],gpu).counts.gpu};
+ const b={need:{words:3,talk:1,gpu:40}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
 // Reuse Gwanak bundleOk and the directly ported fitGame; existing local records only.
@@ -675,6 +690,10 @@ PRPG.initCampusLexicon=function(w,hearRumor){
  function computingProgress(){
   syncWords();
   return PRPG.computingFieldProgress(S.w,read("postech.research.gpu.queue.best.v1"));
+ }
+ function academicClubProgress(){
+  syncWords();
+  return PRPG.academicClubFieldProgress(S.w,read("postech.npc.talk.v1"),read("postech.research.gpu.queue.best.v1"));
  }
  function fitFieldProgress(){
   syncWords();
@@ -1022,6 +1041,26 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   appendLifeAction("gpu-queue-open","GPU 줄서기 연습 열기");
   root.append(button("사전으로",book));
  }
+ function academicClubCard(){
+  const owner=++reviewGeneration,{counts,complete}=academicClubProgress();
+  const official=el("a","학교 공식 동아리 안내");official.href="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";official.target="_blank";official.rel="noopener noreferrer";
+  const wiki=el("a","공개 동아리 위키 (비공식)");wiki.href="https://www.namu.moe/w/포항공과대학교/동아리";wiki.target="_blank";wiki.rel="noopener noreferrer";
+  root.replaceChildren(el("h3","학술 동아리 아이디어 발표회"),
+   el("p","창작 의뢰 · 프로그래밍, IT 서비스, 경영전략 동아리를 알아보고 가상의 발표회를 준비하세요. GPU 줄서기는 자원 배분을 연습하는 게임이며 실제 공동 프로젝트나 시설 예약이 아닙니다."),
+   el("p","생활 사전: POWER-ON, PoApper, MSSA "+counts.words+"/3 · 학생회관에서 발견"),
+   el("p","가상 동아리 홍보왕과 대화 "+counts.talk+"/1"),
+   el("p","GPU 줄서기 최고 "+counts.gpu+"/40점"),
+   el("p",complete?"✓ 발표 준비 완료 · 학술 교류 배지 (기존 기록으로 판정)":"진행 중 · 발견, 대화 및 연습 기록이 자동 반영됩니다."),official,wiki);
+  if(typeof PRPG.talkCampusFriend==="function"&&!counts.talk){
+   const status=el("p","학생회관 주변에서 홍보왕과 대화하세요.");status.setAttribute("role","status");root.append(status,button("근처 친구와 대화",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=PRPG.talkCampusFriend(w);
+    if(result?.ok)academicClubCard();else if(result)status.textContent=result.text;
+   }));
+  }
+  appendLifeAction("gpu-queue-open","GPU 줄서기 연습 열기");
+  root.append(button("사전으로",book));
+ }
  function fitFieldCard(){
   const owner=++reviewGeneration;
   const {counts,complete}=fitFieldProgress();
@@ -1211,6 +1250,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const anniversary=anniversaryProgress();root.append(button(anniversary.complete?"개교 40주년 추억 취재 의뢰 ✓":"개교 40주년 추억 취재 의뢰",anniversaryCard));
   const rainy=rainyProgress();root.append(button(rainy.complete?"비 오는 날 도서관 취재 의뢰 ✓":"비 오는 날 도서관 취재 의뢰",rainyCard));
   const computing=computingProgress();root.append(button(computing.complete?"연구 컴퓨팅 취재 의뢰 ✓":"연구 컴퓨팅 취재 의뢰",computingCard));
+  const academic=academicClubProgress();root.append(button(academic.complete?"학술 동아리 아이디어 발표회 ✓":"학술 동아리 아이디어 발표회",academicClubCard));
    const fit=fitFieldProgress();root.append(button(fit.complete?"실험 데이터 취재 의뢰 ✓":"실험 데이터 취재 의뢰",fitFieldCard));
   const broadcast=broadcastProgress();root.append(button(broadcast.complete?"캠퍼스 방송 취재 의뢰 ✓":"캠퍼스 방송 취재 의뢰",broadcastCard));
   const orientation=orientationProgress();root.append(button(orientation.complete?"새내기 미션투어 취재 의뢰 ✓":"새내기 미션투어 취재 의뢰",orientationCard));

@@ -1639,6 +1639,13 @@ async function captureBuildingAudits(page){
    await openMission('연구 컴퓨팅 취재 의뢰');
    assert((await lex.textContent()).includes('생활 사전: POSCAT, 포항가속기연구소 2/2'));
    assert((await lex.textContent()).includes('GPU 줄서기 최고 0/40점'));
+   // Academic showcase uses the same real GPU activity, with three independently
+   // discovered club facts and the earlier actual club NPC conversation.
+   await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
+   await activate(lex.getByRole('button',{name:'학술 동아리 아이디어 발표회',exact:true}));
+   assert((await lex.textContent()).includes('POWER-ON, PoApper, MSSA 3/3'));
+   assert((await lex.textContent()).includes('가상 동아리 홍보왕과 대화 1/1'));
+   assert((await lex.textContent()).includes('GPU 줄서기 최고 0/40점'));
    const gpu=page.locator('#gpu-queue-practice');
    await activate(lex.getByRole('button',{name:'GPU 줄서기 연습 열기',exact:true}));
    await gpu.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
@@ -1666,6 +1673,10 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('연구 컴퓨팅 취재 완료 · GPU 스케줄링 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: actual GPU queue UI, '+gpuScore+'-point save and computing field assignment passed');
+   await openMission('학술 동아리 아이디어 발표회 ✓');
+   assert((await lex.textContent()).includes('✓ 발표 준비 완료 · 학술 교류 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: academic club discovery, NPC record, actual GPU score and badge passed');
    // The earlier Student Union and Jigok/Nobel visits earned these facts.
    await openMission('캠퍼스 방송 취재 의뢰');
    assert((await lex.textContent()).includes('생활 사전: PBS, BLUE PEANUTS, 백일홍 3/3'));
