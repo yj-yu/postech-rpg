@@ -518,6 +518,13 @@ PRPG.FRIEND_STORIES={
   first:"산책 친구: 사진 속 친구들이 모두 눈을 뜨도록 천천히 준비해 보자. 오늘은 바람도 함께 기억하고 싶어.",
   last:"산책 친구: 세 장 모두 완성했네. 지곡연못을 산책하던 오늘을 가상의 추억 앨범에 남겨 두자.",
   source:"https://www.postech.ac.kr/kor/college-life/festival.do",wiki:"https://m.namu.moe/w/포항공과대학교/캠퍼스"},
+ // Existing Gwanak-derived friend-dex adapter and local Science War quiz; no new save.
+ // Official festival guide lists science quiz; all mentor dialogue and thresholds fictional.
+ senior:{title:"계단 끝의 다섯 문제",key:"postech.sciencewar.best.v1",opener:"science-war-open",action:"과학퀴즈 연습 열기",mid:3,goal:5,
+  score:v=>PRPG.scienceWarFieldProgress([],v,null).counts.quiz,
+  first:"선배: 계단도 문제도 한 칸씩 올라가면 돼. 세 문제를 풀었으니 틀린 풀이도 함께 살펴보자.",
+  last:"선배: 다섯 문제 완주! 다음에는 다른 학교 친구와 서로의 풀이를 비교해 보자.",
+  source:"https://www.postech.ac.kr/kor/college-life/festival.do",wiki:"https://d.namu.moe/w/포카전"},
  researcher:{title:"마지막 답장",key:"postech.research.reviewer.best.v1",opener:"reviewer-open",action:"리뷰어 답장 연습 열기",mid:5,goal:10,
   score:v=>PRPG.researchFieldProgress([],null,v).counts.reviewer,
   first:"수호자: 답장 초안은 일단 차분하게. 모르는 것은 모른다고 적는 것도 연구야.",
