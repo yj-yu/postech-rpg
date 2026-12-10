@@ -1073,3 +1073,34 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
  assert.equal(P.vehicleObstacles(parked).length,P.vehicleObstacles([car]).length);
  console.log("Slow traffic claim: speed, skid, airborne and taxi guards; same mesh, one owner, wheels, seat and no route motion passed");
 }
+
+/* Direct Gwanak pedestrian brake: test actual offline driver helper, both
+ * headings and reverse, an off-path actor, release, and no car impulse. */
+{
+ vm.runInContext(fs.readFileSync("vehicles.js","utf8"),c);
+ c.VehPose={CAR:{},mul:()=>1,pose(){}};
+ const spec={length:4,width:2,kind:"car"};
+ const bounds=[-50,-50,50,50],w={bounds};
+ for(const heading of [0,Math.PI/2,Math.PI,-Math.PI/2])for(const sign of [-1,1]){
+  const car={id:"avante",g:{position:{x:0,z:0}},heading,speed:sign*5,steer:0,sideV:0,spin:0,radius:2.4,visual:{spec}};
+  const fx=Math.sin(heading)*sign,fz=-Math.cos(heading)*sign;
+  const ped=(forward,side=0)=>({circle:true,x:fx*forward-fz*side,z:fz*forward+fx*side,radius:.4});
+  near(P.vehiclePedestrianSpeed(car,[ped(5)]),sign*2.88);
+  near(P.vehiclePedestrianSpeed(car,[ped(3.5)]),0);
+  near(P.vehiclePedestrianSpeed(car,[ped(5,3),ped(-5)]),sign*5);
+  const key=new Set([sign===1?"KeyW":"KeyS"]);
+  let calls=0;const opts={key,stick:null,obstacles:[],onBlocked(){calls++;}};
+  for(let i=0;i<10;i++)P.stepVehicleDriver(w,car,.05,{...opts,pedestrians:[ped(3.5)]});
+  near(car.speed,0);near(car.g.position.x,0);near(car.g.position.z,0);assert.equal(calls,0);
+  P.stepVehicleDriver(w,car,.05,opts);
+  assert(car.speed*sign>0);assert((car.g.position.x*fx+car.g.position.z*fz)>0);
+  // Sideways recoil is outside the donor look-ahead, but swept contact
+  // still stops without invoking a parked-car impulse.
+  Object.assign(car.g.position,{x:0,z:0});car.speed=0;car.sideV=10;
+  const sidePed={circle:true,x:-Math.cos(heading)*2.81,z:-Math.sin(heading)*2.81,radius:.4};
+  P.stepVehicleDriver(w,car,.05,{...opts,key:new Set(),pedestrians:[sidePed]});
+  assert.equal(car.sideV,0);assert.equal(calls,0);
+  assert(P.canStand(car.g.position.x,car.g.position.z,car.radius,[sidePed],bounds));
+ }
+ console.log("Driver pedestrian brake: four headings, forward/reverse, clearance, resume and side-sweep passed");
+}
