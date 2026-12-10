@@ -25,8 +25,9 @@ function setup(values={},visited=[],withRecruit=false,mapPoi=poi,cast=[],withAct
  const umbrella=new El('button');umbrella.id='umbrella-open';let umbrellaLaunches=0;umbrella.onclick=()=>{assert.equal(dialog.open,false);umbrellaLaunches++;};
  const gpu=new El('button');gpu.id='gpu-queue-open';let gpuLaunches=0;gpu.onclick=()=>{assert.equal(dialog.open,false);gpuLaunches++;};
  const fit=new El('button');fit.id='fit-open';let fitLaunches=0;fit.onclick=()=>{assert.equal(dialog.open,false);fitLaunches++;};
- const document={createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===fit.id?(withRecruit?fit:null):id===gpu.id?(withRecruit?gpu:null):id===umbrella.id?(withRecruit?umbrella:null):id===photo.id?(withRecruit?photo:null):id===relay.id?(withRecruit?relay:null):id===snack.id?(withRecruit?snack:null):id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
- vm.runInNewContext(code,{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
+ const frames=[],documentEvents={};
+ const document={hidden:false,addEventListener:(name,fn)=>{documentEvents[name]=fn;},createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===fit.id?(withRecruit?fit:null):id===gpu.id?(withRecruit?gpu:null):id===umbrella.id?(withRecruit?umbrella:null):id===photo.id?(withRecruit?photo:null):id===relay.id?(withRecruit?relay:null):id===snack.id?(withRecruit?snack:null):id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
+ vm.runInNewContext(code,{PRPG,document,requestAnimationFrame:fn=>frames.push(fn),localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
  if(withActivities){
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../activities.js'),'utf8'),{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},performance:{now:()=>0}});
   for(const name of ['ClubRecruit','GroupPhoto','UmbrellaPractice','ScienceWar','PenaltyPractice','FestivalSnack','RelayPractice','SpectatorPractice'])PRPG['init'+name]=()=>{};
@@ -35,7 +36,7 @@ function setup(values={},visited=[],withRecruit=false,mapPoi=poi,cast=[],withAct
  PRPG.initMemes(w);
  const open=aside.children.find(e=>e.textContent==='포스텍 생활 사전'),dialog=body.children.find(e=>e.id==='campus-lexicon'),root=dialog.children[1];
  const walk=e=>[e,...e.children.flatMap(walk)],find=t=>walk(root).find(e=>e.textContent===t);
- return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,snack,relay,photo,umbrella,gpu,get fitLaunches(){return fitLaunches},get gpuLaunches(){return gpuLaunches},get umbrellaLaunches(){return umbrellaLaunches},get photoLaunches(){return photoLaunches},get relayLaunches(){return relayLaunches},get snackLaunches(){return snackLaunches},get launches(){return launches},get clears(){return clears}};
+ return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,snack,relay,photo,umbrella,gpu,PRPG,frames,setHidden(hidden){document.hidden=hidden;documentEvents.visibilitychange?.();},get fitLaunches(){return fitLaunches},get gpuLaunches(){return gpuLaunches},get umbrellaLaunches(){return umbrellaLaunches},get photoLaunches(){return photoLaunches},get relayLaunches(){return relayLaunches},get snackLaunches(){return snackLaunches},get launches(){return launches},get clears(){return clears}};
 }
 const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textContent==='캠퍼스 소문 듣기'));a.open.click();assert.equal(a.dialog.open,true);assert.match(a.root.children[0].textContent,/0\/48/);assert.ok(a.find(' · 현재 지도에 해당 장소가 표시되지 않음'));const locked=a.root.children.filter(r=>r.tag==='p'&&r.children[0]?.tag==='button');assert.equal(locked.length,48);assert.ok(locked.every(r=>r.children[0].disabled));assert.equal(a.find('취재 복습 (3문제)').disabled,true);assert.ok(a.find('낱말 3개 이상을 발견하면 복습할 수 있어요.'));a.dialog.close();assert.equal(a.open.focused,true);assert.equal(a.clears,2);
 a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/4\/48/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.find('취재 복습 (3문제)').disabled,false);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
@@ -647,3 +648,21 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  assert.equal(ready.data.get("postech.lexicon.hobby.match.best.v1"),"12");
  console.log("Hobby match: donor mechanics, unique targets, freeze, bounds, unlock and stale control passed");
 }
+
+ // Hidden tabs can suspend RAF entirely: the first visible frame must not charge elapsed hidden time.
+ {
+  const ready=setup({[key]:'{"w":["hobby-bgm","hobby-mania","starlovers"]}',"postech.npc.talk.v1":'["club"]',"postech.lexicon.hobby.best.v1":"3"});
+  const factory=ready.PRPG.createHobbyMatchGame;let game;
+  ready.PRPG.createHobbyMatchGame=()=>game=factory(()=>.5);
+  ready.open.click();ready.find("취미분과 취재 ✓").click();ready.find("보드게임 조각 맞추기").click();ready.find("40초 도전 시작").click();
+  const tick=t=>{assert.equal(ready.frames.length,1);ready.frames.shift()(t);};
+  tick(0);tick(100);assert.equal(game.state.clock,.1);
+  ready.setHidden(true);ready.setHidden(false); // deliberately no RAF during the hidden interval
+  tick(10000);assert.equal(game.state.clock,.1);
+  tick(10100);assert.equal(game.state.clock,.2);
+  ready.setHidden(true);tick(12000);assert.equal(game.state.clock,.2);
+  ready.setHidden(false);tick(20000);assert.equal(game.state.clock,.2);
+  ready.find("취향 지도로").click();tick(20100);assert.equal(ready.frames.length,0);
+  assert.equal(ready.data.has("postech.lexicon.hobby.match.best.v1"),false);
+  console.log("Hobby match: visibility transitions and stale RAF ownership passed");
+ }
