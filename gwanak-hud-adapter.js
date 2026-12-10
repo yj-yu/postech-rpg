@@ -8,7 +8,7 @@ PRPG.initGwanakPolish=function(w){
  const updateRideControls=PRPG.installSharedRideControls(w);
  const $=id=>document.getElementById(id),click=id=>{const b=$(id);if(b){b.click();return true}return false},snd=()=>{};
  function overlay(id,title,items){let el=$(id);if(el)el.remove();el=document.createElement("div");el.id=id;el.className="ui-ov";el.setAttribute("role","dialog");el.setAttribute("aria-label",title);const sheet=document.createElement("div");sheet.className="ui-sheet";sheet.style.width="min(420px,100%)";const head=document.createElement("div");head.className="ui-head";const h=document.createElement("h2");h.textContent=title;const x=document.createElement("button");x.type="button";x.className="ui-x";x.setAttribute("aria-label","닫기");x.textContent="✕";x.onclick=()=>el.remove();head.append(h,x);const body=document.createElement("div");body.className="ui-body";for(const [label,fn] of items){const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=()=>{el.remove();fn()};body.append(b)}sheet.append(head,body);el.append(sheet);el.onclick=e=>{if(e.target===el)el.remove()};document.body.append(el)}
- function more(){overlay("hx-more-ov","더보기",[["⚙ 설정",()=>click("settings-open")],["🎥 시점 변경 (V)",()=>click("view-mode")],["📒 탐험 수첩",()=>click("quest-open")],["🔬 연구실 미니게임",()=>click("research-open")],["🌐 함께하기",()=>click("b-multi")],["💬 채팅",()=>{const chat=$("net-box");chat.hidden=false;chat.classList.add("chat-requested");chat.classList.remove("chat-fold");window.Panels?.get("chat")?.open()}],["📋 생활",()=>click("sideToggle")],["✥ UI 배치 편집 (F2)",()=>window.Panels?.edit(true)],["↺ UI 배치 초기화",()=>window.Panels?.resetAll()],["💌 개발자 편지",()=>click("letter-open")],["💡 건의함",()=>window.open("https://github.com/yj-yu/postech-rpg/issues/new","_blank","noopener")]])}
+ function more(){overlay("hx-more-ov","더보기",[["⚙ 설정",()=>click("settings-open")],["🎥 시점 변경 (V)",()=>click("view-mode")],["📒 탐험 수첩",()=>click("quest-open")],["🔬 연구실 미니게임",()=>click("research-open")],["🌐 함께하기",()=>click("b-multi")],["💬 채팅",openChat],["📋 생활",()=>click("sideToggle")],["✥ UI 배치 편집 (F2)",()=>window.Panels?.edit(true)],["↺ UI 배치 초기화",()=>window.Panels?.resetAll()],["💌 개발자 편지",()=>click("letter-open")],["💡 건의함",()=>window.open("https://github.com/yj-yu/postech-rpg/issues/new","_blank","noopener")]])}
  // Gwanak ui-polish.js @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa: original help sheet, hx-keys sections and dl markup.
  // POSTECH: keep unique overlay id (hx-help is already the dock button), list only implemented controls.
  const K=(...k)=>k.map(x=>`<kbd>${x}</kbd>`).join(" ");
@@ -86,7 +86,8 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  const suggest=document.createElement("div");suggest.id="hx-sug";suggest.innerHTML='<button type="button" class="hx-r" title="건의함" aria-label="건의함">💡</button>';suggest.firstChild.onclick=()=>window.open("https://github.com/yj-yu/postech-rpg/issues/new","_blank","noopener");document.body.append(suggest);
  const chat=document.createElement("section");chat.id="net-box";chat.className="panel";chat.innerHTML='<div class="ui-chathead"><b>💬 채팅</b> <button type="button" id="hx-chat-join">함께하기</button> <button type="button" id="hx-chat-fold" aria-label="채팅 접기/펼치기">−</button></div><div class="postech-chat-body"></div>';document.body.append(chat);chat.querySelector(".postech-chat-body").append($("mp-chat-log"),$("mp-chat-form"));// Gwanak ui-phone.js @ f1ef1c1279b69762f1bd2ad1b1f91867cdb7c111, chat(false): blur the original input before closing.
  const blurChat=()=>{const i=$("mp-chat");if(i)i.blur();};
- const foldChat=()=>{blurChat();chat.classList.add("chat-fold");};
+ let chatFocusGeneration=0;
+ const foldChat=()=>{chatFocusGeneration++;blurChat();chat.classList.add("chat-fold");};
  $("hx-chat-join").onclick=()=>{blurChat();click("b-multi");};$("hx-chat-fold").onclick=()=>{if(chat.classList.contains("chat-fold"))chat.classList.remove("chat-fold");else foldChat();};if(matchMedia("(max-width:760px)").matches)chat.classList.add("chat-fold");
  if(window.Panels){Panels.make(hud,{id:"hud",title:"상태판",icon:"📊",handle:head,min:true,close:false,defMin:{desk:false,phone:true},followSize:true});Panels.make(tracker,{id:"tracker",title:"목표",icon:"🎯",handle:tracker.querySelector(".qh"),min:true,close:true,defMin:{desk:false,phone:true}});Panels.make(chat,{id:"chat",title:"채팅",icon:"💬",handle:chat.querySelector(".ui-chathead"),min:false,close:true,onClose:blurChat})}
  // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: buildChat button; no duplicate chat transport or unimplemented unread badge.
@@ -95,7 +96,7 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  function buildChat(){if(btn)return;
   btn=document.createElement("button");btn.type="button";btn.id="ph-chatbtn";btn.setAttribute("aria-label",L("채팅 열기","Open chat"));btn.title=L("채팅","Chat");btn.innerHTML=`<span aria-hidden="true">💬</span>`;
   btn.setAttribute("aria-controls","net-box");
-  btn.onclick=()=>{chat.hidden=false;chat.classList.add("chat-requested");chat.classList.remove("chat-fold");window.Panels?.get("chat")?.open();};document.body.appendChild(btn);
+  btn.onclick=openChat;document.body.appendChild(btn);
  }
  buildChat();
  // Gwanak ui-phone.js (blob b49924e649dcdc4987b3600eadb317de8e3a1be2), chat(open):
@@ -118,6 +119,21 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  // Gwanak ui-phone.js @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa: original visualViewport keyboard inset and focus recovery.
  // POSTECH adapter: only focus-scroll the existing chat form, not unrelated dialogs.
  const isOn=()=>window.Panels?.device()==="phone";
+ // Gwanak ui-phone.js @ 701a8599294798319ec997f2c26b587b4f870287, chat(true):
+ // if(online())setTimeout(()=>{try{chatEl.querySelector(".in input").focus({preventScroll:true});}catch(_){}},120);
+ // POSTECH uses the existing authenticated session, single form and shared panel.
+ function openChat(){
+  const generation=++chatFocusGeneration,previous=document.activeElement;
+  chat.hidden=false;chat.classList.add("chat-requested");chat.classList.remove("chat-fold");window.Panels?.get("chat")?.open();
+  if(isOn()&&w.multiplayer?.you&&!send.disabled)setTimeout(()=>{
+   if(generation!==chatFocusGeneration||!isOn()||!w.multiplayer?.you||send.disabled||
+     btn.getAttribute("aria-expanded")!=="true"||!chatInput.getClientRects().length||
+     document.querySelector("dialog[open],#gm-menu,#hx-help-ov,#hx-more-ov")||
+     (document.activeElement!==previous&&document.activeElement!==document.body))return;
+   try{chatInput.focus({preventScroll:true});}catch(_){}
+  },120);
+ }
+ window.__ui.openChat=openChat;
  // Adapt donor Escape-to-close to the existing form; do not consume an IME composition Escape.
  chatInput.addEventListener("keydown",e=>{if(isOn()&&e.key==="Escape"&&!e.isComposing&&e.keyCode!==229&&chat.classList.contains("chat-requested")&&!chat.classList.contains("chat-fold")){e.stopPropagation();e.preventDefault();foldChat();}});
  function kb(){const v=window.visualViewport;let h=0;if(v)h=Math.max(0,Math.round(innerHeight-v.height-v.offsetTop));document.documentElement.style.setProperty("--ui-kb",h+"px");}
