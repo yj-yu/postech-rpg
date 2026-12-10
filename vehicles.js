@@ -64,9 +64,29 @@ function endBouncePose(){
  }
  return {bumpBody,stepBounce,clear:()=>bounces.clear(),isAirborne:mesh=>(bounces.get(mesh)?.height||0)>.01};
 };
+// Gwanak vehicles.js @ 701a8599294798319ec997f2c26b587b4f870287, 1059–1065:
+// pedestrian look-ahead and automatic braking. Adapt +Z yaw to -Z heading,
+// people() tuples to campusPedestrianObstacles(), and half-length to the
+// conservative POSTECH sweep radius. No contact/injury or network authority.
+PRPG.vehiclePedestrianSpeed=function(c,people){
+ const {x,z}=c.g.position,fx=Math.sin(c.heading),fz=-Math.cos(c.heading);
+ const speed=c.speed,s=c.visual.spec;
+ let stopAt=1e9,who=null;const look=2.4+Math.abs(speed)*0.35;
+ for(const q of people){
+  if(!q||![q.x,q.z,q.radius].every(Number.isFinite)||q.radius<=0)continue;
+  const dx=q.x-x,dz=q.z-z;
+  const f=(dx*fx+dz*fz)*Math.sign(speed||1),lat=Math.abs(-dx*fz+dz*fx);
+  if(f>-.5&&f<look+c.radius&&lat<s.width/2+.9){if(f<stopAt){stopAt=f;who=q;}}
+ }
+ if(who&&Math.abs(speed)>.01){
+  let allow=Math.max(0,(stopAt-c.radius-1.4)*2.4);if(allow<1.2)allow=0;
+  if(Math.abs(speed)>allow)return Math.sign(speed)*allow;
+ }
+ return speed;
+};
 // Shared driver step extracted from the existing POSTECH/Gwanak-derived engine.
 // Authority stays with the caller: only the offline caller supplies parked-car impulses.
-PRPG.stepVehicleDriver=function(w,c,dt,{key,stick,obstacles,onBlocked}){
+PRPG.stepVehicleDriver=function(w,c,dt,{key,stick,obstacles,onBlocked,pedestrians=[]}){
  const p=c.g.position;
  const keyboardThrottle=Number(key.has("KeyW"))-Number(key.has("KeyS"));
  const throttle=Math.max(-1,Math.min(1,keyboardThrottle-(stick?.z||0)));
@@ -74,14 +94,19 @@ PRPG.stepVehicleDriver=function(w,c,dt,{key,stick,obstacles,onBlocked}){
  const drag=Math.exp(-(key.has("Space")?7:throttle?.25:1.3)*dt);
  const accelerated=c.speed+throttle*(kickboard?32:12)*dt*VehPose.mul(c.g);
  c.speed=kickboard?Math.max(-3,Math.min(42,accelerated*drag)):Math.max(-7,Math.min(24,accelerated))*drag;
+ c.speed=PRPG.vehiclePedestrianSpeed(c,pedestrians);
  const keyboardSteer=PRPG.steeringInput(key.has("KeyA"),key.has("KeyD"));
  const stickSteer=(stick?.x||0)*PRPG.steeringInput(false,true);
  const steer=Math.max(-1,Math.min(1,keyboardSteer+stickSteer));
  c.steer=PRPG.smoothSteer(c.steer,steer,dt);c.heading=PRPG.vehicleHeading(c.heading,c.steer,c.speed,dt,c.visual.spec);
  const {dx,dz}=PRPG.vehicleDriverMotion(c,dt);
- const next=PRPG.slideMove(p.x,p.z,dx,dz,c.radius,obstacles,w.bounds||103);
+ const next=PRPG.slideMove(p.x,p.z,dx,dz,c.radius,obstacles.concat(pedestrians),w.bounds||103);
  if(next.blocked){
-  if(onBlocked)onBlocked(dx,dz,next);
+  // A pedestrian is never a car-impulse target. Stop even if a second body
+  // shares the swept path; normal wall/car handling remains unchanged.
+  if(pedestrians.length&&PRPG.slideMove(p.x,p.z,dx,dz,c.radius,pedestrians,w.bounds||103).blocked){
+   c.speed=0;c.sideV=0;c.spin=0;
+  }else if(onBlocked)onBlocked(dx,dz,next);
   else{
    c.speed=PRPG.vehicleBlockedSpeed(c.speed,dx,dz,next.x-p.x,next.z-p.z);
    c.sideV*=-.23;c.spin*=.3;
@@ -240,7 +265,7 @@ PRPG.initVehicles=function(w){
  const c=active,p=c.g.position;
  if(dialogOpen){key.clear();c.speed=0;c.steer=0;c.sideV=0;c.spin=0;}
  const stick=dialogOpen?null:PRPG.touchStick;
- PRPG.stepVehicleDriver(w,c,dt,{key,stick,obstacles:w.solids.concat(PRPG.vehicleObstacles(allCars(),c)),onBlocked(dx,dz,next){
+ PRPG.stepVehicleDriver(w,c,dt,{key,stick,pedestrians:w.campusPedestrianObstacles?.()||[],obstacles:w.solids.concat(PRPG.vehicleObstacles(allCars(),c)),onBlocked(dx,dz,next){
  const impact=PRPG.vehicleSweepImpact(c,allCars(),w.solids,w.bounds||103,dx,dz,next,skids);
  const before=c.speed;
  if(impact){
