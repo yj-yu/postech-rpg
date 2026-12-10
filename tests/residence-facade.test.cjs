@@ -96,3 +96,32 @@ console.log("Residence reference facade and roof plans passed");
  assert.notEqual(JSON.stringify(p),JSON.stringify(P.engineering1FacadePlan({osm:136189135,fl:4},shape,h)));
  console.log("PIAI facade plan passed");
  }
+
+ // Gym grade-contact: exact flat compatibility, sampled glass/metal clearance,
+ // retained wall/roof envelope and high-level glazing; no surveyed elevations.
+ {
+ const shape=[[0,0],[74,0],[74,46],[0,46]],b={osm:136961863,fl:3},h=18;
+ const flat=P.gymFacadePlan(b,shape,h),base=100;
+ assert.equal(P.gymDetailVersion,"gym-grade-contact-v2");
+ assert.equal(JSON.stringify(P.gymFacadePlan(b,shape,h,()=>base,base)),JSON.stringify(flat));
+ const ground=(x,z)=>base+Math.max(0,Math.min(6,x*.12));
+ const fitted=P.residenceFacadePlan(b,shape,h,null,null,ground,base);
+ assert(fitted.length>0&&fitted.length<=10000);
+ const select=(a,role)=>a.filter(p=>p.role===role);
+ assert.equal(JSON.stringify(select(fitted,"wall")),JSON.stringify(select(flat,"wall")));
+ assert(select(fitted,"glass").length<select(flat,"glass").length);
+ assert(select(fitted,"glass").some(p=>p.y2>h*.75));
+ assert(fitted.some(p=>p.colour==="#783e46"&&p.y1>h*.8));
+ for(const p of fitted.filter(p=>p.role==="glass"||p.role==="metal")){
+  assert(p.y2>p.y1&&p.y2<=h);
+  const n=Math.max(1,Math.ceil((p.x2-p.x1)/.25));
+  for(let i=0;i<=n;i++)for(const d of [.005,.05,.085,.115,.145,p.depth]){
+   const x=p.x1+(p.x2-p.x1)*i/n;
+   assert(p.y1+base+1e-7>=ground(p.a[0]+p.ux*x+p.nx*d,p.a[1]+p.uz*x+p.nz*d)+.25);
+  }
+ }
+ const invalid=P.gymFacadePlan(b,shape,h,()=>NaN,base);
+ assert(!invalid.some(p=>p.role==="glass"||p.role==="metal"));
+ assert.equal(JSON.stringify(select(invalid,"wall")),JSON.stringify(select(flat,"wall")));
+ console.log("Gym grade-contact flat, slope and invalid sampler checks passed");
+ }
