@@ -587,6 +587,31 @@ PRPG.exhibitionProgress=function(words,talks,photo){
  const b={need:{words:4,talk:1,photo:240}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Direct logic port: Gwanak campushappen.js parcelGame @ 701a8599294798319ec997f2c26b587b4f870287.
+// Original 4x5 board, 40-second clock, distractor probabilities and wrong-click freeze.
+// Adapt fictional delivery identifiers to board-game pieces; prevent accidental duplicate targets.
+// Same-owner requested source reuse, no upstream assets or actual parcel/student identifiers.
+PRPG.createHobbyMatchGame=function(rng=Math.random){
+ const rr=()=>rng(),pk=a=>a[Math.floor(rr()*a.length)],say=(st,t,s)=>{st.say=t;st.sayT=s;};
+ const MG={tip(){},sub(){},snd(){}},rec=()=>({best:0});
+ const done=(st,id,n,result)=>{st.over=true;st.result=result;};
+ function parcelGame(){const W=360,H=430,DUR=40,COLS=4,ROWS=5;let st;
+  const d4=()=>String(1000+Math.floor(rr()*9000));
+  const newTask=()=>{const room=`${Math.floor(rr()*3)+1}번 세트 ${100+Math.floor(rr()*4)*100+Math.floor(rr()*20)+1}번`,code=d4();const boxes=[];const ti=Math.floor(rr()*COLS*ROWS);
+    for(let i=0;i<COLS*ROWS;i++){if(i===ti){boxes.push({room,code});continue;}const t=rr();let r=room,cd=d4();if(t<.35)cd=code.slice(0,3)+((+code[3]+1+Math.floor(rr()*8))%10);else if(t<.6){r=room.replace(/\d+번$/,m=>`${(parseInt(m)+1+Math.floor(rr()*9))}번`);cd=code;}else if(t<.75)cd=code.split("").reverse().join("")===code?d4():code.split("").reverse().join("");else r=`${Math.floor(rr()*3)+1}번 세트 ${100+Math.floor(rr()*400)}번`;if(r===room&&cd===code)cd=code.slice(0,3)+((+code[3]+1)%10);boxes.push({room:r,code:cd,s:.8+rr()*.4});}
+    st.task={room,code};st.boxes=boxes;st.ti=ti;};
+  const g={id:"hobby-match",title:"보드게임 조각 맞추기",w:W,h:H,buttons:[["다시",()=>g.start(),true]],
+   start(){st={clock:0,n:0,wrong:0,fz:0,over:false,say:"",sayT:0};newTask();MG.tip("세트와 네 자리 조각 코드가 모두 맞는 타일을 고르세요.");MG.sub(`최고 ${rec("parcel").best}개`);},
+   tap(x,y){if(!st||st.over||st.fz>0)return;const col=Math.floor((x-12)/((W-24)/COLS)),row=Math.floor((y-112)/58);if(col<0||col>=COLS||row<0||row>=ROWS)return;const i=row*COLS+col;
+     if(i===st.ti){st.n++;say(st,pk(["정확한 조각!","세트 완성!","다음 조각을 찾아보자!"]),.9);MG.snd("good");newTask();}else{st.wrong++;st.fz=.6;const b=st.boxes[i];say(st,b.room===st.task.room?"세트는 맞지만 조각 코드가 달라요":"다른 세트의 조각이에요",.9);MG.snd("click");}},
+   step(dt){st.clock+=dt;st.sayT-=dt;st.fz-=dt;if(st.over)return;if(st.clock>=DUR){const n=st.n;done(st,"parcel",n,n>=10?"조각 정리의 달인!":n>=6?"조각을 척척 찾아냈어요":"천천히 다시 도전해 보세요",{name:"조각 맞추기",xp:35,div:.25,unit:"개",good:n>=6,titles:[[n>=10,"조각 정리 달인"]]});}},
+   get state(){return st;}};return g;}
+ return parcelGame();
+};
+PRPG.hobbyMatchRecord=function(a,b){
+ const valid=n=>Number.isInteger(n)&&n>=0&&n<=160?n:0;
+ return Math.max(valid(a),valid(b));
+};
 PRPG.initCampusLexicon=function(w,hearRumor){
  const KEY="postech.lexicon.v1";
  const BROADCAST_KEY="postech.lexicon.broadcast.best.v1", broadcastIds=["pbs","bluepeanuts","zinnia"];
@@ -1224,7 +1249,59 @@ PRPG.initCampusLexicon=function(w,hearRumor){
    if(progress.words===3&&progress.met)review(hobbyIds,hobbyResult,hobbyCard);
   });
   start.disabled=words!==3||!met;
-  root.append(start,button("사전으로",book));
+  const match=button("보드게임 조각 맞추기",()=>{if(dialog.open&&owner===reviewGeneration&&hobbyProgress().complete)hobbyMatchCard();});
+  match.disabled=!complete;
+  root.append(start,el("p","후속 창작 활동 · 조각 맞추기 최고 "+PRPG.hobbyMatchRecord(0,read("postech.lexicon.hobby.match.best.v1"))+"개"),match,button("사전으로",book));
+ }
+ // Native activity inside the existing life card; no new shell or network API.
+ function hobbyMatchCard(){
+  if(!dialog.open||!hobbyProgress().complete)return;
+  const owner=++reviewGeneration,key="postech.lexicon.hobby.match.best.v1";
+  const current=()=>dialog.open&&reviewGeneration===owner;
+  let best=PRPG.hobbyMatchRecord(0,read(key)),game=null,last=null,lastInput=-1,shown=null;
+  const heading=el("h3","보드게임 조각 맞추기"),status=el("p"),target=el("p"),feedback=el("p"),grid=el("div");
+  status.setAttribute("role","status");feedback.setAttribute("aria-live","polite");
+  grid.setAttribute("role","group");grid.setAttribute("aria-label","가상 보드게임 조각");
+  grid.style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px";
+  const back=button("취향 지도로",()=>{if(current())hobbyCard();});
+  const begin=button("40초 도전 시작",()=>{if(!current()||game)return;
+   game=PRPG.createHobbyMatchGame();game.start();render();requestAnimationFrame(frame);
+  });
+  root.replaceChildren(heading,el("p","BGM의 실제 보드게임 활동 분야에서 착안한 창작 게임입니다. 세트와 네 자리 코드가 모두 같은 조각을 찾으세요. 오답은 0.6초 동안 선택을 막고, 화면을 벗어나면 시간이 멈춥니다. 실제 동아리 규칙이나 가입 기록이 아닙니다."),el("p","최고 "+best+"개"),begin,back);
+  function render(){
+   if(!current()||!game)return;
+   const st=game.state;
+   status.textContent=Math.max(0,Math.ceil(40-st.clock))+"초 · "+st.n+"개 · 실수 "+st.wrong+"회";
+   target.textContent="찾을 조각: "+st.task.room+" / "+st.task.code;
+   feedback.textContent=st.sayT>0?st.say:"";
+   if(shown===st.task){for(const b of grid.children)b.disabled=st.fz>0;return;}
+   shown=st.task;
+   grid.replaceChildren(...st.boxes.map((piece,i)=>{
+    const task=st.task,b=button(piece.room+" / "+piece.code,()=>{
+     if(!current()||document.hidden||game.state.over||game.state.task!==task||game.state.fz>0)return;
+     const now=game.state.clock;if(lastInput>=0&&now-lastInput<.25)return;lastInput=now;
+     game.tap(12+(i%4+.5)*84,112+(Math.floor(i/4)+.5)*58);render();
+    });
+    b.style="min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere";
+    return b;
+   }));
+   root.replaceChildren(heading,status,target,feedback,grid,back);
+  }
+  function frame(t){
+   if(!current()||!game||game.state.over)return;
+   if(document.hidden)last=null;
+   else{
+    if(last!==null)game.step(Math.min(.25,Math.max(0,(t-last)/1000)));last=t;
+    if(game.state.over){
+     best=PRPG.hobbyMatchRecord(PRPG.hobbyMatchRecord(best,read(key)),game.state.n);
+     let saved=true;try{localStorage.setItem(key,JSON.stringify(best));}catch{saved=false;}
+     root.replaceChildren(heading,el("p",game.state.result),el("p","맞춘 조각 "+game.state.n+"개 · 최고 "+best+"개"+(saved?" (이 기기에 저장)":" (저장 실패)")),button("다시 도전",()=>{if(current())hobbyMatchCard();}),back);
+     return;
+    }
+    render();
+   }
+   requestAnimationFrame(frame);
+  }
  }
  // The official freshman orientation includes a team mission tour.
  // Game route and conversations are fictional, not the official event itinerary.
