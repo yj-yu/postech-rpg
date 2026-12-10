@@ -505,6 +505,13 @@ PRPG.FRIEND_STORIES={
   first:"탐험가: 비가 오니까 읽을 책부터 골라 두자. 우산은 각자 잘 챙기고!",
   last:"탐험가: 다음에는 서로 읽은 책의 첫 문장만 소개하는 모임을 열어 보자.",
   source:"https://www.postech.ac.kr/kor/college-life/digital_library.do",wiki:"https://m.namu.moe/w/포항공과대학교/캠퍼스"},
+ // Reuse the existing friend-story adapter and the original penalty practice score.
+ // Fictional supporter conversation, not an official match, result or team selection.
+ runner:{title:"경기 뒤의 박수",key:"postech.penalty.best.v1",opener:"penalty-open",action:"승부차기 연습 열기",mid:3,goal:5,
+  score:v=>PRPG.scienceWarFieldProgress([],null,v).counts.penalty,
+  first:"응원단원: 한 번 놓친 공은 잊고 다음 공에 집중해. 양쪽 선수 모두에게 박수를 보내자.",
+  last:"응원단원: 다섯 번을 해냈네! 오늘의 연습 기록은 우리끼리의 추억으로 남기자.",
+  source:"https://www.postech.ac.kr/kor/college-life/festival.do",wiki:"https://d.namu.moe/w/포카전"},
  researcher:{title:"마지막 답장",key:"postech.research.reviewer.best.v1",opener:"reviewer-open",action:"리뷰어 답장 연습 열기",mid:5,goal:10,
   score:v=>PRPG.researchFieldProgress([],null,v).counts.reviewer,
   first:"수호자: 답장 초안은 일단 차분하게. 모르는 것은 모른다고 적는 것도 연구야.",

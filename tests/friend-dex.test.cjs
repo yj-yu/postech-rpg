@@ -27,7 +27,7 @@ assert.equal(calc(["runner"]).met[0].name,"응원단원");
 console.log("friend dex: 20 assertions passed");
 
 /* Relationship stories use genuine old contact/score records, never mint points. */
-for(const [id,mid,goal,invalid] of [["club",45,90,2201],["reader",110,220,401],["researcher",5,10,13]]){
+for(const [id,mid,goal,invalid] of [["club",45,90,2201],["reader",110,220,401],["researcher",5,10,13],["runner",3,5,6]]){
  const p=(talks,score)=>PRPG.friendStoryProgress(id,talks,score);
  assert.equal(p([],goal).stage,0);
  assert.equal(p([id],null).stage,1);
@@ -73,3 +73,18 @@ store.set("postech.club.recruit.best.v1","90");
 open.onclick();click("캠퍼스 친구 수첩");click("동아리 홍보왕 이야기 · 3/3");
 assert(has("3. 창작 대화"));assert.equal(writes,0);assert.equal(store.get("postech.npc.talk.v1"),'["club","legacy"]');
 console.log("friend stories: stage boundaries, legacy records, native dialog handoff, stale controls and no writes passed");
+
+// Supporter story reuses the same real penalty opener and existing scores, not a new save.
+const penalty=new E("button");penalty.id="penalty-open";let penaltyLaunches=0;
+penalty.click=()=>{assert.equal(dialog.open,false);penaltyLaunches++;};
+doc.getElementById=id=>id===opener.id?opener:id===penalty.id?penalty:null;
+store.set("postech.npc.talk.v1",'["club","runner","legacy"]');
+store.set("postech.penalty.best.v1","3");
+dialog.close();open.onclick();click("캠퍼스 친구 수첩");click("응원단원 이야기 · 2/3");
+assert(has("경기 뒤의 박수"));assert(has("2. 창작 대화"));assert(!has("3. 창작 대화"));
+const stalePenalty=root.children.find(e=>e.textContent==="승부차기 연습 열기");assert.ok(stalePenalty);
+click("친구 수첩으로");stalePenalty.onclick();assert.equal(penaltyLaunches,0);
+click("응원단원 이야기 · 2/3");click("승부차기 연습 열기");assert.equal(penaltyLaunches,1);
+store.set("postech.penalty.best.v1","5");open.onclick();click("캠퍼스 친구 수첩");click("응원단원 이야기 · 3/3");
+assert(has("3. 창작 대화"));assert.equal(writes,0);assert.equal(store.get("postech.npc.talk.v1"),'["club","runner","legacy"]');
+console.log("supporter story: stage boundaries, existing penalty opener, stale controls and legacy saves");
