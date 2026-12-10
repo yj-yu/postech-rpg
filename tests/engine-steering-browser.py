@@ -721,6 +721,69 @@ with sync_playwright() as p:
   for body in ['m','f']:
    worker=page.evaluate("""async body=>{const a=PRPG.avatarBridge.avatar;const slots=['head','top','legs','feet'];const raw={body};for(const s of slots)raw[s]=body+'-worker-'+s;const ok=await a.apply(raw);return {ok,body:a.profile.body,parts:slots.map(s=>a.profile[s]),skin:a.skinCount,error:a.error}}""",body)
    assert worker['ok'] and worker['body']==body and worker['skin']>=4 and worker['parts']==[body+'-worker-'+s for s in ['head','top','legs','feet']],worker
+   # Sample the actual donor mixer and skinned GLBs through the production
+   # bridge. Deterministic frame stepping isolates the rig from slow CI terrain.
+   # This is not a native-input or pixel-level clothing seam assertion.
+   gait=page.evaluate("""()=>{
+    const P=PRPG,w=P.world,a=P.avatarBridge.avatar,T=THREE,m=a.model;
+    const names=['UpperLegL','LowerLegL','UpperLegR','LowerLegR'];
+    const bones=names.map(n=>m.getObjectByName(n));
+    if(bones.some(b=>!b?.isBone))throw Error('missing donor leg bone');
+    if(bones[1].parent!==bones[0]||bones[3].parent!==bones[2])throw Error('broken leg hierarchy');
+    const meshes=[];m.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)});
+    if(meshes.length<4)throw Error('missing avatar skin pieces');
+    for(const mesh of meshes)for(const b of mesh.skeleton.bones){
+     if(names.includes(b.name)&&b!==bones[names.indexOf(b.name)])throw Error('detached garment leg skeleton');
+    }
+    const host=w.student.getObjectByName('etaverse-avatar'),root=w.avatar;
+    const clips={},origin=new T.Vector3(),p=new T.Vector3();
+    const sample=()=>{
+     host.updateWorldMatrix(true,true);
+     host.getWorldPosition(origin);
+     for(const b of bones){
+      b.getWorldPosition(p);
+      if(![p.x,p.y,p.z,...b.quaternion.toArray()].every(Number.isFinite)||p.distanceTo(origin)>3)
+       throw Error('invalid leg joint transform: '+b.name);
+     }
+     for(const mesh of meshes){
+      const pos=mesh.geometry.attributes.position;
+      if(!pos?.count)throw Error('empty skin mesh');
+      for(const i of [0,Math.floor(pos.count/2),pos.count-1]){
+       p.fromBufferAttribute(pos,i);mesh.applyBoneTransform(i,p);mesh.localToWorld(p);
+       if(![p.x,p.y,p.z].every(Number.isFinite)||p.distanceTo(origin)>3)
+        throw Error('invalid sampled skin vertex: '+mesh.name);
+      }
+     }
+     return [bones[0].getWorldPosition(new T.Vector3()).distanceTo(bones[1].getWorldPosition(new T.Vector3())),
+      bones[2].getWorldPosition(new T.Vector3()).distanceTo(bones[3].getWorldPosition(new T.Vector3()))];
+    };
+    try{
+     for(const [name,speed,run] of [['Walk',8,false],['Run',14,true]]){
+      P.setWalkStick(0,-.5,run);
+      for(let i=0;i<5;i++)w.tickCampusAvatar(.05,speed);
+      if(a.clip!==name)throw Error('expected '+name+', got '+a.clip);
+      const initial=bones.map(b=>b.quaternion.clone()),max=[0,0,0,0];
+      const lengths=sample(),min=lengths.slice(),hi=lengths.slice();
+      for(let i=0;i<32;i++){
+       w.tickCampusAvatar(.05,speed);
+       const links=sample();
+       bones.forEach((b,j)=>max[j]=Math.max(max[j],initial[j].angleTo(b.quaternion)));
+       links.forEach((v,j)=>{min[j]=Math.min(min[j],v);hi[j]=Math.max(hi[j],v)});
+      }
+      if(max.some(v=>v<.02||!Number.isFinite(v)))throw Error('frozen leg joint in '+name);
+      if(min.some((v,j)=>v<.03||hi[j]>1||hi[j]>v*1.25))throw Error('unstable thigh link in '+name);
+      clips[name]={maxJointRadians:max,minLinkMetres:min,maxLinkMetres:hi};
+     }
+    }finally{
+     P.keys.clear();
+     for(let i=0;i<5;i++)w.tickCampusAvatar(.05,0);
+    }
+    if(a.clip!=='Idle'||w.avatar!==root||w.student.parent!==root||w.student.userData.figure.visible)
+     throw Error('idle/root restoration failed');
+    return {body:a.profile.body,clips,skins:meshes.length};
+   }""")
+   assert gait['body']==body and set(gait['clips'])=={'Walk','Run'},gait
+   print('Donor skeletal joint/skin sample',json.dumps(gait))
   lab=page.evaluate("""async()=>{const a=PRPG.avatarBridge.avatar;const ok=await a.apply({body:'m',preset:'lab'});return {ok,top:a.profile.top,preset:a.profile.preset}}""")
   assert lab=={'ok':True,'top':'m-worker-top','preset':'lab'},lab
   assert page.evaluate("PRPG.avatarBridge.avatar.apply({body:'f',preset:'office-f'})")
