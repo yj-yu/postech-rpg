@@ -140,7 +140,8 @@ PRPG.installStudent=function(w){
    get mesh(){return w.student},get pos(){return w.avatar.position},get cam(){return w.view},
    get yaw(){return w.student.rotation.y},get speed(){return speed},
    get run(){return PRPG.isFootRunning?.()||false},get jumping(){return false},
-   get hasControlInput(){return !!PRPG.keys?.size||speed>.15},
+   // Direct KAIST hasControlInput rule, with POSTECH's separate player/camera adapters.
+   get hasControlInput(){return !!(PRPG.hasFootControlInput?.()||w.hasViewControlInput?.()||speed>.15)},
    clearInput(){PRPG.keys?.clear()},
    blocked(x,z){return !PRPG.canStand(x,z,.2,w.solids,w.bounds)}
   };
