@@ -3,7 +3,7 @@
 // Four independent OSM outlines; official group-level veranda reference only.
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict"),path=require("node:path");
 const ids=[136243064,136243065,136243081,136243098];
-const VERSION="graduate-veranda-grade-candidate-v2";
+const VERSION="graduate-veranda-grade-candidate-v3";
 function runtime(){
  const ctx=vm.createContext({PRPG:{}});
  for(const f of ["real-world.js","facade-models.js"])
@@ -66,8 +66,13 @@ function plan(b,P,ground,baseY){
      gradeStats.raisedBays++;
     }
     panel(left,right,sill,head,.008,.075,"#454c51","metal");
-    panel(left+frame,right-frame,sill+frame,head-frame,.075,.10,profile.window,"glass");
-    panel(x-.025,x+.025,sill+frame,head-frame,.10,.135,"#454c51","metal");
+    // Reuse the runtime graduate-veranda atlas quarter divisions. The
+    // lighter glass tint is a rendering estimate, not an observed material.
+    panel(left+frame,right-frame,sill+frame,head-frame,.075,.10,"#617680","glass");
+    for(const f of [.25,.5,.75]){
+     const u=left+(right-left)*f;
+     panel(u-.025,u+.025,sill+frame,head-frame,.10,.135,"#454c51","metal");
+    }
     panel(left-overhang,right+overhang,sill-.065,sill,.008,.10,"#adb4b1","ledge");
    }
   }
@@ -82,6 +87,9 @@ function selfTest(P){
   const ring=[[0,0],[20+i,0],[20+i,10],[0,10]],b={osm:id,n:"대학원아파트 "+(i+1)+"동",p:ring,c:[10,5],h:56.5,fl:15,k:"lecture"};
   const a=plan(b,P),reverse=plan({...b,p:ring.slice().reverse()},P);
   assert.equal(a.floors,15);assert.equal(a.height,56.5);assert.equal(a.panels.length,reverse.panels.length);
+  assert.equal(a.panels.filter(p=>p.role==="metal"&&p.depth===.135).length,
+   3*a.panels.filter(p=>p.role==="glass").length,"Atlas quarter mullions");
+  assert(a.panels.filter(p=>p.role==="glass").every(p=>p.colour==="#617680"));
   assert.equal(a.individualPhotoMatched,false);assert.equal(a.scope,"graduate-candidate-not-runtime");
   assert.equal(JSON.stringify(a.ring),JSON.stringify(ring));
   for(const p of a.panels){
