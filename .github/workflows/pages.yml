@@ -10,7 +10,9 @@ permissions:
   contents: read
 concurrency:
   group: pages-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
-  cancel-in-progress: true
+  # Frequent main pushes must not interrupt an already-running release validation.
+  # Keep PR supersession; GitHub retains only the newest pending main run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
     runs-on: ubuntu-24.04
