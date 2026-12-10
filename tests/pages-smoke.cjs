@@ -1889,6 +1889,18 @@ async function captureBuildingAudits(page){
     assert.equal((await lex.textContent()).includes('실험 데이터 취재 완료 · 데이터 분석 배지'),fitSaved>=300);
     await activate(lex.getByRole('button',{name:'닫기',exact:true}));
     console.log('desktop: trend-line native range keyboard, four data rounds, score and replay persistence passed');
+    // Institute tour reuses the actual discoveries, researcher conversation and
+    // both scores obtained by the preceding browser play loops (no seeded saves).
+    await openMission(fitSaved>=300?'융합 연구기관 탐방 ✓':'융합 연구기관 탐방');
+    assert((await lex.textContent()).includes('나노융합기술원, 인공지능연구원 2/2'));
+    assert((await lex.textContent()).includes('가상 연구원과 대화 1/1'));
+    assert((await lex.textContent()).includes('추세선 긋기 최고 '+fitSaved+'/300점'));
+    assert((await lex.textContent()).includes('GPU 줄서기 최고 '+gpuScore+'/40점'));
+    assert.equal((await lex.textContent()).includes('융합 연구 탐방 완료 · 융합 연구 배지'),fitSaved>=300);
+    const instituteWords=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.lexicon.v1')).w);
+    assert(['institute-nint','institute-piai'].every(id=>instituteWords.includes(id)));
+    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+    console.log('desktop: institute tour earned discoveries, NPC and both actual scores reflected in badge');
 
    // Science War venue walk: generated map, registered discovery action and real quest UI.
    // Only avatar position is assisted; no save keys or reward state are seeded.

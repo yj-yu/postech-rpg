@@ -60,12 +60,43 @@ console.log('NPC upstream routing, safe patrol and moving-vehicle avoidance pass
  car.g.position.x=start+1;live.trafficVehicles.push(car);
  for(let i=0;i<30;i++)update(.05);
  assert.ok(g.position.x<=start+.100001,'ambient traffic must stop pedestrian');
- assert.equal(gaits.at(-1),0);
+ assert.ok(gaits.at(-1)<1e-4,'stopped gait fades toward idle');
  // Claim transfers the same obstacle from traffic to parked; no gap in avoidance.
  live.trafficVehicles.length=0;live.vehicles.push(car);
  const stopped=g.position.x;update(.05);assert.equal(g.position.x,stopped);
  car.g.position.z=10;update(.1);
- assert.ok(g.position.x>stopped);assert.equal(gaits.at(-1),1);
+ assert.ok(g.position.x>stopped);assert.ok(gaits.at(-1)>0&&gaits.at(-1)<1,'resuming gait eases in');
  assert.equal(live.vehicles[0],car);assert.equal(live.trafficVehicles.length,0);
  console.log('NPC installed update: safe traffic spawn, approach, claim transfer, and resume passed');
+}
+
+/* Direct Gwanak near-walker smoothing, exercised through installed NPC tick.
+ * The visual Y can ease, but X/Z, route and obstacle snapshots stay exact. */
+{
+ const meshes=[],gaits=[];
+ ctx.document={createElement:()=>({setAttribute(){}}),querySelector:()=>({append(){}})};
+ ctx.localStorage={getItem:()=>null};
+ P.makeStudent=()=>({position:{set(x,y,z){Object.assign(this,{x,y,z});}},rotation:{},visible:true});
+ P.humanGait=(_g,phase,_run,_air,amount)=>gaits.push({phase,amount});
+ let offset=0;
+ const w=world([road([[0,0],[20,0]])],[],x=>x*.5+offset);
+ w.D.poi=[{id:'stairs',c:[-9,-7]}];
+ w.avatar={visible:true,position:{x:-40,z:-40}};w.scene={add:g=>meshes.push(g)};
+ const update=P.initCampusNPCs(w),g=meshes[0];
+ assert.ok(g);
+ const old={...g.position};
+ update(.02);
+ const target=w.ground(g.position.x,g.position.z)+.1;
+ assert.ok(g.position.x>old.x&&g.position.y>old.y&&g.position.y<target,'small slope changes must ease');
+ assert.ok(Math.abs(g.position.y-(old.y+(target-old.y)*.48))<1e-9);
+ assert.ok(Math.abs(gaits.at(-1).amount-.16)<1e-9);
+ const snapshot=w.campusPedestrianObstacles()[0];
+ assert.equal(snapshot.x,g.position.x);assert.equal(snapshot.z,g.position.z);
+ offset=2;update(.02);
+ assert.equal(g.position.y,w.ground(g.position.x,g.position.z)+.1,'large height change snaps instead of floating');
+ const before={...g.position},phase=gaits.at(-1).phase;
+ offset=NaN;update(.02);
+ assert.equal(g.position.x,before.x);assert.equal(g.position.y,before.y);
+ assert.equal(gaits.at(-1).phase,phase);assert.ok(gaits.at(-1).amount<.3);
+ console.log('NPC visual height/gait easing, exact collision snapshot and invalid terrain passed');
 }
