@@ -271,7 +271,7 @@ PRPG.initCampusNPCs=function(w){
   const route=PRPG.npcPatrol(graph,anchor,w,initial);if(!route)continue;
   const g=PRPG.makeStudent(color),[x,z]=route[0];
   g.position.set(x,(w.ground?.(x,z)??0)+.1,z);w.scene.add(g);
-  people.push({id,name,lines,g,route,x,z,way:1,dir:1,yaw:0,phase:people.length*1.7,next:0});
+  people.push({id,name,lines,g,route,x,z,way:1,dir:1,yaw:0,phase:people.length*1.7,amp:0,next:0});
  }
  // Gwanak vehicles.js people() (blob 258d9cb66f87448d32a3462dc60b6661291c3af7):
  // collect visible, outdoor NPC positions. All eight local actors are cheap
@@ -299,10 +299,18 @@ PRPG.initCampusNPCs=function(w){
 
  return dt=>{
   const solids=npcSolids(w);
+  const rdt=Number.isFinite(dt)?Math.min(.1,Math.max(0,dt)):0;
   for(const n of people){
    const moved=PRPG.advanceCampusNpc(n,dt,w,solids);
-   n.g.position.set(n.x,(w.ground?.(n.x,n.z)??0)+.1,n.z);n.g.rotation.y=n.yaw;
-   n.phase+=moved*4;PRPG.humanGait(n.g,n.phase,false,false,moved>1e-6?1:0);
+   // Gwanak crowd.js @ a8990db0e09c6780740a1340b5c79fe0c5d5eb83:
+   // copy near-walker ground interpolation and gait amplitude easing.
+   // All eight local actors update each frame; keep collision X/Z exact.
+   const h=(w.ground?.(n.x,n.z)??0)+.1,y=n.g.position.y;
+   const height=Number.isFinite(h)?(Number.isFinite(y)&&Math.abs(h-y)<1.2?y+(h-y)*Math.min(1,rdt*24):h):y;
+   n.g.position.set(n.x,height,n.z);n.g.rotation.y=n.yaw;
+   const mv=moved>1e-6;
+   n.amp+=((mv?1:0)-n.amp)*Math.min(1,rdt*8);
+   n.phase+=moved*4;PRPG.humanGait(n.g,n.phase,false,false,n.amp);
   }
   const n=closest(),label=n?n.name+"와 대화":"학생과 대화";if(b.textContent!==label)b.textContent=label;
  };
