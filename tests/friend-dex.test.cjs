@@ -27,7 +27,7 @@ assert.equal(calc(["runner"]).met[0].name,"응원단원");
 console.log("friend dex: 20 assertions passed");
 
 /* Relationship stories use genuine old contact/score records, never mint points. */
-for(const [id,mid,goal,invalid] of [["club",45,90,2201],["reader",110,220,401],["researcher",5,10,13],["runner",3,5,6]]){
+for(const [id,mid,goal,invalid] of [["club",45,90,2201],["reader",110,220,401],["researcher",5,10,13],["runner",3,5,6],["walker",150,300,301]]){
  const p=(talks,score)=>PRPG.friendStoryProgress(id,talks,score);
  assert.equal(p([],goal).stage,0);
  assert.equal(p([id],null).stage,1);
@@ -88,3 +88,20 @@ click("응원단원 이야기 · 2/3");click("승부차기 연습 열기");asser
 store.set("postech.penalty.best.v1","5");open.onclick();click("캠퍼스 친구 수첩");click("응원단원 이야기 · 3/3");
 assert(has("3. 창작 대화"));assert.equal(writes,0);assert.equal(store.get("postech.npc.talk.v1"),'["club","runner","legacy"]');
 console.log("supporter story: stage boundaries, existing penalty opener, stale controls and legacy saves");
+
+// Fifth story: existing group-photo score and original opener, no writes.
+const photo=new E("button");photo.id="group-photo-open";let photoLaunches=0;
+photo.click=()=>{assert.equal(dialog.open,false);photoLaunches++;};
+P.CAMPUS_CAST=[...cast,["walker","지곡 산책 친구","pond"]];
+doc.getElementById=id=>id===photo.id?photo:null;
+const openPhotoBook=()=>{dialog.close();open.onclick();const b=root.children.find(e=>e.tag==="button"&&/^캠퍼스 친구 수첩(?: ✓)?$/.test(e.textContent));assert.ok(b);b.onclick();};
+store.set("postech.group.photo.best.v1","300");openPhotoBook();assert(!has("지곡 산책 친구 이야기"));
+store.set("postech.npc.talk.v1",'["club","runner","walker","legacy"]');
+store.set("postech.group.photo.best.v1","150");openPhotoBook();click("지곡 산책 친구 이야기 · 2/3");
+assert(has("연못에 남긴 세 장"));assert(has("2. 창작 대화"));assert(!has("3. 창작 대화"));
+const stalePhoto=root.children.find(e=>e.textContent==="단체 사진 연습 열기");assert.ok(stalePhoto);
+click("친구 수첩으로");stalePhoto.onclick();assert.equal(photoLaunches,0);
+click("지곡 산책 친구 이야기 · 2/3");click("단체 사진 연습 열기");assert.equal(photoLaunches,1);
+store.set("postech.group.photo.best.v1","300");openPhotoBook();click("지곡 산책 친구 이야기 · 3/3");
+assert(has("3. 창작 대화"));assert.equal(writes,0);assert.equal(store.get("postech.npc.talk.v1"),'["club","runner","walker","legacy"]');
+console.log("pond friend story: existing group photo score, contact gate, stale opener, no writes");

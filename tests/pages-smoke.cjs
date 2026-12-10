@@ -2043,16 +2043,17 @@ async function captureBuildingAudits(page){
    assert.deepEqual(await postcardSnapshot(),postcardEarned,'reopening completed postcard mutated saves');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: postcard real NPC dialogue, remote rejection, rumor, timed DOM activity and preserved saved badge passed');
-   // Relationship stories: reuse the four scores earned through actual earlier
+   // Relationship stories: reuse the five scores earned through actual earlier
    // minigame buttons. Only NPC position is assisted; never seed contact or score.
    {
-    const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1','postech.penalty.best.v1'];
+    const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1','postech.penalty.best.v1','postech.group.photo.best.v1'];
     const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
     const stories=[
      ['club','동아리 홍보왕','전단 뒤의 낙서','리크루팅 연습 열기','#club-recruit',90],
      ['reader','도서관 탐험가','우산 옆 책갈피','우산 찾기 연습 열기','#umbrella-practice',220],
      ['researcher','재현성 수호자','마지막 답장','리뷰어 답장 연습 열기','#reviewer-practice',10],
-     ['runner','포카전 응원단원','경기 뒤의 박수','승부차기 연습 열기','#penalty-practice',5]
+     ['runner','포카전 응원단원','경기 뒤의 박수','승부차기 연습 열기','#penalty-practice',5],
+     ['walker','지곡 산책 친구','연못에 남긴 세 장','단체 사진 연습 열기','#group-photo',300]
     ];
     for(let i=0;i<stories.length;i++){
      const [id,npcName,title,action,selector,goal]=stories[i],before=await snapshot();
@@ -2087,7 +2088,7 @@ async function captureBuildingAudits(page){
      assert.deepEqual(await snapshot(),earned,'viewing or reopening story changed earned records');
      await activate(lex.getByRole('button',{name:'닫기',exact:true}));
     }
-    console.log('desktop: four friend stories, genuine contacts and earned scores, original game handoffs and preserved records passed');
+    console.log('desktop: five friend stories, genuine contacts and earned scores, original game handoffs and preserved records passed');
    }
 
 
@@ -2146,14 +2147,15 @@ async function captureBuildingAudits(page){
   await captureBuildingAudits(page);
   // Exercise a genuine document reload after the normal smoke and screenshots.
   // All contacts and scores came from the earlier real UI actions, never save seeding.
-  const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1','postech.penalty.best.v1'];
+  const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1','postech.penalty.best.v1','postech.group.photo.best.v1'];
   const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
   const earned=await snapshot();
   const stories=[
    ['club','동아리 홍보왕','전단 뒤의 낙서',90],
    ['reader','도서관 탐험가','우산 옆 책갈피',220],
    ['researcher','재현성 수호자','마지막 답장',10],
-   ['runner','포카전 응원단원','경기 뒤의 박수',5]
+   ['runner','포카전 응원단원','경기 뒤의 박수',5],
+   ['walker','지곡 산책 친구','연못에 남긴 세 장',300]
   ];
   const contacts=JSON.parse(earned[0]||'[]');
   for(let i=0;i<stories.length;i++){
@@ -2182,7 +2184,7 @@ async function captureBuildingAudits(page){
   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
   assert.deepEqual(await snapshot(),earned,'restored story UI changed earned records');
   assert.deepEqual(errors,[]);
-  console.log('desktop: full document reload restored four earned friend stories and friendship badge without modifying saves');
+  console.log('desktop: full document reload restored five earned friend stories and friendship badge without modifying saves');
  }
  console.log(name+' project-subpath assets, real title, layout, real input and dialogs passed');
  }catch(e){
