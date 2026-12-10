@@ -26,6 +26,8 @@ PRPG.initView=function(w){
  // A mouse/pen must never become the second finger of a pinch.
  // KAIST player.js @ 3a8c6bf962a0de220c6a53208bfc41fa7c559628: only an intentional mouse drag delays chase follow.
  let drag=null,dragDistance=0;
+ // KAIST P.hasControlInput: drag !== null || tp.size; camera owns its pointers.
+ w.hasViewControlInput=()=>drag!==null||points.size>0;
  cv.addEventListener("pointerdown",e=>{
   if(e.pointerType==="touch"){if(drag!==null)return;}
   else if(e.button!==0||drag!==null||points.size)return;
