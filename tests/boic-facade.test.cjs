@@ -21,7 +21,7 @@ const curtain=panels.filter(p=>sameEdge(p)&&["curtain-pane","glazing-frame","mul
 assert(curtain.length>0);
 for(const p of curtain)assert(!(p.x1<header.x2-1e-9&&p.x2>header.x1+1e-9&&p.y1<header.y2-1e-9&&p.y2>1e-9),"Curtain overlaps schematic entry");
 assert(curtain.some(p=>p.y1>=header.y2-1e-9),"Missing glazing above entry");
-assert.equal(P.boicDetailVersion,"boic-curtainwall-v3");
+assert.equal(P.boicDetailVersion,"boic-curtainwall-grade-v4");
 const grade=P.boicPortalPlan(b,ring,height,()=>1.8,0);
 assert(grade&&grade.samples.length===22);
 assert(Math.abs(grade.portalBottom-1.88)<1e-9);
@@ -39,3 +39,24 @@ assert(steep.portalTop-steep.portalBottom>=2-1e-9);
 assert(steep.portalBottom<steep.thresholdDelta,"Unresolved grade must not be treated as cleared");
 assert.equal(P.boicPortalPlan(b,ring,height,()=>NaN,0),null);
 console.log("BOIC facade bounds, winding, roles, identity and provenance passed",panels.length);
+
+ // The same plan serves the runtime and Blender export. Flat grade is unchanged.
+ const isCurtain=p=>["glazing-frame","curtain-pane","mullion","transom"].includes(p.part);
+ assert.equal(JSON.stringify(P.residenceFacadePlan(b,ring,height,null,null,()=>0,0)),JSON.stringify(panels));
+ for(const polygon of [ring,[...ring].reverse()]){
+  const ground=(x,z)=>.6+.11*x+.025*z;
+  const original=P.residenceFacadePlan(b,polygon,height);
+  const graded=P.residenceFacadePlan(b,polygon,height,null,null,ground,0);
+  assert(graded.some(isCurtain));
+  assert.equal(JSON.stringify(graded.filter(p=>!isCurtain(p))),JSON.stringify(original.filter(p=>!isCurtain(p))));
+  for(const p of graded.filter(isCurtain)){
+   const n=Math.max(1,Math.ceil((p.x2-p.x1)/.25));
+   for(let k=0;k<=n;k++)for(const d of [.005,.05,.085,.115,.145,p.depth]){
+    const s=p.x1+(p.x2-p.x1)*k/n;
+    assert(p.y1+1e-8>=ground(p.a[0]+p.ux*s+p.nx*d,p.a[1]+p.uz*s+p.nz*d)+.25,"Buried curtain component");
+   }
+  }
+  assert(graded.some(p=>p.part==="transom"&&p.x2-p.x1<2),"Missing split transom");
+ }
+ assert(!P.residenceFacadePlan(b,ring,height,null,null,()=>NaN,0).some(isCurtain));
+ assert(!P.residenceFacadePlan(b,ring,height,null,null,()=>100,0).some(isCurtain));
