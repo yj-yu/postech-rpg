@@ -5,12 +5,12 @@ const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../multiplayer.js'),'utf8');
 function fixture(){
  const nodes=new Map(),storage=new Map(),sockets=[],timers=new Map();let nextTimer=0;
- const make=()=>({textContent:'',value:'',children:[],dataset:{},replaceChildren(){this.children=[]},append(n){this.children.push(n)}});
+ const make=()=>({textContent:'',value:'',children:[],dataset:{},events:[],dispatchEvent(e){this.events.push(e.type);return true},replaceChildren(){this.children=[]},append(n){this.children.push(n)}});
  const $=id=>{if(!nodes.has(id))nodes.set(id,make());return nodes.get(id)};
  class WS{static OPEN=1;constructor(url){this.url=url;this.readyState=1;sockets.push(this)}send(s){this.sent=s}close(){this.readyState=3;this.onclose?.()}receive(m){this.onmessage({data:JSON.stringify(m)})}}
  const w={D:{prototype:false},clock:{enterOnline(){},leaveOnline(){}},setMultiplayerVisits(v){this.visits=v}};
  const PRPG={getVisited:()=>new Set(),keys:new Set()};
- const sandbox={PRPG,THREE:{},URL,URLSearchParams,location:{search:''},window:{},document:{getElementById:$,createElement:make},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},WebSocket:WS,setTimeout:(fn,delay)=>{const n=++nextTimer;timers.set(n,{fn,delay});return n},clearTimeout:n=>timers.delete(n)};
+ const sandbox={PRPG,THREE:{},URL,URLSearchParams,Event,location:{search:''},window:{},document:{getElementById:$,createElement:make},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},WebSocket:WS,setTimeout:(fn,delay)=>{const n=++nextTimer;timers.set(n,{fn,delay});return n},clearTimeout:n=>timers.delete(n)};
  vm.runInNewContext(source,sandbox);PRPG.initMultiplayer(w);
  const url='ws://localhost:8787',key='postech.net.v1:'+url+'/ws';
  function connect(){w.multiplayer.connect(url);return sockets.at(-1)}
@@ -40,4 +40,24 @@ for(const [event,notice] of [['kicked','다른 기기에서 같은 캐릭터로 
 {
  const f=fixture(),ws=f.connect();f.authenticate(ws);ws.receive({t:'err',code:'banned'});assert.equal(f.storage.has(f.key),false);
 }
-console.log('multiplayer terminal notices, stale identity, reconnect cap and banned token cleanup passed');
+// The actual socket receive path must signal only fresh, remote, unblocked live chat.
+{
+ const f=fixture(),ws=f.connect(),log=f.$('mp-chat-log');
+ ws.receive({t:'welcome',ch:1,you:{id:'test',sid:'synthetic',name:'Test',blocks:['blocked']},chars:[],chat:[{id:'other',m:'history'}]});
+ assert.equal(log.events.at(-1),'postech-chat-reset');
+ assert.equal(log.events.filter(e=>e==='postech-chat-incoming').length,0);
+ assert.equal(log.children.length,1);
+ for(const m of [
+  {id:'test',m:'self'}, {id:'other',m:'system',sys:true},
+  {id:'other',m:'quiet',quiet:true}, {id:'other',m:'stale',at:Date.now()-30000},
+  {id:'blocked',m:'blocked'}, {m:'anonymous'}
+ ])ws.receive({t:'chat',...m});
+ assert.equal(log.events.filter(e=>e==='postech-chat-incoming').length,0);
+ assert.equal(log.children.some(n=>n.textContent.includes('blocked')),false);
+ ws.receive({t:'chat',id:'other',m:'fresh',at:Date.now()});
+ assert.equal(log.events.filter(e=>e==='postech-chat-incoming').length,1);
+ assert.equal(log.events.at(-1),'postech-chat-incoming');
+ f.w.multiplayer.disconnect();
+ assert.equal(log.events.at(-1),'postech-chat-reset');
+}
+console.log('multiplayer recovery and live chat event filtering/reset checks passed');

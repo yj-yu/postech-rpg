@@ -93,15 +93,22 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  const foldChat=()=>{chatFocusGeneration++;blurChat();chat.classList.add("chat-fold");};
  $("hx-chat-join").onclick=()=>{blurChat();click("b-multi");};$("hx-chat-fold").onclick=()=>{if(chat.classList.contains("chat-fold")){chat.classList.remove("chat-fold");scrollChatEnd();}else foldChat();};if(matchMedia("(max-width:760px)").matches)chat.classList.add("chat-fold");
  if(window.Panels){Panels.make(hud,{id:"hud",title:"상태판",icon:"📊",handle:head,min:true,close:false,defMin:{desk:false,phone:true},followSize:true});Panels.make(tracker,{id:"tracker",title:"목표",icon:"🎯",handle:tracker.querySelector(".qh"),min:true,close:true,defMin:{desk:false,phone:true}});Panels.make(chat,{id:"chat",title:"채팅",icon:"💬",handle:chat.querySelector(".ui-chathead"),min:false,close:true,onClose:blurChat})}
- // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: buildChat button; no duplicate chat transport or unimplemented unread badge.
+ // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: buildChat, badge and hookNet; use the real POSTECH chat log.
  const L=(ko,en)=>ko;
- let btn=null;
+ let btn=null,unread=0;
  function buildChat(){if(btn)return;
-  btn=document.createElement("button");btn.type="button";btn.id="ph-chatbtn";btn.setAttribute("aria-label",L("채팅 열기","Open chat"));btn.title=L("채팅","Chat");btn.innerHTML=`<span aria-hidden="true">💬</span>`;
+  btn=document.createElement("button");btn.type="button";btn.id="ph-chatbtn";btn.setAttribute("aria-label",L("채팅 열기","Open chat"));btn.title=L("채팅","Chat");btn.innerHTML=`<span aria-hidden="true">💬</span><span class="nb"></span>`;
   btn.setAttribute("aria-controls","net-box");
   btn.onclick=openChat;document.body.appendChild(btn);
  }
  buildChat();
+ function badge(){if(!btn)return;btn.querySelector(".nb").textContent=unread?String(unread):"";btn.classList.toggle("off",!w.multiplayer?.you);btn.setAttribute("aria-label",L("채팅 열기","Open chat")+(unread?` (${unread})`:""));}
+ const resetUnread=()=>{unread=0;badge();};
+ $("mp-chat-log").addEventListener("postech-chat-reset",resetUnread);
+ $("mp-chat-log").addEventListener("postech-chat-incoming",()=>{
+  if(!isOn()||btn.getAttribute("aria-expanded")==="true")return;
+  unread=Math.min(99,unread+1);badge();
+ });
  // Gwanak ui-phone.js (blob b49924e649dcdc4987b3600eadb317de8e3a1be2), chat(open):
  // btn.setAttribute("aria-expanded",String(!!open)). POSTECH has multiple existing open/close paths;
  // derive the donor's expanded state from the real shared chat panel rather than a second state flag.
@@ -109,6 +116,7 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
   const unfolded=!chat.hidden&&!chat.classList.contains("chat-fold")&&!chat.classList.contains("pn-closed")&&!chat.classList.contains("pn-min");
   const open=unfolded&&chat.classList.contains("chat-requested");
   btn.setAttribute("aria-expanded",String(!!open));
+  if(open)resetUnread();
   $("hx-chat-fold").setAttribute("aria-expanded",String(!!unfolded));
  }
  chat.querySelector(".postech-chat-body").id="postech-chat-body";

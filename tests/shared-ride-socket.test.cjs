@@ -2,7 +2,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
 const source=fs.readFileSync(path.join(__dirname,"..","multiplayer.js"),"utf8");
 function scenario(source,assert,load,URL,URLSearchParams,config="",search=""){
  const PRPG={getVisited:()=>[],keys:new Set()},nodes=new Map(),sockets=[],events=[],timers=new Map();let timerId=0,failConstructor=false;
- const element=()=>({textContent:"",value:"1",children:[],replaceChildren(){this.children=[]},append(c){this.children.push(c)}});
+ const element=()=>({textContent:"",value:"1",children:[],dataset:{},dispatchEvent(e){assert.equal(typeof e.type,"string");return true},replaceChildren(){this.children=[]},append(c){this.children.push(c)}});
  const document={getElementById(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)},createElement:element,hidden:false};
  class WS{
    static OPEN=1;
@@ -12,7 +12,7 @@ function scenario(source,assert,load,URL,URLSearchParams,config="",search=""){
    receive(m){this.onmessage({data:JSON.stringify(m)})}
    close(){this.readyState=3;this.onclose?.()}
  }
- const ctx={PRPG,document,THREE:{},URL,URLSearchParams,location:{search},window:{POSTECH_SERVER:config},WebSocket:WS,localStorage:{getItem(){return null},setItem(){},removeItem(){}},clearTimeout(id){timers.delete(id)},setTimeout(fn,ms){const id=++timerId;timers.set(id,{fn,ms});return id}};
+ const ctx={PRPG,document,THREE:{},URL,URLSearchParams,Event:class Event{constructor(type){this.type=type}},location:{search},window:{POSTECH_SERVER:config},WebSocket:WS,localStorage:{getItem(){return null},setItem(){},removeItem(){}},clearTimeout(id){timers.delete(id)},setTimeout(fn,ms){const id=++timerId;timers.set(id,{fn,ms});return id}};
  load(source,ctx);
  const w={D:{},avatar:{position:{x:0,z:0}},setMultiplayerVisits(){},clock:{enterOnline(){},leaveOnline(){}}};
  const identity={schema:1,mapSha256:"a".repeat(64),build:"b".repeat(40),count:15};
