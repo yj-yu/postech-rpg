@@ -167,8 +167,11 @@ PRPG.vehicleLanding=function(w,c,cars,door){
   const sn=Math.sin(yaw),cs=Math.cos(yaw);
   return [x+cs*side+sn*forward,z-sn*side+cs*forward];
 }
- const own=PRPG.vehicleObstacles([c]),others=w.solids.concat(PRPG.vehicleObstacles(cars,c));
- const solids=w.solids.concat(PRPG.vehicleObstacles(cars));
+ // Gwanak vehicles.js @ 701a8599294798319ec997f2c26b587b4f870287: people() + landing().
+ // Feed the existing visible/outdoor NPC snapshot into both door-path and destination checks.
+ const pedestrians=w.campusPedestrianObstacles?.()||[];
+ const own=PRPG.vehicleObstacles([c]),others=w.solids.concat(PRPG.vehicleObstacles(cars,c),pedestrians);
+ const solids=w.solids.concat(PRPG.vehicleObstacles(cars),pedestrians);
  const pathClear=q=>PRPG.vehicleDoorPath(w,x,z,q.x,q.z,others);
  const off=spec.width/2+.69,end=spec.length/2+.76;
  // Reuse the Gwanak entry geometry for both shuttle gates before generic safety fallbacks.

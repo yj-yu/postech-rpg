@@ -93,3 +93,29 @@ const rearGate=P.vehicleLanding(shuttleExitWorld,shuttleExitCar,[shuttleExitCar]
 check(rearGate&&rearGate.x<0&&Math.abs(rearGate.z-gates[1].z)<1e-8);
 check(P.canStand(rearGate.x,rearGate.z,.65,shuttleExitWorld.solids.concat(P.vehicleObstacles([shuttleExitCar]))));
 console.log('Shuttle front gate, blocked front and rear gate fallback passed');
+
+ // NPCs at the landing point or along the door path must redirect the exit.
+ // A fully occupied ring leaves the player seated until a path clears.
+{
+ const w={ground:()=>0,bounds:104,solids:[]},c=landingCar,door=landingDoor;
+ let people=[],reads=0;
+ w.campusPedestrianObstacles=()=>{reads++;return people;};
+ const land=()=>P.vehicleLanding(w,c,[c],door);
+ const first=land();check(first&&first.x>0);check(reads===1);
+ const pedestrian=(x,z)=>({circle:true,x,z,radius:.4});
+ people=[pedestrian(first.x,first.z)];
+ const alternate=land();
+ check(alternate&&alternate.x<0&&P.canStand(alternate.x,alternate.z,.65,people));
+ check(reads===2);
+ people=[pedestrian(first.x*.5,first.z*.5)];
+ check(P.canStand(first.x,first.z,.65,people));
+ const clearPath=land();
+ check(clearPath&&clearPath.x<0&&P.vehicleDoorPath(w,0,0,clearPath.x,clearPath.z,people));
+ people=Array.from({length:16},(_,i)=>pedestrian(Math.cos(i*Math.PI/8)*1.5,Math.sin(i*Math.PI/8)*1.5));
+ check(land()===null);
+ people=[];
+ const restored=land();
+ check(restored&&restored.x===first.x&&restored.z===first.z);
+ check(reads===5&&w.solids.length===0);
+ console.log('Pedestrian-safe vehicle exit: destination, path, occupied ring, release and single snapshot passed');
+}
