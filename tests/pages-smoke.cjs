@@ -1728,6 +1728,25 @@ async function captureBuildingAudits(page){
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    await openMission('캠퍼스 방송 취재 의뢰 ✓');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   // Hobby fair: use genuine Student Union discoveries and earlier NPC dialogue.
+   await openMission('취미분과 취재');
+   assert((await lex.textContent()).includes('BGM, MANIA, 별사랑 3/3'));
+   assert((await lex.textContent()).includes('동아리 홍보왕과 대화 1/1'));
+   await activate(lex.getByRole('button',{name:'취향 퀴즈 시작',exact:true}));
+   for(let i=0;i<3;i++){
+    const question=await lex.locator('section p').first().textContent();
+    const answer=question.includes('보드게임')?'BGM':question.includes('만화')?'MANIA':question.includes('천체')?'별사랑':null;
+    assert(answer,'Unknown hobby fact: '+question);
+    await activate(lex.getByRole('button',{name:answer,exact:true}));
+    await activate(lex.getByRole('button',{name:i===2?'결과 보기':'다음 문제',exact:true}));
+   }
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.lexicon.hobby.best.v1'))),3);
+   await activate(lex.getByRole('button',{name:'의뢰로',exact:true}));
+   assert((await lex.textContent()).includes('취미분과 취재 완료 · 취향 지도 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   await openMission('취미분과 취재 ✓');
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: hobby fair real discovery, NPC dialogue, quiz and saved badge passed');
    // Orientation tour: reuse the real discoveries earned in the earlier missions.
    await openMission('새내기 미션투어 취재 의뢰');
    assert((await lex.textContent()).includes('새준위, 78계단, 박태준학술정보관 3/3'));
