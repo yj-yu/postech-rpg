@@ -1,5 +1,22 @@
 /* SNU indexed BuildingGeometry.shell adapter. Generic OSM-based facade treatment;
    reviewed photo-derived profiles are opt-in and never inferred from candidate metadata. */
+// Official housing inventory: four blocks, each with verandas. The exterior
+// photo shows broad enclosed glazing and light horizontal bands, but does
+// not identify every block. This is a schematic group-level treatment,
+// not an individual photographic match or measured facade.
+// https://www.postech.ac.kr/kor/college-life/apartments.do
+// Way IDs are the four graduate housing candidates in housingRoofProfile.
+const graduateApartmentWays=new Map([[136243064,1],[136243065,2],[136243081,3],[136243098,4]]);
+PRPG.graduateApartmentReference=function(b){
+ const number=graduateApartmentWays.get(Number(b.osm));if(!number)return null;
+ const names=[b.n,b.en].map(v=>String(v||"").toLowerCase().replace(/[^0-9a-z가-힣]/g,"")).filter(Boolean);
+ const aliases=new Set([`대학원생아파트${number}동`,`대학원아파트${number}동`,`대학원생아파트${number}`,`대학원아파트${number}`,
+  `graduatestudentsapartment${number}`,`graduatestudentapartment${number}`,`graduateapartment${number}`]);
+ if(!names.length||!names.every(n=>aliases.has(n)))return null;
+ return {source:"https://www.postech.ac.kr/kor/college-life/apartments.do",
+  documented:["graduate apartment inventory","veranda"],schematic:["window dimensions","frame spacing","wall colours","unseen elevations"],
+  individualPhotoMatched:false,estimated:true};
+};
 PRPG.facadeProfile=function(b,reviewed){
  const tag=String(b.mat||"").toLowerCase(),kind=b.k;
  const material=/glass/.test(tag)?"glass":/brick/.test(tag)?"brick":/concrete|stone/.test(tag)?"concrete":kind==="dorm"?"brick":"concrete";
@@ -10,6 +27,7 @@ PRPG.facadeProfile=function(b,reviewed){
    kind === "dorm" ? "residential" : kind === "lab" ? "ribbon" :
    kind === "food" ? "shopfront" : "classroom";
  if (base.frontage === "apartment") Object.assign(base,{bay:4.2,windowWidth:.84,windowHeight:.72});
+ if (PRPG.graduateApartmentReference(b)) Object.assign(base,{frontage:"graduate-veranda",bay:3.4,windowWidth:.85,windowHeight:.57,wall:"#d6d3cf",window:"#46565e"});
  if (base.frontage === "residential") Object.assign(base,{bay:3.1,windowWidth:.60,windowHeight:.57});
  if (base.frontage === "ribbon") Object.assign(base,{bay:3.8,windowWidth:.94,windowHeight:.48});
  if (base.frontage === "shopfront") Object.assign(base,{bay:4.4,windowWidth:.82,windowHeight:.70});
@@ -90,6 +108,15 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
      paint.fillStyle="#ddd8ca";
      paint.fillRect(x-5,y+H-4,W+10,10);
    }
+   if(profile.frontage==="graduate-veranda"){
+     // Enclosed veranda impression; original atlas and shared wall UVs.
+     // No source pixels and no claim that the facade matches an individual block.
+     paint.fillStyle="#454c51";paint.fillRect(x-4,y-3,W+8,H+6);
+     paint.drawImage(cv,x,y,W,H,x,y,W,H);
+     paint.fillStyle="#343b40";
+     for(const f of [.25,.5,.75])paint.fillRect(x+W*f-2,y,4,H);
+     paint.fillStyle="#d7d6d2";paint.fillRect(0,y+H+8,256,Math.max(2,256-y-H-8));
+   }
    if(profile.frontage==="ribbon" || profile.frontage==="curtain"){
      paint.fillStyle="#546976";
      paint.fillRect(0,y+H+6,256,Math.max(4,(256-y-H)*.45));
@@ -144,9 +171,9 @@ function writeDormSill(emit,left,right,bottom,sillProjection=.10,sillThickness=.
       jamb("sill", b, lo, bottom, 0, sillProjection, 1);
     }
 }
-PRPG.dormSillPlan=function(g,profile){
+PRPG.dormSillPlan=function(g,profile,maxFloors=5){
  const wall=g.groups?.[1],pos=g.getAttribute("position"),norm=g.getAttribute("normal"),uv=g.getAttribute("uv");
- if(!wall||!pos||!norm||!uv||!g.index||!Number.isInteger(profile.floors)||profile.floors<1||profile.floors>5)return [];
+ if(!wall||!pos||!norm||!uv||!g.index||!Number.isInteger(profile.floors)||profile.floors<1||profile.floors>Math.min(20,maxFloors))return [];
  if(![profile.windowWidth,profile.windowHeight].every(v=>Number.isFinite(v)&&v>0&&v<1))return [];
  const indices=g.index.array,vertices=new Set();
  if(!Number.isInteger(wall.start)||!Number.isInteger(wall.count)||wall.start<0||wall.count<=0||
@@ -175,8 +202,8 @@ PRPG.dormSillPlan=function(g,profile){
  }
  return plan;
 };
-function addDormSills(T,mesh,profile,cache){
- const plan=PRPG.dormSillPlan(mesh.geometry,profile);
+function addDormSills(T,mesh,profile,cache,graduate=false){
+ const plan=PRPG.dormSillPlan(mesh.geometry,profile,graduate?20:5);
  if(!plan.length)return;
  const out=BuildingGeometry.acc();
  for(const p of plan){
@@ -195,7 +222,7 @@ function addDormSills(T,mesh,profile,cache){
  const key="dorm-sill:"+profile.material;
  if(!cache.has(key))cache.set(key,new T.MeshStandardMaterial({color:profile.material==="brick"?0xb09a87:0xadb4b1,roughness:.85}));
  const detail=new T.Mesh(geo,cache.get(key));
- detail.name="dorm-schematic-window-sills";
+ detail.name=graduate?"graduate-apartment-schematic-veranda-sills":"dorm-schematic-window-sills";
  detail.userData.schematic=true;detail.userData.sillCount=plan.length;
  mesh.add(detail);
 }
@@ -208,6 +235,12 @@ PRPG.makeCampusBuilding=function(T,b,ring,height,cache,reviewed){
  const ordered=[...store].sort((a,b)=>a-b);for(let i=0;i<ordered.length;i+=4){const a=ordered[i],b=ordered[i+1],c=ordered[i+2],d=ordered[i+3];if(d===undefined)break;const len=Math.hypot(pos.getX(b)-pos.getX(a),pos.getZ(b)-pos.getZ(a));const bays=Math.max(1,Math.round(len/profile.bay));uv.setXY(a,0,0);uv.setXY(b,bays,0);uv.setXY(c,bays,profile.floors);uv.setXY(d,0,profile.floors)}
  uv.needsUpdate=true;const rk="roof:"+profile.roof;if(!cache.has(rk))cache.set(rk,new T.MeshStandardMaterial({color:profile.roof,roughness:.96}));const mesh=new T.Mesh(g,[cache.get(rk),PRPG.makeFacadeMaterial(T,profile,cache)]);
  if(dormSillWays.has(Number(b.osm))&&profile.frontage==="residential"&&profile.material!=="glass")addDormSills(T,mesh,profile,cache);
+ const graduateReference=PRPG.graduateApartmentReference(b);
+ if(graduateReference){
+  mesh.userData.graduateApartmentReference=graduateReference;
+  // Directly reuse the existing Gwanak facade-opening sill implementation.
+  if(profile.material!=="glass")addDormSills(T,mesh,profile,cache,true);
+ }
  if(Number(b.osm)===136961863){
   mesh.add(gymTruss(T,ring,height));
   mesh.userData.architectureReference={url:"https://www.aurum.re.kr/Bits/BuildingDoc.aspx?num=58&page=1",

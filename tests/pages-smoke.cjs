@@ -1457,10 +1457,44 @@ async function captureBuildingAudits(page){
    await openMission('포카전 취재 의뢰');
    assert((await lex.textContent()).includes('과학퀴즈 최고 5/5'));
    assert((await lex.textContent()).includes('승부차기 최고 0/5'));
+   // Exercise the actual supporter at the mapped sports POI before any penalty record.
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   const supporter='포카전 응원단원';
+   const openSupporterBook=async()=>{await activate(lexButton);await lex.waitFor({state:'visible'});await activate(lex.getByRole('button',{name:/^캠퍼스 친구 수첩(?: ✓)?$/}));};
+   await openSupporterBook();
+   assert.equal(await lex.getByRole('button',{name:supporter+' 이야기 · 1/3',exact:true}).count(),0);
+   await page.evaluate(()=>{const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]==='runner');if(!w.D.poi.some(p=>p.id===c[2]))throw Error('Supporter POI missing');const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);if(!npc)throw Error('Supporter NPC missing');w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);});
+   const beforeSupporter=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.npc.talk.v1')||'[]'));
+   assert(!beforeSupporter.includes('runner'),'supporter contact must be fresh');
+   await activate(lex.getByRole('button',{name:'근처 친구와 대화',exact:true}));
+   assert.equal(await lex.evaluate(d=>d.open),true,'supporter conversation closed the friend book');
+   assert((await lex.getByRole('status').textContent()).includes(supporter+' : '));
+   const afterSupporter=await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.npc.talk.v1')||'[]'));
+   assert.deepEqual(new Set(afterSupporter),new Set([...beforeSupporter,'runner']),'supporter conversation must add exactly one genuine contact');
+   await activate(lex.getByRole('button',{name:supporter+' 이야기 · 1/3',exact:true}));
+   assert((await lex.textContent()).includes('이야기 1/3 · 연습 0/5점'));
    await activate(lex.getByRole('button',{name:'승부차기 연습 열기',exact:true}));
    await penalty.waitFor({state:'visible'});
    assert.equal(await lex.evaluate(d=>d.open),false);
-   // Fix only the random shot roll for CI, preserving actual scoring and saves.
+   // Fix only the random shot roll; earn three goals through the original game.
+   await page.evaluate(()=>{PRPG.__smokePenaltyShot=PRPG.penaltyShot;let shot=0;PRPG.penaltyShot=(keeper,lane)=>PRPG.__smokePenaltyShot(keeper,lane,(shot++<3)?0.5:0.99);});
+   try{
+    await activate(penalty.getByRole('button',{name:'연습 시작',exact:true}));
+    for(let i=0;i<5;i++){
+     const choices=penalty.getByRole('group',{name:'슛 방향'}).getByRole('button');
+     const rates=(await choices.allTextContents()).map(label=>Number(label.match(/(\d+)%$/)?.[1]));
+     await activate(choices.nth(rates.indexOf(Math.max(...rates))));
+     await activate(penalty.getByRole('button',{name:i===4?'결과 보기':'다음 슛',exact:true}));
+    }
+    assert((await penalty.textContent()).includes('연습 결과 3/5'));
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.penalty.best.v1'))),3);
+   }finally{await page.evaluate(()=>{PRPG.penaltyShot=PRPG.__smokePenaltyShot;delete PRPG.__smokePenaltyShot;});}
+   await activate(penalty.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));await penalty.waitFor({state:'hidden'});
+   await openSupporterBook();
+   await activate(lex.getByRole('button',{name:supporter+' 이야기 · 2/3',exact:true}));
+   const partial=await lex.textContent();assert(partial.includes('2. 창작 대화')&&!partial.includes('3. 창작 대화'));
+   await activate(lex.getByRole('button',{name:'승부차기 연습 열기',exact:true}));await penalty.waitFor({state:'visible'});
+   // Earn all five goals in a second round; preserve actual scoring and saves.
    await page.evaluate(()=>{PRPG.__smokePenaltyShot=PRPG.penaltyShot;PRPG.penaltyShot=(keeper,lane)=>PRPG.__smokePenaltyShot(keeper,lane,0.5);});
    try{
     await activate(penalty.getByRole('button',{name:'연습 시작',exact:true}));
@@ -1748,17 +1782,18 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('동아리 홍보왕'),'friend dex lost the actual club contact');
    assert.equal(await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1')),oldTalks,'friend dex must not rewrite dialogue save');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
-   // Pick a third genuinely spawned NPC; reserve the researcher for the later fit mission. Never seed dialogue storage.
+   // The earlier supporter story already earned a third contact (with club and
+   // orientation). Revisit the supporter rather than prematurely earning a fourth
+   // and skipping the fair's 4/5-to-5/5 transition. Never seed dialogue storage.
+   assert.equal(new Set(JSON.parse(oldTalks)).size,3,'expected three genuine contacts before the fair');
+   assert(JSON.parse(oldTalks).includes('runner'),'supporter contact missing');
    const third=await page.evaluate(()=>{
-    const w=__g.world,seen=new Set(JSON.parse(localStorage.getItem('postech.npc.talk.v1')||'[]'));
-    for(const c of PRPG.CAMPUS_CAST){
-     if(c[0]==='researcher'||seen.has(c[0]))continue;
-     const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);
-     if(npc){w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);return {id:c[0],name:c[1]};}
-    }
-    throw Error('No third unvisited fictional NPC spawned');
+    const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]==='runner');
+    const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);
+    if(!npc)throw Error('Previously met supporter NPC missing');
+    w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);return {id:c[0],name:c[1]};
    });
-   // Use the new friend-book action itself, not the original sidebar action.
+   // Use the friend-book action itself, not the original sidebar action.
    await friendButton();
    const contact=lex.getByRole('button',{name:'근처 친구와 대화',exact:true});
    await activate(contact);
@@ -1766,9 +1801,9 @@ async function captureBuildingAudits(page){
    const firstReply=await lex.getByRole('status').textContent();
    assert(firstReply.includes(third.name+' : '),'friend book did not display actual NPC dialogue');
    const threeTalks=await page.evaluate(()=>localStorage.getItem('postech.npc.talk.v1'));
-   assert(JSON.parse(threeTalks).includes(third.id),'third genuine dialogue missing');
-   assert.equal(new Set(JSON.parse(threeTalks)).size,new Set(JSON.parse(oldTalks)).size+1);
-   // The same open card should immediately show progress, with no reopen needed.
+   assert(JSON.parse(threeTalks).includes(third.id),'genuine supporter dialogue missing');
+   assert.equal(threeTalks,oldTalks,'revisiting supporter must not add a fourth contact');
+   // The same open card must retain the earned badge after the repeat contact.
    assert((await lex.textContent()).includes('✓ 캠퍼스 인연 배지'),'three genuine contacts did not unlock badge');
    assert((await lex.textContent()).includes('배지 진행: 서로 다른 친구 3/3 · 동아리 홍보왕 1/1'));
    assert((await lex.locator('ul').first().textContent()).includes(third.name),'third contact absent from met list');
@@ -2008,15 +2043,16 @@ async function captureBuildingAudits(page){
    assert.deepEqual(await postcardSnapshot(),postcardEarned,'reopening completed postcard mutated saves');
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: postcard real NPC dialogue, remote rejection, rumor, timed DOM activity and preserved saved badge passed');
-   // Relationship stories: reuse the three scores earned through actual earlier
+   // Relationship stories: reuse the four scores earned through actual earlier
    // minigame buttons. Only NPC position is assisted; never seed contact or score.
    {
-    const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1'];
+    const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1','postech.penalty.best.v1'];
     const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
     const stories=[
      ['club','동아리 홍보왕','전단 뒤의 낙서','리크루팅 연습 열기','#club-recruit',90],
      ['reader','도서관 탐험가','우산 옆 책갈피','우산 찾기 연습 열기','#umbrella-practice',220],
-     ['researcher','재현성 수호자','마지막 답장','리뷰어 답장 연습 열기','#reviewer-practice',10]
+     ['researcher','재현성 수호자','마지막 답장','리뷰어 답장 연습 열기','#reviewer-practice',10],
+     ['runner','포카전 응원단원','경기 뒤의 박수','승부차기 연습 열기','#penalty-practice',5]
     ];
     for(let i=0;i<stories.length;i++){
      const [id,npcName,title,action,selector,goal]=stories[i],before=await snapshot();
@@ -2038,7 +2074,8 @@ async function captureBuildingAudits(page){
      assert(storyText.includes('이야기 3/3 · 연습 '+score+'/'+goal+'점'));
      assert(storyText.includes('2. 창작 대화')&&storyText.includes('3. 창작 대화'));
      assert((await lex.getByRole('link',{name:'학교 공식 자료',exact:true}).getAttribute('href')).startsWith('https://www.postech.ac.kr/'));
-     assert((await lex.getByRole('link',{name:'공개 위키 참고 (비공식)',exact:true}).getAttribute('href')).startsWith('https://m.namu.moe/'));
+     const wiki=new URL(await lex.getByRole('link',{name:'공개 위키 참고 (비공식)',exact:true}).getAttribute('href'));
+     assert(wiki.protocol==='https:'&&['m.namu.moe','d.namu.moe'].includes(wiki.hostname));
      await activate(lex.getByRole('button',{name:'친구 수첩으로',exact:true}));
      await activate(storyButton);
      await activate(lex.getByRole('button',{name:action,exact:true}));
@@ -2050,7 +2087,7 @@ async function captureBuildingAudits(page){
      assert.deepEqual(await snapshot(),earned,'viewing or reopening story changed earned records');
      await activate(lex.getByRole('button',{name:'닫기',exact:true}));
     }
-    console.log('desktop: three friend stories, genuine contacts and earned scores, original game handoffs and preserved records passed');
+    console.log('desktop: four friend stories, genuine contacts and earned scores, original game handoffs and preserved records passed');
    }
 
 
@@ -2109,13 +2146,14 @@ async function captureBuildingAudits(page){
   await captureBuildingAudits(page);
   // Exercise a genuine document reload after the normal smoke and screenshots.
   // All contacts and scores came from the earlier real UI actions, never save seeding.
-  const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1'];
+  const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1','postech.penalty.best.v1'];
   const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
   const earned=await snapshot();
   const stories=[
    ['club','동아리 홍보왕','전단 뒤의 낙서',90],
    ['reader','도서관 탐험가','우산 옆 책갈피',220],
-   ['researcher','재현성 수호자','마지막 답장',10]
+   ['researcher','재현성 수호자','마지막 답장',10],
+   ['runner','포카전 응원단원','경기 뒤의 박수',5]
   ];
   const contacts=JSON.parse(earned[0]||'[]');
   for(let i=0;i<stories.length;i++){
@@ -2144,7 +2182,7 @@ async function captureBuildingAudits(page){
   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
   assert.deepEqual(await snapshot(),earned,'restored story UI changed earned records');
   assert.deepEqual(errors,[]);
-  console.log('desktop: full document reload restored three earned friend stories and friendship badge without modifying saves');
+  console.log('desktop: full document reload restored four earned friend stories and friendship badge without modifying saves');
  }
  console.log(name+' project-subpath assets, real title, layout, real input and dialogs passed');
  }catch(e){
