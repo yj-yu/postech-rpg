@@ -512,6 +512,12 @@ PRPG.FRIEND_STORIES={
   first:"응원단원: 한 번 놓친 공은 잊고 다음 공에 집중해. 양쪽 선수 모두에게 박수를 보내자.",
   last:"응원단원: 다섯 번을 해냈네! 오늘의 연습 기록은 우리끼리의 추억으로 남기자.",
   source:"https://www.postech.ac.kr/kor/college-life/festival.do",wiki:"https://d.namu.moe/w/포카전"},
+ // Reuse the Gwanak-derived group-photo game and friend dex; fictional memory, no actual photograph or new save.
+ walker:{title:"연못에 남긴 세 장",key:"postech.group.photo.best.v1",opener:"group-photo-open",action:"단체 사진 연습 열기",mid:150,goal:300,
+  score:v=>PRPG.exhibitionProgress([],[],v).counts.photo,
+  first:"산책 친구: 사진 속 친구들이 모두 눈을 뜨도록 천천히 준비해 보자. 오늘은 바람도 함께 기억하고 싶어.",
+  last:"산책 친구: 세 장 모두 완성했네. 지곡연못을 산책하던 오늘을 가상의 추억 앨범에 남겨 두자.",
+  source:"https://www.postech.ac.kr/kor/college-life/festival.do",wiki:"https://m.namu.moe/w/포항공과대학교/캠퍼스"},
  researcher:{title:"마지막 답장",key:"postech.research.reviewer.best.v1",opener:"reviewer-open",action:"리뷰어 답장 연습 열기",mid:5,goal:10,
   score:v=>PRPG.researchFieldProgress([],null,v).counts.reviewer,
   first:"수호자: 답장 초안은 일단 차분하게. 모르는 것은 모른다고 적는 것도 연구야.",
