@@ -6,11 +6,13 @@
 // not an individual photographic match or measured facade.
 // https://www.postech.ac.kr/kor/college-life/apartments.do
 // Way IDs are the four graduate housing candidates in housingRoofProfile.
-const graduateApartmentWays=new Set([136243064,136243065,136243081,136243098]);
+const graduateApartmentWays=new Map([[136243064,1],[136243065,2],[136243081,3],[136243098,4]]);
 PRPG.graduateApartmentReference=function(b){
- if(!graduateApartmentWays.has(Number(b.osm)))return null;
- const names=[b.n,b.en].map(v=>String(v||"").toLowerCase().replace(/[^0-9a-z가-힣]/g,""));
- if(!names.some(n=>/^(?:포스텍)?대학원아파트(?:[1-4]동?)?$|^graduate(?:student)?apartments?(?:building)?[1-4]?$/.test(n)))return null;
+ const number=graduateApartmentWays.get(Number(b.osm));if(!number)return null;
+ const names=[b.n,b.en].map(v=>String(v||"").toLowerCase().replace(/[^0-9a-z가-힣]/g,"")).filter(Boolean);
+ const aliases=new Set([`대학원생아파트${number}동`,`대학원아파트${number}동`,`대학원생아파트${number}`,`대학원아파트${number}`,
+  `graduatestudentsapartment${number}`,`graduatestudentapartment${number}`,`graduateapartment${number}`]);
+ if(!names.length||!names.every(n=>aliases.has(n)))return null;
  return {source:"https://www.postech.ac.kr/kor/college-life/apartments.do",
   documented:["graduate apartment inventory","veranda"],schematic:["window dimensions","frame spacing","wall colours","unseen elevations"],
   individualPhotoMatched:false,estimated:true};
