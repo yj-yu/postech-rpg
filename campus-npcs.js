@@ -1,5 +1,8 @@
-/* Fictional campus characters; no real student identities. */
-PRPG.CAMPUS_CAST=[["senior","계단 마스터 선배","stairs",10963539,["78계단을 오르면 강의실 도착 전에 이미 오늘의 운동 완료.","오늘은 78계단이 나보다 출석률이 높네."]],["researcher","재현성 수호자","research",5601674,["실험이 잘 되면 기쁘고, 왜 잘 됐는지 모르면 무섭다.","커피가 아니라 실험 조건을 추가하는 중입니다."]],["club","동아리 홍보왕","student",13802312,["동아리 가입하면 친구가 생겨요. 회의도 생겨요.","딱 5분만 설명할게요. 발표 자료는 32장입니다."]],["runner","포카전 응원단원","festival",10302279,["응원은 에너지 보존 법칙의 예외입니다.","포카전 준비 운동: 목소리부터 풀기!"]],["friend","통집 약속 친구","cabin",6916443,["오늘 메뉴 투표는 이미 세 번째 결선입니다.","연못 한 바퀴 돌고 가자. 오늘은 하늘이 좋네."]],["reader","도서관 탐험가","library",7103637,["책을 빌리러 왔다가 책상에 정착했습니다.","공부 계획표를 만드는 데 공부 시간을 다 썼어."]],["fresh","새내기","eng2",4426650,["강의실은 찾았는데 강의 내용은 아직 탐험 중.","내 시간표는 왜 최적화 문제가 되었을까?"]],["walker","지곡 산책 친구","pond",10059598,["오늘의 가장 중요한 일정: 연못 구경.","바람이 불어서 머리 스타일이 자동 업데이트됐어."]]];
+/* Fictional campus characters; no real student identities.
+ * Supporter uses the mapped main stadium (sports), not the unmapped festival POI.
+ * Fictional meeting location, not an actual team schedule.
+ * https://www.postech.ac.kr/kor/college-life/stadium.do */
+PRPG.CAMPUS_CAST=[["senior","계단 마스터 선배","stairs",10963539,["78계단을 오르면 강의실 도착 전에 이미 오늘의 운동 완료.","오늘은 78계단이 나보다 출석률이 높네."]],["researcher","재현성 수호자","research",5601674,["실험이 잘 되면 기쁘고, 왜 잘 됐는지 모르면 무섭다.","커피가 아니라 실험 조건을 추가하는 중입니다."]],["club","동아리 홍보왕","student",13802312,["동아리 가입하면 친구가 생겨요. 회의도 생겨요.","딱 5분만 설명할게요. 발표 자료는 32장입니다."]],["runner","포카전 응원단원","sports",10302279,["응원은 에너지 보존 법칙의 예외입니다.","포카전 준비 운동: 목소리부터 풀기!"]],["friend","통집 약속 친구","cabin",6916443,["오늘 메뉴 투표는 이미 세 번째 결선입니다.","연못 한 바퀴 돌고 가자. 오늘은 하늘이 좋네."]],["reader","도서관 탐험가","library",7103637,["책을 빌리러 왔다가 책상에 정착했습니다.","공부 계획표를 만드는 데 공부 시간을 다 썼어."]],["fresh","새내기","eng2",4426650,["강의실은 찾았는데 강의 내용은 아직 탐험 중.","내 시간표는 왜 최적화 문제가 되었을까?"]],["walker","지곡 산책 친구","pond",10059598,["오늘의 가장 중요한 일정: 연못 구경.","바람이 불어서 머리 스타일이 자동 업데이트됐어."]]];
 PRPG.npcPosition=function(t,anchor,phase){const a=t*.24+phase;return [anchor[0]+Math.cos(a)*5,anchor[1]+Math.sin(a)*5]};
 
 // Direct source: yj-yu/gwanak-rpg npc-routing.js @ 92ef8ce80d0e21971b29d8933cdd27760f0ba39c.
