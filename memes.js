@@ -689,9 +689,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
  }
  // Port quizCard's guarded one-answer/one-advance flow to the native dialog.
  // Practice only discovered facts, without granting discoveries, XP or stamps.
- const practiced=[];let reviewGeneration=0,visibilityEpoch=0;
- // RAF may be completely suspended in a hidden tab; invalidate the previous timestamp on either transition.
- document.addEventListener("visibilitychange",()=>{visibilityEpoch++;});
+ const practiced=[];let reviewGeneration=0,visibilityEpoch=0,visibilityListening=false;
  // Reuse Gwanak quizCard onDone (rpg-life.js blob 1521838f1bad307b7c680991db20589503336c47).
  function review(ids=null,onDone=null,back=book){
   syncWords();
@@ -1267,6 +1265,10 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   grid.style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px";
   const back=button("취향 지도로",()=>{if(current())hobbyCard();});
   const begin=button("40초 도전 시작",()=>{if(!current()||game)return;
+   // Only matching needs a document visibility listener. Register once on first play,
+   // not during friend/lexicon initialization; hidden RAF gaps cannot consume game time.
+   if(!visibilityListening){document.addEventListener("visibilitychange",()=>{visibilityEpoch++;});visibilityListening=true;}
+   seenVisibility=visibilityEpoch;
    game=PRPG.createHobbyMatchGame();game.start();render();requestAnimationFrame(frame);
   });
   root.replaceChildren(heading,el("p","BGM의 실제 보드게임 활동 분야에서 착안한 창작 게임입니다. 세트와 네 자리 코드가 모두 같은 조각을 찾으세요. 오답은 0.6초 동안 선택을 막고, 화면을 벗어나면 시간이 멈춥니다. 실제 동아리 규칙이나 가입 기록이 아닙니다."),el("p","최고 "+best+"개"),begin,back);
