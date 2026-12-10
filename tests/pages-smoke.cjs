@@ -1745,8 +1745,33 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('취미분과 취재 완료 · 취향 지도 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    await openMission('취미분과 취재 ✓');
+   // Actual matching UI: use the visible target and a real button, shorten only
+   // the clock after the first earned match to keep the Pages suite bounded.
+   await page.evaluate(()=>{
+    const original=PRPG.createHobbyMatchGame;
+    PRPG.__smokeHobbyMatchFactory=original;
+    PRPG.createHobbyMatchGame=()=>{
+     const game=original(),step=game.step;
+     game.step=dt=>step.call(game,game.state.n>=1?40:dt);
+     return game;
+    };
+   });
+   try{
+    await activate(lex.getByRole('button',{name:'보드게임 조각 맞추기',exact:true}));
+    await activate(lex.getByRole('button',{name:'40초 도전 시작',exact:true}));
+    const pieces=lex.getByRole('group',{name:'가상 보드게임 조각'}).getByRole('button');
+    assert.equal(await pieces.count(),20);
+    const target=(await lex.locator('section p').nth(1).textContent()).replace('찾을 조각: ','');
+    assert.equal(await lex.getByRole('button',{name:target,exact:true}).count(),1);
+    await activate(lex.getByRole('button',{name:target,exact:true}));
+    await lex.getByRole('button',{name:'다시 도전',exact:true}).waitFor({state:'visible',timeout:20000});
+    assert((await lex.textContent()).includes('맞춘 조각 1개 · 최고 1개'));
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('postech.lexicon.hobby.match.best.v1'))),1);
+    await activate(lex.getByRole('button',{name:'취향 지도로',exact:true}));
+    assert((await lex.textContent()).includes('조각 맞추기 최고 1개'));
+   }finally{await page.evaluate(()=>{PRPG.createHobbyMatchGame=PRPG.__smokeHobbyMatchFactory;delete PRPG.__smokeHobbyMatchFactory;});}
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
-   console.log('desktop: hobby fair real discovery, NPC dialogue, quiz and saved badge passed');
+   console.log('desktop: hobby fair real discovery, NPC dialogue, quiz, matching UI and earned record passed');
    // Orientation tour: reuse the real discoveries earned in the earlier missions.
    await openMission('새내기 미션투어 취재 의뢰');
    assert((await lex.textContent()).includes('새준위, 78계단, 박태준학술정보관 3/3'));
@@ -2170,7 +2195,7 @@ async function captureBuildingAudits(page){
   const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1','postech.penalty.best.v1','postech.group.photo.best.v1','postech.sciencewar.best.v1'];
   const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
   const earned=await snapshot();
-  const hobbyKeys=['postech.lexicon.v1','postech.lexicon.hobby.best.v1','postech.npc.talk.v1'];
+  const hobbyKeys=['postech.lexicon.v1','postech.lexicon.hobby.best.v1','postech.npc.talk.v1','postech.lexicon.hobby.match.best.v1'];
   const hobbySnapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),hobbyKeys);
   const hobbyEarned=await hobbySnapshot();
   assert.equal(JSON.parse(hobbyEarned[1]),3,'reload fixture lacks earned hobby quiz');
@@ -2216,6 +2241,7 @@ async function captureBuildingAudits(page){
   await activate(lex.getByRole('button',{name:'취미분과 취재 ✓',exact:true}));
   assert((await lex.textContent()).includes('✓ 취미분과 취재 완료 · 취향 지도 배지'),'hobby badge lost after document reload');
   assert((await lex.textContent()).includes('취향 퀴즈 최고 3/3'),'hobby score lost after document reload');
+  assert((await lex.textContent()).includes('조각 맞추기 최고 1개'),'hobby matching score lost after document reload');
   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
   assert.deepEqual(await hobbySnapshot(),hobbyEarned,'restored hobby UI changed earned records');
   assert.deepEqual(errors,[]);
