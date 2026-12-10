@@ -430,7 +430,7 @@ async function auditGraduateCandidates(page,name){
   assert.equal(row.file,row.osm+'.glb');
   assert.equal(plan.scope,'graduate-candidate-not-runtime');
   assert.equal(plan.individualPhotoMatched,false);assert.equal(plan.estimated,true);
-  assert.equal(plan.planVersion,'graduate-veranda-grade-candidate-v2');
+  assert.equal(plan.planVersion,'graduate-veranda-grade-candidate-v3');
   assert.equal(plan.grade.source,'game-dem-not-survey');
   assert(Number.isFinite(plan.grade.baseY)&&Number.isInteger(plan.grade.raisedBays)&&Number.isInteger(plan.grade.omittedBays));
   assert.equal(row.status,'reference-informed-schematic');
@@ -439,10 +439,14 @@ async function auditGraduateCandidates(page,name){
   assert.deepEqual(row.ring,plan.ring);assert.deepEqual(row.center,plan.center);
   const raw=fs.readFileSync(path.join(dir,row.file)),exported=validateGLB(raw,row);
   assert.equal(exported.materials,4);assert.equal(exported.meshes,4);
-  assert(row.triangles<=70000&&row.bytes<=4200000,'Staged graduate budget exceeded');
+  assert(row.triangles<=55000&&row.bytes<=3500000,'Staged graduate budget exceeded');
   assert.equal(fs.readFileSync(path.join(dir,row.osm+'.blend')).toString('ascii',0,7),'BLENDER');
   const gltf=JSON.parse(raw.toString('utf8',20,20+raw.readUInt32LE(12)));
   assert(!gltf.images?.length&&!gltf.textures?.length,'Unexpected source imagery');
+  const glass=gltf.materials.find(m=>m.name==='glass #617680')?.pbrMetallicRoughness;
+  assert(glass&&Math.abs(glass.roughnessFactor-.48)<1e-5&&Math.abs(glass.metallicFactor-.02)<1e-5,'Graduate glass PBR');
+  assert.equal(plan.panels.filter(p=>p.role==='metal'&&p.depth===.135).length,
+    3*plan.panels.filter(p=>p.role==='glass').length,'Graduate atlas mullions');
   assert(!gltf.nodes.some(n=>['matrix','translation','rotation','scale'].some(k=>k in n)));
   const report=await page.evaluate(async ({row,plan,base64})=>{
    const w=__g.world,T=THREE,b=w.D.b.find(b=>b.osm===row.osm),matches=[];
