@@ -202,6 +202,22 @@ PRPG.vehicleBoardingPoints=function(c,p,entry){
   .filter(q=>q&&Number.isFinite(q.x)&&Number.isFinite(q.z)&&q.x*side>0)
   .map(q=>localPoint(q.x,q.z));
 };
+// Gwanak vehicles.js @ 701a8599294798319ec997f2c26b587b4f870287:
+// people() (749–759) and moveSkids() (917–951). Match the existing local
+// traffic skid sweep: the donor's friction stays in vehicleSkidStep, while
+// POSTECH's visible outdoor NPC snapshot joins the conservative collision gate.
+PRPG.parkedSkidStep=function(w,c,q,dt,{airborne,cars,pedestrians,active}){
+ const p=c.g.position,step=PRPG.vehicleSkidStep(q,dt,airborne);
+ const solids=w.solids.concat(PRPG.vehicleObstacles(cars,c),pedestrians);
+ if(!active)solids.push({circle:true,x:w.avatar.position.x,z:w.avatar.position.z,radius:.65});
+ const next=PRPG.slideMove(p.x,p.z,step.dx,step.dz,c.radius,solids,w.bounds||103);
+ // An unchanged axis can be reported blocked while the other axis separates
+ // an asymmetric circle envelope. Stop only when travel was actually lost.
+ const stopped=Math.hypot(next.x-p.x-step.dx,next.z-p.z-step.dz)>1e-6;
+ // Donor yaw is +Z-forward; POSTECH stores heading = PI - yaw.
+ if(!stopped)c.heading-=step.dyaw;
+ return {next,done:stopped||step.done};
+};
 PRPG.initVehicles=function(w){
  const bounce=PRPG.vehicleBounce(w);
  const T=THREE, cars=[], key=PRPG.keys, hint=document.createElement("div");hint.id="vehicle-status";document.getElementById("status").after(hint);
@@ -229,21 +245,15 @@ PRPG.initVehicles=function(w){
  const skids=new Map();
  const fleetGate=w.offlineFleetGate=PRPG.createOfflineFleetGate(w,{mounted:()=>!!active,stopMotion(){skids.clear();bounce.clear();}});
  function stepSkids(dt){
+  if(!skids.size)return;
+  // One visible/outdoor NPC snapshot per skid frame, as in fleet-traffic.js.
+  const pedestrians=w.campusPedestrianObstacles?.()||[];
   for(const [c,q] of skids){
    if(c===active){skids.delete(c);continue;}
-   const p=c.g.position,step=PRPG.vehicleSkidStep(q,dt,bounce.isAirborne(c.g));
-   const solids=w.solids.concat(PRPG.vehicleObstacles(allCars(),c));
-   if(!active)solids.push({circle:true,x:w.avatar.position.x,z:w.avatar.position.z,radius:.65});
-   const next=PRPG.slideMove(p.x,p.z,step.dx,step.dz,c.radius,solids,w.bounds||103);
-   // An unchanged axis can be reported blocked while the other axis separates
-   // an asymmetric circle envelope. Stop only when travel was actually lost.
-   const stopped=Math.hypot(next.x-p.x-step.dx,next.z-p.z-step.dz)>1e-6;
-   // Donor yaw is +Z-forward; POSTECH stores heading = PI - yaw.
-   // The conservative body radius bounds the rotated parked vehicle.
-   if(!stopped)c.heading-=step.dyaw;
+   const {next,done}=PRPG.parkedSkidStep(w,c,q,dt,{airborne:bounce.isAirborne(c.g),cars:allCars(),pedestrians,active});
    VehPose.pose(c.g,next.x,next.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2,rk:c.visual.spec.kind==="moto"?0:1});
    c.visual.update(0,0,dt,false);
-   if(stopped||step.done)skids.delete(c);
+   if(done)skids.delete(c);
   }
  }
  function nearby(){
