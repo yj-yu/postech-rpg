@@ -119,3 +119,36 @@ console.log('Shuttle front gate, blocked front and rear gate fallback passed');
  check(reads===5&&w.solids.length===0);
  console.log('Pedestrian-safe vehicle exit: destination, path, occupied ring, release and single snapshot passed');
 }
+
+ // Parked vehicles use the same NPC-aware collision sweep as local traffic.
+{
+ const w={bounds:104,solids:[],avatar:{position:{x:50,z:50}}};
+ const pedestrian=(x,z)=>({circle:true,x,z,radius:.4});
+ const run=(vx,vz,people=[],active=true,others=[],airborne=false)=>{
+  const c=car(0,0,1);c.heading=.3;
+  const q={vx,vz,spin:.5};
+  const r=P.parkedSkidStep(w,c,q,.5,{airborne,cars:[c,...others],pedestrians:people,active});
+  return {c,q,...r};
+ };
+ for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  const people=[pedestrian(dx*4,dz*4)];
+  const hit=run(dx*12,dz*12,people);
+  check(hit.done&&P.canStand(hit.next.x,hit.next.z,1,people));
+  check(Math.hypot(hit.next.x,hit.next.z)>2&&Math.hypot(hit.next.x,hit.next.z)<=2.6);
+  check(hit.c.heading===.3);
+  const clear=run(dx*12,dz*12);
+  check(!clear.done&&Math.abs(Math.hypot(clear.next.x,clear.next.z)-5.3125)<1e-8);
+  check(clear.c.heading<.3);
+  check(people.length===1&&people[0].x===dx*4&&people[0].z===dz*4);
+ }
+ const airborne=run(12,0,[pedestrian(4,0)],true,[],true);
+ check(airborne.done&&airborne.next.x<=2.6);
+ w.avatar.position={x:4,z:0};
+ check(run(12,0,[],false).done);
+ check(!run(12,0,[],true).done);
+ check(run(12,0,[],true,[car(4,0,1)]).done);
+ w.solids=[{x0:4,x1:6,z0:-3,z1:3}];
+ check(run(12,0).done);
+ check(w.solids.length===1);
+ console.log('Parked skid pedestrian sweep: four directions, airborne, avatar, vehicle and wall passed');
+}
