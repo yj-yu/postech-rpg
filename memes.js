@@ -296,7 +296,13 @@ PRPG.WIKI_LEXICON.push(
   ["academic-poweron","POWER-ON","공식 동아리 안내에서 컴퓨터 프로그래밍 분야로 소개하는 학술 동아리.","가상 친구: 작은 프로그램도 테스트부터 시작하자.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
   ["academic-poapper","PoApper","공식 동아리 안내에 IT 서비스 분야로 등록된 학술 동아리.","가상 친구: 좋은 서비스는 쓰는 사람부터 생각해야 해.",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"],
   ["academic-mssa","MSSA","경영전략을 연구하는 학술 동아리.","가상 친구: 한정된 자원으로 무엇을 먼저 할까?",["student"],"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"]);
- // Gwanak rpg-life.js bundleOk pattern: derive completion from existing collected IDs.
+ // Research institutes: official sources and public education/research wiki checked 2026-12-10.
+ // Existing public POIs are game discovery hints, not claims about facility location or access.
+ PRPG.WIKI_LEXICON.push(
+  ["institute-nint","나노융합기술원","반도체 소재와 나노기술 연구개발 및 산업화를 지원하는 연구기관.","가상 연구원: 작은 구조도 크게 확대해서 살펴보자.",["research","library"],"https://postech.ac.kr/kor/research-industry-academia/research_infrastructure.do"],
+  ["institute-piai","인공지능연구원","기계학습, 데이터 과학과 사물인터넷 등 융합 기술을 연구하는 기관.","가상 연구원: 모델을 훈련하기 전에 데이터부터 확인하자.",["research","library"],"https://piai.postech.ac.kr/projects"]);
+ 
+// Gwanak rpg-life.js bundleOk pattern: derive completion from existing collected IDs.
 // No reward mutations or new storage keys; older collections can count immediately.
 const POSTECH_FIELD_NOTES=[["캠퍼스 문화 취재",["pbs","bluepeanuts","zinnia"]],["연구와 귀향 취재",["pal","pohang-station"]]];
 /* Gwanak rpg-life.js @ 0f8ea669821b1422319851343edfc4e9ccb29716:
@@ -428,6 +434,14 @@ PRPG.academicClubFieldProgress=function(words,talks,gpu){
  const b={need:{words:3,talk:1,gpu:40}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Existing Gwanak bundleOk adapter and directly ported fit/GPU games; no new save or network writes.
+ PRPG.instituteFieldProgress=function(words,talks,fit,gpu){
+  const seen=new Set(Array.isArray(words)?words:[]),met=new Set(Array.isArray(talks)?talks:[]);
+  const counts={words:["institute-nint","institute-piai"].filter(id=>seen.has(id)).length,
+   talk:met.has("researcher")?1:0,fit:PRPG.fitFieldProgress([],[],fit).counts.fit,gpu:PRPG.computingFieldProgress([],gpu).counts.gpu};
+  const b={need:{words:2,talk:1,fit:300,gpu:40}};
+  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+ };
 // Reuse Gwanak bundleOk and the directly ported fitGame; existing local records only.
  // https://postech.ac.kr/kor/research-industry-academia/research_infrastructure.do
  // https://ko.wikipedia.org/wiki/포항가속기연구소 ; fictional assignment and data.
@@ -694,6 +708,10 @@ PRPG.initCampusLexicon=function(w,hearRumor){
  function academicClubProgress(){
   syncWords();
   return PRPG.academicClubFieldProgress(S.w,read("postech.npc.talk.v1"),read("postech.research.gpu.queue.best.v1"));
+ }
+ function instituteProgress(){
+  syncWords();
+  return PRPG.instituteFieldProgress(S.w,read("postech.npc.talk.v1"),read("postech.research.fit.best.v1"),read("postech.research.gpu.queue.best.v1"));
  }
  function fitFieldProgress(){
   syncWords();
@@ -1061,6 +1079,29 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   appendLifeAction("gpu-queue-open","GPU 줄서기 연습 열기");
   root.append(button("사전으로",book));
  }
+ function instituteCard(){
+  const owner=++reviewGeneration,{counts,complete}=instituteProgress();
+  const source=(label,href)=>{const a=el("a",label);a.href=href;a.target="_blank";a.rel="noopener noreferrer";return a;};
+  root.replaceChildren(el("h3","융합 연구기관 탐방"),
+   el("p","창작 의뢰 · 나노 소재와 인공지능 연구 분야를 알아보고 가상 데이터를 분석한 뒤 GPU 자원을 배정하세요. 실제 공동 연구, 장비 이용 또는 시설 출입 허가가 아닙니다."),
+   el("p","생활 사전: 나노융합기술원, 인공지능연구원 "+counts.words+"/2 · 연구동 또는 학술정보관에서 발견"),
+   el("p","가상 연구원과 대화 "+counts.talk+"/1"),
+   el("p","추세선 긋기 최고 "+counts.fit+"/300점"),el("p","GPU 줄서기 최고 "+counts.gpu+"/40점"),
+   el("p",complete?"✓ 융합 연구 탐방 완료 · 융합 연구 배지 (기존 기록으로 판정)":"진행 중 · 발견, 대화 및 연습 기록이 자동 반영됩니다."),
+   source("학교 공식 연구 인프라 안내","https://postech.ac.kr/kor/research-industry-academia/research_infrastructure.do"),
+   source("인공지능연구원 공식 연구 안내","https://piai.postech.ac.kr/projects"),
+   source("공개 교육·연구 위키 (비공식)","https://m.namu.moe/w/포항공과대학교/교육·연구"));
+  if(typeof PRPG.talkCampusFriend==="function"&&!counts.talk){
+   const status=el("p","연구원 가까이에서 대화하세요.");status.setAttribute("role","status");root.append(status,button("근처 친구와 대화",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=PRPG.talkCampusFriend(w);
+    if(result?.ok)instituteCard();else if(result)status.textContent=result.text;
+   }));
+  }
+  appendLifeAction("fit-open","추세선 긋기 연습 열기");
+  appendLifeAction("gpu-queue-open","GPU 줄서기 연습 열기");
+  root.append(button("사전으로",book));
+ }
  function fitFieldCard(){
   const owner=++reviewGeneration;
   const {counts,complete}=fitFieldProgress();
@@ -1252,7 +1293,9 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const computing=computingProgress();root.append(button(computing.complete?"연구 컴퓨팅 취재 의뢰 ✓":"연구 컴퓨팅 취재 의뢰",computingCard));
   const academic=academicClubProgress();root.append(button(academic.complete?"학술 동아리 아이디어 발표회 ✓":"학술 동아리 아이디어 발표회",academicClubCard));
    const fit=fitFieldProgress();root.append(button(fit.complete?"실험 데이터 취재 의뢰 ✓":"실험 데이터 취재 의뢰",fitFieldCard));
-  const broadcast=broadcastProgress();root.append(button(broadcast.complete?"캠퍼스 방송 취재 의뢰 ✓":"캠퍼스 방송 취재 의뢰",broadcastCard));
+  const institute=instituteProgress();root.append(button(institute.complete?"융합 연구기관 탐방 ✓":"융합 연구기관 탐방",instituteCard));
+  
+const broadcast=broadcastProgress();root.append(button(broadcast.complete?"캠퍼스 방송 취재 의뢰 ✓":"캠퍼스 방송 취재 의뢰",broadcastCard));
   const orientation=orientationProgress();root.append(button(orientation.complete?"새내기 미션투어 취재 의뢰 ✓":"새내기 미션투어 취재 의뢰",orientationCard));
   const rc=rcProgress();root.append(button(rc.complete?"RC 공동생활 취재 의뢰 ✓":"RC 공동생활 취재 의뢰",rcCard));
   const travel=travelProgress();root.append(button(travel.complete?"포항 귀향 길잡이 ✓":"포항 귀향 길잡이",travelCard));
