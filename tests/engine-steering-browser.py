@@ -877,6 +877,37 @@ with sync_playwright() as p:
   assert selected,'No safe parked vehicle for skeletal boarding'
   page.locator('#action').tap()
   page.wait_for_function("id=>PRPG.world.activeVehicle?.id===id&&!PRPG.world.avatar.visible",arg=selected,timeout=30000)
+  # Deterministic blocked-door fixture in the real WebGL world. Keep the
+  # production NPC provider and all map/vehicle collision; append a temporary
+  # ring of synthetic pedestrian envelopes, not actual moving student actors.
+  blocked=page.evaluate("""()=>{
+   const w=PRPG.world,c=w.activeVehicle,p=c.g.position;
+   const original=w.campusPedestrianObstacles;
+   if(typeof original!=='function')throw Error('missing outdoor NPC provider');
+   const ring=Array.from({length:16},(_,i)=>({circle:true,x:p.x+1.5*Math.cos(i*Math.PI/8),z:p.z+1.5*Math.sin(i*Math.PI/8),radius:.4}));
+   window.__blockedExitAudit={original,car:c,root:w.avatar,model:PRPG.avatarBridge.avatar.model,reads:0};
+   w.campusPedestrianObstacles=()=>{
+    window.__blockedExitAudit.reads++;
+    return original().concat(ring);
+   };
+   document.getElementById('message').textContent='';
+   return {frame:w.renderer.info.render.frame};
+  }""")
+  try:
+   page.locator('#action').tap()
+   page.wait_for_function("""()=>document.getElementById('message').textContent.includes('하차 공간이 없습니다')""",timeout=30000)
+   page.wait_for_function("frame=>PRPG.world.renderer.info.render.frame>frame",arg=blocked['frame'],timeout=30000)
+   assert page.evaluate("""()=>{
+    const w=PRPG.world,q=window.__blockedExitAudit;
+    return w.activeVehicle===q.car&&!w.avatar.visible&&w.avatar===q.root&&
+     PRPG.avatarBridge.avatar.model===q.model&&q.reads>0;
+   }"""),'Blocked exit must leave the same player seated'
+  finally:
+   page.evaluate("""()=>{
+    const q=window.__blockedExitAudit;
+    if(q){PRPG.world.campusPedestrianObstacles=q.original;delete window.__blockedExitAudit;}
+   }""")
+  # Releasing only the synthetic obstruction permits the real mobile exit.
   page.locator('#action').tap()
   page.wait_for_function("!PRPG.world.activeVehicle&&PRPG.world.avatar.visible&&PRPG.avatarBridge.avatar.clip==='Idle'",timeout=30000)
   assert page.evaluate("""()=>{
