@@ -800,6 +800,89 @@ with sync_playwright() as p:
   page.reload(wait_until='load')
   page.wait_for_function("PRPG.avatarBridge?.avatar?.status==='ready'",timeout=60000)
   assert page.evaluate("PRPG.avatarBridge.avatar.profile.body==='f' && PRPG.avatarBridge.avatar.profile.top==='f-suit-top' && !PRPG.world.student.userData.figure.visible")
+  # title=1 deliberately shows the real start overlay on every reload.
+  # Unlike the deterministic rig samples above, native input must enter
+  # gameplay through the actual start button before touching the joystick.
+  assert page.evaluate("!!document.getElementById('gm-title') && PRPG.world.uiPaused")
+  page.locator('#gm-title [data-a="play"]').tap()
+  page.wait_for_function("!document.getElementById('gm-title')&&!PRPG.world.uiPaused",timeout=30000)
+  # End-to-end native joystick -> collision-resolved travel -> donor mixer.
+  # Keep real map collision, production rAF and the saved female rig intact.
+  origin=page.evaluate("""()=>{
+   const P=PRPG,w=P.world,p=w.avatar.position,ox=p.x,oz=p.z;
+   const [dx,dz]=P.cameraMove(0,-1,w.view.yaw||0);
+   const obstacles=w.solids.concat(P.vehicleObstacles(w.vehicles.concat(w.trafficVehicles)));
+   for(const radius of [0,2,4,6,8,12])for(let i=0;i<8;i++){
+    const x=ox+radius*Math.cos(i*Math.PI/4),z=oz+radius*Math.sin(i*Math.PI/4);
+    let clear=true;
+    for(let d=0;d<=8;d+=.5)if(!P.canStand(x+dx*d,z+dz*d,.65,obstacles,w.bounds)){clear=false;break;}
+    if(!clear)continue;
+    const ground=w.walkingGround||w.ground;
+    p.set(x,ground(x,z)+1.1,z);
+    window.__skeletalNativeAudit={root:w.avatar,student:w.student,model:P.avatarBridge.avatar.model};
+    return {x,z,frame:w.renderer.info.render.frame};
+   }
+   return null;
+  }""")
+  assert origin,'No clear native locomotion fixture near the real spawn'
+  box=page.locator('#touch').bounding_box()
+  assert box,'Missing production joystick'
+  x=box['x']+box['width']/2;y=box['y']+box['height']/2
+  session=page.context.new_cdp_session(page)
+  native=[]
+  try:
+   session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':1}]})
+   for name,offset,run in [('Walk',-28,False),('Run',-52,True)]:
+    before=page.evaluate("""()=>{const w=PRPG.world;return {x:w.avatar.position.x,z:w.avatar.position.z,frame:w.renderer.info.render.frame}}""")
+    session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x,'y':y+offset,'id':1}]})
+    try:
+     page.wait_for_function("""arg=>{
+      const P=PRPG,w=P.world,a=P.avatarBridge.avatar;
+      return P.hasFootControlInput()&&P.isFootRunning()===arg.run&&a.clip===arg.name&&
+       w.renderer.info.render.frame>arg.before.frame&&
+       Math.hypot(w.avatar.position.x-arg.before.x,w.avatar.position.z-arg.before.z)>.25;
+     }""",arg={'name':name,'run':run,'before':before},timeout=30000)
+    except Exception:
+     diagnostic=page.evaluate("""()=>{
+      const P=PRPG,w=P.world,a=P.avatarBridge.avatar,p=w.avatar.position;
+      return {paused:!!w.uiPaused,title:!!document.getElementById('gm-title'),
+       input:P.hasFootControlInput(),run:P.isFootRunning(),stick:P.touchStick,
+       clip:a.clip,x:p.x,z:p.z,frame:w.renderer.info.render.frame};
+     }""")
+     print('Native skeletal gait timeout',json.dumps({'expected':name,'before':before,'actual':diagnostic}),flush=True)
+     raise
+    native.append(page.evaluate("""()=>{const P=PRPG,w=P.world,a=P.avatarBridge.avatar;return {clip:a.clip,x:w.avatar.position.x,z:w.avatar.position.z,frame:w.renderer.info.render.frame,classic:w.student.userData.figure.visible}}"""))
+  finally:
+   try:session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+   finally:session.detach()
+  page.wait_for_function("""()=>!PRPG.hasFootControlInput()&&!PRPG.isFootRunning()&&PRPG.avatarBridge.avatar.clip==='Idle'""",timeout=30000)
+  assert not any(n['classic'] for n in native),native
+  # Place only the test player beside a real parked vehicle; never move the car
+  # or disable collision. Exercise the actual mobile action button twice.
+  selected=page.evaluate("""()=>{
+   const P=PRPG,w=P.world,all=w.vehicles.concat(w.trafficVehicles);
+   for(const c of w.vehicles){
+    if(c.visual.mesh.children.filter(o=>o.userData.wheelRadius>0).length!==4)continue;
+    const p=c.g.position,obstacles=w.solids.concat(P.vehicleObstacles(all,c));
+    const exit=P.exitSpot(p.x,p.z,c.heading,w.solids.concat(P.vehicleObstacles(all)),w.bounds,c.radius,q=>P.vehicleDoorPath(w,p.x,p.z,q.x,q.z,obstacles));
+    if(!exit)continue;
+    w.avatar.position.set(exit.x,w.ground(exit.x,exit.z)+1.1,exit.z);
+    return c.id;
+   }
+   return null;
+  }""")
+  assert selected,'No safe parked vehicle for skeletal boarding'
+  page.locator('#action').tap()
+  page.wait_for_function("id=>PRPG.world.activeVehicle?.id===id&&!PRPG.world.avatar.visible",arg=selected,timeout=30000)
+  page.locator('#action').tap()
+  page.wait_for_function("!PRPG.world.activeVehicle&&PRPG.world.avatar.visible&&PRPG.avatarBridge.avatar.clip==='Idle'",timeout=30000)
+  assert page.evaluate("""()=>{
+   const P=PRPG,w=P.world,a=P.avatarBridge.avatar,q=window.__skeletalNativeAudit,p=w.avatar.position;
+   return w.avatar===q.root&&w.student===q.student&&a.model===q.model&&
+    !w.student.userData.figure.visible&&a.status==='ready'&&
+    P.canStand(p.x,p.z,.65,w.solids.concat(P.vehicleObstacles(w.vehicles.concat(w.trafficVehicles))),w.bounds);
+  }"""),'Skeletal rig or safe exit was lost across boarding'
+  print('Native mobile skeletal locomotion and boarding',json.dumps({'gait':native,'vehicle':selected}))
   assert not errors,errors
   print('Live WebGL skeletal avatar: donor GLBs, mobile viewport, body switch, both suit presets, eight worker meshes, lab preset and namespaced reload passed')
   page.close()
