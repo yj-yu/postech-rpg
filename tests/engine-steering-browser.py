@@ -107,15 +107,18 @@ with sync_playwright() as p:
  page.evaluate("""()=>{const cv=document.getElementById('view');for(const type of ['pointerdown','pointermove'])cv.dispatchEvent(new PointerEvent(type,{pointerId:987654321,pointerType:'touch',button:0,clientX:type==='pointerdown'?20:80,clientY:100,bubbles:true}))}""")
  assert not camera_errors,camera_errors
  assert page.evaluate('PRPG.world.view.yaw')==initial_yaw
+ assert not page.evaluate('PRPG.world.hasViewControlInput()')
  camera_session=page.context.new_cdp_session(page)
  try:
   camera_session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':180,'y':200,'id':7}]})
+  assert page.evaluate('PRPG.world.hasViewControlInput()')
   camera_session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':230,'y':200,'id':7}]})
   page.wait_for_function('(yaw)=>Math.abs(PRPG.world.view.yaw-yaw)>.1',arg=initial_yaw)
  finally:
   camera_session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
   camera_session.detach()
  assert not camera_errors,camera_errors
+ assert not page.evaluate('PRPG.world.hasViewControlInput()')
  print('Camera rejected inactive capture and recovered native CDP touch orbit')
  # KAIST pinch deadband: actual Chromium touch events must not zoom on 1px jitter.
  pinch_session=page.context.new_cdp_session(page)
@@ -216,12 +219,14 @@ with sync_playwright() as p:
  try:
   stick_at(0,'touchStart');stick_at(-28,'touchMove')
   assert page.evaluate('PRPG.touchStick.z')<-.2 and gait_run() is False
+  assert page.evaluate('PRPG.hasFootControlInput()')
   stick_at(-52,'touchMove')
   assert page.evaluate('PRPG.touchStick.z')<-.95 and gait_run() is True
  finally:
   session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
   session.detach()
  assert page.evaluate('Math.hypot(PRPG.touchStick.x,PRPG.touchStick.z)')==0 and gait_run() is False
+ assert not page.evaluate('PRPG.hasFootControlInput()')
  page.close()
  print('Native keyboard repeat after blur, actual touch-stick walk/sprint/release and camera gait passed')
  for mobile in (False, True):
@@ -704,6 +709,9 @@ with sync_playwright() as p:
   page.wait_for_function("PRPG.avatarBridge?.avatar?.status==='ready' || PRPG.avatarBridge?.avatar?.status==='failed' || PRPG.avatarBridge?.runtimeError",timeout=60000)
   state=page.evaluate("""()=>{const a=PRPG.avatarBridge.avatar,w=PRPG.world;return {status:a?.status,error:a?.error||PRPG.avatarBridge.runtimeError,skins:a?.skinCount,classic:w.student.userData.figure.visible,attached:w.student.getObjectByName('etaverse-avatar')!==undefined,frame:w.renderer.info.render.frame}}""")
   assert state['status']=='ready' and state['skins']>=4 and not state['classic'] and state['attached'] and state['frame']>0,state
+  # Even without actual displacement, an active joystick or movement key must
+  # cancel a cosmetic wardrobe wave; the bridge reads the donor input rule.
+  assert page.evaluate("""()=>{const p=PRPG.avatarBridge.player;PRPG.keys.clear();try{PRPG.setWalkStick(.5,0);const stick=p.hasControlInput;PRPG.setWalkStick(0,0);PRPG.keys.add('KeyW');const key=p.hasControlInput;return stick&&key;}finally{PRPG.keys.clear();}}""")
   changed=page.evaluate("""async()=>{const a=PRPG.avatarBridge.avatar,w=PRPG.world;const original=w.avatar;const ok=await a.apply({body:'f',preset:'casual-f',colors:{top:'#96344d'}});const b=JSON.parse(localStorage.getItem('postech.avatar.v1')||'null');return {ok,body:a.profile?.body,saved:b?.body,root:w.avatar===original,student:w.student.parent===original,skin:a.skinCount,oldKey:localStorage.getItem('etaverse.avatar.v1')}}""")
   assert changed=={'ok':True,'body':'f','saved':'f','root':True,'student':True,'skin':changed['skin'],'oldKey':None} and changed['skin']>=4,changed
   for body,preset in [('m','office'),('f','office-f')]:

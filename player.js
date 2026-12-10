@@ -27,6 +27,9 @@
  function readInput(){return {x:stick.x+Number(keys.has("KeyD"))-Number(keys.has("KeyA")),z:stick.z+Number(keys.has("KeyS"))-Number(keys.has("KeyW")),run:stick.run||Math.hypot(stick.x,stick.z)>.95||sprintSource!==null||keys.has("ShiftLeft")||keys.has("ShiftRight")}}
  // KAIST player.js frame input.run; use the same keyboard/stick sprint state for the visual gait.
  PRPG.isFootRunning=()=>readInput().run;
+ // KAIST player.js @ bdfe6091c6621893576044bbc857cb2f9a41eb7e, P.hasControlInput:
+ // retained movement input counts even when collision prevents displacement.
+ PRPG.hasFootControlInput=()=>!!(keys.has("KeyW")||keys.has("KeyA")||keys.has("KeyS")||keys.has("KeyD")||Math.hypot(stick.x,stick.z)>.05);
  function resetFootInput(){changes.length=0;footInput=readInput();lastEnd=null}
  function recordInput(time){
   const w=PRPG.world||lastWorld;
