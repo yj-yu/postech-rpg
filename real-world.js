@@ -1306,7 +1306,7 @@ PRPG.piaiFacadePlan=function(b,ring,height,ground,baseY){
 // schematic; no bridge or surveyed stair/entrance location is asserted.
 // Preserve mapped footprint, height and levels; use the existing indexed
 // Gwanak geometry and shared Blender PBR exporter for both LODs.
-PRPG.boicDetailVersion="boic-curtainwall-v3";
+PRPG.boicDetailVersion="boic-curtainwall-grade-v4";
 // Reuse the existing full-width DEM frontage measurement. Keep terrain and
 // building elevation unchanged; this is a visual portal, not an access route.
 PRPG.boicPortalPlan=function(b,ring,height,ground,baseY){
@@ -1319,7 +1319,7 @@ PRPG.boicPortalPlan=function(b,ring,height,ground,baseY){
  const top=Math.max(nominal,bottom+opening);
  return {...f,portalBottom:bottom,portalTop:top};
 };
-PRPG.boicFacadePlan=function(b,ring,height,frontage){
+PRPG.boicFacadePlan=function(b,ring,height,frontage,ground,baseY){
  if(Number(b?.osm)!==136186601||!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3||height>80)return [];
  const area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
  if(!Number.isFinite(area)||Math.abs(area)<.01)return [];
@@ -1335,6 +1335,24 @@ PRPG.boicFacadePlan=function(b,ring,height,frontage){
   function emit(x1,x2,y1,y2,depth,colour,role,part){
    x1=Math.max(0,x1);x2=Math.min(len,x2);y1=Math.max(0,y1);y2=Math.min(height,y2);
    if(x2-x1<.025||y2-y1<.025)return;
+   // Reuse the gym grade-contact sampling and conditional span splitting.
+   // The portal is intentionally excluded: its threshold has a separate plan.
+   if(typeof ground==="function"&&Number.isFinite(baseY)&&["glazing-frame","curtain-pane","mullion","transom"].includes(part)){
+    const n=Math.max(1,Math.ceil((x2-x1)/.25));let highest=-Infinity;
+    for(let sample=0;sample<=n;sample++)for(const d of [.005,.05,.085,.115,.145,depth]){
+     const x=x1+(x2-x1)*sample/n,g=ground(a[0]+ux*x+nx*d,a[1]+uz*x+nz*d)-baseY;
+     highest=Number.isFinite(g)?Math.max(highest,g):Infinity;
+    }
+    const bottom=highest+.25;
+    // Preserve unaffected segments of wide backing frames and transoms.
+    if(bottom>y1&&x2-x1>2&&(part==="glazing-frame"||part==="transom")){
+     const n=Math.ceil((x2-x1)/1.8);
+     for(let k=0;k<n;k++)emit(x1+(x2-x1)*k/n,x1+(x2-x1)*(k+1)/n,y1,y2,depth,colour,role,part);
+     return;
+    }
+    y1=Math.max(y1,bottom);
+   }
+   if(y2-y1<.025)return;
    out.push({a:[...a],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour,role,part});
   }
   function panel(x1,x2,y1,y2,depth,colour,role,part){
@@ -1667,7 +1685,7 @@ PRPG.residenceFacadePlan=function(b,ring,height,frontage,libraryCenter,ground,ba
  if(Number(b.osm)===639992759)return PRPG.nintFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===137110020)return PRPG.giftFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136961695)return PRPG.lgResearchFacadePlan(b,ring,height,ground,baseY);
- if(Number(b.osm)===136186601)return PRPG.boicFacadePlan(b,ring,height,frontage);
+ if(Number(b.osm)===136186601)return PRPG.boicFacadePlan(b,ring,height,frontage,ground,baseY);
  if(Number(b.osm)===136961597)return PRPG.piaiFacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136189135)return PRPG.engineering1FacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136179047)return PRPG.posplexFacadePlan(b,ring,height,frontage);
