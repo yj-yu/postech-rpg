@@ -92,6 +92,30 @@ function verifyAssetURLs(source,assert){
  }
 }
 
+
+async function verifySavedGLBRetry(source,assert){
+ const begin=source.indexOf("  function open(first){"),end=source.indexOf("\n  if(K.dock?.section)",begin);
+ assert(begin>=0&&end>begin);
+ const open=source.slice(begin,end);
+ const beginLoad=source.indexOf(" const fetchGltf=u=>"),endLoad=source.indexOf("\n const isSkin=",beginLoad);
+ assert(beginLoad>=0&&endLoad>beginLoad);
+ // The real rejected-promise eviction permits the same GLB URL to be retried.
+ const cacheTest=new Function("assert","return (async()=>{let calls=0;const files=new Map(),loader={loadAsync:async()=>{if(++calls===1)throw Error('temporary GLB failure');return 'loaded'}};"+source.slice(beginLoad,endLoad)+";const p=fetchGltf('saved.glb');assert.equal(fetchGltf('saved.glb'),p);await assert.rejects(p,/temporary GLB failure/);assert.equal(files.size,0);assert.equal(await fetchGltf('saved.glb'),'loaded');assert.equal(await fetchGltf('saved.glb'),'loaded');assert.equal(calls,2);})();");
+ await cacheTest(assert);
+ const run=new Function("assert","return (async()=>{"+
+  'const initialProfile={body:"f",colors:{hair:"#123456"}},parts=new Map([["head",{}]]),classic=false,K={},P={cam:{yaw:1,dist:5},pos:{x:0,z:0},yaw:0,clearInput(){}},L=(a,b)=>b;'+
+  'let profile=null,status="failed",camBefore=null,before=null,draft=null,styleBefore=null,firstRun=false,calls=0,opens=0,blocked=false,finish;'+
+  'const dialog={open:false,showModal(){this.open=true;opens++},querySelector(){return {}}},document={querySelector(){return blocked?{}:null}};'+
+  'const structuredClone=p=>JSON.parse(JSON.stringify(p)),normalize=p=>structuredClone(p),stageOpen=()=>{},render=()=>{};'+
+  'const apply=p=>{calls++;assert.deepEqual(p,initialProfile);status="loading";return new Promise(resolve=>{finish=()=>{profile=p;status="ready";resolve(true)}})};'+open+
+  'blocked=true;open(false);assert.equal(calls,0);assert.equal(opens,0);blocked=false;'+
+  'open(true);assert.equal(calls,0);assert.equal(opens,1);dialog.open=false;camBefore=null;'+
+  'open(false);assert.equal(calls,1);assert.equal(opens,2);assert.deepEqual(before,initialProfile);assert.deepEqual(draft,initialProfile);'+
+  'open(false);assert.equal(calls,1);assert.equal(opens,2);finish();await Promise.resolve();'+
+  'dialog.open=false;camBefore=null;open(false);assert.equal(calls,1);assert.equal(opens,3);assert.equal(status,"ready");})();');
+ await run(assert);
+}
+
 const avatarSource=fs.readFileSync(path.join(__dirname,"../campus-avatar.js"),"utf8");
 verifyAssetURLs(avatarSource,assert);
-verifyRecovery(avatarSource,m,assert).then(()=>console.log("KAIST manifest recovery and revision URLs passed"),e=>{console.error(e);process.exitCode=1});
+verifyRecovery(avatarSource,m,assert).then(()=>verifySavedGLBRetry(avatarSource,assert)).then(()=>console.log("KAIST manifest recovery and revision URLs passed"),e=>{console.error(e);process.exitCode=1});
