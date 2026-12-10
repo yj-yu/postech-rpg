@@ -10,7 +10,7 @@ const code=fs.readFileSync(path.join(__dirname,'../memes.js'),'utf8');
 const poi=[{id:'stairs',n:'78계단',c:[0,0]},{id:'pond',n:'지곡연못',c:[100,0]},{id:'student',n:'학생회관',c:[200,0]},{id:'gym',n:'체육관',c:[300,0]}];
 const key='postech.lexicon.v1',oldKey='postech.memes.v1';
 // The expanded wiki catalogue deliberately unlocks additional words at existing POIs.
-const studentWords=['storm','pokajun','saejun','chukjun','gpos','marcus','poscat','plus','cheero','atlas','starlovers','pbs','bluepeanuts','pohang-station','pohang-intercity','exhibit-art','exhibit-photo','exhibit-letter','sport-tachyons','sport-pobba','sport-passing'];
+const studentWords=['storm','pokajun','saejun','chukjun','gpos','marcus','poscat','plus','cheero','atlas','starlovers','pbs','bluepeanuts','pohang-station','pohang-intercity','exhibit-art','exhibit-photo','exhibit-letter','sport-tachyons','sport-pobba','sport-passing','academic-poweron','academic-poapper','academic-mssa'];
 function setup(values={},visited=[],withRecruit=false,mapPoi=poi,cast=[],withActivities=false){const data=new Map(Object.entries(values)),aside=new El('aside'),body=new El('body'),message=new El('p');let clears=0;
  const w={avatar:{visible:true,position:{x:999,z:999}},D:{poi:mapPoi}};
  const PRPG={keys:{clear(){clears++}},getVisited:()=>new Set(visited),CAMPUS_CAST:cast};
@@ -36,22 +36,22 @@ function setup(values={},visited=[],withRecruit=false,mapPoi=poi,cast=[],withAct
  const walk=e=>[e,...e.children.flatMap(walk)],find=t=>walk(root).find(e=>e.textContent===t);
  return {w,data,open,dialog,root,find,message,aside,recruit,science,penalty,warLaunches,page8,reviewer,researchLaunches,snack,relay,photo,umbrella,gpu,get gpuLaunches(){return gpuLaunches},get umbrellaLaunches(){return umbrellaLaunches},get photoLaunches(){return photoLaunches},get relayLaunches(){return relayLaunches},get snackLaunches(){return snackLaunches},get launches(){return launches},get clears(){return clears}};
 }
-const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textContent==='캠퍼스 소문 듣기'));a.open.click();assert.equal(a.dialog.open,true);assert.match(a.root.children[0].textContent,/0\/41/);assert.ok(a.find(' · 현재 지도에 해당 장소가 표시되지 않음'));const locked=a.root.children.filter(r=>r.tag==='p'&&r.children[0]?.tag==='button');assert.equal(locked.length,41);assert.ok(locked.every(r=>r.children[0].disabled));assert.equal(a.find('취재 복습 (3문제)').disabled,true);assert.ok(a.find('낱말 3개 이상을 발견하면 복습할 수 있어요.'));a.dialog.close();assert.equal(a.open.focused,true);assert.equal(a.clears,2);
-a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/4\/41/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.find('취재 복습 (3문제)').disabled,false);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
-const b=setup({[key]:'{"w":["stairs","stairs","invalid",3]}'},['pond','student','gym']);b.open.click();assert.match(b.root.children[0].textContent,/29\/41/);assert.deepEqual(JSON.parse(b.data.get(key)).w,['stairs','pond','spring','pokawar','bobyak','gwajam',...studentWords,'stadium-life','gym-life']);b.find('포카전').click();const link=b.find('학교 공식 자료');assert.match(link.href,/festival\.do$/);assert.equal(link.rel,'noopener noreferrer');b.dialog.close();
-const c=setup({[key]:'malformed'},['library','cabin','nobel','stairs','pond','student','sports','research','gym','rc','admin']);c.open.click();assert.match(c.root.children[0].textContent,/41\/41/);assert.equal(new Set(JSON.parse(c.data.get(key)).w).size,41);assert.match(c.root.children[0].textContent,/✓ 캠퍼스 문화 취재 3\/3 · ✓ 연구와 귀향 취재 2\/2/);c.find('포항가속기연구소').click();assert.match(c.find('학교 공식 자료').href,/research_infrastructure\.do$/);c.dialog.close();c.w.activeVehicle={};c.open.click();assert.equal(c.dialog.open,false);
+const a=setup({[oldKey]:'["m1"]'});assert.ok(a.aside.children.some(e=>e.textContent==='캠퍼스 소문 듣기'));a.open.click();assert.equal(a.dialog.open,true);assert.match(a.root.children[0].textContent,/0\/44/);assert.ok(a.find(' · 현재 지도에 해당 장소가 표시되지 않음'));const locked=a.root.children.filter(r=>r.tag==='p'&&r.children[0]?.tag==='button');assert.equal(locked.length,44);assert.ok(locked.every(r=>r.children[0].disabled));assert.equal(a.find('취재 복습 (3문제)').disabled,true);assert.ok(a.find('낱말 3개 이상을 발견하면 복습할 수 있어요.'));a.dialog.close();assert.equal(a.open.focused,true);assert.equal(a.clears,2);
+a.w.avatar.position.x=0;a.w.avatar.position.z=0;a.open.click();assert.match(a.root.children[0].textContent,/4\/44/);assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.find('취재 복습 (3문제)').disabled,false);a.find('78공고').click();assert.ok(a.find('공개 위키 참고 (비공식)'));assert.ok(a.root.children.some(e=>e.textContent.startsWith('창작 한마디')));a.find('사전으로').click();a.dialog.close();a.open.click();assert.deepEqual(JSON.parse(a.data.get(key)).w,['stairs','notice','storm','teletubby']);assert.equal(a.data.get(oldKey),'["m1"]');a.dialog.close();a.w.avatar.visible=false;a.open.click();assert.equal(a.dialog.open,false);assert.match(a.message.textContent,/차량/);
+const b=setup({[key]:'{"w":["stairs","stairs","invalid",3]}'},['pond','student','gym']);b.open.click();assert.match(b.root.children[0].textContent,/32\/44/);assert.deepEqual(JSON.parse(b.data.get(key)).w,['stairs','pond','spring','pokawar','bobyak','gwajam',...studentWords,'stadium-life','gym-life']);b.find('포카전').click();const link=b.find('학교 공식 자료');assert.match(link.href,/festival\.do$/);assert.equal(link.rel,'noopener noreferrer');b.dialog.close();
+const c=setup({[key]:'malformed'},['library','cabin','nobel','stairs','pond','student','sports','research','gym','rc','admin']);c.open.click();assert.match(c.root.children[0].textContent,/44\/44/);assert.equal(new Set(JSON.parse(c.data.get(key)).w).size,44);assert.match(c.root.children[0].textContent,/✓ 캠퍼스 문화 취재 3\/3 · ✓ 연구와 귀향 취재 2\/2/);c.find('포항가속기연구소').click();assert.match(c.find('학교 공식 자료').href,/research_infrastructure\.do$/);c.dialog.close();c.w.activeVehicle={};c.open.click();assert.equal(c.dialog.open,false);
 // A second tab discovers words after this adapter was initialized. Opening away
 // from landmarks must still show them, and the next local discovery must not erase them.
 const d=setup({[key]:'{"w":["stairs"]}',[oldKey]:'["m1"]'});
 d.data.set(key,'{"w":["stairs","pond","spring","pond","invalid",3]}');
-d.open.click();assert.match(d.root.children[0].textContent,/3\/41/);assert.ok(d.find('지곡연못'));d.dialog.close();
+d.open.click();assert.match(d.root.children[0].textContent,/3\/44/);assert.ok(d.find('지곡연못'));d.dialog.close();
 d.w.avatar.position.x=200;d.w.avatar.position.z=0;d.open.click();
-assert.match(d.root.children[0].textContent,/27\/41/);
+assert.match(d.root.children[0].textContent,/30\/44/);
 assert.deepEqual(JSON.parse(d.data.get(key)).w,['stairs','pond','spring','bobyak','gwajam',...studentWords,'stadium-life']);
 d.find('밥약').click();d.data.set(key,'{"w":["stairs","pond","spring","bobyak","gwajam","pokawar"]}');
-d.find('사전으로').click();assert.match(d.root.children[0].textContent,/28\/41/);assert.ok(d.find('포카전'));d.dialog.close();
+d.find('사전으로').click();assert.match(d.root.children[0].textContent,/31\/44/);assert.ok(d.find('포카전'));d.dialog.close();
 d.data.set(key,'malformed');d.w.avatar.position.x=0;d.open.click();
-assert.match(d.root.children[0].textContent,/30\/41/);
+assert.match(d.root.children[0].textContent,/33\/44/);
 assert.deepEqual(JSON.parse(d.data.get(key)).w,['stairs','pond','spring','bobyak','gwajam',...studentWords,'stadium-life','pokawar','notice','teletubby']);
 assert.equal(d.data.get(oldKey),'["m1"]');d.dialog.close();
 console.log('Campus lexicon: discovery, record validation, sources, dialog, old storage and driving guard passed');
@@ -565,4 +565,27 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  assert.ok(restored.find('✓ 체육 동아리 교류 완료 · 스포츠 교류 배지'));
  assert.equal(restored.find('계주 연습 열기'),undefined);assert.deepEqual([...restored.data.entries()],saved);
  console.log('Sports exchange: student-only discovery, native openers, stale controls, legacy badge and no save mutation passed');
+ }
+
+ // Academic showcase: new discovery, GPU handoff, stale controls, restored legacy records.
+ {
+ const talk='postech.npc.talk.v1',gpu='postech.research.gpu.queue.best.v1';
+ const map=[{id:'student',n:'학생회관',c:[100,0]}];
+ const g=setup({[talk]:'["club"]',[gpu]:'39'},[],true,map);
+ g.w.avatar.position={x:100,z:0};g.open.click();g.find('학술 동아리 아이디어 발표회').click();
+ assert.ok(g.find('생활 사전: POWER-ON, PoApper, MSSA 3/3 · 학생회관에서 발견'));
+ assert.ok(g.find('가상 동아리 홍보왕과 대화 1/1'));
+ assert.ok(g.find('GPU 줄서기 최고 39/40점'));
+ const stale=g.find('GPU 줄서기 연습 열기');g.find('사전으로').click();stale.click();assert.equal(g.gpuLaunches,0);
+ g.find('학술 동아리 아이디어 발표회').click();g.find('GPU 줄서기 연습 열기').click();assert.equal(g.gpuLaunches,1);assert.equal(g.dialog.open,false);
+ g.data.set(gpu,'40');g.open.click();const saved=[...g.data.entries()];g.find('학술 동아리 아이디어 발표회 ✓').click();
+ assert.ok(g.find('✓ 발표 준비 완료 · 학술 교류 배지 (기존 기록으로 판정)'));assert.deepEqual([...g.data.entries()],saved);
+ const restored=setup(Object.fromEntries(saved),[],false,[]);restored.open.click();restored.find('학술 동아리 아이디어 발표회 ✓').click();
+ assert.ok(restored.find('✓ 발표 준비 완료 · 학술 교류 배지 (기존 기록으로 판정)'));
+ assert.equal(restored.find('GPU 줄서기 연습 열기'),undefined);
+ restored.data.set(gpu,'289');restored.find('사전으로').click();restored.find('학술 동아리 아이디어 발표회').click();
+ assert.ok(restored.find('GPU 줄서기 최고 0/40점'));
+ restored.data.set(gpu,'40');restored.data.set(talk,'{"club":true}');restored.find('사전으로').click();restored.find('학술 동아리 아이디어 발표회').click();
+ assert.ok(restored.find('가상 동아리 홍보왕과 대화 0/1'));
+ console.log('Academic showcase discovery, legacy scores, stale action and native dialog handoff passed');
  }
