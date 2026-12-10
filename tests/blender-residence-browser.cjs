@@ -352,7 +352,7 @@ async function auditGraduateApartments(page,name){
     if(!b||matches.length!==1)throw Error('Graduate apartment identity mismatch '+id);
     const shell=matches[0],detail=shell.getObjectByName('graduate-apartment-schematic-veranda-sills');
     const ref=shell.userData.graduateApartmentReference;
-    if(!ref?.estimated||ref.individualPhotoMatched!==false||!detail?.isMesh||detail.userData.schematic!==true||!detail.visible)throw Error('Missing schematic veranda fallback '+id);
+    if(!ref?.estimated||ref.individualPhotoMatched!==false||!detail?.isMesh||detail.userData.schematic!==true)throw Error('Missing schematic veranda fallback '+id);
     const profile=PRPG.facadeProfile(b,PRPG.facadeObservations?.[String(id)]);
     const expected=PRPG.dormSillPlan(shell.geometry,profile,20).length;
     const g=detail.geometry,p=g.getAttribute('position'),n=g.getAttribute('normal'),ix=g.index;
@@ -387,7 +387,22 @@ async function auditGraduateApartments(page,name){
       samples.push({view,distanceM:camera.position.distanceTo(sphere.center),off,on,addedCalls:on.calls-off.calls,addedTriangles:on.triangles-off.triangles});
      }
     }finally{detail.visible=was;}
-    results.push({id,floors:profile.floors,estimated:true,individualPhotoMatched:false,sills:expected,triangles:ix.count/3,bufferBytes:p.array.byteLength+n.array.byteLength+ix.array.byteLength,samples});
+    // Exercise the actual per-frame landmark hook, not a manually toggled
+    // visibility flag. Keep the full shell and textured veranda at distance.
+    const saved=w.avatar.position.clone(),options=w.options;
+    const x1=Math.max(...b.p.map(p=>p[0])),z=(Math.min(...b.p.map(p=>p[1]))+Math.max(...b.p.map(p=>p[1])))/2;
+    const lod=[];
+    try{
+     for(const [quality,limit] of [['low',60],['high',115]]){
+      w.options={...options,quality};
+      for(const [offset,visible] of [[limit+20,false],[limit-1,true],[limit+11,true],[limit+12,false],[limit+1,false]]){
+       w.avatar.position.set(x1+offset,saved.y,z);w.updateLandmarks(0);
+       if(detail.visible!==visible||!shell.visible)throw Error('Graduate veranda runtime LOD mismatch '+id+' '+quality+' '+offset);
+       lod.push({quality,offset,visible:detail.visible});
+      }
+     }
+    }finally{w.avatar.position.copy(saved);w.options=options;w.updateLandmarks(0);}
+    results.push({id,floors:profile.floors,estimated:true,individualPhotoMatched:false,sills:expected,triangles:ix.count/3,bufferBytes:p.array.byteLength+n.array.byteLength+ix.array.byteLength,samples,lod});
    }
   }finally{w.renderer.render(w.scene,w.camera);}
   return {results,shots};
