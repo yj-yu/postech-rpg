@@ -52,6 +52,16 @@ function runDialogTests(code,assert){
  w.avatar.visible=true;open.onclick();eq(dialog.open,true);eq(P.keys.size,0);eq(root.children.length,2);
  const staleStart=root.children[1];staleStart.onclick();eq(frames.size,1);
  const staleTake=root.children[4];
+ // Native buttons still receive normal keyboard activation, but a held key
+ // cannot auto-accept the next flyer or activate the replay/menu controls.
+ function keyEvent(type,key,repeat){const e={key,repeat,prevented:false,stopped:false,preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};events[type](e);return e;}
+ for(const key of ["Enter"," "]){
+  const repeated=keyEvent("keydown",key,true);eq(repeated.prevented,true);eq(repeated.stopped,true);
+  eq(keyEvent("keydown",key,false).prevented,false);eq(keyEvent("keyup",key,false).prevented,false);
+ }
+ const beforeRepeat=root.children[1].textContent;
+ eq(keyEvent("keydown","ArrowLeft",true).prevented,true);
+ eq(root.children[1].textContent,beforeRepeat);
  const frame=(dt=250)=>{now+=dt;const f=[...frames];frames.clear();for(const [,fn] of f)fn(now);};
  frame();const startClock=root.children[1].textContent;
  document.hidden=true;docEvents.visibilitychange();for(let i=0;i<10;i++)frame();eq(root.children[1].textContent,startClock);
