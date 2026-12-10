@@ -95,6 +95,10 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  if(window.Panels){Panels.make(hud,{id:"hud",title:"상태판",icon:"📊",handle:head,min:true,close:false,defMin:{desk:false,phone:true},followSize:true});Panels.make(tracker,{id:"tracker",title:"목표",icon:"🎯",handle:tracker.querySelector(".qh"),min:true,close:true,defMin:{desk:false,phone:true}});Panels.make(chat,{id:"chat",title:"채팅",icon:"💬",handle:chat.querySelector(".ui-chathead"),min:false,close:true,onClose:blurChat})}
  // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: buildChat, badge and hookNet; use the real POSTECH chat log.
  const L=(ko,en)=>ko;
+ // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2, render(): show the offline explanation until authenticated.
+ // Keep the existing POSTECH form and real lobby button (including its disabled send state).
+ const offlineHint=document.createElement("p");offlineHint.className="postech-chat-offline";offlineHint.textContent=L("함께하기에 들어가면 같은 채널 학생들과 채팅할 수 있어요.","Join Play Together to chat with students on your channel.");
+ chat.querySelector(".postech-chat-body").prepend(offlineHint);
  let btn=null,unread=0;
  function buildChat(){if(btn)return;
   btn=document.createElement("button");btn.type="button";btn.id="ph-chatbtn";btn.setAttribute("aria-label",L("채팅 열기","Open chat"));btn.title=L("채팅","Chat");btn.innerHTML=`<span aria-hidden="true">💬</span><span class="nb"></span>`;
@@ -102,7 +106,8 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
   btn.onclick=openChat;document.body.appendChild(btn);
  }
  buildChat();
- function badge(){if(!btn)return;btn.querySelector(".nb").textContent=unread?String(unread):"";btn.classList.toggle("off",!w.multiplayer?.you);btn.setAttribute("aria-label",L("채팅 열기","Open chat")+(unread?` (${unread})`:""));}
+ function badge(){if(!btn)return;const online=!!w.multiplayer?.you;btn.querySelector(".nb").textContent=unread?String(unread):"";btn.classList.toggle("off",!online);offlineHint.hidden=online;btn.setAttribute("aria-label",L("채팅 열기","Open chat")+(unread?` (${unread})`:""));}
+ badge();
  const resetUnread=()=>{unread=0;badge();};
  $("mp-chat-log").addEventListener("postech-chat-reset",resetUnread);
  $("mp-chat-log").addEventListener("postech-chat-incoming",()=>{
