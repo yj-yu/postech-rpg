@@ -612,3 +612,38 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  }
  console.log('Institute tour: discoveries, both native openers, stale control, bounded scores, NPC record and save restoration passed');
  }
+
+// Direct Gwanak matching port: unique targets even with repeated RNG values,
+// correct and incorrect selections, penalty freeze, clock completion and score bounds.
+{
+ const g=setup(),P={};vm.runInNewContext(code,{PRPG:P});
+ for(const rng of [()=>0,()=>.5,()=>.999999,Math.random]){
+  const game=P.createHobbyMatchGame(rng);game.start();
+  for(let round=0;round<20;round++){
+   const s=game.state;
+   assert.equal(s.boxes.length,20);
+   assert.equal(s.boxes.filter(p=>p.room===s.task.room&&p.code===s.task.code).length,1);
+   const wrong=(s.ti+1)%20;
+   game.tap(12+(wrong%4+.5)*84,112+(Math.floor(wrong/4)+.5)*58);
+   assert.equal(s.wrong,round+1);assert.equal(s.n,round);
+   game.tap(12+(s.ti%4+.5)*84,112+(Math.floor(s.ti/4)+.5)*58);assert.equal(s.n,round);
+   game.step(.61);
+   game.tap(12+(s.ti%4+.5)*84,112+(Math.floor(s.ti/4)+.5)*58);assert.equal(s.n,round+1);
+  }
+  game.step(40);assert.equal(game.state.over,true);
+  const n=game.state.n;game.tap(20,130);assert.equal(game.state.n,n);
+ }
+ assert.equal(P.hobbyMatchRecord(12,3),12);assert.equal(P.hobbyMatchRecord(12,161),12);
+ assert.equal(P.hobbyMatchRecord("90",5),5);
+ const locked=setup();locked.open.click();locked.find("취미분과 취재").click();
+ assert.equal(locked.find("보드게임 조각 맞추기").disabled,true);
+ const ready=setup({[key]:'{"w":["hobby-bgm","hobby-mania","starlovers"]}',"postech.npc.talk.v1":'["club"]',"postech.lexicon.hobby.best.v1":"3","postech.lexicon.hobby.match.best.v1":"12"});
+ ready.open.click();ready.find("취미분과 취재 ✓").click();
+ assert.ok(ready.find("후속 창작 활동 · 조각 맞추기 최고 12개"));
+ const launch=ready.find("보드게임 조각 맞추기");assert.equal(launch.disabled,false);
+ ready.find("사전으로").click();launch.click();assert.equal(ready.find("40초 도전 시작"),undefined);
+ ready.find("취미분과 취재 ✓").click();ready.find("보드게임 조각 맞추기").click();assert.ok(ready.find("40초 도전 시작"));
+ ready.find("취향 지도로").click();assert.ok(ready.find("✓ 취미분과 취재 완료 · 취향 지도 배지"));
+ assert.equal(ready.data.get("postech.lexicon.hobby.match.best.v1"),"12");
+ console.log("Hobby match: donor mechanics, unique targets, freeze, bounds, unlock and stale control passed");
+}
