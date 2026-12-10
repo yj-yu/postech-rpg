@@ -39,7 +39,7 @@ def material(colour,role,portal=False,graduate=False):
     # Staged graduate veranda: reduce specular hotspots in prior pedestrian
     # renders. These values are rendering estimates, not measured PBR data.
     if graduate and role == "glass":
-        bsdf.inputs["Roughness"].default_value=.48
+        bsdf.inputs["Roughness"].default_value=.65
         bsdf.inputs["Metallic"].default_value=.02
     return m
 
@@ -90,7 +90,7 @@ for plan in plans:
             and plan.get("materialRevision")=="student-union-pbr-v2")
     graduate=(int(plan["id"]) in (136243064,136243065,136243081,136243098)
               and plan.get("scope")=="graduate-candidate-not-runtime"
-              and plan.get("planVersion")=="graduate-veranda-grade-candidate-v3")
+              and plan.get("planVersion")=="graduate-veranda-grade-candidate-v4")
     groups=defaultdict(list)
     for p in plan["panels"]:groups[(role(p),p["colour"])].append(p)
     for (r,colour),panels in groups.items():
