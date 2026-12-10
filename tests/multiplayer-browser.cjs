@@ -89,12 +89,18 @@ async function run(){
   assert(await shortcut.evaluate(el=>el.classList.contains('off')),'solo shortcut must reflect offline status');
   await shortcut.click();assert(await offlineHint.isVisible(),'offline chat guidance hidden');
   assert(await a.locator('#mp-chat-send').isDisabled(),'solo chat must not send');
+  assert.equal(await a.locator('#mp-chat-log').getAttribute('data-empty'),'아직 대화가 없어요.');
+  assert((await a.locator('#mp-chat-log').evaluate(el=>getComputedStyle(el,'::before').content)).includes('아직 대화가 없어요.'),'offline empty hint not rendered');
+  assert.equal(await a.locator('#mp-chat').getAttribute('autocomplete'),'off');
+  assert.equal(await a.locator('#mp-chat').getAttribute('placeholder'),'말하기');
+  assert.equal(await a.locator('#mp-scope').getAttribute('aria-label'),'채팅 범위');
   await a.locator('#hx-chat-join').click();assert(await a.locator('#multiplayer').isVisible(),'chat join must open real lobby');
   await a.locator('#multiplayer form[method=dialog] button').click();
   await a.locator('#hx-chat-fold').click();await a.setViewportSize({width:960,height:600});
   await create(a,'테스트가',code,'client A');
   assert(!(await shortcut.evaluate(el=>el.classList.contains('off'))),'authenticated shortcut still offline');
   assert(await offlineHint.evaluate(el=>el.hidden),'authenticated guidance not hidden');
+  assert.equal(await a.locator('#mp-chat-log').getAttribute('data-empty'),'아직 대화가 없어요. 먼저 인사해 볼까요?');
   const b=await open('client B');await create(b,'테스트나',pin(),'client B');
   const identity=await a.evaluate(()=>{const u=__g.world.multiplayer.you;return {id:u.id,sid:u.sid}});
   const other=await b.evaluate(()=>__g.world.multiplayer.you.id);assert(identity.id!==other,'characters must differ');
@@ -138,6 +144,7 @@ async function run(){
   assert(await chatInput.evaluate(el=>document.activeElement===el),'sending must not steal focus from chat input');
   assert.equal(await chatInput.inputValue(),'','sent chat input did not clear');
   await b.waitForFunction(()=>document.getElementById('mp-chat-log').textContent.includes('브라우저 연결 검사'));
+  assert.equal(await b.locator('#mp-chat-log').evaluate(el=>getComputedStyle(el,'::before').content),'none','empty hint must disappear on real message');
   stage='authenticated narrow-screen chat focus';activePage=b;await b.bringToFront();
   // Same real client and original shared form; narrow viewport invokes donor phone layout.
   await b.setViewportSize({width:390,height:844});

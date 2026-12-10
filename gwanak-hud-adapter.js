@@ -106,7 +106,7 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
   btn.onclick=openChat;document.body.appendChild(btn);
  }
  buildChat();
- function badge(){if(!btn)return;const online=!!w.multiplayer?.you;btn.querySelector(".nb").textContent=unread?String(unread):"";btn.classList.toggle("off",!online);offlineHint.hidden=online;btn.setAttribute("aria-label",L("채팅 열기","Open chat")+(unread?` (${unread})`:""));}
+ function badge(){if(!btn)return;const online=!!w.multiplayer?.you;btn.querySelector(".nb").textContent=unread?String(unread):"";btn.classList.toggle("off",!online);offlineHint.hidden=online;$("mp-chat-log").dataset.empty=online?L("아직 대화가 없어요. 먼저 인사해 볼까요?","No messages yet. Why not say hi first?"):L("아직 대화가 없어요.","No messages yet.");btn.setAttribute("aria-label",L("채팅 열기","Open chat")+(unread?` (${unread})`:""));}
  badge();
  const resetUnread=()=>{unread=0;badge();};
  $("mp-chat-log").addEventListener("postech-chat-reset",resetUnread);
@@ -131,6 +131,8 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  // Gwanak ui-phone.js @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa: keep the keyboard up when sending.
  // Reuse the existing POSTECH form submit handler; only suppress pointer focus transfer while composing.
  const chatInput=$("mp-chat"),send=$("mp-chat-send");chatInput.setAttribute("enterkeyhint","send");
+ // Gwanak ui-phone.js b49924e649dcdc4987b3600eadb317de8e3a1be2, buildChat/render: original input hints and empty text; keep the single POSTECH form and transport.
+ chatInput.setAttribute("autocomplete","off");chatInput.setAttribute("placeholder",L("말하기","Say something"));chatInput.setAttribute("aria-label",L("말하기","Say something"));$("mp-scope").setAttribute("aria-label",L("채팅 범위","Chat range"));
  send.addEventListener("pointerdown",e=>{if(document.activeElement===chatInput)e.preventDefault();});
  // Gwanak ui-phone.js @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa: original visualViewport keyboard inset and focus recovery.
  // POSTECH adapter: only focus-scroll the existing chat form, not unrelated dialogs.

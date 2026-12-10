@@ -192,3 +192,6 @@ body #ph-chatbtn .nb{pointer-events:none}
 body #ph-chatbtn.off{opacity:.7}
 #net-box .postech-chat-offline{margin:4px 0;color:#d8d2c2;font:13.5px/1.45 var(--body,system-ui)}
 #net-box .postech-chat-offline[hidden]{display:none}
+
+/* Gwanak ui-phone.js b49924e649dcdc4987b3600eadb317de8e3a1be2, .lg .empty/render(): keep the original empty text and style without inserting a synthetic message into the bounded POSTECH log. */
+#net-box #mp-chat-log:empty::before{content:attr(data-empty);color:var(--muted,#a7b3bd);text-align:center;padding:14px 0;display:block}
