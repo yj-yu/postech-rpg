@@ -127,6 +127,17 @@ async function run(){
   assert(await chatInput.evaluate(el=>document.activeElement===el),'sending must not steal focus from chat input');
   assert.equal(await chatInput.inputValue(),'','sent chat input did not clear');
   await b.waitForFunction(()=>document.getElementById('mp-chat-log').textContent.includes('브라우저 연결 검사'));
+  stage='authenticated narrow-screen chat focus';activePage=b;await b.bringToFront();
+  // Same real client and original shared form; narrow viewport invokes donor phone layout.
+  await b.setViewportSize({width:390,height:844});
+  await b.locator('#hx-chat-fold').click();
+  await b.locator('#ph-chatbtn').click();
+  await b.waitForFunction(()=>document.activeElement===document.getElementById('mp-chat'),null,{polling:100});
+  assert.equal(await b.locator('#ph-chatbtn').getAttribute('aria-expanded'),'true');
+  await b.locator('#hx-chat-fold').click();
+  assert(!(await b.locator('#mp-chat').evaluate(el=>document.activeElement===el)),'folded authenticated chat retained focus');
+  assert.equal(await b.locator('#ph-chatbtn').getAttribute('aria-expanded'),'false');
+  await b.setViewportSize({width:960,height:600});await a.bringToFront();activePage=a;
   stage='visit and persist on server';
   // Arrange a real mapped POI away from parked cars, then use the real E key.
   const visit=await a.evaluate(()=>{const w=__g.world,q=w.D.poi.find(q=>q.c?.every(Number.isFinite)&&w.vehicles.every(c=>Math.hypot(c.g.position.x-q.c[0],c.g.position.z-q.c[1])>Math.max(5,c.radius+1.3)));if(!q)return null;w.avatar.position.set(q.c[0],w.ground(q.c[0],q.c[1])+1.1,q.c[1]);return q.id});
