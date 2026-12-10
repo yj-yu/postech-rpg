@@ -131,7 +131,16 @@ async function run(){
   // Same real client and original shared form; narrow viewport invokes donor phone layout.
   await b.setViewportSize({width:390,height:844});
   await b.locator('#hx-chat-fold').click();
+  // The folded panel still receives real server messages; constrain the existing log
+  // to a short viewport to make overflow deterministic without synthetic messages.
+  await a.bringToFront();await chatInput.fill('접힌 채팅에 도착한 새 메시지');await a.locator('#mp-chat-send').click();
+  await b.waitForFunction(()=>document.getElementById('mp-chat-log').textContent.includes('접힌 채팅에 도착한 새 메시지'),null,{polling:100});
+  await b.bringToFront();
+  const log=b.locator('#mp-chat-log');
+  const savedStyle=await log.evaluate(el=>{const old=el.getAttribute('style');for(const [k,v] of Object.entries({height:'16px','min-height':'0px','max-height':'16px',flex:'none'}))el.style.setProperty(k,v,'important');return old;});
   await b.locator('#ph-chatbtn').click();
+  await b.waitForFunction(()=>{const el=document.getElementById('mp-chat-log');return el.scrollHeight>el.clientHeight&&Math.abs(el.scrollHeight-el.clientHeight-el.scrollTop)<=1;},null,{polling:100});
+  await log.evaluate((el,style)=>style===null?el.removeAttribute('style'):el.setAttribute('style',style),savedStyle);
   await b.waitForFunction(()=>document.activeElement===document.getElementById('mp-chat'),null,{polling:100});
   assert.equal(await b.locator('#ph-chatbtn').getAttribute('aria-expanded'),'true');
   await b.locator('#hx-chat-fold').click();
