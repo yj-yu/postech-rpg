@@ -726,19 +726,29 @@ with sync_playwright() as p:
    # This is not a native-input or pixel-level clothing seam assertion.
    gait=page.evaluate("""()=>{
     const P=PRPG,w=P.world,a=P.avatarBridge.avatar,T=THREE,m=a.model;
+    // The donor animation-only GLBs have no skin table. GLTFLoader
+    // sanitizes UpperLeg.L to UpperLegL and loads these joint transforms
+    // as Object3D, not Bone. The donor binds each garment to these same
+    // transforms. Verify actual skin membership rather than the type flag.
     const names=['UpperLegL','LowerLegL','UpperLegR','LowerLegR'];
     const bones=names.map(n=>m.getObjectByName(n));
-    if(bones.some(b=>!b?.isBone))throw Error('missing donor leg bone');
+    if(bones.some(b=>!b?.isObject3D))throw Error('missing donor leg transform: '+names.filter((n,i)=>!bones[i]?.isObject3D).join(','));
     if(bones[1].parent!==bones[0]||bones[3].parent!==bones[2])throw Error('broken leg hierarchy');
     const meshes=[];m.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)});
     if(meshes.length<4)throw Error('missing avatar skin pieces');
+    const bound=new Set();
     for(const mesh of meshes)for(const b of mesh.skeleton.bones){
-     if(names.includes(b.name)&&b!==bones[names.indexOf(b.name)])throw Error('detached garment leg skeleton');
+     if(!names.includes(b.name))continue;
+     if(b!==bones[names.indexOf(b.name)])throw Error('detached garment leg skeleton: '+b.name);
+     bound.add(b);
     }
+    if(bones.some(b=>!bound.has(b)))throw Error('unbound donor leg transform: '+bones.filter(b=>!bound.has(b)).map(b=>b.name).join(','));
     const host=w.student.getObjectByName('etaverse-avatar'),root=w.avatar;
     const clips={},origin=new T.Vector3(),p=new T.Vector3();
     const sample=()=>{
-     host.updateWorldMatrix(true,true);
+     host.updateWorldMatrix(true,false);
+     // SkinnedMesh.updateMatrixWorld also refreshes its bindMatrixInverse.
+     host.updateMatrixWorld(true);
      host.getWorldPosition(origin);
      for(const b of bones){
       b.getWorldPosition(p);
