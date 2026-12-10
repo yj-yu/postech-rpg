@@ -894,7 +894,8 @@ PRPG.libraryFacadePlan=function(ring,height){
 // POSTECH brochure map_101.jpg shows a continuous central teal glazed strip on
 // the road-facing long elevation. Use the mapped library across the road as
 // the orientation proxy, not a claimed survey. Width and frame spacing are estimates.
-PRPG.c5FacadePlan=function(ring,height,floors,libraryCenter){
+PRPG.c5DetailVersion="c5-grade-contact-v1";
+PRPG.c5FacadePlan=function(ring,height,floors,libraryCenter,ground,baseY){
  if(!Array.isArray(ring)||ring.length<3||!ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||!Number.isFinite(height)||height<3||!Number.isInteger(floors)||floors<1||floors>16)return [];
  const area=ring.reduce((s,a,i)=>{const q=ring[(i+1)%ring.length];return s+a[0]*q[1]-q[0]*a[1]},0);
  if(Math.abs(area)<.01)return [];
@@ -912,8 +913,30 @@ PRPG.c5FacadePlan=function(ring,height,floors,libraryCenter){
   const a=ring[i],b=ring[(i+1)%ring.length],len=lengths[i];
   if(len<.15)continue;
   const ux=(b[0]-a[0])/len,uz=(b[1]-a[1])/len,nx=sign*uz,nz=-sign*ux;
+  // Directly reuse the gym DEM glazing/trim clipping rule. Game grade only, not surveyed.
+  const hasGrade=typeof ground==="function"&&Number.isFinite(baseY);
+  function grade(left,right,depth){
+   const n=Math.max(1,Math.ceil((right-left)/.25));let highest=-Infinity;
+   for(let sample=0;sample<=n;sample++)for(const d of [.005,.05,.085,.115,.145,depth]){
+    const x=left+(right-left)*sample/n,g=ground(a[0]+ux*x+nx*d,a[1]+uz*x+nz*d)-baseY;
+    highest=Number.isFinite(g)?Math.max(highest,g):Infinity;
+   }
+   return highest+.25;
+  }
   function panel(x1,x2,y1,y2,depth,colour,role){
    if(x2-x1<.025||y2-y1<.025)return;
+   if(hasGrade&&(role==="glass"||role==="metal")){
+    const bottom=grade(x1,x2,depth);
+    // Split an interrupted long horizontal transom/trim only when necessary;
+    // a high corner must not remove the entire continuous frontage rail.
+    if(bottom>y1&&x2-x1>2&&y2-y1<.5){
+     const n=Math.ceil((x2-x1)/1.8);
+     for(let k=0;k<n;k++)panel(x1+(x2-x1)*k/n,x1+(x2-x1)*(k+1)/n,y1,y2,depth,colour,role);
+     return;
+    }
+    y1=Math.max(y1,bottom);
+   }
+   if(y2-y1<.025)return;
    out.push({a:[...a],ux,uz,nx,nz,x1,x2,y1,y2,depth,colour,role});
   }
   panel(0,len,0,height,.032,"#3a3d43","wall");
@@ -1649,7 +1672,7 @@ PRPG.residenceFacadePlan=function(b,ring,height,frontage,libraryCenter,ground,ba
  if(Number(b.osm)===136189135)return PRPG.engineering1FacadePlan(b,ring,height,ground,baseY);
  if(Number(b.osm)===136179047)return PRPG.posplexFacadePlan(b,ring,height,frontage);
  if(Number(b.osm)===136961863)return PRPG.gymFacadePlan(b,ring,height,ground,baseY);
- if(Number(b.osm)===397201294)return PRPG.c5FacadePlan(ring,height,Number(b.fl),libraryCenter);
+ if(Number(b.osm)===397201294)return PRPG.c5FacadePlan(ring,height,Number(b.fl),libraryCenter,ground,baseY);
  if(Number(b.osm)===136182168)return PRPG.libraryFacadePlan(ring,height);
  const id=Number(b.osm),rc=id===136242911,community=id===136187755,memorial=id===136188889;
  if(!rc&&!community&&!memorial&&id!==136240952)return [];
@@ -1889,6 +1912,7 @@ function addResidenceFacade(T,mesh,b,ring,height,cache,ground,floor,libraryCente
  detail.userData={source:PRPG.residenceFacadeReference(b.osm).url,page:PRPG.residenceFacadeReference(b.osm).page,schematicDimensions:true,panelCount:plan.length};
  if(Number(b.osm)===639992759)detail.userData.planVersion=PRPG.nintDetailVersion;
  if(Number(b.osm)===137110020)detail.userData.planVersion=PRPG.giftDetailVersion;
+ if(Number(b.osm)===397201294)detail.userData.planVersion=PRPG.c5DetailVersion;
  if(Number(b.osm)===136961863)detail.userData.planVersion=PRPG.gymDetailVersion;
  if(Number(b.osm)===136189135)detail.userData.planVersion=PRPG.engineering1DetailVersion;
  if(Number(b.osm)===136961597)detail.userData.planVersion=PRPG.piaiDetailVersion;
@@ -1930,7 +1954,7 @@ PRPG.initBlenderResidences=async function(w){
   // A cached GLB can retain the same footprint and height while the floor
   // count or facade plan changes. Do not hide the current procedural facade.
   if(!fallback||!Number.isInteger(row.floors)||row.floors!==(id===136182168?6:b.fl)||!Number.isInteger(row.panels)||row.panels<=0||row.panels!==fallback.userData?.panelCount)continue;
-  if((id===136961863||id===942763731||id===136189135||id===136961597||id===136186601||id===136961695||id===137110020||id===639992759)&&(!row.planVersion||row.planVersion!==fallback.userData.planVersion))continue;
+  if((id===397201294||id===136961863||id===942763731||id===136189135||id===136961597||id===136186601||id===136961695||id===137110020||id===639992759)&&(!row.planVersion||row.planVersion!==fallback.userData.planVersion))continue;
   if((id===136187755||id===136188889||id===136179047||id===136186601)&&(row.frontage!==fallback.userData?.frontage||
    !Number.isFinite(row.portalBottom)||Math.abs(row.portalBottom-fallback.userData.portalBottom)>1e-7))continue;
   if(id===136188889&&(!Number.isInteger(row.towerBeams)||row.towerBeams!==fallback.userData.towerBeams))continue;
