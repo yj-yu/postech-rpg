@@ -2170,6 +2170,11 @@ async function captureBuildingAudits(page){
   const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1','postech.penalty.best.v1','postech.group.photo.best.v1','postech.sciencewar.best.v1'];
   const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
   const earned=await snapshot();
+  const hobbyKeys=['postech.lexicon.v1','postech.lexicon.hobby.best.v1','postech.npc.talk.v1'];
+  const hobbySnapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),hobbyKeys);
+  const hobbyEarned=await hobbySnapshot();
+  assert.equal(JSON.parse(hobbyEarned[1]),3,'reload fixture lacks earned hobby quiz');
+  assert(['hobby-bgm','hobby-mania','starlovers'].every(id=>JSON.parse(hobbyEarned[0]).w.includes(id)),'reload fixture lacks genuine hobby discoveries');
   const stories=[
    ['club','동아리 홍보왕','전단 뒤의 낙서',90],
    ['reader','도서관 탐험가','우산 옆 책갈피',220],
@@ -2206,6 +2211,15 @@ async function captureBuildingAudits(page){
   assert.deepEqual(await snapshot(),earned,'restored story UI changed earned records');
   assert.deepEqual(errors,[]);
   console.log('desktop: full document reload restored six earned friend stories and friendship badge without modifying saves');
+  assert.deepEqual(await hobbySnapshot(),hobbyEarned,'document reload changed earned hobby records');
+  await activate(entry);await lex.waitFor({state:'visible'});
+  await activate(lex.getByRole('button',{name:'취미분과 취재 ✓',exact:true}));
+  assert((await lex.textContent()).includes('✓ 취미분과 취재 완료 · 취향 지도 배지'),'hobby badge lost after document reload');
+  assert((await lex.textContent()).includes('취향 퀴즈 최고 3/3'),'hobby score lost after document reload');
+  await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+  assert.deepEqual(await hobbySnapshot(),hobbyEarned,'restored hobby UI changed earned records');
+  assert.deepEqual(errors,[]);
+  console.log('desktop: full document reload restored earned hobby badge, facts and score without modifying saves');
  }
  console.log(name+' project-subpath assets, real title, layout, real input and dialogs passed');
  }catch(e){
