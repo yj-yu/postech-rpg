@@ -17,6 +17,7 @@ function validateManifest(m){
   assert(Array.isArray(r.ring)&&r.ring.length>=3&&r.ring.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)));
   assert.equal(r.status,'reference-informed-schematic');
   if(r.osm===942763731)assert.equal(r.planVersion,'changeup-massing-pbr-v2');
+  if(r.osm===397201294)assert.equal(r.planVersion,'c5-grade-contact-v1');
   if(r.osm===136961863)assert.equal(r.planVersion,'gym-grade-contact-v2');
   if(r.osm===136189135)assert.equal(r.planVersion,'engineering1-grade-contact-v2');
   if(r.osm===136961597)assert.equal(r.planVersion,'piai-cladding-window-groups-grade-v2');
@@ -411,6 +412,22 @@ async function run(){
       for(const [axis,i] of [['x',0],['z',1]]){
        const lo=Math.min(...row.ring.map(p=>p[i])),hi=Math.max(...row.ring.map(p=>p[i]));
        if(Math.abs(box.min[axis]-lo)>.5||Math.abs(box.max[axis]-hi)>.5)throw Error('GLB footprint alignment mismatch '+row.osm);
+      }
+      if(row.osm===397201294){
+       const mapped=w.D.b.find(b=>b.osm===row.osm),library=w.D.b.find(b=>b.osm===136182168);
+       const plan=PRPG.residenceFacadePlan(mapped,row.ring,row.height,null,library?.c,w.ground,y);
+       if(plan.length!==row.panels||row.planVersion!==o.fallback.userData.planVersion||!plan.some(p=>p.colour==='#3f7476'&&p.role==='glass'))throw Error('C5 plan/export mismatch');
+       let samples=0;
+       for(const p of plan.filter(q=>q.role==='glass'||q.role==='metal')){
+        const n=Math.max(1,Math.ceil((p.x2-p.x1)/.05));
+        for(let k=0;k<=n;k++)for(const d of [Math.max(.008,p.depth-.045),p.depth]){
+         const x=p.x1+(p.x2-p.x1)*k/n;
+         const gap=y+p.y1-w.ground(p.a[0]+p.ux*x+p.nx*d,p.a[1]+p.uz*x+p.nz*d);
+         if(!Number.isFinite(gap)||gap<.1)throw Error('C5 glazing or trim buried in game DEM');
+         samples++;
+        }
+       }
+       if(!samples)throw Error('Missing C5 DEM contact samples');
       }
       if(row.osm===136186601){
        const mapped=w.D.b.find(b=>b.osm===row.osm),frontage=PRPG.boicPortalPlan(mapped,row.ring,row.height,w.ground,y);
