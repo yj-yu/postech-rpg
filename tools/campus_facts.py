@@ -51,6 +51,26 @@ _DORM_WAYS = {
     136242805: ("여자", 3),
 }
 _DORM_WAYS = {str(k): v for k, v in _DORM_WAYS.items()}
+# The public 2025 building register lists above-ground storeys; basement
+# and estimated metre heights are separate. No contact information retained.
+HOUSING_REGISTER = BUILDING_REGISTER_2025.split("#")[0]
+_GRADUATE_WAYS = {"136243064": 1, "136243065": 2, "136243081": 3, "136243098": 4}
+
+
+def documented_graduate(name, english, osm_id):
+    number = _GRADUATE_WAYS.get(str(osm_id))
+    if number is None:
+        return None
+    names = {normalize(name), normalize(english)} - {""}
+    # Same identity gate as facade-models.js, not a generic apartment rule.
+    aliases = {f"{prefix}{number}{suffix}"
+               for prefix in ("대학원생아파트", "대학원아파트")
+               for suffix in ("", "동")}
+    aliases.update(f"{prefix}{number}" for prefix in (
+        "graduatestudentsapartment", "graduatestudentapartment", "graduateapartment"))
+    if not names or not names <= aliases:
+        return None
+    return 15, {"floor_source": "official", "floor_source_url": HOUSING_REGISTER + "#page=175"}
 
 
 def documented_dorm(name, english, osm_id):
@@ -64,16 +84,19 @@ def documented_dorm(name, english, osm_id):
     # Reject contradictory nonempty labels, not just a coincidental match.
     if not names or not names <= aliases:
         return None
-    # The official table mentions floor 5 in these two specific buildings;
-    # the stated general maximum is also five. All other counts are estimates.
-    if entry in {("남자", 19), ("여자", 3)}:
-        return 5, {"floor_source": "official", "floor_source_url": DORM_SOURCE}
-    return 4, {"floor_source": "estimated_official_range", "floor_range": [3, 5], "floor_source_url": DORM_SOURCE}
+    # 2025 building register pp. 174–175: ordinary dorms 1–8 have three
+    # above-ground floors, most other blocks four, and 19 / women's 3 five.
+    floors = 3 if sex == "남자" and number <= 8 else 5 if entry in {("남자", 19), ("여자", 3)} else 4
+    page = 174 if sex == "남자" and number <= 9 else 175
+    return floors, {"floor_source": "official", "floor_source_url": HOUSING_REGISTER + f"#page={page}"}
 
 
 def fallback_floors(name, english, tags, default, osm_id=None):
     """Only called when OSM does not supply a height or level count."""
     names = {normalize(name), normalize(english)}
+    graduate = documented_graduate(name, english, osm_id)
+    if graduate is not None:
+        return graduate
     # Official 2011 opening release specifies three above-ground floors; basement excluded.
     if str(osm_id) == "136179047" and (names - {""}) and (names - {""}) <= {"posplex", "포스플렉스"}:
         return 3, {"floor_source": "official", "floor_source_url": POSPLEX_SOURCE}
@@ -99,21 +122,17 @@ def fallback_floors(name, english, tags, default, osm_id=None):
         "생활관21동", "21동생활관", "기숙사21동", "21동기숙사", "rc동", "생활관21동rc",
     }:
         return 13, {"floor_source": "official", "floor_source_url": RC_SOURCE}
-    # 2026 housing guide p11 identifies Building 14 as the four-floor community centre.
-    guide = "https://www.postech.ac.kr/_res/postech/kor/etc/dormitory%20guide_20260224.pdf"
+    # The 2025 building register p.175 also documents these four special
+    # residence blocks; retain exact OSM way/name/type identity checks.
     special = {
-        "136187755": ({"남자기숙사14", "maledormitory14"}, 4, "official"),
-        "136187867": ({"기숙사16dice", "dormitory16dice"}, 4, "estimated_official_range"),
-        "136242421": ({"남자기숙사18", "maledormitory18"}, 4, "estimated_official_range"),
-        "136240952": ({"기숙사20동lg상남관", "dormitory20lgsangnamdormitory"}, 4, "estimated_official_range"),
+        "136187755": {"남자기숙사14", "maledormitory14"},
+        "136187867": {"기숙사16dice", "dormitory16dice"},
+        "136242421": {"남자기숙사18", "maledormitory18"},
+        "136240952": {"기숙사20동lg상남관", "dormitory20lgsangnamdormitory"},
     }
     entry = special.get(str(osm_id))
-    if entry and tags.get("building") == "dormitory" and (names - {""}) and (names - {""}) <= entry[0]:
-        _, floors, source = entry
-        provenance = {"floor_source": source, "floor_source_url": guide if source == "official" else DORM_SOURCE}
-        if source == "estimated_official_range":
-            provenance["floor_range"] = [3, 5]
-        return floors, provenance
+    if entry and tags.get("building") == "dormitory" and (names - {""}) and (names - {""}) <= entry:
+        return 4, {"floor_source": "official", "floor_source_url": HOUSING_REGISTER + "#page=175"}
     reported = _REPORTED.get(str(osm_id))
     if reported and (names - {""}) and (names - {""}) <= reported[0]:
         _, floors, source, url = reported
