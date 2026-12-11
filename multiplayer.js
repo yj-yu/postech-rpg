@@ -40,7 +40,10 @@ PRPG.initMultiplayer=function(w,{createRides,mapSha256=null,expectedParking=null
  function pose(id,x,z,mv=0){if(!you||id===you.id||blocked.has(id)||!Number.isFinite(x)||!Number.isFinite(z))return;const c=chars.get(id);if(!c||!c.online||c.ch!==ch)return;let p=peers.get(id);if(!p){const g=new T.Group(),mesh=PRPG.makeStudent("#38678c"),l=nameplate(c.name);g.add(mesh,l);g.position.set(x,w.ground?.(x,z)||0,z);w.scene.add(g);p={g,mesh,label:l,x,z,phase:0};peers.set(id,p)}p.x=x;p.z=z;p.mv=mv}
  function character(c){if(!c?.id)return;chars.set(c.id,c);if(!c.online||c.ch!==ch){remove(c.id);return}if(c.pos&&!peers.has(c.id))pose(c.id,c.pos.x,c.pos.z)}
  function list(cs){clear();for(const c of cs||[])character(c)}
- function chat(m,live=false){if(blocked.has(m.id))return;const el=document.createElement("div");el.dataset.peer=m.id||"";el.textContent=(m.name||"학생")+": "+String(m.m||"").slice(0,90);rows.append(el);while(rows.children.length>30)rows.firstElementChild.remove();rows.scrollTop=rows.scrollHeight;
+ function chat(m,live=false){if(blocked.has(m.id))return;const el=document.createElement("div");el.dataset.peer=m.id||"";// Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2, line(m): system text or a named row with the near class. Use text nodes instead of interpolated HTML.
+ const message=String(m.m||"").slice(0,90);
+ if(m.sys){el.className="sys";el.textContent=message;}
+ else{if(m.scope==="near")el.className="near";const name=document.createElement("b");name.textContent=m.name||"학생";el.append(name,document.createTextNode(": "+message));}rows.append(el);while(rows.children.length>30)rows.firstElementChild.remove();rows.scrollTop=rows.scrollHeight;
  // Gwanak ui-phone.js hookNet: notify only for fresh, non-self, non-system live chat.
  // History replay never emits; no chat text, ID or account data is included in this local event.
  if(live&&you&&m.id&&m.id!==you.id&&!m.sys&&!m.quiet&&!(m.at&&Date.now()-m.at>20000))rows.dispatchEvent(new Event("postech-chat-incoming"));
