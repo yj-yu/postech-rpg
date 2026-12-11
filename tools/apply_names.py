@@ -1,6 +1,6 @@
 """site.json 의 overrides_osm(OSM way id → {n, en, k, d, fl})을 campus-real.json(POSTECH은 CI가 OSM으로 만드는 실제 지도)에 바로 적용한다.
 python3 tools/apply_names.py   (build_campus.py 가 끝에서 부른다. 건물 순서와 개수는 바꾸지 않는다)
-이름은 공개 지도(카카오맵 건물 표기, 학교 캠퍼스맵)로 확인한 것만 적는다. fl 을 주면 높이도 층에 맞춘다.
+이름은 공개 지도(카카오맵 건물 표기, 학교 캠퍼스맵)로 확인한 것만 적는다. fl 을 주면 OSM 명시 치수가 없을 때만 높이도 층에 맞춘다. 이름만 수정하면 기존 높이 출처를 유지한다.
 
 site.json 의 add_buildings 는 OSM 에 윤곽이 아예 없는 건물을 덧붙인다:
   [{"id": "dg-yb", "n": "영빈관", "en": "Guest House", "fl": 2, "ll": [[위도, 경도], ...], "k"?, "d"?, "bt"?, "in"?}]
@@ -23,10 +23,23 @@ for b in D['b']:
     o = OVO.get(str(b.get('osm')))
     if not o: continue
     b.pop('gen', None)
+    # Labels and categories are not dimensional evidence. Preserve explicit
+    # OSM height/levels even when a public-map name override also suggests floors.
+    o = dict(o)
+    o.pop('hs', None)
+    if b.get('hs') in ('height', 'levels'):
+        o.pop('fl', None)
+        o.pop('h', None)
+    dimensions_changed = 'fl' in o or 'h' in o
     if 'n' in o and 'k' not in o: b['k'] = kind(o['n'] + ' ' + o.get('en', ''), b.get('k'))
     b.update(o)
-    if 'fl' in o and 'h' not in o: b['h'] = round(o['fl'] * 3.8 + 1.2, 1)
-    b['hs'] = 'override'; n += 1
+    if dimensions_changed:
+        if 'fl' in o and 'h' not in o: b['h'] = round(o['fl'] * 3.8 + 1.2, 1)
+        for key in ('floor_source', 'floor_source_url', 'floor_range'):
+            b.pop(key, None)
+        if 'fl' in o: b['floor_source'] = 'estimated_manual_override'
+        b['hs'] = 'override'
+    n += 1
 
 def pip(x, z, poly):
     ins = False; j = len(poly) - 1

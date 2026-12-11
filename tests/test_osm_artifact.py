@@ -175,5 +175,53 @@ class CampusArtifactTest(unittest.TestCase):
                     for key in ("floor_source", "floor_source_url", "floor_range"):
                         self.assertNotIn(key, b)
 
+
+    def test_name_overrides_preserve_dimensional_evidence(self):
+        """Run the real name adapter on a temporary fixture, not the live map."""
+        import shutil
+        import subprocess
+        import sys
+        import tempfile
+        source = Path(__file__).resolve().parents[1] / "tools" / "apply_names.py"
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "tools").mkdir()
+            shutil.copyfile(source, root / "tools" / "apply_names.py")
+            ring = [[0, 0], [2, 0], [2, 2]]
+            official = {"floor_source": "official", "floor_source_url": "https://example.org/source"}
+            rows = [
+                {"osm": 1, "hs": "height", "fl": 4, "h": 15.7},
+                {"osm": 2, "hs": "levels", "fl": 4, "h": 16.4},
+                {"osm": 3, "hs": "default", "fl": 4, "h": 15.8, **official},
+                {"osm": 4, "hs": "default", "fl": 4, "h": 15.8, **official},
+                {"osm": 5, "hs": "default", "fl": 4, "h": 15.8,
+                 "floor_source": "estimated_official_range", "floor_range": [3, 5]},
+            ]
+            for row in rows:
+                row.update(p=ring, c=[1, 1], k="lab")
+            overrides = {str(i): {"n": "Reviewed name", "k": "lab"} for i in range(1, 6)}
+            overrides["2"].update(fl=5, h=22)
+            overrides["4"]["fl"] = 5
+            overrides["5"]["fl"] = 5
+            (root / "tools" / "site.json").write_text(json.dumps({"overrides_osm": overrides}))
+            target = root / "campus-real.json"
+            target.write_text(json.dumps({"b": rows}))
+            subprocess.run([sys.executable, str(root / "tools" / "apply_names.py")], check=True)
+            out = json.loads(target.read_text())["b"]
+            self.assertEqual([(b["osm"], b["p"], b["c"]) for b in out],
+                             [(b["osm"], b["p"], b["c"]) for b in rows])
+            self.assertEqual([(b["hs"], b["fl"], b["h"]) for b in out[:3]],
+                             [(b["hs"], b["fl"], b["h"]) for b in rows[:3]])
+            self.assertEqual(out[2]["floor_source_url"], official["floor_source_url"])
+            self.assertEqual(out[2]["floor_source"], "official")
+            for b in out[3:]:
+                self.assertEqual((b["hs"], b["fl"], b["h"]), ("override", 5, 20.2))
+                self.assertEqual(b["floor_source"], "estimated_manual_override")
+                self.assertNotIn("floor_source_url", b)
+                self.assertNotIn("floor_range", b)
+            # Reapplying the name adapter must be idempotent.
+            subprocess.run([sys.executable, str(root / "tools" / "apply_names.py")], check=True)
+            self.assertEqual(json.loads(target.read_text())["b"], out)
+
 if __name__ == "__main__":
     unittest.main()
