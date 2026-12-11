@@ -155,17 +155,24 @@ body.hx-imm #hx-move{bottom:calc(18px + env(safe-area-inset-bottom,0px))}
 body.hx-imm #hx-move>:not(#hx-vh){visibility:hidden!important}
 
 /* Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: original phone chat shortcut, adapted to the existing POSTECH touch pad and single chat form. Owner-requested reuse; no new external assets. */
-#ph-chatbtn{display:none}
+#ph-chatbtn,#ph-chatpv{display:none}
 /* Match the read-only Gwanak Panels.device() media query, including narrow mouse/trackpad viewports. */
 @media (max-width:760px), (max-height:500px) and (pointer:coarse){
  body #ph-chatbtn{display:grid;position:fixed;z-index:8;left:calc(max(12px,env(safe-area-inset-left,0px)));bottom:calc(var(--hud-bar-h) + 146px + env(safe-area-inset-bottom,0px));width:40px;height:40px;border-radius:50%;padding:0;place-items:center;font-size:18px;background:#17222ce0;border:1px solid #ffffff38;color:var(--ink,#f3ecd9);box-shadow:0 4px 14px #0006}
  body #ph-chatbtn{touch-action:manipulation;user-select:none}
+ /* Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: chat preview; align beside the existing shortcut. */
+ body #ph-chatpv{display:flex;flex-direction:column;gap:2px;position:fixed;z-index:8;left:calc(max(12px,env(safe-area-inset-left,0px)) + 48px);bottom:calc(var(--hud-bar-h) + 146px + env(safe-area-inset-bottom,0px));max-width:min(250px,calc(100vw - 150px));font:12.5px/1.4 var(--body,system-ui);color:#f3ecd9;background:rgba(17,26,35,.55);border-radius:10px;padding:5px 9px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:opacity .3s;text-align:left;min-width:0;align-items:stretch;touch-action:manipulation;border:1px solid #ffffff24}
+ body #ph-chatpv[hidden]{display:none}
+ body #ph-chatpv>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ body #ph-chatpv b{color:#9fd3ff;font-weight:600}
+ body #ph-chatpv .sys{color:#f0b33a}
+ body #net-box.chat-requested:not(.chat-fold):not(.pn-closed) ~ #ph-chatpv,body.hx-imm #ph-chatpv,body:has(dialog[open],#gm-menu,#gm-title,#hx-help-ov,#hx-more-ov,#ui-map:not([hidden]),#dk-panel:not([hidden])) #ph-chatpv{display:none!important}
  html body #net-box.chat-fold{display:none!important}
  /* POSTECH #card is a non-modal building info panel below the chat shortcut (z-index 6). Do not strand a folded chat when that card remains open. */
  body #net-box.chat-requested:not(.chat-fold):not(.pn-closed) ~ #ph-chatbtn,body.hx-imm #ph-chatbtn,body:has(dialog[open],#gm-menu,#hx-help-ov,#hx-more-ov) #ph-chatbtn{display:none!important}
 }
 @media (max-width:760px) and (orientation:portrait){html body #hint{max-width:calc(100vw - 120px)}}
-@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){body #ph-chatbtn{left:calc(var(--ph-sl) + 12px);bottom:calc(var(--ph-cb) + var(--ph-sb) + 136px)}}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){body #ph-chatbtn{left:calc(var(--ph-sl) + 12px);bottom:calc(var(--ph-cb) + var(--ph-sb) + 136px)}body #ph-chatpv{left:calc(var(--ph-sl) + 60px);bottom:calc(var(--ph-cb) + var(--ph-sb) + 136px)}}
 
 /* Gwanak ui-options.js @ c67116c: sticky section navigation, native dialog selector. */
 #game-options .uo-nav{display:flex;flex-wrap:wrap;gap:4px;position:sticky;top:-2px;z-index:2;background:#1b2733f2;padding:4px 0 6px;margin:-4px 0 0}
