@@ -373,6 +373,15 @@ PRPG.scienceWarExchangeProgress=function(words,talks,quiz,penalty,score,clean){
  const b={need:{science:1,spectator:1}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Gwanak rpg-life.js bundleOk @ 1521838f1bad307b7c680991db20589503336c47.
+ // Optional extension: never change the original exchange badge or write scores.
+PRPG.hoopExchangeProgress=function(exchangeReady,words,hoop){
+ const seen=new Set(Array.isArray(words)?words:[]);
+ const counts={exchange:exchangeReady===true?1:0,club:seen.has("sport-pobba")?1:0,
+  hoop:Number.isInteger(hoop)&&hoop>=0&&hoop<=5?hoop:0};
+ const b={need:{exchange:1,club:1,hoop:3}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 // Same Gwanak rpg-life.js bundleOk threshold check; only existing discoveries and scores.
 PRPG.researchFieldProgress=function(words,page8,reviewer){
  const seen=new Set(Array.isArray(words)?words:[]);
@@ -775,6 +784,10 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   syncWords();
   return PRPG.scienceWarExchangeProgress(S.w,read("postech.npc.talk.v1"),read("postech.sciencewar.best.v1"),read("postech.penalty.best.v1"),read("postech.spectator.best.v1"),read("postech.spectator.clean.v1"));
  }
+ function hoopExchangeProgress(){
+  const exchange=scienceWarExchangeProgress();
+  return PRPG.hoopExchangeProgress(exchange.complete,S.w,read("postech.hoop.best.v1"));
+ }
  function researchProgress(){
   syncWords();
   return PRPG.researchFieldProgress(S.w,read("postech.research.page8.best.v1"),read("postech.research.reviewer.best.v1"));
@@ -993,7 +1006,24 @@ PRPG.initCampusLexicon=function(w,hearRumor){
    el("p","공식 2026년 9월 18~19일 종목: 과학퀴즈, AI, 해킹, 축구, 농구, 야구, 이스포츠."),
    el("p","과학과 체육 취재 배지 "+counts.science+"/1 · 배려하는 응원단 배지 "+counts.spectator+"/1"),
    el("p",complete?"✓ 교류 취재 순례 완료 · 함께하는 포카전 배지 (기존 기록으로 판정)":"진행 중 · 두 취재 의뢰를 완료하세요. 관중 안내는 농구 경기에서 착안한 창작 활동입니다."),
-   source,wiki,button("과학과 체육 취재 열기",go(scienceWarCard)),button("응원석 취재 열기",go(spectatorCard)),button("사전으로",go(book)));
+   source,wiki,button("과학과 체육 취재 열기",go(scienceWarCard)),button("응원석 취재 열기",go(spectatorCard)),
+    button(hoopExchangeProgress().complete?"농구 교류 추가 취재 ✓":"농구 교류 추가 취재",go(hoopExchangeCard)),button("사전으로",go(book)));
+ }
+ function hoopExchangeCard(){
+  const owner=++reviewGeneration,{counts,complete}=hoopExchangeProgress();
+  const source=el("a","2026 포카전 공식 일정");source.href="https://pokawar.postech.ac.kr/pokawar/index.do";
+  const clubs=el("a","학교 공식 동아리 안내");clubs.href="https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do";
+  const wiki=el("a","포카전 공개 위키 (비공식)");wiki.href="https://m.namu.moe/w/포카전";
+  for(const a of [source,clubs,wiki]){a.target="_blank";a.rel="noopener noreferrer";}
+  root.replaceChildren(el("h3","농구 교류 추가 취재"),
+   el("p","2026년 포카전 농구는 포스텍 체육관에서 열렸으며 POBBA는 학교 공식 목록에 등재된 농구 동아리입니다."),
+   el("p","창작 추가 의뢰 · 기존 교류 배지는 유지됩니다. 실제 선수 선발, 가입, 기록이나 시설 이용 허가가 아닙니다."),
+   el("p","함께하는 포카전 배지 "+counts.exchange+"/1 · POBBA 생활 사전 "+counts.club+"/1"),
+   el("p","농구 슛 최고 "+counts.hoop+"/5 · 목표 3골"),
+   el("p",complete?"✓ 농구 교류 추가 취재 완료 · 코트 교류 배지 (기존 기록으로 판정)":"진행 중 · 학생회관 또는 체육관에서 POBBA를 발견하고 기존 농구 연습에 도전하세요."),
+   source,clubs,wiki);
+  appendLifeAction("hoop-open","농구 슛 연습 열기");
+  root.append(button("교류 순례로",()=>{if(dialog.open&&owner===reviewGeneration)scienceWarExchangeCard();}));
  }
  function researchCard(){
   reviewGeneration++;
