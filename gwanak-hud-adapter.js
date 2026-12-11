@@ -142,7 +142,7 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  chatInput.setAttribute("autocomplete","off");chatInput.setAttribute("placeholder",L("말하기","Say something"));chatInput.setAttribute("aria-label",L("말하기","Say something"));$("mp-scope").setAttribute("aria-label",L("채팅 범위","Chat range"));
  send.addEventListener("pointerdown",e=>{if(document.activeElement===chatInput)e.preventDefault();});
  // Gwanak ui-phone.js @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa: original visualViewport keyboard inset and focus recovery.
- // POSTECH adapter: focus-scroll the existing chat and native lobby, not unrelated dialogs.
+ // POSTECH adapter: focus-scroll the existing chat, native lobby and real campus map search.
  const isOn=()=>window.Panels?.device()==="phone";
  // Gwanak ui-phone.js @ 701a8599294798319ec997f2c26b587b4f870287, chat(true):
  // if(online())setTimeout(()=>{try{chatEl.querySelector(".in input").focus({preventScroll:true});}catch(_){}},120);
@@ -163,7 +163,7 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  chatInput.addEventListener("keydown",e=>{if(isOn()&&e.key==="Escape"&&!e.isComposing&&e.keyCode!==229&&chat.classList.contains("chat-requested")&&!chat.classList.contains("chat-fold")){e.stopPropagation();e.preventDefault();foldChat();}});
  function kb(){const v=window.visualViewport;let h=0;if(v)h=Math.max(0,Math.round(innerHeight-v.height-v.offsetTop));document.documentElement.style.setProperty("--ui-kb",h+"px");}
  if(window.visualViewport){visualViewport.addEventListener("resize",kb);visualViewport.addEventListener("scroll",kb);}
- document.addEventListener("focusin",e=>{if(!isOn())return;const t=e.target;if(!t||!t.closest("#net-box,#multiplayer[open]")||!/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;kb();setTimeout(()=>{kb();if(document.activeElement!==t)return;try{t.scrollIntoView({block:"nearest"});}catch(_){}},350);});
+ document.addEventListener("focusin",e=>{if(!isOn())return;const t=e.target;if(!t||!t.closest("#net-box,#multiplayer[open],#ui-map")||!/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;kb();setTimeout(()=>{kb();if(!isOn()||document.activeElement!==t||!t.getClientRects().length)return;try{t.scrollIntoView({block:"nearest"});}catch(_){}},350);});
  kb();
  addEventListener("keydown",e=>{if(e.code==="Escape")$("hx-more-ov")?.remove()});
  let sig="",last=-Infinity;return t=>{updateRideControls();if(t-last<400)return;last=t;const v=PRPG.getVisited(),qs=PRPG.worldQuestProgress(w,v),next=qs.filter(q=>!q.complete&&!q.blocked).slice(0,3),k=next.map(q=>q.name+q.count).join("|");if(k!==sig){sig=k;const list=$("postech-target-list");list.replaceChildren();for(const [i,q] of next.entries()){const row=document.createElement("div");row.className="qr"+(i===0?" on":"");const ic=document.createElement("span");ic.className="ic";ic.textContent="📖";const tx=document.createElement("div");tx.className="tx";const title=document.createElement("div");title.className="t";title.textContent=q.name;const sub=document.createElement("div");sub.className="s";sub.textContent=q.story;const count=document.createElement("div");count.className="m";count.textContent=q.count+"/"+q.places.length+" · "+q.reward+" XP";tx.append(title,sub,count);const b=document.createElement("button");b.className="go";b.textContent="▶";b.onclick=()=>window.GameMenu.open("quests");row.append(ic,tx,b);list.append(row)}if(!next.length)list.textContent=qs.some(q=>q.blocked)?"현재 방문 가능한 탐험 목표 완료 · 추가 장소 준비 중":"탐험 목표 완료"}}

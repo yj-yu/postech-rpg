@@ -1,11 +1,11 @@
-// Promote reviewed graduate apartments 1, 2 and 3 from the same CI build.
-// Building 4 remains unpublished. No external photos or new geometry.
+// Promote all four reviewed graduate apartment candidates from the same CI build.
+// Reference-informed schematic only; no external photos or new geometry.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {validateManifest,validateGLB}=require('../tests/blender-residence-browser.cjs');
 const id=136243065,version='graduate-veranda-grade-candidate-v4';
 const candidateIds=[136243064,136243065,136243081,136243098];
 function select(base,candidates,plans,selectedId=id){
- assert([136243064,id,136243081].includes(selectedId),"Unreviewed graduate candidate");
+ assert(candidateIds.includes(selectedId),"Unreviewed graduate candidate");
  validateManifest(base);
  assert.equal(candidates.schema,1);
  assert.match(candidates.generator,/^Blender \d/);
@@ -41,13 +41,15 @@ function promote(root='_site/models/blender-buildings',output='smoke-output'){
  const next=select(base,candidates,plans);
  const first=select(base,candidates,plans,136243064).models.at(-1),row=next.models.at(-1);
  const third=select(base,candidates,plans,136243081).models.at(-1);
- const rows=[row,first,third];
- // Reviewed CI 48800057060: 143408 triangles, 7983180 bytes total.
- // Bound the three-model rollout, not an unrestricted four-building expansion.
- assert(rows.reduce((n,r)=>n+r.triangles,0)<=150000,'Combined graduate triangle budget');
- assert(rows.reduce((n,r)=>n+r.bytes,0)<=8200000,'Combined graduate byte budget');
- next.models.push(first,third);
- // Validate all three exports and sources before making any deployable-tree changes.
+ const fourth=select(base,candidates,plans,136243098).models.at(-1);
+ const rows=[row,first,third,fourth];
+ // Prior three-model rollout: 143408 triangles, 7983180 bytes.
+ // Reviewed fourth candidate: 47668 triangles; provisional four-model ceiling.
+ // Not a real-device performance guarantee; actual HTTP/LOD audit is still required.
+ assert(rows.reduce((n,r)=>n+r.triangles,0)<=200000,'Combined graduate triangle budget');
+ assert(rows.reduce((n,r)=>n+r.bytes,0)<=11000000,'Combined graduate byte budget');
+ next.models.push(first,third,fourth);
+ // Validate all four exports and sources before making any deployable-tree changes.
  const assets=rows.map(r=>{
   const raw=fs.readFileSync(path.join(dir,r.file));validateGLB(raw,r);
   const g=JSON.parse(raw.toString('utf8',20,20+raw.readUInt32LE(12)));
@@ -62,7 +64,7 @@ function promote(root='_site/models/blender-buildings',output='smoke-output'){
  fs.writeFileSync(tmp,JSON.stringify(next,null,2)+'\n',{flag:'wx'});
  fs.renameSync(tmp,target);
  fs.writeFileSync(path.join(output,'graduate-release-manifest.json'),JSON.stringify({status:'requires-unintercepted-browser-audit',row,rows},null,2));
- console.log('Graduate 1, 2 and 3 candidates packaged; deployment requires actual HTTP browser audits:',rows.map(r=>r.sha256));
+ console.log('Graduate 1, 2, 3 and 4 candidates packaged; deployment requires actual HTTP browser audits:',rows.map(r=>r.sha256));
  return row;
 }
 module.exports={select,promote};
