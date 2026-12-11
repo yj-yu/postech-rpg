@@ -91,7 +91,8 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  // The existing POSTECH log can receive messages while its parent is display:none.
  const scrollChatEnd=()=>{const lg=$("mp-chat-log");lg.scrollTop=lg.scrollHeight;};
  const foldChat=()=>{chatFocusGeneration++;blurChat();chat.classList.add("chat-fold");};
- $("hx-chat-join").onclick=()=>{blurChat();click("b-multi");};$("hx-chat-fold").onclick=()=>{if(chat.classList.contains("chat-fold")){chat.classList.remove("chat-fold");scrollChatEnd();}else foldChat();};if(matchMedia("(max-width:760px)").matches)chat.classList.add("chat-fold");
+ // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2, .go: close the phone sheet before opening the lobby.
+ $("hx-chat-join").onclick=()=>{if(isOn())foldChat();else blurChat();click("b-multi");};$("hx-chat-fold").onclick=()=>{if(chat.classList.contains("chat-fold")){chat.classList.remove("chat-fold");scrollChatEnd();}else foldChat();};if(matchMedia("(max-width:760px)").matches)chat.classList.add("chat-fold");
  if(window.Panels){Panels.make(hud,{id:"hud",title:"상태판",icon:"📊",handle:head,min:true,close:false,defMin:{desk:false,phone:true},followSize:true});Panels.make(tracker,{id:"tracker",title:"목표",icon:"🎯",handle:tracker.querySelector(".qh"),min:true,close:true,defMin:{desk:false,phone:true}});Panels.make(chat,{id:"chat",title:"채팅",icon:"💬",handle:chat.querySelector(".ui-chathead"),min:false,close:true,onClose:blurChat})}
  // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: buildChat, badge and hookNet; use the real POSTECH chat log.
  const L=(ko,en)=>ko;
