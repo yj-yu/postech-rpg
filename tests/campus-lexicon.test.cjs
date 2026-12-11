@@ -734,3 +734,29 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
   restored.find("MANIA 콘티 편집").click();restored.find("40초 콘티 편집 시작").click();restored.find("취향 지도로").click();restored.frames.shift()(0);assert.equal(restored.frames.length,0);assert.equal(restored.data.get(mania),"12");
   console.log("MANIA storyboard: donor rules, unlock, stale row, visibility, completion and independent records passed");
  }
+
+ // Combined festival/hobby assignment: existing records only, no invented membership or rewards.
+ {
+  const P={};vm.runInNewContext(code,{PRPG:P});
+  const progress=P.festivalHobbyTourProgress;
+  assert.equal(progress(true,true,5,380,12).complete,true);
+  for(const args of [[false,true,5,380,12],[true,false,5,380,12],[true,true,4,380,12],[true,true,5,379,12],[true,true,5,380,11],[true,true,161,380,12],[true,true,5,401,12],[true,true,5,380,13],[true,true,"5",380,12],[1,true,5,380,12]])assert.equal(progress(...args).complete,false);
+  const match="postech.lexicon.hobby.match.best.v1",star="postech.lexicon.hobby.star.best.v1",story="postech.lexicon.hobby.storyboard.best.v1",snack="postech.festival.snack.best.v1";
+  const values={[key]:JSON.stringify({w:["hobby-bgm","hobby-mania","starlovers","spring","chukjun","bluepeanuts"]}),"postech.npc.talk.v1":'["club"]',"postech.lexicon.hobby.best.v1":"3",[match]:"5",[star]:"380",[story]:"12",[snack]:"249"};
+  const g=setup(values,[],true,[],[],true);
+  g.open.click();g.find("해맞이 취미 체험 순례").click();
+  assert.ok(g.find("취향 지도 배지 1/1 · 봄 축제 취재 배지 0/1"));
+  assert.ok(g.find("BGM 조각 5/5개 · 별사랑 관측 380/380점 · MANIA 콘티 12/12컷"));
+  const stale=g.find("봄 축제 취재 열기");g.find("취향 지도 열기").click();stale.click();
+  assert.ok(g.find("취미분과 취재 · 취향 지도"));g.find("사전으로").click();
+  g.find("해맞이 취미 체험 순례").click();g.find("봄 축제 취재 열기").click();
+  assert.ok(g.find("해맞이한마당 부스 취재 의뢰"));g.find("간식 부스 연습 열기").click();assert.equal(g.snackLaunches,1);
+  g.data.set(snack,"250");g.open.click();const saved=[...g.data.entries()];
+  g.find("해맞이 취미 체험 순례 ✓").click();assert.ok(g.find("✓ 취미 체험 순례 완료 · 축제 탐험가 배지 (기존 기록으로 판정)"));
+  assert.deepEqual([...g.data.entries()],saved);
+  const restored=setup(Object.fromEntries(saved),[],false,[],[],true);restored.open.click();
+  restored.find("해맞이 취미 체험 순례 ✓").click();assert.deepEqual([...restored.data.entries()],saved);
+  restored.data.set(star,"401");restored.find("사전으로").click();restored.find("해맞이 취미 체험 순례").click();
+  assert.ok(restored.find("BGM 조각 5/5개 · 별사랑 관측 0/380점 · MANIA 콘티 12/12컷"));
+  console.log("Festival hobby tour: existing badges, five thresholds, native activity handoff, stale control and no new save passed");
+ }
