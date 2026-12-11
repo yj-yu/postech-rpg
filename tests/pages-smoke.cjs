@@ -2345,7 +2345,7 @@ async function captureBuildingAudits(page){
   const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1','postech.penalty.best.v1','postech.group.photo.best.v1','postech.sciencewar.best.v1'];
   const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
   const earned=await snapshot();
-  const hobbyKeys=['postech.lexicon.v1','postech.lexicon.hobby.best.v1','postech.npc.talk.v1','postech.lexicon.hobby.match.best.v1','postech.lexicon.hobby.star.best.v1',storyboardKey];
+  const hobbyKeys=['postech.lexicon.v1','postech.lexicon.hobby.best.v1','postech.npc.talk.v1','postech.lexicon.hobby.match.best.v1','postech.lexicon.hobby.star.best.v1','postech.lexicon.hobby.storyboard.best.v1'];
   const hobbySnapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),hobbyKeys);
   const hobbyEarned=await hobbySnapshot();
   assert.equal(JSON.parse(hobbyEarned[1]),3,'reload fixture lacks earned hobby quiz');
