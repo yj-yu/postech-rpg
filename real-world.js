@@ -1969,7 +1969,7 @@ PRPG.initBlenderResidences=async function(w){
   const id=row?.osm,assetURL=PRPG.blenderResidenceAssetURL(row);
   // Three individually reviewed schematic candidates; staged and unknown scopes never load.
   const graduate=(id===136243065&&row.scope==="graduate-runtime-pilot")||
-   ([136243064,136243081].includes(id)&&row.scope==="graduate-runtime-extension");
+   ([136243064,136243081,136243098].includes(id)&&row.scope==="graduate-runtime-extension");
   if(!assetURL||!Number.isInteger(id)||(!graduate&&!PRPG.residenceFacadeName(id))||row.file!==id+".glb"||seen.has(id))continue;
   if(row.status!=="reference-informed-schematic"||!Number.isInteger(row.triangles)||row.triangles<=0||row.triangles>300000||!Number.isInteger(row.bytes)||row.bytes<=20||row.bytes>=12000000)continue;
   const b=w.D.b.find(b=>b.osm===id);

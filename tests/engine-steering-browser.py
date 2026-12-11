@@ -812,10 +812,12 @@ with sync_playwright() as p:
    seq=page.evaluate("""()=>{
     const w=PRPG.world,T=THREE,src=w.student,mesh=FleetModels.create('avante');
     const x=w.avatar.position.x+3,z=w.avatar.position.z;
-    mesh.position.set(x,w.ground(x,z)+.2,z);mesh.rotation.y=.63;w.scene.add(mesh);
+    // A fleet body can be nested under a translated/rotated pose group.
+    const carrier=new T.Group();carrier.position.set(x,w.ground(x,z)+.2,z);carrier.rotation.y=.63;
+    mesh.position.set(.4,0,-.2);carrier.add(mesh);w.scene.add(carrier);
     const entry=FleetModels.entry(mesh,0),door=mesh.getObjectByName('door-0');
     const outside=mesh.localToWorld(entry.clone().add(new T.Vector3(Math.sign(entry.x)*.6,0,0)));
-    const c={id:'avante',heading:Math.PI-mesh.rotation.y,visual:{mesh}};
+    const c={id:'avante',heading:Math.PI-carrier.rotation.y,g:carrier,visual:{mesh}};
     const live=src.getObjectByName('UpperLegL'),before=live.quaternion.clone(),active=w.activeVehicle;
     let enter,leave,takeover;
     try{
@@ -840,6 +842,12 @@ with sync_playwright() as p:
      const drop=mesh.localToWorld(entry.clone().add(new T.Vector3(Math.sign(entry.x)*2,0,0)));
      takeover=PRPG.createStagedTrafficTakeover(w,c,drop);
      if(!takeover||takeover.victim.model===takeover.entrant.model)throw Error('missing independent takeover actors');
+     const origin=mesh.getWorldPosition(new T.Vector3());
+     const beside=mesh.localToWorld(new T.Vector3(Math.sign(entry.x)*(FleetSpecs.avante.width/2+.75),0,entry.z+.2));
+     const back=mesh.localToWorld(new T.Vector3(Math.sign(entry.x)*(FleetSpecs.avante.width/2+1.12),0,entry.z+.55));
+     for(const [actual,expected] of [[takeover.car,origin],[takeover.beside,beside],[takeover.back,back]]){
+      if(Math.hypot(actual.x-expected.x,actual.z-expected.z)>.0001)throw Error('takeover uses local rather than world coordinates');
+     }
      const npcStart=takeover.victim.model.position.clone(),playerStart=takeover.entrant.model.position.clone();
      takeover.step(.78);
      const npcTravel=takeover.victim.model.position.distanceTo(npcStart),playerTravel=takeover.entrant.model.position.distanceTo(playerStart);
@@ -854,7 +862,7 @@ with sync_playwright() as p:
      if(!takeover.done||takeover.victim.model.parent||takeover.entrant.model.parent||Math.abs(door.rotation.y-rest)>.0001)throw Error('takeover cancel cleanup');
      if(!live.quaternion.equals(before)||w.activeVehicle!==active||src.parent!==w.avatar)throw Error('changed live authority');
      return {travel,opening,npcTravel,playerTravel,clean:true};
-    }finally{enter?.dispose();leave?.dispose();takeover?.dispose();mesh.removeFromParent();}
+    }finally{enter?.dispose();leave?.dispose();takeover?.dispose();carrier.removeFromParent();}
    }""")
    assert seq['clean'] and seq['travel']>.1 and seq['opening']>.2,seq
    print('Staged donor vehicle doorway and skeletal motion',body,seq)

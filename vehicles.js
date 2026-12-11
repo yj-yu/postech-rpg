@@ -517,7 +517,10 @@ function local(car,side,forward){
   npc.traverse(o=>{if(o.geometry?.type==="CylinderGeometry")owned.add(o.geometry);});
   const victim={model:npc,dispose(){npc.removeFromParent();for(const geo of owned)geo.dispose();owned.clear();}};
   const g={standingHeight:(x,z)=>w.ground?.(x,z)??0};
-  const car={x:mesh.position.x,z:mesh.position.z,yaw:Math.PI-c.heading,model:c.id};
+  // Donor local() takes world-space car coordinates; a retained fleet mesh
+  // may be parented under a pose group. Match the world-space seat and sill.
+  const origin=mesh.getWorldPosition(mesh.position.clone());
+  const car={x:origin.x,z:origin.z,yaw:Math.PI-c.heading,model:c.id};
   const half=FleetSpecs[c.id].width/2;
   let side=1;
   const inside=mesh&&FleetModels.seat(mesh,0),opening=mesh&&FleetModels.entry(mesh,0);
