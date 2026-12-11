@@ -320,6 +320,33 @@ with sync_playwright() as p:
   assert page.evaluate('w.renderer.render(w.scene,w.camera)')==[[.2,0,0],[.2,0,0]]
   print('touch' if mobile else 'keyboard','parked impact',first,end)
   page.close()
+ # Donor landing guard: trigger the real bounce state with a deterministic
+ # impulse, not a fake vehicle altitude. Native E/touch must remain seated
+ # until grounded; an unoccupied bouncing body must not be boardable.
+ for mobile in (False, True):
+  page=browser.new_page(viewport={'width':390,'height':844},is_mobile=mobile,has_touch=mobile)
+  page.set_content(html);page.add_script_tag(content=stub)
+  for name in ['collision.js','camera.js','player.js','fleet-adapter.js','vehicles.js']:page.add_script_tag(path=ROOT/name)
+  page.evaluate("()=>{const make=PRPG.vehicleBounce;PRPG.vehicleBounce=w=>window.landingBounce=make(w)}")
+  page.add_script_tag(content=setup)
+  def landing_action():
+   if mobile:page.locator('#action').tap()
+   else:page.keyboard.press('e')
+  landing_action();assert page.evaluate('w.activeVehicle===w.vehicles[0]&&!w.avatar.visible')
+  page.evaluate("landingBounce.bumpBody(w.activeVehicle.g,Math.PI,25,0);tick(6)")
+  assert page.evaluate('landingBounce.heightAboveGround(w.activeVehicle.g)>.4 && w.activeVehicle.g.position.y===.2')
+  landing_action()
+  assert page.evaluate("w.activeVehicle===w.vehicles[0]&&!w.avatar.visible&&document.getElementById('message').textContent.includes('착지')")
+  page.evaluate('tick(100)')
+  assert page.evaluate('!landingBounce.isAirborne(w.activeVehicle.g)')
+  landing_action();assert page.evaluate('!w.activeVehicle&&w.avatar.visible')
+  page.evaluate('landingBounce.bumpBody(w.vehicles[0].g,Math.PI,25,0);tick(6)')
+  assert page.evaluate('landingBounce.isAirborne(w.vehicles[0].g)')
+  landing_action();assert page.evaluate('!w.activeVehicle&&w.avatar.visible')
+  page.evaluate('tick(100)')
+  landing_action();assert page.evaluate('w.activeVehicle===w.vehicles[0]&&!w.avatar.visible')
+  print('Landing guard and grounded reboarding', 'touch' if mobile else 'keyboard')
+  page.close()
  # Main's parking-point priority and heading must survive engine integration.
  page=browser.new_page()
  page.set_content(html);page.add_script_tag(content=stub)
