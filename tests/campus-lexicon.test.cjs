@@ -30,7 +30,7 @@ function setup(values={},visited=[],withRecruit=false,mapPoi=poi,cast=[],withAct
  vm.runInNewContext(code,{PRPG,document,requestAnimationFrame:fn=>frames.push(fn),localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
  if(withActivities){
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../activities.js'),'utf8'),{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},performance:{now:()=>0}});
-  for(const name of ['ClubRecruit','GroupPhoto','UmbrellaPractice','ScienceWar','PenaltyPractice','FestivalSnack','RelayPractice','SpectatorPractice'])PRPG['init'+name]=()=>{};
+  for(const name of ['ClubRecruit','GroupPhoto','UmbrellaPractice','ScienceWar','PenaltyPractice','FestivalSnack','RelayPractice','SpectatorPractice','HoopPractice'])PRPG['init'+name]=()=>{};
   PRPG.initActivities(w);
  }
  PRPG.initMemes(w);
