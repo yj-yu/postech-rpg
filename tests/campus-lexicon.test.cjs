@@ -760,3 +760,19 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
   assert.ok(restored.find("BGM 조각 5/5개 · 별사랑 관측 0/380점 · MANIA 콘티 12/12컷"));
   console.log("Festival hobby tour: existing badges, five thresholds, native activity handoff, stale control and no new save passed");
  }
+
+// Combined Science War field tour: no new keys; clean spectator evidence cannot be inferred from best score.
+{
+ const P={};vm.runInNewContext(code,{PRPG:P});
+ const words=['pokawar','pokajun','cheero'],talks=['runner'],progress=P.scienceWarExchangeProgress;
+ assert.equal(progress(words,talks,5,5,8,true).complete,true);
+ for(const args of [[words.slice(1),talks,5,5,8,true],[words,[],5,5,8,true],[words,talks,4,5,8,true],[words,talks,5,4,8,true],[words,talks,5,5,7,true],[words,talks,5,5,8,false],[words,talks,5,5,8,'true'],[words,talks,6,5,8,true],[words,talks,5,5,101,true]])assert.equal(progress(...args).complete,false);
+ const clean='postech.spectator.clean.v1',values={[key]:JSON.stringify({w:words}),'postech.npc.talk.v1':JSON.stringify(talks),'postech.sciencewar.best.v1':'5','postech.penalty.best.v1':'5','postech.spectator.best.v1':'8',[clean]:'false'};
+ const g=setup(values,[],true,[]);g.open.click();g.find('포카전 교류 취재 순례').click();
+ assert.ok(g.find('과학과 체육 취재 배지 1/1 · 배려하는 응원단 배지 0/1'));
+ const stale=g.find('응원석 취재 열기');g.find('과학과 체육 취재 열기').click();stale.click();assert.ok(g.find('과학퀴즈 최고 5/5'));
+ g.find('사전으로').click();g.find('포카전 교류 취재 순례').click();g.find('응원석 취재 열기').click();assert.ok(g.find('예약석 실수 없는 완료 도장 0/1 · 기존 최고 점수만으로는 도장을 판정할 수 없습니다.'));
+ g.data.set(clean,'true');g.find('사전으로').click();const saved=[...g.data.entries()];g.find('포카전 교류 취재 순례 ✓').click();assert.ok(g.find('✓ 교류 취재 순례 완료 · 함께하는 포카전 배지 (기존 기록으로 판정)'));assert.deepEqual([...g.data.entries()],saved);
+ const restored=setup(Object.fromEntries(saved),[],false,[]);restored.open.click();restored.find('포카전 교류 취재 순례 ✓').click();assert.deepEqual([...restored.data.entries()],saved);
+ console.log('Science War exchange tour: existing records, strict clean badge, stale controls and reload passed');
+}
