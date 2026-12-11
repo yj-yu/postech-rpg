@@ -202,3 +202,8 @@ body #ph-chatbtn.off{opacity:.7}
 #net-box #mp-chat-log b{color:#9fd3ff;font-weight:600}
 #net-box #mp-chat-log .sys{color:#f0b33a}
 #net-box #mp-chat-log .near b{color:#a7e8b4}
+
+/* Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: original mobile overlay close targets. POSTECH uses the existing .ui-x and .gm-x controls. */
+@media (max-width:760px), (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+ html body .ui-x,html body .gm-x{min-width:48px!important;min-height:48px!important;font-size:18px}
+}
