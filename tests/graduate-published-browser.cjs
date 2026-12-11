@@ -7,7 +7,7 @@ async function run(){
  const target=targetFor(process.argv.slice(2));
  fs.mkdirSync(out,{recursive:true});
  // Never leave an earlier success report behind when a new audit fails.
- for(const suffix of ['','-1'])fs.rmSync(path.join(out,target.prefix+suffix+'-audit.json'),{force:true});
+ for(const suffix of ['','-1','-3'])fs.rmSync(path.join(out,target.prefix+suffix+'-audit.json'),{force:true});
  let manifest;
  if(target.expected){
   const url=new URL('models/blender-buildings/manifest.json',target.base);
@@ -17,7 +17,7 @@ async function run(){
  }else manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
  const rows=releaseRows(manifest);
  for(const row of rows){
-  await audit({...target,prefix:target.prefix+(row.osm===136243064?'-1':'')},manifest,row);
+  await audit({...target,prefix:target.prefix+(row.osm===136243064?'-1':row.osm===136243081?'-3':'')},manifest,row);
  }
 }
 async function audit(target,manifest,row){
@@ -53,8 +53,8 @@ async function audit(target,manifest,row){
         samples.push({quality,d,near});
        }
       }
-      // Pick the midpoint of the two closest bounding-box intervals. This
-      // maximizes shared near coverage without changing actual OSM positions.
+      // Pick the midpoint of the aggregate bounding-box intervals. Record
+      // actual shared coverage without changing any OSM positions.
       const all=assets.filter(a=>a.graduate);
       if(all.length!==graduateIds.length||!graduateIds.every(id=>all.some(a=>a.id===id)))throw Error('Joint graduate inventory mismatch');
       const midpoint=(lo,hi)=> (Math.max(...all.map(a=>a[lo]))+Math.min(...all.map(a=>a[hi])))/2;
