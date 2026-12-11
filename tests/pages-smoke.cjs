@@ -2396,6 +2396,22 @@ async function captureBuildingAudits(page){
    assert(samples.inset.top>=0&&samples.inset.height>0&&samples.inset.bottom<=samples.height-140&&samples.inset.resultHit&&samples.inset.resultBottom<=samples.inset.bottom,'map search result must remain reachable '+JSON.stringify(samples));
    const restored=await page.locator('#ui-map>.ui-sheet').evaluate(el=>el.getBoundingClientRect().bottom);
    assert(Math.abs(restored-samples.before.bottom)<=3,'map sheet did not restore after keyboard');
+   // Gwanak ui-phone.js: focus recovery runs after the keyboard settles.
+   // Instrument only the real search input, retaining native scrollIntoView.
+   const focusRecovery=await mapSearch.evaluate(async input=>{
+    const original=input.scrollIntoView,own=Object.getOwnPropertyDescriptor(input,'scrollIntoView');
+    const close=document.getElementById('ui-mapX');let calls=0;
+    input.scrollIntoView=function(options){if(options?.block==='nearest')calls++;return original.call(this,options);};
+    const wait=()=>new Promise(resolve=>setTimeout(resolve,550));
+    try{
+     close.focus();input.focus();await wait();
+     const focused=calls,stillFocused=document.activeElement===input;
+     close.focus();input.focus();close.focus();await wait();
+     return {focused,stillFocused,afterBlur:calls};
+    }finally{if(own)Object.defineProperty(input,'scrollIntoView',own);else delete input.scrollIntoView;}
+   });
+   assert(focusRecovery.stillFocused&&focusRecovery.focused>=1,'phone map search focus recovery missing '+JSON.stringify(focusRecovery));
+   assert.equal(focusRecovery.afterBlur,focusRecovery.focused,'delayed map search recovery must not scroll after focus moves');
   }
   await activate(mapResult);
   assert.equal(await page.locator('#ui-pick h3').textContent(),selectedName,'map search must select a real mapped place');
