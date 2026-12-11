@@ -545,7 +545,7 @@ async function auditGraduateRuntimePilot(page,name){
  assert(!fs.existsSync(path.join(root,row.file)),'Pilot must not be published yet');
  const manifestRoute='**/models/blender-buildings/manifest.json',assetRoute='**/models/blender-buildings/'+row.file+'*';
  let mode='staged',requests=0;
- await page.evaluate(()=>__g.world.blenderResidencesReady);
+ await page.evaluate(async()=>{await __g.world.blenderResidencesReady;});
  await page.route(manifestRoute,route=>route.fulfill({contentType:'application/json',body:JSON.stringify({schema:1,models:[{...row,scope:mode==='staged'?row.scope:'graduate-runtime-pilot',gradeBaseY:row.gradeBaseY+(mode==='stale'?1:0)}]})}));
  await page.route(assetRoute,route=>{requests++;return mode==='missing'?route.fulfill({status:404,body:''}):route.fulfill({contentType:'model/gltf-binary',body:raw})});
  try{
