@@ -14,6 +14,7 @@ PRPG.initActivities=function(w){
  PRPG.initFestivalSnack(w);
  PRPG.initRelayPractice(w);
  PRPG.initSpectatorPractice(w);
+ PRPG.initHoopPractice(w);
  const games={festival:["축제 응원","응원 박수"],sports:["단합대회","계주 응원 박수"],marine:["가상 훈련장","체력 훈련 박수"],steel:["가상 물류 지구","안전 점검 확인"],pond:["연못 산책","추억 사진 기록"]};
  const key="postech.activities.v1";
  const b=document.createElement("button"),out=document.createElement("div");
@@ -702,6 +703,78 @@ PRPG.initSpectatorPractice=function(w){
  function finish(){const st=game.state;stop();phase="finished";best=PRPG.spectatorRecord(PRPG.spectatorRecord(best,read()),st.score);try{localStorage.setItem(key,JSON.stringify(best))}catch{}
    if(PRPG.spectatorCleanRound(st)){try{localStorage.setItem("postech.spectator.clean.v1","true")}catch{}}
   root.replaceChildren(el("h3",st.result),el("p","안내 "+st.score+"명 · 최고 "+best+"명"+(st.badge?" · 배려하는 응원단 도장":"")),owned("다시 도전",start),owned("처음으로",menu));}
+ document.addEventListener("visibilitychange",()=>{last=null;});
+ for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();if(type==="keydown"&&e.repeat&&(e.key===" "||e.key==="Enter"))e.preventDefault();e.stopImmediatePropagation();}},true);
+ dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
+};
+})();
+
+
+/* Direct timing core from read-only Gwanak sports.js blob 7f877a5d7071338268df3e6f72ded83605e116da.
+ * setZone / shoot / mgTick: distance, phase, hit window and near-miss probability
+ * unchanged. Native POSTECH practice adapter; simulated distances, five shots,
+ * local completed-round record only. No upstream world, XP, meshes or save keys.
+ * Same-owner requested code reuse, no third-party assets.
+ * Official: https://pokawar.postech.ac.kr/pokawar/index.do
+ * Facility: https://www.postech.ac.kr/kor/college-life/gym.do
+ * Unofficial context: https://m.namu.moe/w/포카전
+ */
+(function(){
+"use strict";
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const distances=[2,3.5,5,6,7];
+PRPG.createHoopPractice=function(rng=Math.random){
+ const MG={ph:0,shots:0,made:0,over:false,dist:distances[0],zc:0,zw:0,spd:0};
+ function setZone(){const dist=distances[MG.shots];MG.dist=dist;MG.zc=0.62;MG.zw=clamp(0.15-dist*0.011,0.05,0.14);MG.spd=0.9+dist*0.08;}
+ setZone();
+ return {
+  state:MG,
+  marker(){const m=(Math.sin(MG.ph)+1)/2;return m;},
+  step(dt){if(!MG.over&&Number.isFinite(dt)&&dt>0){MG.ph+=dt*MG.spd*3.2;MG.ph%=2*Math.PI;}},
+  shoot(){
+   if(MG.over)return null;
+   const m=(Math.sin(MG.ph)+1)/2;const off=Math.abs(m-MG.zc);
+   const made=off<MG.zw||(off<MG.zw*1.6&&rng()<0.4);
+   const result={made,dist:MG.dist,marker:m};
+   MG.shots++;if(made)MG.made++;
+   MG.over=MG.shots===distances.length;
+   if(!MG.over){MG.ph=0;setZone();}
+   return result;
+  }
+ };
+};
+PRPG.hoopRecord=function(a,b){const valid=n=>Number.isInteger(n)&&n>=0&&n<=5;return Math.max(valid(a)?a:0,valid(b)?b:0);};
+PRPG.initHoopPractice=function(w){
+ const key="postech.hoop.best.v1",record=PRPG.hoopRecord;
+ let best=0,game=null,raf=0,last=null,epoch=0,phase="closed";
+ const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
+ const btn=(label,fn)=>{const e=el("button",label);e.type="button";e.onclick=fn;e.style.minHeight="44px";return e;};
+ const dialog=el("dialog");dialog.id="hoop-practice";dialog.setAttribute("aria-labelledby","hoop-title");
+ const title=el("h2","포카전 · 농구 슛 연습");title.id="hoop-title";
+ const intro=el("p","실제 포카전 농구 종목에서 착안한 창작 연습입니다. 거리와 점수는 게임용이며 실제 경기 기록이나 체육관 이용 허가가 아닙니다.");
+ const source=el("a","포카전 공식 안내");source.href="https://pokawar.postech.ac.kr/pokawar/index.do";source.target="_blank";source.rel="noopener noreferrer";
+ const root=el("section");dialog.append(title,intro,source,root,btn("캠퍼스로 돌아가기",()=>dialog.close()));document.body.append(dialog);
+ const sync=()=>{best=PRPG.activityBestFromStorage(key,best,record);};
+ function stop(){if(raf)cancelAnimationFrame(raf);raf=0;last=null;epoch++;}
+ const owned=(label,fn)=>{const token=epoch;return btn(label,()=>{if(dialog.open&&token===epoch)fn();});};
+ const open=btn("포카전 농구 슛",()=>{if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 참여하세요.";return;}if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();});open.id="hoop-open";document.querySelector("aside").append(open);
+ function menu(){stop();sync();game=null;phase="menu";root.replaceChildren(el("p","최고 "+best+"/5"+(best===5?" · 농구 슈터 도장":"")),el("p","다섯 거리에서 슛을 연습하세요. 움직이는 막대가 초록 구간에 들어오면 슛! 화면을 벗어나면 시간이 멈춥니다."),owned("연습 시작",()=>{game=PRPG.createHoopPractice();prepare();}));}
+ function prepare(){
+  stop();phase="aiming";const token=epoch,st=game.state;
+  const status=el("p",(st.shots+1)+"/5 · 거리 "+st.dist+"m · 성공 "+st.made+"회");
+  const bar=el("div");bar.setAttribute("aria-hidden","true");bar.style.cssText="position:relative;height:20px;background:#3a4150;border-radius:8px;overflow:hidden";
+  const zone=el("div");zone.style.cssText="position:absolute;top:0;bottom:0;background:#3fbf6a;left:"+((st.zc-st.zw)*100)+"%;width:"+(st.zw*200)+"%";
+  const marker=el("div");marker.style.cssText="position:absolute;top:0;bottom:0;width:4px;background:#ffd54a";bar.append(zone,marker);
+  const cue=el("p","");cue.style.minHeight="1.5em";
+  function render(){const m=game.marker();marker.style.left="calc("+m*100+"% - 2px)";const text=Math.abs(m-st.zc)<st.zw?"슛 타이밍!":"타이밍 기다리기";if(cue.textContent!==text)cue.textContent=text;}
+  function frame(t){if(token!==epoch||phase!=="aiming"||!dialog.open)return;raf=0;if(document.hidden)last=null;else{if(last!==null)game.step((t-last)/1000);last=t;render();}raf=requestAnimationFrame(frame);}
+  root.replaceChildren(status,bar,cue,owned("슛!",()=>{
+   if(phase!=="aiming"||document.hidden)return;
+   const result=game.shoot();stop();phase="result";
+   if(game.state.over){sync();best=record(best,game.state.made);try{localStorage.setItem(key,JSON.stringify(best))}catch{}}
+   root.replaceChildren(el("h3",result.made?"슛 성공!":"아쉬운 슛"),el("p","성공 "+game.state.made+"/"+game.state.shots+(game.state.over?" · 최고 "+best+"/5"+(game.state.made===5?" · 농구 슈터 도장":""):"")),game.state.over?owned("다시 도전",()=>{game=PRPG.createHoopPractice();prepare();}):owned("다음 슛",prepare),owned("처음으로",menu));
+  }));render();raf=requestAnimationFrame(frame);
+ }
  document.addEventListener("visibilitychange",()=>{last=null;});
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();if(type==="keydown"&&e.repeat&&(e.key===" "||e.key==="Enter"))e.preventDefault();e.stopImmediatePropagation();}},true);
  dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
