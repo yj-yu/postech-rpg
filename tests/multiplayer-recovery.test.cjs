@@ -5,12 +5,18 @@ const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../multiplayer.js'),'utf8');
 function fixture(){
  const nodes=new Map(),storage=new Map(),sockets=[],timers=new Map();let nextTimer=0;
- const make=()=>({textContent:'',value:'',children:[],dataset:{},events:[],dispatchEvent(e){this.events.push(e.type);return true},replaceChildren(){this.children=[]},append(n){this.children.push(n)}});
+ // Minimal DOM double: textContent aggregates descendants, append accepts multiple nodes.
+ const make=(tag='div')=>({tagName:tag.toUpperCase(),className:'',_text:'',value:'',children:[],dataset:{},events:[],
+  get textContent(){return this._text+this.children.map(n=>n.textContent).join('')},
+  set textContent(v){this._text=String(v);this.children=[]},
+  dispatchEvent(e){this.events.push(e.type);return true},replaceChildren(){this.textContent=''},
+  append(...nodes){this.children.push(...nodes)},get firstElementChild(){const n=this.children[0];return n&&{remove:()=>this.children.shift()}}
+ });
  const $=id=>{if(!nodes.has(id))nodes.set(id,make());return nodes.get(id)};
  class WS{static OPEN=1;constructor(url){this.url=url;this.readyState=1;sockets.push(this)}send(s){this.sent=s}close(){this.readyState=3;this.onclose?.()}receive(m){this.onmessage({data:JSON.stringify(m)})}}
  const w={D:{prototype:false},clock:{enterOnline(){},leaveOnline(){}},setMultiplayerVisits(v){this.visits=v}};
  const PRPG={getVisited:()=>new Set(),keys:new Set()};
- const sandbox={PRPG,THREE:{},URL,URLSearchParams,Event,location:{search:''},window:{},document:{getElementById:$,createElement:make},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},WebSocket:WS,setTimeout:(fn,delay)=>{const n=++nextTimer;timers.set(n,{fn,delay});return n},clearTimeout:n=>timers.delete(n)};
+ const sandbox={PRPG,THREE:{},URL,URLSearchParams,Event,location:{search:''},window:{},document:{getElementById:$,createElement:make,createTextNode:text=>({textContent:String(text)})},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},WebSocket:WS,setTimeout:(fn,delay)=>{const n=++nextTimer;timers.set(n,{fn,delay});return n},clearTimeout:n=>timers.delete(n)};
  vm.runInNewContext(source,sandbox);PRPG.initMultiplayer(w);
  const url='ws://localhost:8787',key='postech.net.v1:'+url+'/ws';
  function connect(){w.multiplayer.connect(url);return sockets.at(-1)}
@@ -57,6 +63,18 @@ for(const [event,notice] of [['kicked','다른 기기에서 같은 캐릭터로 
  ws.receive({t:'chat',id:'other',m:'fresh',at:Date.now()});
  assert.equal(log.events.filter(e=>e==='postech-chat-incoming').length,1);
  assert.equal(log.events.at(-1),'postech-chat-incoming');
+ const literal='<img src=x onerror=alert(1)>';
+ ws.receive({t:'chat',id:'other',name:literal,m:literal,scope:'near'});
+ const near=log.children.at(-1);
+ assert.equal(near.className,'near');
+ assert.equal(near.children[0].tagName,'B');
+ assert.equal(near.children[0].textContent,literal);
+ assert.equal(near.textContent,literal+': '+literal);
+ ws.receive({t:'chat',id:'other',m:'system only',sys:true});
+ const system=log.children.at(-1);
+ assert.equal(system.className,'sys');
+ assert.equal(system.children.length,0);
+ assert.equal(system.textContent,'system only');
  f.w.multiplayer.disconnect();
  assert.equal(log.events.at(-1),'postech-chat-reset');
 }
