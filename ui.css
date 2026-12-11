@@ -207,3 +207,11 @@ body #ph-chatbtn.off{opacity:.7}
 @media (max-width:760px), (orientation:landscape) and (max-height:500px) and (pointer:coarse){
  html body .ui-x,html body .gm-x{min-width:48px!important;min-height:48px!important;font-size:18px}
 }
+
+/* Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2:
+   #net-lobby .pane and input/select. POSTECH uses one native modal dialog,
+   so adapt the donor's bottom alignment to its fixed-position dialog box. */
+@media (max-width:760px), (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+ html body #multiplayer[open]{position:fixed;inset:auto 0 var(--ui-kb,0px) 0;margin:0;width:100vw;max-width:100vw;border-radius:18px 18px 0 0;max-height:calc(100dvh - var(--ui-kb,0px) - env(safe-area-inset-top,0px) - 16px);padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+ html body #multiplayer input,html body #multiplayer select{font-size:16px}
+}
