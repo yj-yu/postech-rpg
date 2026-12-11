@@ -100,3 +100,52 @@ console.log('NPC upstream routing, safe patrol and moving-vehicle avoidance pass
  assert.equal(gaits.at(-1).phase,phase);assert.ok(gaits.at(-1).amount<.3);
  console.log('NPC visual height/gait easing, exact collision snapshot and invalid terrain passed');
 }
+
+/* Use a real moving campus actor and its installed collision provider, not
+ * a handcrafted pedestrian circle. Exercise the Gwanak-derived parked skid
+ * adapter on both ground and airborne friction. No WebGL is implied here. */
+{
+ vm.runInContext(fs.readFileSync('vehicles.js','utf8'),ctx);
+ for(const airborne of [false,true]){
+  const meshes=[];
+  ctx.document={createElement:()=>({setAttribute(){}}),querySelector:()=>({append(){}})};
+  ctx.localStorage={getItem:()=>null};
+  P.makeStudent=()=>({position:{set(x,y,z){Object.assign(this,{x,y,z});}},rotation:{},visible:true});
+  P.humanGait=()=>{};
+  const w=world([road([[0,0],[20,0]])]);
+  w.D.poi=[{id:'stairs',c:[-9,-7]}];
+  w.avatar={visible:true,position:{x:-40,z:-40}};
+  w.scene={add:g=>meshes.push(g)};
+  const update=P.initCampusNPCs(w),g=meshes[0];
+  assert.ok(g,'expected a routed campus NPC');
+  const initial=g.position.x;
+  for(let i=0;i<10;i++)update(.1);
+  assert.ok(g.position.x>initial+1,'NPC must actually walk before the skid');
+  const car={g:{position:{x:g.position.x,z:-5}},heading:Math.PI,radius:2.4};
+  w.vehicles.push(car);
+  const q={vx:0,vz:12,spin:.25};
+  const startX=g.position.x,startZ=car.g.position.z;
+  let stopped=false;
+  for(let i=0;i<20;i++){
+   update(.05);
+   const people=w.campusPedestrianObstacles();
+   assert.equal(people.length,1);
+   assert.equal(people[0].x,g.position.x);
+   assert.equal(people[0].z,g.position.z);
+   // Counterfactual unobstructed motion establishes why the skid ends.
+   const free=P.vehicleSkidStep({...q},.05,airborne);
+   const result=P.parkedSkidStep(w,car,q,.05,{airborne,cars:w.vehicles,pedestrians:people,active:null});
+   Object.assign(car.g.position,{x:result.next.x,z:result.next.z});
+   assert.ok(P.canStand(car.g.position.x,car.g.position.z,car.radius,people,w.bounds),'skid overlaps moving actor');
+   if(result.done){
+    assert.ok(!free.done,'must stop at actor, not merely run out of momentum');
+    assert.ok(free.dz>0,'unobstructed car would still move');
+    stopped=true;break;
+   }
+  }
+  assert.ok(stopped,'moving campus actor must stop the parked skid');
+  assert.ok(car.g.position.z>startZ,'skid should travel before contact');
+  assert.ok(g.position.x>startX,'actor must still move during approach');
+ }
+ console.log('Moving campus NPC provider stops grounded and airborne parked skids without overlap');
+}
