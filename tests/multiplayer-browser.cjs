@@ -149,6 +149,10 @@ async function run(){
   assert.equal(await chatInput.inputValue(),'','sent chat input did not clear');
   await b.waitForFunction(()=>document.getElementById('mp-chat-log').textContent.includes('브라우저 연결 검사'));
   assert.equal(await b.locator('#mp-chat-log').evaluate(el=>getComputedStyle(el,'::before').content),'none','empty hint must disappear on real message');
+  const namedRow=b.locator('#mp-chat-log > div').filter({hasText:'브라우저 연결 검사'}).last();
+  assert.equal(await namedRow.locator('b').count(),1,'donor named chat row missing');
+  assert.equal(await namedRow.locator('b').evaluate(el=>getComputedStyle(el).color),'rgb(159, 211, 255)','donor name color');
+  assert.equal(await namedRow.evaluate(el=>el.classList.contains('near')||el.classList.contains('sys')),false,'ordinary chat must not be marked near or system');
   stage='authenticated narrow-screen chat focus';activePage=b;await b.bringToFront();
   // Same real client and original shared form; narrow viewport invokes donor phone layout.
   await b.setViewportSize({width:390,height:844});
