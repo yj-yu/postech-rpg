@@ -6,6 +6,8 @@ const id=136243065,root='_site/models/blender-buildings',out='smoke-output';
 async function run(){
  const target=targetFor(process.argv.slice(2));
  fs.mkdirSync(out,{recursive:true});
+ // Never leave an earlier success report behind when a new audit fails.
+ fs.rmSync(path.join(out,target.prefix+'-audit.json'),{force:true});
  let manifest;
  if(target.expected){
   const url=new URL('models/blender-buildings/manifest.json',target.base);
@@ -56,7 +58,7 @@ async function run(){
       }
       const timing=performance.getEntriesByType('resource').find(r=>{const u=new URL(r.name);return u.pathname.endsWith('/'+id+'.glb')&&u.searchParams.get('v')===sha});
       if(!timing)throw Error('Missing actual content-addressed HTTP resource timing');
-      return {samples,frames,shots,triangles:e.detail.userData.triangles,resource:{duration:timing.duration,encodedBodySize:timing.encodedBodySize,transferSize:timing.transferSize},terrainObstructed:view.terrainObstructed};
+      return {samples,frames,shots,triangles:e.detail.userData.triangles,resource:{duration:timing.duration,encodedBodySize:timing.encodedBodySize,decodedBodySize:timing.decodedBodySize,transferSize:timing.transferSize},terrainObstructed:view.terrainObstructed};
      }finally{w.options=oldOptions;w.avatar.position.copy(start);w.updateLandmarks(0);w.renderer.render(w.scene,w.camera)}
     },{id,sha:row.sha256,count:manifest.models.length});
     assert.equal(responses.length,1);assert.equal(responses[0].status(),200);
@@ -67,7 +69,9 @@ async function run(){
     verifyBody(await responses[0].body(),row);
     if(target.expected)verifyBuild(target,await page.locator('#build-version').textContent());
     assert.equal(report.triangles,row.triangles);assert.equal(report.samples.length,15);
-    assert.equal(report.resource.encodedBodySize,row.bytes);
+    // A public CDN may compress the wire representation; verify decoded bytes.
+    assert.equal(report.resource.decodedBodySize,row.bytes);
+    if(!target.expected)assert.equal(report.resource.encodedBodySize,row.bytes);
     for(const shot of report.shots){
      const raw=Buffer.from(shot.png,'base64');
      assert(raw.length>1000&&raw.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
