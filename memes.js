@@ -1251,7 +1251,12 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   start.disabled=words!==3||!met;
   const match=button("보드게임 조각 맞추기",()=>{if(dialog.open&&owner===reviewGeneration&&hobbyProgress().complete)hobbyMatchCard();});
   match.disabled=!complete;
-  root.append(start,el("p","후속 창작 활동 · 조각 맞추기 최고 "+PRPG.hobbyMatchRecord(0,read("postech.lexicon.hobby.match.best.v1"))+"개"),match,button("사전으로",book));
+  const starReady=typeof PRPG.createUmbrellaGame==="function"&&typeof PRPG.umbrellaRecord==="function";
+  const star=button("별사랑 관측 카드",()=>{if(dialog.open&&owner===reviewGeneration&&hobbyProgress().complete&&starReady)hobbyStarCard();});
+  star.disabled=!complete||!starReady;
+  const starBest=starReady?PRPG.umbrellaRecord(0,read("postech.lexicon.hobby.star.best.v1")):0;
+  root.append(start,el("p","후속 창작 활동 · 조각 맞추기 최고 "+PRPG.hobbyMatchRecord(0,read("postech.lexicon.hobby.match.best.v1"))+"개"),match,
+   el("p","별사랑 관측 카드 최고 "+starBest+"/400점"+(starBest>=380?" · 별빛 기록 도장":"")),star,button("사전으로",book));
  }
  // Native activity inside the existing life card; no new shell or network API.
  function hobbyMatchCard(){
@@ -1301,6 +1306,72 @@ PRPG.initCampusLexicon=function(w,hearRumor){
      best=PRPG.hobbyMatchRecord(PRPG.hobbyMatchRecord(best,read(key)),game.state.n);
      let saved=true;try{localStorage.setItem(key,JSON.stringify(best));}catch{saved=false;}
      root.replaceChildren(heading,el("p",game.state.result),el("p","맞춘 조각 "+game.state.n+"개 · 최고 "+best+"개"+(saved?" (이 기기에 저장)":" (저장 실패)")),button("다시 도전",()=>{if(current())hobbyMatchCard();}),back);
+     return;
+    }
+    render();
+   }
+   requestAnimationFrame(frame);
+  }
+ }
+ // Direct reuse of the existing Gwanak campushappen.js umbrellaGame port
+ // (activities.js createUmbrellaGame): identical memory rounds, distractors,
+ // timing and scoring. Only fictional observation labels and local save differ.
+ // Sources: https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do
+ // https://d.namu.moe/w/포항공과대학교/동아리
+ // Not an actual sky map, observation schedule, or club membership record.
+ function hobbyStarCard(){
+  if(!dialog.open||!hobbyProgress().complete||typeof PRPG.createUmbrellaGame!=="function")return;
+  const owner=++reviewGeneration,key="postech.lexicon.hobby.star.best.v1";
+  const current=()=>dialog.open&&reviewGeneration===owner;
+  const heading=el("h3","별사랑 관측 카드"),status=el("p"),feedback=el("p");
+  status.setAttribute("role","status");feedback.setAttribute("aria-live","polite");
+  const sectors=["북","북동","동","남동","남","남서","서","북서"],patterns=["⋆ 점 하나","⋆⋆ 나란히","△ 삼각형","◇ 마름모"],lights=["밝게","은은하게"];
+  const describe=u=>sectors[u.c]+" · "+patterns[u.p]+" · "+lights[u.h];
+  const record=PRPG.umbrellaRecord;
+  let best=record(0,read(key)),game=null,last=null,signature="",seenVisibility=visibilityEpoch;
+  const back=button("취향 지도로",()=>{if(current())hobbyCard();});
+  const begin=button("관측 연습 시작",()=>{
+   if(!current()||game)return;
+   if(!visibilityListening){document.addEventListener("visibilitychange",()=>{visibilityEpoch++;});visibilityListening=true;}
+   seenVisibility=visibilityEpoch;
+   game=PRPG.createUmbrellaGame();game.start();render();requestAnimationFrame(frame);
+  });
+  root.replaceChildren(heading,el("p","별사랑의 천체관측 활동에서 착안한 창작 기억력 게임입니다. 가상의 관측 카드에서 방향, 모양, 밝기를 기억한 뒤 같은 카드를 찾으세요. 실제 별자리나 관측 일정은 아닙니다. 4라운드, 오답은 2초 차감."),el("p","최고 "+best+"/400점"),begin,back);
+  function render(){
+   if(!current()||!game)return;
+   const st=game.state,sig=st.round+":"+st.ph;
+   if(sig!==signature){
+    signature=sig;
+    const round=el("p","관측 "+(st.round+1)+"/4");
+    if(st.ph==="show")root.replaceChildren(heading,round,status,el("p","기억할 관측 카드: "+describe(st.me)),feedback,back);
+    else if(st.ph==="find"){
+     const grid=el("div"),roundId=st.round;
+     grid.setAttribute("role","group");grid.setAttribute("aria-label","가상 관측 카드 선택");
+     grid.style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px";
+     grid.append(...st.list.map((u,i)=>{
+      const b=button(describe(u),()=>{
+       if(!current()||document.hidden||game.state.over||game.state.round!==roundId||game.state.ph!=="find"||game.state.rt<=0)return;
+       game.choose(i);render();
+      });b.style="min-height:44px;white-space:normal;overflow-wrap:anywhere";return b;
+     }));
+     root.replaceChildren(heading,round,status,grid,feedback,back);
+    }else root.replaceChildren(heading,round,status,feedback,back);
+   }
+   const label=st.score+"점 · "+(st.ph==="show"?"기억 "+Math.max(0,Math.ceil(st.pt))+"초":st.ph==="find"?"찾기 "+Math.max(0,Math.ceil(st.rt))+"초":"관측 결과");
+   if(status.textContent!==label)status.textContent=label;
+   const msg=st.sayT>0?(st.ph==="find"?"다른 카드예요 · 2초 차감":st.ph==="res"?(st.rt<=0?"관측 시간 종료":"관측 카드 일치!"):""):"";
+   if(feedback.textContent!==msg)feedback.textContent=msg;
+  }
+  function frame(t){
+   if(!current()||!game||game.state.over)return;
+   if(seenVisibility!==visibilityEpoch){seenVisibility=visibilityEpoch;last=null;}
+   if(document.hidden)last=null;
+   else{
+    if(last!==null)game.step(Math.min(.25,Math.max(0,(t-last)/1000)));last=t;
+    if(game.state.over){
+     best=record(record(best,read(key)),game.state.score);
+     let saved=true;try{localStorage.setItem(key,JSON.stringify(best));}catch{saved=false;}
+     root.replaceChildren(heading,el("p","관측 완료 · "+game.state.score+"/400점"),el("p","최고 "+best+"/400점"+(best>=380?" · 별빛 기록 도장":"")+(saved?" (이 기기에 저장)":" (저장 실패)")),button("다시 도전",()=>{if(current())hobbyStarCard();}),back);
      return;
     }
     render();
