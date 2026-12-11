@@ -666,3 +666,33 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
   assert.equal(ready.data.has("postech.lexicon.hobby.match.best.v1"),false);
   console.log("Hobby match: visibility transitions and stale RAF ownership passed");
  }
+
+ // Star observation adapter: use original umbrella core without altering its records.
+ {
+  const starKey="postech.lexicon.hobby.star.best.v1",umbrellaKey="postech.umbrella.best.v1";
+  const values={[key]:'{"w":["hobby-bgm","hobby-mania","starlovers"]}',"postech.npc.talk.v1":'["club"]',"postech.lexicon.hobby.best.v1":"3",[umbrellaKey]:"390"};
+  const locked=setup({},[],false,poi,[],true);
+  locked.open.click();locked.find("취미분과 취재").click();assert.equal(locked.find("별사랑 관측 카드").disabled,true);
+  const ready=setup(values,[],false,poi,[],true);
+  let seed=42,game,now=0;
+  const factory=ready.PRPG.createUmbrellaGame;
+  ready.PRPG.createUmbrellaGame=()=>game=factory(()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296));
+  const tick=(dt=250)=>{now+=dt;assert.equal(ready.frames.length,1);ready.frames.shift()(now);};
+  const until=pred=>{for(let i=0;i<300&&!pred();i++)tick();assert.ok(pred());};
+  ready.open.click();ready.find("취미분과 취재 ✓").click();ready.find("별사랑 관측 카드").click();ready.find("관측 연습 시작").click();
+  until(()=>game.state.ph==="find");
+  const rt=game.state.rt;ready.setHidden(true);ready.setHidden(false);tick(10000);assert.equal(game.state.rt,rt);
+  const grid=()=>ready.root.children.find(e=>e.attrs["aria-label"]==="가상 관측 카드 선택");
+  const right=()=>game.state.list.findIndex(u=>u.c===game.state.me.c&&u.p===game.state.me.p&&u.h===game.state.me.h);
+  const stale=grid().children[(right()+1)%game.state.list.length];
+  grid().children[right()].click();until(()=>game.state.round===1&&game.state.ph==="find");
+  const before=game.state.rt;stale.click();assert.equal(game.state.rt,before);
+  for(let i=1;i<4;i++){until(()=>game.state.ph==="find");grid().children[right()].click();until(()=>game.state.over||game.state.ph==="show");}
+  assert.equal(game.state.over,true);assert.equal(ready.frames.length,0);assert.ok(Number(ready.data.get(starKey))>=380);
+  assert.equal(ready.data.get(umbrellaKey),"390");ready.find("취향 지도로").click();
+  assert.ok(ready.find("별사랑 관측 카드 최고 "+ready.data.get(starKey)+"/400점 · 별빛 기록 도장"));
+  const restored=setup(Object.fromEntries(ready.data),[],false,poi,[],true);restored.open.click();restored.find("취미분과 취재 ✓").click();
+  assert.ok(restored.find("별사랑 관측 카드 최고 "+ready.data.get(starKey)+"/400점 · 별빛 기록 도장"));
+  const saved=ready.data.get(starKey);ready.find("별사랑 관측 카드").click();ready.find("관측 연습 시작").click();ready.find("취향 지도로").click();tick();assert.equal(ready.frames.length,0);assert.equal(ready.data.get(starKey),saved);
+  console.log("Star observation: donor rounds, unlock, hidden gap, stale controls, score and save isolation passed");
+ }

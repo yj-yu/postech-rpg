@@ -1125,6 +1125,46 @@ async function captureBuildingAudits(page){
   }
   await activate(recruit.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
   await recruit.waitFor({state:'hidden'});
+  // Use visible observation cards and normal desktop clicks/mobile taps.
+  // No timer, RNG, engine state or localStorage injection.
+  const starKey='postech.lexicon.hobby.star.best.v1';
+  const playStar=async()=>{
+   const snapshot=()=>page.evaluate(key=>[localStorage.getItem(key),localStorage.getItem('postech.umbrella.best.v1')],starKey);
+   const before=await snapshot();assert.equal(before[0],null,'fresh observation already has a score');
+   const start=async()=>{
+    await activate(lex.getByRole('button',{name:'별사랑 관측 카드',exact:true}));
+    await activate(lex.getByRole('button',{name:'관측 연습 시작',exact:true}));
+   };
+   const sample=lex.locator('section p').filter({hasText:/^기억할 관측 카드: /});
+   const cards=lex.getByRole('group',{name:'가상 관측 카드 선택'}).getByRole('button');
+   await start();
+   await sample.waitFor({state:'visible'});
+   await activate(lex.getByRole('button',{name:'취향 지도로',exact:true}));
+   assert.deepEqual(await snapshot(),before,'aborted observation changed a record');
+   await start();
+   for(let i=0;i<4;i++){
+    await sample.waitFor({state:'visible',timeout:12000});
+    const label=(await sample.textContent()).replace('기억할 관측 카드: ','');
+    await cards.first().waitFor({state:'visible',timeout:12000});
+    assert.equal(await cards.count(),8+i*3);
+    const correct=lex.getByRole('button',{name:label,exact:true});
+    assert.equal(await correct.count(),1,'observation target not unique');
+    if(name==='mobile'&&i===0){
+     const wrong=cards.filter({hasNotText:label}).first();
+     await activate(wrong);
+     assert((await lex.textContent()).includes('2초 차감'),'wrong observation did not show feedback');
+    }
+    await activate(correct);
+   }
+   await lex.getByRole('button',{name:'다시 도전',exact:true}).waitFor({state:'visible',timeout:20000});
+   const after=await snapshot(),score=JSON.parse(after[0]);
+   assert(Number.isInteger(score)&&score>=220&&score<=400,'invalid earned observation score '+score);
+   assert.equal(after[1],before[1],'observation changed the original umbrella save');
+   assert((await lex.textContent()).includes('관측 완료 · '+score+'/400점'));
+   await activate(lex.getByRole('button',{name:'취향 지도로',exact:true}));
+   assert((await lex.textContent()).includes('별사랑 관측 카드 최고 '+score+'/400점'));
+   console.log(name+': four real observation rounds, abort, independent earned save and card reopen passed');
+  };
   if(name==='mobile'){
    // Real phone-sized touch flow, using the existing Student Union discoveries.
    // Position assist only: no seeded records, injected clicks, RNG or clock override.
@@ -1133,6 +1173,7 @@ async function captureBuildingAudits(page){
    await openMission('취미분과 취재');
    assert((await lex.textContent()).includes('BGM, MANIA, 별사랑 3/3'));
    assert(await lex.getByRole('button',{name:'보드게임 조각 맞추기',exact:true}).isDisabled());
+   assert(await lex.getByRole('button',{name:'별사랑 관측 카드',exact:true}).isDisabled());
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    await page.evaluate(()=>{const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]==='club');const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);if(!npc)throw Error('club NPC did not spawn on generated map');w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);});
    const talk=page.locator('#side').getByRole('button',{name:'동아리 홍보왕와 대화',exact:true});
@@ -1179,6 +1220,8 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('조각 맞추기 최고 1개'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('mobile: actual touch hobby quiz, wrong and correct pieces, abort, full timer, saved score and reopen passed');
+   await openMission('취미분과 취재 ✓');await playStar();
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
   }
   if(name==='desktop'){
    // Find the actual spawned fictional NPC via the existing cast jacket identity.
@@ -1843,6 +1886,8 @@ async function captureBuildingAudits(page){
    }finally{await page.evaluate(()=>{PRPG.createHobbyMatchGame=PRPG.__smokeHobbyMatchFactory;delete PRPG.__smokeHobbyMatchFactory;});}
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: hobby fair real discovery, NPC dialogue, quiz, matching UI and earned record passed');
+   await openMission('취미분과 취재 ✓');await playStar();
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    // Orientation tour: reuse the real discoveries earned in the earlier missions.
    await openMission('새내기 미션투어 취재 의뢰');
    assert((await lex.textContent()).includes('새준위, 78계단, 박태준학술정보관 3/3'));
@@ -2266,7 +2311,7 @@ async function captureBuildingAudits(page){
   const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1','postech.penalty.best.v1','postech.group.photo.best.v1','postech.sciencewar.best.v1'];
   const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
   const earned=await snapshot();
-  const hobbyKeys=['postech.lexicon.v1','postech.lexicon.hobby.best.v1','postech.npc.talk.v1','postech.lexicon.hobby.match.best.v1'];
+  const hobbyKeys=['postech.lexicon.v1','postech.lexicon.hobby.best.v1','postech.npc.talk.v1','postech.lexicon.hobby.match.best.v1','postech.lexicon.hobby.star.best.v1'];
   const hobbySnapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),hobbyKeys);
   const hobbyEarned=await hobbySnapshot();
   assert.equal(JSON.parse(hobbyEarned[1]),3,'reload fixture lacks earned hobby quiz');
@@ -2313,6 +2358,7 @@ async function captureBuildingAudits(page){
   assert((await lex.textContent()).includes('✓ 취미분과 취재 완료 · 취향 지도 배지'),'hobby badge lost after document reload');
   assert((await lex.textContent()).includes('취향 퀴즈 최고 3/3'),'hobby score lost after document reload');
   assert((await lex.textContent()).includes('조각 맞추기 최고 1개'),'hobby matching score lost after document reload');
+  assert((await lex.textContent()).includes('별사랑 관측 카드 최고 '+JSON.parse(hobbyEarned[4])+'/400점'),'observation score lost after document reload');
   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
   assert.deepEqual(await hobbySnapshot(),hobbyEarned,'restored hobby UI changed earned records');
   assert.deepEqual(errors,[]);
