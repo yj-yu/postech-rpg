@@ -10,6 +10,42 @@ class CampusFactsTests(unittest.TestCase):
         self.assertEqual(floors, 4)
         self.assertEqual(provenance['floor_range'], [3,5])
         self.assertEqual(provenance['floor_source'], 'estimated_official_range')
+    def test_housing_register_above_ground_only(self):
+        from tools.campus_facts import HOUSING_REGISTER
+        groups = [
+            (3, 174, [(136242985, 1), (136242966, 2), (136242986, 3),
+                      (136242984, 4), (136243002, 5), (136243004, 6),
+                      (136243003, 7), (136243005, 8)]),
+            (4, 174, [(136187758, 9)]),
+            (4, 175, [(136187757, 10), (136187756, 11), (136188129, 12),
+                      (136187868, 13), (136187761, 15), (136188127, 17)]),
+            (5, 175, [(136187759, 19)]),
+        ]
+        for floors, page, entries in groups:
+            for way, number in entries:
+                with self.subTest(way=way):
+                    expected = (floors, {"floor_source": "official",
+                                         "floor_source_url": HOUSING_REGISTER + f"#page={page}"})
+                    self.assertEqual(fallback_floors(f"남자 기숙사 {number}", f"Male Dormitory {number}", {}, 6, way), expected)
+                    self.assertEqual(fallback_floors(f"남자 기숙사 {number}", "Annex", {}, 6, way), (6, {}))
+        for way, number, floors in [(136242801, 1, 4), (136242803, 2, 4), (136242805, 3, 5)]:
+            self.assertEqual(fallback_floors(f"여자 기숙사 {number}", "", {}, 6, way),
+                             (floors, {"floor_source": "official", "floor_source_url": HOUSING_REGISTER + "#page=175"}))
+        for way, name in [(136187755, "남자 기숙사 14"), (136187867, "기숙사 16 DICE"),
+                          (136242421, "남자 기숙사 18"), (136240952, "기숙사 20동 LG상남관")]:
+            self.assertEqual(fallback_floors(name, "", {"building": "dormitory"}, 6, way),
+                             (4, {"floor_source": "official", "floor_source_url": HOUSING_REGISTER + "#page=175"}))
+        self.assertEqual(fallback_floors("남자 기숙사 1", "", {}, 6, 1), (6, {}))
+
+    def test_graduate_register_above_ground_only(self):
+        from tools.campus_facts import HOUSING_REGISTER
+        for number, way in enumerate([136243064, 136243065, 136243081, 136243098], 1):
+            expected = (15, {"floor_source": "official", "floor_source_url": HOUSING_REGISTER + "#page=175"})
+            self.assertEqual(fallback_floors(f"대학원 아파트 {number}동", f"Graduate Student Apartment {number}", {}, 4, way), expected)
+            self.assertEqual(fallback_floors(f"대학원 아파트 {number}동", "Annex", {}, 4, way), (4, {}))
+            self.assertEqual(fallback_floors(f"대학원 아파트 {number}동", "", {}, 4, 1), (4, {}))
+        self.assertEqual(fallback_floors("대학원 아파트 2동", "", {}, 4, 136243064), (4, {}))
+
     def test_gym_official_floors_require_identity(self):
         tags = {'building': 'gymnasium'}
         expected = (3, {'floor_source': 'official', 'floor_source_url': GYM_SOURCE})
