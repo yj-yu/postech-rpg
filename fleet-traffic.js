@@ -815,6 +815,10 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
   cars.splice(cars.indexOf(c),1);
   delete c.traffic;
   c.visual=visual;c.name=visual.spec.name;c.speed=0;
+  // Gwanak vehicle-entry.js setBoardingSeat(): clear the outgoing NPC
+  // before the new seat owner or a door transition becomes visible.
+  // The retained mesh already has a driver; the new adapter starts empty.
+  models.occupant?.(c.g,0,false);
   parked.push(c);
   return true;
  }
