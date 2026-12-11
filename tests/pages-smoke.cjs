@@ -1092,6 +1092,22 @@ async function captureBuildingAudits(page){
   await activate(lex.getByRole('button',{name:'체육 동아리 교류 취재',exact:true}));
   assert((await lex.textContent()).includes('TACHYONS, POBBA, PASSING 3/3'));
   assert((await lex.textContent()).includes('계주 48초 이내 기록 0/1'));
+  // POBBA discovery leads to the real optional hoop activity, without seeding any save.
+  const hoopBefore=await page.evaluate(()=>localStorage.getItem('postech.hoop.best.v1'));
+  await activate(lex.getByRole('button',{name:'농구 교류 추가 취재',exact:true}));
+  assert((await lex.textContent()).includes('POBBA 생활 사전 1/1'));
+  assert((await lex.textContent()).includes('농구 슛 최고 '+JSON.parse(hoopBefore||'0')+'/5'));
+  await activate(lex.getByRole('button',{name:'체육 동아리 취재로',exact:true}));
+  await activate(lex.getByRole('button',{name:'농구 교류 추가 취재',exact:true}));
+  await activate(lex.getByRole('button',{name:'농구 슛 연습 열기',exact:true}));
+  const linkedHoop=page.locator('#hoop-practice');await linkedHoop.waitFor({state:'visible'});
+  assert.equal(await lex.evaluate(d=>d.open),false,'lexicon must close before hoop');
+  await activate(linkedHoop.getByRole('button',{name:'연습 시작',exact:true}));
+  await activate(linkedHoop.getByRole('button',{name:'슛!',exact:true}));
+  await activate(linkedHoop.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+  await linkedHoop.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>localStorage.getItem('postech.hoop.best.v1')),hoopBefore,'linked aborted hoop changed saved score');
+  await openMission('체육 동아리 교류 취재');
   await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
   await activate(lex.getByRole('button',{name:'동아리 취재 의뢰',exact:true}));
   // The released OSM map may lack both sports and gym; the Student Union
