@@ -223,7 +223,7 @@ PRPG.parkedSkidStep=function(w,c,q,dt,{airborne,cars,pedestrians,active}){
 // existing instant boarding for other sides, unsupported rigs and vehicles.
 PRPG.vehicleEntryApproach=function(w,c,outside,cars){
  const mesh=c?.visual?.mesh;
- if(!mesh?.localToWorld||!w.student?.getObjectByName("etaverse-avatar")||
+ if(!mesh?.localToWorld||!w.student?.getObjectByName?.("etaverse-avatar")||
     c.id==="shuttle"||FleetModels.doorKey?.(mesh,0)==null)return false;
  const entry=FleetModels.entry(mesh,0);
  if(!entry)return false;
@@ -265,7 +265,7 @@ PRPG.initVehicles=function(w){
   // original position. Otherwise finish the already-claimed stationary seat.
   const solids=w.solids.concat(PRPG.vehicleObstacles(allCars()),w.campusPedestrianObstacles?.()||[]);
   if(cancel&&PRPG.canStand(outside.x,outside.z,.65,solids,w.bounds||104)){
-   car.visual.update(0,0,0,false);w.avatar.visible=true;active=null;w.activeVehicle=null;return;
+   car.visual.update(0,0,0,false);w.avatar.position.set(outside.x,(w.ground?.(outside.x,outside.z)??0)+1.1,outside.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;
   }
   car.visual.update(0,0,0,true);w.avatar.position.copy(car.g.position);
  }
