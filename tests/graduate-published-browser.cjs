@@ -1,20 +1,34 @@
-// Validate the promoted file on the real assembled static site; no request routing.
+// Validate the promoted file over actual HTTP, locally or on the exact public Pages build; no request routing.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
+const {targetFor,verifyBuild,pilotRow,verifyBody}=require('./graduate-public-target.test.cjs');
 const id=136243065,root='_site/models/blender-buildings',out='smoke-output';
 async function run(){
- const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
- const pilots=manifest.models.filter(r=>r.scope==='graduate-runtime-pilot');
- assert.equal(pilots.length,1);const row=pilots[0];assert.equal(row.osm,id);
+ const target=targetFor(process.argv.slice(2));
+ fs.mkdirSync(out,{recursive:true});
+ // Never leave an earlier success report behind when a new audit fails.
+ fs.rmSync(path.join(out,target.prefix+'-audit.json'),{force:true});
+ let manifest;
+ if(target.expected){
+  const url=new URL('models/blender-buildings/manifest.json',target.base);
+  const response=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)});
+  assert.equal(response.status,200,'Public manifest HTTP status');
+  manifest=await response.json();
+ }else manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
+ const row=pilotRow(manifest);
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
  const reports=[];
  try{
   for(const [name,options] of [['desktop',{viewport:{width:1280,height:800}}],['mobile',{viewport:{width:390,height:844},isMobile:true,hasTouch:true}]]){
    const page=await browser.newPage(options),responses=[];
-   page.on('response',r=>{const u=new URL(r.url());if(u.pathname.endsWith('/'+row.file))responses.push({url:r.url(),status:r.status()})});
+   page.on('response',r=>{const u=new URL(r.url());if(u.pathname.endsWith('/'+row.file))responses.push(r)});
    try{
     const started=Date.now();
-    await page.goto('http://localhost:8765/postech-rpg/?title=1&server=off',{waitUntil:'load'});
+    const url=new URL('?title=1&server=off',target.base);
+    const navigation=await page.goto(url.href,{waitUntil:'load',timeout:90000});
+    assert.equal(navigation.status(),200);
+    assert.equal(new URL(page.url()).origin,url.origin);
+    if(target.expected)verifyBuild(target,await page.locator('#build-version').textContent({timeout:30000}));
     await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,{},{timeout:30000});
     const report=await page.evaluate(async ({id,sha,count})=>{
      const w=__g.world,assets=await Promise.race([w.blenderResidencesReady,new Promise((_,reject)=>setTimeout(()=>reject(Error('GLB load timeout')),90000))]);
@@ -44,24 +58,31 @@ async function run(){
       }
       const timing=performance.getEntriesByType('resource').find(r=>{const u=new URL(r.name);return u.pathname.endsWith('/'+id+'.glb')&&u.searchParams.get('v')===sha});
       if(!timing)throw Error('Missing actual content-addressed HTTP resource timing');
-      return {samples,frames,shots,triangles:e.detail.userData.triangles,resource:{duration:timing.duration,encodedBodySize:timing.encodedBodySize,transferSize:timing.transferSize},terrainObstructed:view.terrainObstructed};
+      return {samples,frames,shots,triangles:e.detail.userData.triangles,resource:{duration:timing.duration,encodedBodySize:timing.encodedBodySize,decodedBodySize:timing.decodedBodySize,transferSize:timing.transferSize},terrainObstructed:view.terrainObstructed};
      }finally{w.options=oldOptions;w.avatar.position.copy(start);w.updateLandmarks(0);w.renderer.render(w.scene,w.camera)}
     },{id,sha:row.sha256,count:manifest.models.length});
-    assert.equal(responses.length,1);assert.equal(responses[0].status,200);
-    assert.equal(new URL(responses[0].url).searchParams.get('v'),row.sha256);
+    assert.equal(responses.length,1);assert.equal(responses[0].status(),200);
+    const actual=new URL(responses[0].url());
+    assert.equal(actual.origin,new URL(target.base).origin);
+    assert.equal(actual.pathname,new URL('models/blender-buildings/'+row.file,target.base).pathname);
+    assert.equal(actual.searchParams.get('v'),row.sha256);
+    verifyBody(await responses[0].body(),row);
+    if(target.expected)verifyBuild(target,await page.locator('#build-version').textContent());
     assert.equal(report.triangles,row.triangles);assert.equal(report.samples.length,15);
-    assert.equal(report.resource.encodedBodySize,row.bytes);
+    // A public CDN may compress the wire representation; verify decoded bytes.
+    assert.equal(report.resource.decodedBodySize,row.bytes);
+    if(!target.expected)assert.equal(report.resource.encodedBodySize,row.bytes);
     for(const shot of report.shots){
      const raw=Buffer.from(shot.png,'base64');
      assert(raw.length>1000&&raw.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
-     fs.writeFileSync(path.join(out,'graduate-published-'+name+'-'+(shot.near?'near':'far')+'.png'),raw);
+     fs.writeFileSync(path.join(out,target.prefix+'-'+name+'-'+(shot.near?'near':'far')+'.png'),raw);
     }
     delete report.shots;
     reports.push({name,elapsedMs:Date.now()-started,...report});
    }finally{await page.close()}
   }
  }finally{await browser.close()}
- fs.writeFileSync(path.join(out,'graduate-published-audit.json'),JSON.stringify({status:'assembled-site-http-audit-passed',sha256:row.sha256,softwareRendering:true,reports},null,2));
- console.log('Published graduate 2 HTTP/LOD audit passed on PC and mobile emulation');
+ fs.writeFileSync(path.join(out,target.prefix+'-audit.json'),JSON.stringify({status:target.status,base:target.base,expectedBuild:target.expected,sha256:row.sha256,bodyIntegrityVerified:true,softwareRendering:true,reports},null,2));
+ console.log(target.status+': graduate 2 HTTP/LOD audit passed on PC and mobile emulation');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
