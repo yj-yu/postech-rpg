@@ -1076,6 +1076,17 @@ async function captureBuildingAudits(page){
    await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
    await activate(lex.getByRole('button',{name:'동아리 취재 의뢰',exact:true}));
   }
+  // Both desktop and touch: link the two existing Science War cards without seeding records.
+  await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
+  const exchange=lex.getByRole('button',{name:'포카전 교류 취재 순례',exact:true});
+  await activate(exchange);assert((await lex.textContent()).includes('과학과 체육 취재 배지 0/1'));
+  await activate(lex.getByRole('button',{name:'응원석 취재 열기',exact:true}));
+  assert(await lex.getByRole('button',{name:'관중 안내 연습 열기',exact:true}).isVisible());
+  await activate(lex.getByRole('button',{name:'사전으로',exact:true}));await activate(exchange);
+  await activate(lex.getByRole('button',{name:'과학과 체육 취재 열기',exact:true}));
+  assert(await lex.getByRole('button',{name:'과학퀴즈 연습 열기',exact:true}).isVisible());
+  await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
+  await activate(lex.getByRole('button',{name:'동아리 취재 의뢰',exact:true}));
   await activate(lex.getByRole('button',{name:'리크루팅 연습 열기',exact:true}));
   await recruit.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false,'lexicon modal still open');
   if(name==='desktop'){
