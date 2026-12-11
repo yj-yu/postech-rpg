@@ -5,7 +5,7 @@ function setup(poi,saved='[]'){
  const PRPG={},document={createElement:()=>({setAttribute(){}}),querySelector:()=>({append(...nodes){elements.push(...nodes)}})};
  const w={D:{poi},avatar:{visible:true,position:{x:0,z:0}}};
  vm.runInNewContext(source,{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},performance:{now:()=>time}});
- for(const name of ['ClubRecruit','GroupPhoto','UmbrellaPractice','ScienceWar','PenaltyPractice','FestivalSnack','RelayPractice','SpectatorPractice'])PRPG['init'+name]=()=>{};
+ for(const name of ['ClubRecruit','GroupPhoto','UmbrellaPractice','ScienceWar','PenaltyPractice','FestivalSnack','RelayPractice','SpectatorPractice','HoopPractice'])PRPG['init'+name]=()=>{};
  PRPG.initActivities(w);
  const [button,status]=elements;
  return {w,data,status,click:()=>button.onclick(),target:id=>PRPG.advanceCampusActivity(w,id),wrongWorld:()=>PRPG.advanceCampusActivity({}, "pond"),tick:n=>{time+=n}};
