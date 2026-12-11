@@ -1967,9 +1967,9 @@ PRPG.initBlenderResidences=async function(w){
  const seen=new Set();let loader;
  for(const row of manifest.models){
   const id=row?.osm,assetURL=PRPG.blenderResidenceAssetURL(row);
-  // One reviewed candidate only. Build artifacts keep their non-runtime scope;
-  // the browser pilot supplies a separate explicit opt-in, never a default.
-  const graduate=id===136243065&&row.scope==="graduate-runtime-pilot";
+  // Two individually reviewed candidates; staged and unknown scopes never load.
+  const graduate=(id===136243065&&row.scope==="graduate-runtime-pilot")||
+   (id===136243064&&row.scope==="graduate-runtime-extension");
   if(!assetURL||!Number.isInteger(id)||(!graduate&&!PRPG.residenceFacadeName(id))||row.file!==id+".glb"||seen.has(id))continue;
   if(row.status!=="reference-informed-schematic"||!Number.isInteger(row.triangles)||row.triangles<=0||row.triangles>300000||!Number.isInteger(row.bytes)||row.bytes<=20||row.bytes>=12000000)continue;
   const b=w.D.b.find(b=>b.osm===id);
