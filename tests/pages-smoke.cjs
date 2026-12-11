@@ -1109,6 +1109,61 @@ async function captureBuildingAudits(page){
   }
   await activate(recruit.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
   await recruit.waitFor({state:'hidden'});
+  if(name==='mobile'){
+   // Real phone-sized touch flow, using the existing Student Union discoveries.
+   // Position assist only: no seeded records, injected clicks, RNG or clock override.
+   const key='postech.lexicon.hobby.match.best.v1';
+   const best=()=>page.evaluate(k=>localStorage.getItem(k),key);
+   await openMission('취미분과 취재');
+   assert((await lex.textContent()).includes('BGM, MANIA, 별사랑 3/3'));
+   assert(await lex.getByRole('button',{name:'보드게임 조각 맞추기',exact:true}).isDisabled());
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   await page.evaluate(()=>{const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]==='club');const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);if(!npc)throw Error('club NPC did not spawn on generated map');w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);});
+   const talk=page.locator('#side').getByRole('button',{name:'동아리 홍보왕와 대화',exact:true});
+   await talk.waitFor({state:'visible'});await activate(talk);
+   await openMission('취미분과 취재');
+   assert((await lex.textContent()).includes('동아리 홍보왕과 대화 1/1'));
+   await activate(lex.getByRole('button',{name:'취향 퀴즈 시작',exact:true}));
+   for(let i=0;i<3;i++){
+    const question=await lex.locator('section p').first().textContent();
+    const answer=question.includes('보드게임')?'BGM':question.includes('만화')?'MANIA':question.includes('천체')?'별사랑':null;
+    assert(answer,'Unknown mobile hobby fact: '+question);
+    await activate(lex.getByRole('button',{name:answer,exact:true}));
+    await activate(lex.getByRole('button',{name:i===2?'결과 보기':'다음 문제',exact:true}));
+   }
+   await activate(lex.getByRole('button',{name:'의뢰로',exact:true}));
+   assert((await lex.textContent()).includes('취향 지도 배지'));
+   const start=async()=>{
+    await activate(lex.getByRole('button',{name:'보드게임 조각 맞추기',exact:true}));
+    await activate(lex.getByRole('button',{name:'40초 도전 시작',exact:true}));
+    assert.equal(await lex.getByRole('group',{name:'가상 보드게임 조각'}).getByRole('button').count(),20);
+   };
+   const target=async()=> (await lex.locator('section p').nth(1).textContent()).replace('찾을 조각: ','');
+   const pick=async()=>{
+    const label=await target(),b=lex.getByRole('button',{name:label,exact:true});
+    assert.equal(await b.count(),1);await activate(b);
+    assert.match(await lex.getByRole('status').textContent(),/ · 1개 · /);
+   };
+   assert.equal(await best(),null,'fresh mobile match already has a score');
+   await start();await pick();
+   await activate(lex.getByRole('button',{name:'취향 지도로',exact:true}));
+   assert.equal(await best(),null,'aborted mobile match saved a partial score');
+   await start();const started=Date.now();
+   const label=await target(),wrong=lex.getByRole('group',{name:'가상 보드게임 조각'}).getByRole('button').filter({hasNotText:label}).first();
+   await activate(wrong);
+   assert.match(await lex.getByRole('status').textContent(),/실수 1회/);
+   await pick();
+   await lex.getByRole('button',{name:'다시 도전',exact:true}).waitFor({state:'visible',timeout:150000});
+   assert(Date.now()-started>=38000,'mobile match ended before the real 40-second clock');
+   assert.equal(JSON.parse(await best()),1,'completed touch match did not save its earned score');
+   await activate(lex.getByRole('button',{name:'취향 지도로',exact:true}));
+   assert((await lex.textContent()).includes('조각 맞추기 최고 1개'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   await openMission('취미분과 취재 ✓');
+   assert((await lex.textContent()).includes('조각 맞추기 최고 1개'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('mobile: actual touch hobby quiz, wrong and correct pieces, abort, full timer, saved score and reopen passed');
+  }
   if(name==='desktop'){
    // Find the actual spawned fictional NPC via the existing cast jacket identity.
    await page.evaluate(()=>{const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]==='club');const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);if(!npc)throw Error('club NPC did not spawn on generated map');w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);});
