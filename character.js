@@ -167,3 +167,49 @@ PRPG.installStudent=function(w){
   document.head.append(script);
  };
 })();
+
+// Staged vehicle-entry actor adapter; no gameplay activation here.
+// Gwanak vehicle-entry.js @ e4bc64bebdb3ca7a97e5117ad4750a42e8741ca6, actor():
+// copy transforms, share geometry/materials, never serialize live userData.
+// KAIST campus-avatar.js (POSTECH direct port @ 8c38d42462600c8908fbf1aed781a96d5144be26):
+// construct SkinnedMesh and bind garment bones to a separate rig. Map by
+// object identity rather than name, because several garments share joints.
+PRPG.copyVehicleActor=function(source){
+ if(!source?.isObject3D)return null;
+ const T=THREE,parts=new Map(),skins=[],skeletons=new Map();
+ function copy(node){
+  if(node.isSprite||node.isLine)return null;
+  const o=node.isSkinnedMesh?new T.SkinnedMesh(node.geometry,node.material):
+   node.isMesh?new T.Mesh(node.geometry,node.material):
+   node.isBone?new T.Bone():node.isGroup?new T.Group():new T.Object3D();
+  parts.set(node,o);o.name=node.name;
+  o.position.copy(node.position);o.quaternion.copy(node.quaternion);o.scale.copy(node.scale);
+  o.matrixAutoUpdate=node.matrixAutoUpdate;o.matrix.copy(node.matrix);
+  o.castShadow=node.castShadow;o.receiveShadow=node.receiveShadow;o.visible=node.visible;
+  o.frustumCulled=node.frustumCulled;o.renderOrder=node.renderOrder;o.layers.mask=node.layers.mask;
+  if(node.morphTargetInfluences)o.morphTargetInfluences=node.morphTargetInfluences.slice();
+  if(node.isSkinnedMesh)skins.push([node,o]);
+  for(const child of node.children){const c=copy(child);if(c)o.add(c);}
+  return o;
+ }
+ const model=copy(source);if(!model)return null;
+ // Fail closed if a skin references an external rig. Never borrow live
+ // player bones, and never mutate or dispose source geometry/materials.
+ if(skins.some(([src])=>!src.skeleton||src.skeleton.bones.some(b=>!parts.has(b))))return null;
+ model.visible=true;model.updateMatrixWorld(true);
+ for(const [src,dst] of skins){
+  let skeleton=skeletons.get(src.skeleton);
+  if(!skeleton){
+   skeleton=new T.Skeleton(src.skeleton.bones.map(b=>parts.get(b)),src.skeleton.boneInverses.map(m=>m.clone()));
+   skeletons.set(src.skeleton,skeleton);
+  }
+  dst.bindMode=src.bindMode;dst.bind(skeleton,src.bindMatrix.clone());
+ }
+ model.updateMatrixWorld(true);
+ let disposed=false;
+ return {model,parts,dispose(){
+  if(disposed)return;disposed=true;model.removeFromParent();
+  for(const skeleton of skeletons.values())skeleton.dispose();
+  skeletons.clear();parts.clear();
+ }};
+};

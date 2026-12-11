@@ -753,6 +753,58 @@ with sync_playwright() as p:
   for body in ['m','f']:
    worker=page.evaluate("""async body=>{const a=PRPG.avatarBridge.avatar;const slots=['head','top','legs','feet'];const raw={body};for(const s of slots)raw[s]=body+'-worker-'+s;const ok=await a.apply(raw);return {ok,body:a.profile.body,parts:slots.map(s=>a.profile[s]),skin:a.skinCount,error:a.error}}""",body)
    assert worker['ok'] and worker['body']==body and worker['skin']>=4 and worker['parts']==[body+'-worker-'+s for s in ['head','top','legs','feet']],worker
+   # Staged Gwanak actor adapter: duplicate the live KAIST rig, not the
+   # collision root. Actual Three.js skins must remain bound to copied joints.
+   clone=page.evaluate("""()=>{
+    const w=PRPG.world,T=THREE,source=w.student,actor=PRPG.copyVehicleActor(source);
+    if(!actor)throw Error('vehicle actor clone unavailable');
+    const {model,parts}=actor,skin=[];
+    source.traverse(o=>{if(o.isSkinnedMesh)skin.push(o)});
+    if(skin.length<4)throw Error('missing source garment skins');
+    const live=source.getObjectByName('UpperLegL'),joint=parts.get(live);
+    if(!joint||joint===live)throw Error('live joint reused');
+    const pose=live.quaternion.clone(),liveParent=source.parent;
+    // angleTo assumes normalized inputs; raw GLTF quaternions can be slightly
+    // off unit length. Exact components test mutation, even for non-unit poses.
+    try{
+     source.parent.add(model);
+     source.parent.updateMatrixWorld(true);
+     let maxError=0;
+     for(const src of skin){
+      const dst=parts.get(src);
+      if(!dst?.isSkinnedMesh||dst.geometry!==src.geometry||dst.material!==src.material||
+       dst.skeleton===src.skeleton||dst.visible!==src.visible)throw Error('skin copy lost appearance');
+      for(let i=0;i<src.skeleton.bones.length;i++){
+       if(dst.skeleton.bones[i]!==parts.get(src.skeleton.bones[i])||
+        dst.skeleton.bones[i]===src.skeleton.bones[i])throw Error('skin references source joints');
+      }
+      const pos=src.geometry.attributes.position;
+      for(const i of [0,Math.floor(pos.count/2),pos.count-1]){
+       const a=new T.Vector3().fromBufferAttribute(pos,i),b=a.clone();
+       src.applyBoneTransform(i,a);src.localToWorld(a);
+       dst.applyBoneTransform(i,b);dst.localToWorld(b);
+       const err=a.distanceTo(b);
+       if(!Number.isFinite(err))throw Error('invalid cloned skin vertex');
+       maxError=Math.max(maxError,err);
+      }
+     }
+     if(maxError>.002)throw Error('clone skin drift '+maxError);
+     model.position.x+=2;model.updateMatrixWorld(true);
+     joint.rotateX(.45);model.updateMatrixWorld(true);
+     if(!live.quaternion.equals(pose))throw Error('clone modified live animation');
+     const frame=w.renderer.info.render.frame;
+     w.renderer.render(w.scene,w.camera);
+     if(w.renderer.info.render.frame<=frame)throw Error('no clone render frame');
+     return {skins:skin.length,maxError};
+    }finally{
+     actor.dispose();actor.dispose();
+     if(model.parent)throw Error('actor cleanup left clone attached');
+     if(source.parent!==liveParent||liveParent!==w.avatar)throw Error('actor cleanup reparented live rig');
+     if(!live.quaternion.equals(pose))throw Error('actor cleanup modified live animation');
+    }
+   }""")
+   assert clone['skins']>=4 and clone['maxError']<=.002,clone
+   print('Staged independent vehicle-entry skin clone',body,clone)
    # Sample the actual donor mixer and skinned GLBs through the production
    # bridge. Deterministic frame stepping isolates the rig from slow CI terrain.
    # This is not a native-input or pixel-level clothing seam assertion.
