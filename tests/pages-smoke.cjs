@@ -1165,6 +1165,39 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('별사랑 관측 카드 최고 '+score+'/400점'));
    console.log(name+': four real observation rounds, abort, independent earned save and card reopen passed');
   };
+  // Exercise the real DOM controls for all 12 fictional storyboard rows.
+  const storyboardKey='postech.lexicon.hobby.storyboard.best.v1';
+  const playStoryboard=async()=>{
+   const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),[storyboardKey,starKey,'postech.lexicon.hobby.match.best.v1']);
+   const before=await snapshot();assert.equal(before[0],null,'fresh storyboard already has a score');
+   const start=async()=>{
+    await activate(lex.getByRole('button',{name:'MANIA 콘티 편집',exact:true}));
+    await activate(lex.getByRole('button',{name:'40초 콘티 편집 시작',exact:true}));
+   };
+   const instruction=lex.locator('section p').filter({hasText:/^편집 지시: /});
+   const choices=lex.getByRole('group',{name:'가상 콘티 연출 선택'});
+   const pick=async()=>{
+    const label=(await instruction.textContent()).replace('편집 지시: ','');
+    const choice=choices.getByRole('button',{name:label==='보류'?'건너뛰기':label,exact:true});
+    assert.equal(await choice.count(),1);await activate(choice);
+   };
+   await start();await pick();
+   await activate(lex.getByRole('button',{name:'취향 지도로',exact:true}));
+   assert.deepEqual(await snapshot(),before,'aborted storyboard changed a record');
+   await start();
+   for(let row=0;row<12;row++){
+    assert.match(await lex.getByRole('status').textContent(),new RegExp(' · '+(row+1)+'/12컷$'));
+    assert.equal(await choices.getByRole('button').count(),6);
+    await pick();
+   }
+   await lex.getByRole('button',{name:'다시 도전',exact:true}).waitFor({state:'visible'});
+   const after=await snapshot();assert.equal(JSON.parse(after[0]),12,'completed storyboard did not save all correct rows');
+   assert.deepEqual(after.slice(1),before.slice(1),'storyboard altered other hobby games');
+   assert((await lex.textContent()).includes('편집 완료 · 12/12컷'));
+   await activate(lex.getByRole('button',{name:'취향 지도로',exact:true}));
+   assert((await lex.textContent()).includes('MANIA 콘티 편집 최고 12/12컷 · 콘티 완성 도장'));
+   console.log(name+': storyboard real controls, abort, 12 correct rows and independent best score passed');
+  };
   if(name==='mobile'){
    // Real phone-sized touch flow, using the existing Student Union discoveries.
    // Position assist only: no seeded records, injected clicks, RNG or clock override.
@@ -1174,6 +1207,7 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('BGM, MANIA, 별사랑 3/3'));
    assert(await lex.getByRole('button',{name:'보드게임 조각 맞추기',exact:true}).isDisabled());
    assert(await lex.getByRole('button',{name:'별사랑 관측 카드',exact:true}).isDisabled());
+   assert(await lex.getByRole('button',{name:'MANIA 콘티 편집',exact:true}).isDisabled());
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    await page.evaluate(()=>{const w=__g.world,c=PRPG.CAMPUS_CAST.find(c=>c[0]==='club');const npc=w.scene.children.find(o=>o.userData?.hips&&o.userData.body?.material?.color?.getHex()===c[3]);if(!npc)throw Error('club NPC did not spawn on generated map');w.avatar.position.set(npc.position.x,w.ground(npc.position.x,npc.position.z)+1.1,npc.position.z);});
    const talk=page.locator('#side').getByRole('button',{name:'동아리 홍보왕와 대화',exact:true});
@@ -1220,7 +1254,7 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('조각 맞추기 최고 1개'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('mobile: actual touch hobby quiz, wrong and correct pieces, abort, full timer, saved score and reopen passed');
-   await openMission('취미분과 취재 ✓');await playStar();
+   await openMission('취미분과 취재 ✓');await playStar();await playStoryboard();
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
   }
   if(name==='desktop'){
@@ -1886,7 +1920,7 @@ async function captureBuildingAudits(page){
    }finally{await page.evaluate(()=>{PRPG.createHobbyMatchGame=PRPG.__smokeHobbyMatchFactory;delete PRPG.__smokeHobbyMatchFactory;});}
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: hobby fair real discovery, NPC dialogue, quiz, matching UI and earned record passed');
-   await openMission('취미분과 취재 ✓');await playStar();
+   await openMission('취미분과 취재 ✓');await playStar();await playStoryboard();
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    // Orientation tour: reuse the real discoveries earned in the earlier missions.
    await openMission('새내기 미션투어 취재 의뢰');
@@ -2311,7 +2345,7 @@ async function captureBuildingAudits(page){
   const keys=['postech.npc.talk.v1','postech.club.recruit.best.v1','postech.umbrella.best.v1','postech.research.reviewer.best.v1','postech.penalty.best.v1','postech.group.photo.best.v1','postech.sciencewar.best.v1'];
   const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
   const earned=await snapshot();
-  const hobbyKeys=['postech.lexicon.v1','postech.lexicon.hobby.best.v1','postech.npc.talk.v1','postech.lexicon.hobby.match.best.v1','postech.lexicon.hobby.star.best.v1'];
+  const hobbyKeys=['postech.lexicon.v1','postech.lexicon.hobby.best.v1','postech.npc.talk.v1','postech.lexicon.hobby.match.best.v1','postech.lexicon.hobby.star.best.v1','postech.lexicon.hobby.storyboard.best.v1'];
   const hobbySnapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),hobbyKeys);
   const hobbyEarned=await hobbySnapshot();
   assert.equal(JSON.parse(hobbyEarned[1]),3,'reload fixture lacks earned hobby quiz');
@@ -2359,6 +2393,8 @@ async function captureBuildingAudits(page){
   assert((await lex.textContent()).includes('취향 퀴즈 최고 3/3'),'hobby score lost after document reload');
   assert((await lex.textContent()).includes('조각 맞추기 최고 1개'),'hobby matching score lost after document reload');
   assert((await lex.textContent()).includes('별사랑 관측 카드 최고 '+JSON.parse(hobbyEarned[4])+'/400점'),'observation score lost after document reload');
+  assert.equal(JSON.parse(hobbyEarned[5]),12,'reload fixture lacks completed storyboard');
+  assert((await lex.textContent()).includes('MANIA 콘티 편집 최고 12/12컷 · 콘티 완성 도장'),'storyboard score lost after document reload');
   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
   assert.deepEqual(await hobbySnapshot(),hobbyEarned,'restored hobby UI changed earned records');
   assert.deepEqual(errors,[]);

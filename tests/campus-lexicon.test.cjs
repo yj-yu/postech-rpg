@@ -696,3 +696,41 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
   const saved=ready.data.get(starKey);ready.find("별사랑 관측 카드").click();ready.find("관측 연습 시작").click();ready.find("취향 지도로").click();tick();assert.equal(ready.frames.length,0);assert.equal(ready.data.get(starKey),saved);
   console.log("Star observation: donor rounds, unlock, hidden gap, stale controls, score and save isolation passed");
  }
+
+
+ // MANIA storyboard: donor rules, completed-only saves, stale controls and visibility.
+ {
+  const P={};vm.runInNewContext(code,{PRPG:P});
+  for(const rng of [()=>0,()=>.5,()=>.999999,Math.random]){
+   const game=P.createHobbyStoryboardGame(rng);game.start();
+   assert.equal(game.state.ans.length,12);assert.ok(game.state.ans.includes(-1));
+   for(let row=0;row<12;row++){
+    const k=game.state.ans[row];
+    if(k<0)game.key("0",true);else game.tap(200+(k+.5)*28,86+(row+.5)*27);
+   }
+   assert.equal(game.state.over,true);assert.equal(game.state.score,12);
+   game.start();const expected=game.state.ans.filter(k=>k<0).length;game.step(40);
+   assert.equal(game.state.score,expected);assert.equal(game.state.over,true);
+  }
+  assert.equal(P.hobbyStoryboardRecord(12,13),12);assert.equal(P.hobbyStoryboardRecord("12",4),4);
+  const mania="postech.lexicon.hobby.storyboard.best.v1",star="postech.lexicon.hobby.star.best.v1",match="postech.lexicon.hobby.match.best.v1";
+  const locked=setup();locked.open.click();locked.find("취미분과 취재").click();assert.equal(locked.find("MANIA 콘티 편집").disabled,true);
+  const g=setup({[key]:'{"w":["hobby-bgm","hobby-mania","starlovers"]}',"postech.npc.talk.v1":'["club"]',"postech.lexicon.hobby.best.v1":"3",[star]:"390",[match]:"12"});
+  let game;const factory=g.PRPG.createHobbyStoryboardGame;
+  g.PRPG.createHobbyStoryboardGame=()=>game=factory(()=>.5);
+  g.open.click();g.find("취미분과 취재 ✓").click();const launch=g.find("MANIA 콘티 편집");assert.equal(launch.disabled,false);
+  g.find("사전으로").click();launch.click();assert.equal(g.find("40초 콘티 편집 시작"),undefined);
+  g.find("취미분과 취재 ✓").click();g.find("MANIA 콘티 편집").click();g.find("40초 콘티 편집 시작").click();
+  const tick=t=>{assert.equal(g.frames.length,1);g.frames.shift()(t);};
+  tick(0);tick(100);assert.equal(game.state.clock,.1);
+  g.setHidden(true);g.setHidden(false);tick(10000);assert.equal(game.state.clock,.1);
+  const labels=["전경","인물","표정","동작","효과"];
+  const first=g.find(labels[game.state.ans[0]]);first.click();first.click();assert.equal(game.state.row,1);
+  while(!game.state.over){const k=game.state.ans[game.state.row];g.find(k<0?"건너뛰기":labels[k]).click();}
+  assert.equal(g.data.get(mania),"12");assert.equal(g.data.get(star),"390");assert.equal(g.data.get(match),"12");
+  tick(10100);assert.equal(g.frames.length,0);
+  g.find("취향 지도로").click();assert.ok(g.find("MANIA 콘티 편집 최고 12/12컷 · 콘티 완성 도장"));
+  const restored=setup(Object.fromEntries(g.data));restored.open.click();restored.find("취미분과 취재 ✓").click();assert.ok(restored.find("MANIA 콘티 편집 최고 12/12컷 · 콘티 완성 도장"));
+  restored.find("MANIA 콘티 편집").click();restored.find("40초 콘티 편집 시작").click();restored.find("취향 지도로").click();restored.frames.shift()(0);assert.equal(restored.frames.length,0);assert.equal(restored.data.get(mania),"12");
+  console.log("MANIA storyboard: donor rules, unlock, stale row, visibility, completion and independent records passed");
+ }

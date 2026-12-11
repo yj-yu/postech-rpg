@@ -612,6 +612,32 @@ PRPG.hobbyMatchRecord=function(a,b){
  const valid=n=>Number.isInteger(n)&&n>=0&&n<=160?n:0;
  return Math.max(valid(a),valid(b));
 };
+// Direct logic port: Gwanak campushappen.js omrGame @ e4bc64bebdb3ca7a97e5117ad4750a42e8741ca6.
+// Same-owner requested source reuse; original generation, sequential marking,
+// skip/timeout and scoring. Canvas/audio/global rewards replaced by local adapter.
+// No upstream art or student information.
+PRPG.createHobbyStoryboardGame=function(rng=Math.random){
+ const rr=()=>rng(),MG={snd(){}};
+ const done=(st,id,n,result)=>{st.over=true;st.result=result;};
+ function omrGame(){const W=360,H=440,NQ=12,DUR=40,RY=86,RH=27,BX=200,BW=28;let st;
+  const g={id:"hobby-storyboard",title:"MANIA 콘티 편집",w:W,h:H,buttons:[["이 문제 건너뛰기",()=>mark(-1),false,true],["다시",()=>g.start(),true]],
+   start(){const ans=[];for(let i=0;i<NQ;i++)ans.push(rr()<.17?-1:Math.floor(rr()*5));if(!ans.includes(-1))ans[3+Math.floor(rr()*6)]=-1;
+     st={ans,omr:new Array(NQ).fill(null),row:0,clock:0,over:false,say:"",sayT:0};},
+   tap(x,y){if(!st||st.over)return;const i=Math.floor((y-RY)/RH);const k=Math.floor((x-BX)/BW);if(i===st.row&&k>=0&&k<5)mark(k);},
+   key(k,d){if(!d)return false;if(/^[1-5]$/.test(k)){mark(+k-1);return true;}if(k==="0"||k===" "){mark(-1);return true;}return false;},
+   step(dt){st.clock+=dt;st.sayT-=dt;if(st.over)return;if(st.clock>=DUR){while(st.row<NQ){st.omr[st.row]=-1;st.row++;}finish();}},
+   get state(){return st;}};
+  function mark(k){if(!st||st.over)return;st.omr[st.row]=k;st.row++;MG.snd("click");if(st.row>=NQ)finish();}
+  function finish(){let ok=0,shift=0;for(let i=0;i<NQ;i++){if(st.omr[i]===st.ans[i]||(st.ans[i]<0&&st.omr[i]===-1))ok++;}
+    for(let i=1;i<NQ;i++)if(st.omr[i]!==null&&st.omr[i]===st.ans[i-1]&&st.omr[i]!==st.ans[i])shift++;st.score=ok;
+    done(st,"hobby-storyboard",ok,ok===NQ?"완벽한 콘티!":shift>=3?"컷 순서를 다시 확인해 보세요":ok>=9?"거의 완성했어요":"다시 편집해 보세요");}
+  return g;}
+ return omrGame();
+};
+PRPG.hobbyStoryboardRecord=function(a,b){
+ const valid=n=>Number.isInteger(n)&&n>=0&&n<=12?n:0;
+ return Math.max(valid(a),valid(b));
+};
 PRPG.initCampusLexicon=function(w,hearRumor){
  const KEY="postech.lexicon.v1";
  const BROADCAST_KEY="postech.lexicon.broadcast.best.v1", broadcastIds=["pbs","bluepeanuts","zinnia"];
@@ -1255,8 +1281,11 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const star=button("별사랑 관측 카드",()=>{if(dialog.open&&owner===reviewGeneration&&hobbyProgress().complete&&starReady)hobbyStarCard();});
   star.disabled=!complete||!starReady;
   const starBest=starReady?PRPG.umbrellaRecord(0,read("postech.lexicon.hobby.star.best.v1")):0;
+  const storyboard=button("MANIA 콘티 편집",()=>{if(dialog.open&&owner===reviewGeneration&&hobbyProgress().complete)hobbyStoryboardCard();});
+  storyboard.disabled=!complete;
+  const storyboardBest=PRPG.hobbyStoryboardRecord(0,read("postech.lexicon.hobby.storyboard.best.v1"));
   root.append(start,el("p","후속 창작 활동 · 조각 맞추기 최고 "+PRPG.hobbyMatchRecord(0,read("postech.lexicon.hobby.match.best.v1"))+"개"),match,
-   el("p","별사랑 관측 카드 최고 "+starBest+"/400점"+(starBest>=380?" · 별빛 기록 도장":"")),star,button("사전으로",book));
+   el("p","별사랑 관측 카드 최고 "+starBest+"/400점"+(starBest>=380?" · 별빛 기록 도장":"")),star,el("p","MANIA 콘티 편집 최고 "+storyboardBest+"/12컷"+(storyboardBest===12?" · 콘티 완성 도장":"")),storyboard,button("사전으로",book));
  }
  // Native activity inside the existing life card; no new shell or network API.
  function hobbyMatchCard(){
@@ -1377,6 +1406,54 @@ PRPG.initCampusLexicon=function(w,hearRumor){
     render();
    }
    requestAnimationFrame(frame);
+  }
+ }
+ // Fictional storyboard assignment, based on MANIA's public comics/art activities.
+ // https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do
+ // https://popo.poapper.club/club/introduce/hobbyAndExhibition/MANIA
+ // https://d.namu.moe/w/포항공과대학교/동아리
+ function hobbyStoryboardCard(){
+  if(!dialog.open||!hobbyProgress().complete)return;
+  const owner=++reviewGeneration,key="postech.lexicon.hobby.storyboard.best.v1";
+  const current=()=>dialog.open&&reviewGeneration===owner,record=PRPG.hobbyStoryboardRecord;
+  const labels=["전경","인물","표정","동작","효과"],heading=el("h3","MANIA 콘티 편집"),status=el("p");
+  status.setAttribute("role","status");
+  let best=record(0,read(key)),game=null,last=null,shown=-1,seenVisibility=visibilityEpoch,finished=false;
+  const back=button("취향 지도로",()=>{if(current())hobbyCard();});
+  const begin=button("40초 콘티 편집 시작",()=>{
+   if(!current()||game)return;
+   if(!visibilityListening){document.addEventListener("visibilitychange",()=>{visibilityEpoch++;});visibilityListening=true;}
+   seenVisibility=visibilityEpoch;game=PRPG.createHobbyStoryboardGame();game.start();render();requestAnimationFrame(frame);
+  });
+  root.replaceChildren(heading,el("p","MANIA의 만화·애니메이션 활동에서 착안한 창작 게임입니다. 12컷의 가상 편집 지시를 차례로 옮기세요. 보류는 건너뛰기를 선택합니다. 실제 동아리 작품이나 가입 기록이 아닙니다."),el("p","최고 "+best+"/12컷"),begin,back);
+  function render(){
+   if(!current()||!game||finished)return;
+   const st=game.state;
+   if(st.over){
+    finished=true;best=record(record(best,read(key)),st.score);
+    let saved=true;try{localStorage.setItem(key,JSON.stringify(best));}catch{saved=false;}
+    root.replaceChildren(heading,el("p",st.result),el("p","편집 완료 · "+st.score+"/12컷"),el("p","최고 "+best+"/12컷"+(best===12?" · 콘티 완성 도장":"")+(saved?" (이 기기에 저장)":" (저장 실패)")),button("다시 도전",()=>{if(current())hobbyStoryboardCard();}),back);return;
+   }
+   status.textContent=Math.max(0,Math.ceil(40-st.clock))+"초 · "+(st.row+1)+"/12컷";
+   if(shown===st.row)return;
+   shown=st.row;const row=st.row,grid=el("div");
+   grid.setAttribute("role","group");grid.setAttribute("aria-label","가상 콘티 연출 선택");
+   grid.style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px";
+   function choose(k){
+    if(!current()||document.hidden||game.state.over||game.state.row!==row)return;
+    if(k<0)game.key("0",true);else game.tap(200+(k+.5)*28,86+(row+.5)*27);
+    render();
+   }
+   for(let i=0;i<labels.length;i++){const b=button(labels[i],()=>choose(i));b.style="min-height:44px";grid.append(b);}
+   const skip=button("건너뛰기",()=>choose(-1));skip.style="min-height:44px";grid.append(skip);
+   root.replaceChildren(heading,status,el("p","편집 지시: "+(st.ans[row]<0?"보류":labels[st.ans[row]])),grid,back);
+  }
+  function frame(t){
+   if(!current()||!game||finished)return;
+   if(seenVisibility!==visibilityEpoch){seenVisibility=visibilityEpoch;last=null;}
+   if(document.hidden)last=null;
+   else{if(last!==null)game.step(Math.min(.25,Math.max(0,(t-last)/1000)));last=t;render();}
+   if(!finished)requestAnimationFrame(frame);
   }
  }
  // The official freshman orientation includes a team mission tour.
