@@ -724,9 +724,20 @@ async function captureBuildingAudits(page){
     coarse:matchMedia('(pointer:coarse)').matches,touch:navigator.maxTouchPoints,narrow:matchMedia('(max-width:760px)').matches,device:window.Panels?.device(),
     position:cs.position,cssLeft:cs.left,cssRight:cs.right,cssBottom:cs.bottom,cssWidth:cs.width};
  });
+ // Preserve the donor range selector and lobby touch-target dimensions on the real form.
+ const assertChatTouchTargets=async()=>{
+  const targets=await page.evaluate(()=>{
+   const scope=document.getElementById('mp-scope'),join=document.getElementById('hx-chat-join');
+   return {scopeHeight:scope.getBoundingClientRect().height,joinHeight:join.getBoundingClientRect().height,form:scope.form?.id,scopeCount:document.querySelectorAll('#mp-scope').length};
+  });
+  assert(targets.scopeHeight>=40&&targets.joinHeight>=46,'Gwanak phone chat touch targets '+JSON.stringify(targets));
+  assert.equal(targets.form,'mp-chat-form','scope must remain on the real chat form');
+  assert.equal(targets.scopeCount,1,'duplicate chat scope');
+ };
  const assertPortraitChat=async()=>{
   const sheet=await chatBounds();
   assert(Math.abs(sheet.left)<3&&Math.abs(sheet.right-sheet.w)<3&&Math.abs(sheet.bottom-sheet.h)<3,'portrait chat must be a bottom sheet '+JSON.stringify(sheet));
+  await assertChatTouchTargets();
  };
  // Emulate only the visualViewport inset on the real touch game: headless Chromium
  // does not show a native phone keyboard. The original form must move and restore.
@@ -807,6 +818,7 @@ async function captureBuildingAudits(page){
   const sheet=await chatBounds();
   assert(sheet.left>sheet.w*.35&&sheet.right<=sheet.w&&sheet.w-sheet.right<=20&&Math.abs(sheet.bottom-sheet.h)<3,'landscape chat must be a right sheet '+JSON.stringify(sheet));
   await assertChatKeyboardInset();
+  await assertChatTouchTargets();
   await page.screenshot({path:'smoke-output/mobile-landscape-chat-sheet.png'});
   await activate('#hx-chat-fold');
   assert(!(await page.locator('#mp-chat-form').isVisible()),'landscape chat did not fold');
