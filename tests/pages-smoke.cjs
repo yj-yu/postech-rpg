@@ -2296,8 +2296,9 @@ async function captureBuildingAudits(page){
  await activate('#hx-life');assert(await page.locator('#side').isHidden(),'life panel should close after the letter check');
  for(let n=0;n<(name==='mobile'?3:1);n++){
     await activate('#hx-menu');await page.locator('#gm-menu').waitFor({state:'visible'});
-    const hit=await page.locator('#gm-x').evaluate(el=>{const r=el.getBoundingClientRect();return {hit:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),touchAction:getComputedStyle(el).touchAction};});
+    const hit=await page.locator('#gm-x').evaluate(el=>{const r=el.getBoundingClientRect();return {hit:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),touchAction:getComputedStyle(el).touchAction,minWidth:parseFloat(getComputedStyle(el).minWidth),minHeight:parseFloat(getComputedStyle(el).minHeight)};});
     assert(hit.hit,'menu close button obscured');
+    if(name==='mobile')assert(hit.minWidth>=48&&hit.minHeight>=48,'donor phone menu close target must be at least 48px');
     assert.equal(hit.touchAction,'none','close button must own its touch gesture');
     if(name==='desktop'){await page.locator('#gm-x').focus();await page.keyboard.press('Enter');}
     else await activate('#gm-x');
