@@ -2361,7 +2361,45 @@ async function captureBuildingAudits(page){
     await page.locator('#gm-menu').waitFor({state:'detached'});
     assert.equal(await page.evaluate(()=>__g.world.uiPaused),false,'menu close did not resume gameplay');
   }
-  await activate('#hx-map');assert(await page.locator('#ui-map').isVisible());await activate('#ui-mapX');
+  await activate('#hx-map');assert(await page.locator('#ui-map').isVisible());
+  const mapSearch=page.locator('#ui-search');
+  await mapSearch.fill('지곡');
+  const mapResult=page.locator('#ui-results button').first();
+  await mapResult.waitFor({state:'visible'});
+  const selectedName=await mapResult.textContent();
+  if(name==='mobile'){
+   // Real map and search, simulated keyboard inset only (no OS keyboard).
+   await page.locator('#ui-map .ui-sheet').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished.catch(()=>{}))));
+   const samples=await page.evaluate(()=>{
+    const v=window.visualViewport;
+    const descriptors=['height','offsetTop'].map(k=>[k,Object.getOwnPropertyDescriptor(v,k)]);
+    const sheet=document.querySelector('#ui-map>.ui-sheet'),input=document.getElementById('ui-search');
+    const sample=()=>{
+     const r=sheet.getBoundingClientRect(),b=document.querySelector('#ui-results button'),p=b.getBoundingClientRect();
+     return {top:r.top,bottom:r.bottom,height:r.height,font:parseFloat(getComputedStyle(input).fontSize),
+      resultHit:b.contains(document.elementFromPoint(p.x+p.width/2,p.y+p.height/2)),resultBottom:p.bottom};
+    };
+    const before=sample();
+    try{
+     Object.defineProperty(v,'height',{configurable:true,get:()=>innerHeight-140});
+     Object.defineProperty(v,'offsetTop',{configurable:true,get:()=>0});
+     v.dispatchEvent(new Event('resize'));
+     const inset=sample();
+     return {before,inset,height:innerHeight};
+    }finally{
+     for(const [k,desc] of descriptors){if(desc)Object.defineProperty(v,k,desc);else delete v[k];}
+     v.dispatchEvent(new Event('resize'));
+    }
+   });
+   assert(samples.before.font>=16,'phone map search input should be 16px');
+   assert(Math.abs(samples.before.bottom-samples.inset.bottom-140)<=3,'map sheet should lift above keyboard '+JSON.stringify(samples));
+   assert(samples.inset.top>=0&&samples.inset.height>0&&samples.inset.bottom<=samples.height-140&&samples.inset.resultHit&&samples.inset.resultBottom<=samples.inset.bottom,'map search result must remain reachable '+JSON.stringify(samples));
+   const restored=await page.locator('#ui-map>.ui-sheet').evaluate(el=>el.getBoundingClientRect().bottom);
+   assert(Math.abs(restored-samples.before.bottom)<=3,'map sheet did not restore after keyboard');
+  }
+  await activate(mapResult);
+  assert.equal(await page.locator('#ui-pick h3').textContent(),selectedName,'map search must select a real mapped place');
+  await activate('#ui-mapX');assert(await page.locator('#ui-map').isHidden(),'map close did not restore world');
  await activate('#hx-cat-together');await activate('#dk-chat');
  assert(await page.locator('#net-box').isVisible(),'explicit chat open failed');
  assert(await page.locator('#mp-chat-send').isDisabled(),'solo chat must not send');
