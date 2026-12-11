@@ -7,7 +7,7 @@ async function run(){
  const target=targetFor(process.argv.slice(2));
  fs.mkdirSync(out,{recursive:true});
  // Never leave an earlier success report behind when a new audit fails.
- for(const suffix of ['','-1','-3'])fs.rmSync(path.join(out,target.prefix+suffix+'-audit.json'),{force:true});
+ for(const suffix of ['','-1','-3','-4'])fs.rmSync(path.join(out,target.prefix+suffix+'-audit.json'),{force:true});
  let manifest;
  if(target.expected){
   const url=new URL('models/blender-buildings/manifest.json',target.base);
@@ -17,7 +17,7 @@ async function run(){
  }else manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
  const rows=releaseRows(manifest);
  for(const row of rows){
-  await audit({...target,prefix:target.prefix+(row.osm===136243064?'-1':row.osm===136243081?'-3':'')},manifest,row);
+  await audit({...target,prefix:target.prefix+(row.osm===136243064?'-1':row.osm===136243081?'-3':row.osm===136243098?'-4':'')},manifest,row);
  }
 }
 async function audit(target,manifest,row){
