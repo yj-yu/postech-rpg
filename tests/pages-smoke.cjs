@@ -797,6 +797,8 @@ async function captureBuildingAudits(page){
   assert.equal(await shortcut.getAttribute('aria-expanded'),'true','open mobile chat disclosure state');
   assert.equal(await page.locator('#hx-chat-fold').getAttribute('aria-expanded'),'true','open chat fold control state');
   assert.equal(await page.locator('#hx-chat-fold').getAttribute('aria-controls'),'postech-chat-body');
+  assert.equal(await page.locator('#hx-chat-fold').textContent(),'✕','donor phone close glyph');
+  assert.equal(await page.locator('#hx-chat-fold').getAttribute('aria-label'),'채팅 닫기','donor phone close name');
   await assertPortraitChat();
   await assertChatKeyboardInset();
   await assertPortraitChat();
@@ -810,6 +812,8 @@ async function captureBuildingAudits(page){
   assert(!(await page.locator('#mp-chat-form').isVisible()),'landscape chat did not fold');
   assert.equal(await shortcut.getAttribute('aria-expanded'),'false','fold after rotation updates disclosure state');
   assert.equal(await page.locator('#hx-chat-fold').getAttribute('aria-expanded'),'false');
+  assert.equal(await page.locator('#hx-chat-fold').textContent(),'+','closed disclosure glyph');
+  assert.equal(await page.locator('#hx-chat-fold').getAttribute('aria-label'),'채팅 열기');
   assert(await chatAbovePad(),'landscape chat shortcut overlaps joystick or is blocked');
   const zones=await page.evaluate(()=>{
    const rect=id=>document.getElementById(id).getBoundingClientRect();

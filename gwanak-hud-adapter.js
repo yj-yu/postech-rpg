@@ -123,12 +123,18 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
   const open=unfolded&&chat.classList.contains("chat-requested");
   btn.setAttribute("aria-expanded",String(!!open));
   if(open)resetUnread();
-  $("hx-chat-fold").setAttribute("aria-expanded",String(!!unfolded));
+  // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: .x uses ✕ and L("채팅 닫기","Close chat").
+  // The shared POSTECH control remains a disclosure button on desktop.
+  const fold=$("hx-chat-fold"),phone=window.Panels?.device()==="phone";
+  fold.setAttribute("aria-expanded",String(!!unfolded));
+  fold.textContent=unfolded?(phone?"✕":"−"):"+";
+  fold.setAttribute("aria-label",unfolded?(phone?L("채팅 닫기","Close chat"):L("채팅 접기","Collapse chat")):L("채팅 열기","Open chat"));
  }
  chat.querySelector(".postech-chat-body").id="postech-chat-body";
  $("hx-chat-fold").setAttribute("aria-controls","postech-chat-body");
  new MutationObserver(syncChatExpanded).observe(chat,{attributes:true,attributeFilter:["class","hidden"]});
  syncChatExpanded();
+ addEventListener("resize",syncChatExpanded);
  // Gwanak ui-phone.js @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa: keep the keyboard up when sending.
  // Reuse the existing POSTECH form submit handler; only suppress pointer focus transfer while composing.
  const chatInput=$("mp-chat"),send=$("mp-chat-send");chatInput.setAttribute("enterkeyhint","send");
