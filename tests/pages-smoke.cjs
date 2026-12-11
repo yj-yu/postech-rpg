@@ -1197,6 +1197,24 @@ async function captureBuildingAudits(page){
    await activate(lex.getByRole('button',{name:'취향 지도로',exact:true}));
    assert((await lex.textContent()).includes('MANIA 콘티 편집 최고 12/12컷 · 콘티 완성 도장'));
    console.log(name+': storyboard real controls, abort, 12 correct rows and independent best score passed');
+   // Navigate the new derived tour with real controls and earned records only.
+   await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
+   const tour=lex.getByRole('button',{name:/^해맞이 취미 체험 순례(?: ✓)?$/});
+   assert.equal(await tour.count(),1);await activate(tour);
+   const tourText=await lex.textContent();
+   assert(tourText.includes('취향 지도 배지 1/1'));
+   assert(tourText.includes('MANIA 콘티 12/12컷'));
+   const matchScore=JSON.parse(after[2]||'0'),starScore=JSON.parse(after[1]||'0');
+   assert(tourText.includes('BGM 조각 '+matchScore+'/5개 · 별사랑 관측 '+starScore+'/380점'));
+   if(matchScore<5||starScore<380)assert(tourText.includes('진행 중'));
+   await activate(lex.getByRole('button',{name:'봄 축제 취재 열기',exact:true}));
+   assert(await lex.getByRole('button',{name:'간식 부스 연습 열기',exact:true}).isVisible());
+   await activate(lex.getByRole('button',{name:'사전으로',exact:true}));
+   await activate(tour);
+   await activate(lex.getByRole('button',{name:'취향 지도 열기',exact:true}));
+   assert((await lex.textContent()).includes('MANIA 콘티 편집 최고 12/12컷'));
+   assert.deepEqual(await snapshot(),after,'derived tour navigation changed existing activity records');
+   console.log(name+': festival hobby tour linked earned records and both existing panels');
   };
   if(name==='mobile'){
    // Real phone-sized touch flow, using the existing Student Union discoveries.
