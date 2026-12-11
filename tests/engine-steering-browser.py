@@ -676,6 +676,8 @@ with sync_playwright() as p:
     return {x:c.g.position.x,z:c.g.position.z,h:c.heading,frame:w.renderer.info.render.frame,
      wheels:c.visual.mesh.children.filter(o=>o.userData.wheelRadius>0).map(o=>o.rotation.x)};
    }""")
+   # The donor boarding sequence may hold the seat while the door closes.
+   page.wait_for_function("!PRPG.world.scene.getObjectByName('staged-vehicle-entry-actor')",timeout=30000)
    # Existing isolated test covers both directions per input mode. In the real
    # world use left desktop, right touch and verify the visible wheel pivots.
    turn_key='KeyD' if mobile else 'KeyA'
@@ -987,17 +989,39 @@ with sync_playwright() as p:
    const P=PRPG,w=P.world,all=w.vehicles.concat(w.trafficVehicles);
    for(const c of w.vehicles){
     if(c.visual.mesh.children.filter(o=>o.userData.wheelRadius>0).length!==4)continue;
-    const p=c.g.position,obstacles=w.solids.concat(P.vehicleObstacles(all,c));
-    const exit=P.exitSpot(p.x,p.z,c.heading,w.solids.concat(P.vehicleObstacles(all)),w.bounds,c.radius,q=>P.vehicleDoorPath(w,p.x,p.z,q.x,q.z,obstacles));
-    if(!exit)continue;
+    const exit=P.vehicleLanding(w,c,all,FleetModels.entry(c.visual.mesh,0));
+    if(!exit||!P.vehicleEntryApproach(w,c,exit,all))continue;
     w.avatar.position.set(exit.x,w.ground(exit.x,exit.z)+1.1,exit.z);
     return c.id;
    }
    return null;
   }""")
-  assert selected,'No safe parked vehicle for skeletal boarding'
-  page.locator('#action').tap()
-  page.wait_for_function("id=>PRPG.world.activeVehicle?.id===id&&!PRPG.world.avatar.visible",arg=selected,timeout=30000)
+  assert selected,'No safe driver-door vehicle for skeletal boarding'
+  # Capture the actual production sequence returned by the donor adapter;
+  # a successful instant fallback is not a pass for this regression.
+  page.evaluate("""()=>{
+   const original=PRPG.createStagedVehicleEntry;
+   window.__liveDoorAudit={original,seq:null,car:null};
+   PRPG.createStagedVehicleEntry=(...args)=>{
+    const seq=original(...args);
+    if(seq){window.__liveDoorAudit.seq=seq;window.__liveDoorAudit.car=args[1];}
+    return seq;
+   };
+  }""")
+  try:
+   page.locator('#action').tap()
+   page.wait_for_function("id=>PRPG.world.activeVehicle?.id===id&&!PRPG.world.avatar.visible",arg=selected,timeout=30000)
+   page.wait_for_function("""()=>window.__liveDoorAudit.seq?.done&&
+    !window.__liveDoorAudit.seq.model.parent&&
+    !PRPG.world.scene.getObjectByName('staged-vehicle-entry-actor')""",timeout=30000)
+   assert page.evaluate("""()=>{
+    const w=PRPG.world,q=window.__liveDoorAudit;
+    return w.activeVehicle===q.car&&!w.avatar.visible&&
+     w.avatar.position.distanceTo(q.car.g.position)<.01;
+   }"""),'Live boarding lost seat or actor cleanup'
+   print('Native mobile driver-door boarding animation and cleanup',selected)
+  finally:
+   page.evaluate("""()=>{PRPG.createStagedVehicleEntry=window.__liveDoorAudit.original;delete window.__liveDoorAudit;}""")
   # Deterministic blocked-door fixture in the real WebGL world. Keep the
   # production NPC provider and all map/vehicle collision; append a temporary
   # ring of synthetic pedestrian envelopes, not actual moving student actors.
