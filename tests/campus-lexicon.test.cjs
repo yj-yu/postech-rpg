@@ -25,8 +25,9 @@ function setup(values={},visited=[],withRecruit=false,mapPoi=poi,cast=[],withAct
  const umbrella=new El('button');umbrella.id='umbrella-open';let umbrellaLaunches=0;umbrella.onclick=()=>{assert.equal(dialog.open,false);umbrellaLaunches++;};
  const gpu=new El('button');gpu.id='gpu-queue-open';let gpuLaunches=0;gpu.onclick=()=>{assert.equal(dialog.open,false);gpuLaunches++;};
  const fit=new El('button');fit.id='fit-open';let fitLaunches=0;fit.onclick=()=>{assert.equal(dialog.open,false);fitLaunches++;};
+ const hoop=new El('button');hoop.id='hoop-open';hoop.onclick=()=>{assert.equal(dialog.open,false);warLaunches.push(hoop.id);};
  const frames=[],documentEvents={};
- const document={hidden:false,addEventListener:(name,fn)=>{documentEvents[name]=fn;},createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===fit.id?(withRecruit?fit:null):id===gpu.id?(withRecruit?gpu:null):id===umbrella.id?(withRecruit?umbrella:null):id===photo.id?(withRecruit?photo:null):id===relay.id?(withRecruit?relay:null):id===snack.id?(withRecruit?snack:null):id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
+ const document={hidden:false,addEventListener:(name,fn)=>{documentEvents[name]=fn;},createElement:t=>new El(t),querySelector:()=>aside,body,getElementById:id=>id===hoop.id?(withRecruit?hoop:null):id===fit.id?(withRecruit?fit:null):id===gpu.id?(withRecruit?gpu:null):id===umbrella.id?(withRecruit?umbrella:null):id===photo.id?(withRecruit?photo:null):id===relay.id?(withRecruit?relay:null):id===snack.id?(withRecruit?snack:null):id===page8.id?(withRecruit?page8:null):id===reviewer.id?(withRecruit?reviewer:null):id==='club-recruit-open'?(withRecruit?recruit:null):id===science.id?(withRecruit?science:null):id===penalty.id?(withRecruit?penalty:null):message};
  vm.runInNewContext(code,{PRPG,document,requestAnimationFrame:fn=>frames.push(fn),localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}});
  if(withActivities){
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../activities.js'),'utf8'),{PRPG,document,localStorage:{getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)},performance:{now:()=>0}});
@@ -776,3 +777,26 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  const restored=setup(Object.fromEntries(saved),[],false,[]);restored.open.click();restored.find('포카전 교류 취재 순례 ✓').click();assert.deepEqual([...restored.data.entries()],saved);
  console.log('Science War exchange tour: existing records, strict clean badge, stale controls and reload passed');
 }
+
+ // Optional hoop extension preserves the original exchange award and opens the existing activity.
+ {
+ const P={};vm.runInNewContext(code,{PRPG:P});
+ const p=P.hoopExchangeProgress,words=['pokawar','pokajun','cheero','sport-pobba'];
+ assert.equal(p(true,words,3).complete,true);
+ for(const score of [null,0,2,2.5,6,'5',true,NaN,Infinity])assert.equal(p(true,words,score).complete,false);
+ assert.equal(p(false,words,5).complete,false);assert.equal(p('true',words,5).complete,false);
+ assert.equal(p(true,words.slice(0,3),5).complete,false);
+ const hoopKey='postech.hoop.best.v1',values={[key]:JSON.stringify({w:words}),'postech.npc.talk.v1':'["runner"]','postech.sciencewar.best.v1':'5','postech.penalty.best.v1':'5','postech.spectator.best.v1':'8','postech.spectator.clean.v1':'true'};
+ const g=setup(values,[],true,[]);g.open.click();g.find('포카전 교류 취재 순례 ✓').click();
+ assert.ok(g.find('✓ 교류 취재 순례 완료 · 함께하는 포카전 배지 (기존 기록으로 판정)'));
+ g.find('농구 교류 추가 취재').click();assert.ok(g.find('농구 슛 최고 0/5 · 목표 3골'));
+ const stale=g.find('농구 슛 연습 열기');g.find('교류 순례로').click();stale.click();assert.equal(g.dialog.open,true);assert.equal(g.warLaunches.length,0);
+ g.find('농구 교류 추가 취재').click();g.find('농구 슛 연습 열기').click();
+ assert.equal(g.dialog.open,false);assert.deepEqual(g.warLaunches,['hoop-open']);
+ g.data.set(hoopKey,'3');g.open.click();const saved=[...g.data.entries()];
+ g.find('포카전 교류 취재 순례 ✓').click();g.find('농구 교류 추가 취재 ✓').click();
+ assert.ok(g.find('✓ 농구 교류 추가 취재 완료 · 코트 교류 배지 (기존 기록으로 판정)'));assert.deepEqual([...g.data.entries()],saved);
+ const restored=setup(Object.fromEntries(saved),[],false,[]);restored.open.click();restored.find('포카전 교류 취재 순례 ✓').click();restored.find('농구 교류 추가 취재 ✓').click();assert.equal(restored.find('농구 슛 연습 열기'),undefined);assert.deepEqual([...restored.data.entries()],saved);
+ restored.data.set(hoopKey,'malformed');restored.find('교류 순례로').click();restored.find('농구 교류 추가 취재').click();assert.ok(restored.find('농구 슛 최고 0/5 · 목표 3골'));
+ console.log('Optional hoop exchange: old award, handoff, stale opener, reload and no new saves passed');
+ }
