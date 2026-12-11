@@ -763,7 +763,9 @@ with sync_playwright() as p:
     if(skin.length<4)throw Error('missing source garment skins');
     const live=source.getObjectByName('UpperLegL'),joint=parts.get(live);
     if(!joint||joint===live)throw Error('live joint reused');
-    const pose=live.quaternion.clone();
+    const pose=live.quaternion.clone(),liveParent=source.parent;
+    // angleTo assumes normalized inputs; raw GLTF quaternions can be slightly
+    // off unit length. Exact components test mutation, even for non-unit poses.
     try{
      source.parent.add(model);
      source.parent.updateMatrixWorld(true);
@@ -789,15 +791,16 @@ with sync_playwright() as p:
      if(maxError>.002)throw Error('clone skin drift '+maxError);
      model.position.x+=2;model.updateMatrixWorld(true);
      joint.rotateX(.45);model.updateMatrixWorld(true);
-     if(live.quaternion.angleTo(pose)>.000001)throw Error('clone modified live animation');
+     if(!live.quaternion.equals(pose))throw Error('clone modified live animation');
      const frame=w.renderer.info.render.frame;
      w.renderer.render(w.scene,w.camera);
      if(w.renderer.info.render.frame<=frame)throw Error('no clone render frame');
      return {skins:skin.length,maxError};
     }finally{
      actor.dispose();actor.dispose();
-     if(model.parent||source.parent!==w.avatar||live.quaternion.angleTo(pose)>.000001)
-      throw Error('actor cleanup damaged live rig');
+     if(model.parent)throw Error('actor cleanup left clone attached');
+     if(source.parent!==liveParent||liveParent!==w.avatar)throw Error('actor cleanup reparented live rig');
+     if(!live.quaternion.equals(pose))throw Error('actor cleanup modified live animation');
     }
    }""")
    assert clone['skins']>=4 and clone['maxError']<=.002,clone
