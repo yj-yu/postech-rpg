@@ -215,3 +215,14 @@ body #ph-chatbtn.off{opacity:.7}
  html body #multiplayer[open]{position:fixed;inset:auto 0 var(--ui-kb,0px) 0;margin:0;width:100vw;max-width:100vw;border-radius:18px 18px 0 0;max-height:calc(100dvh - var(--ui-kb,0px) - env(safe-area-inset-top,0px) - 16px);padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
  html body #multiplayer input,html body #multiplayer select{font-size:16px}
 }
+
+/* Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2, .ui-ov>.ui-sheet keyboard inset.
+   Adapt only the POSTECH map's full-height grid track so the sheet cannot
+   overflow its available space when the original donor margin is applied. */
+@media (max-width:760px), (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+ html body #ui-map.ui-ov>.ui-sheet{margin-bottom:var(--ui-kb,0px)}
+ html body #ui-map{grid-template-rows:minmax(0,1fr)}
+ html body #ui-map>.ui-sheet{height:calc(100% - var(--ui-kb,0px));max-height:calc(100% - var(--ui-kb,0px))}
+ /* Donor phone text-entry sizing, applied to the existing campus search. */
+ html body #ui-search{font-size:16px}
+}
