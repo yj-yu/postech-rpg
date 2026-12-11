@@ -158,6 +158,7 @@ async function run(){
   await b.setViewportSize({width:390,height:844});
   await b.locator('#hx-chat-fold').click();
   assert.equal(await b.locator('#ph-chatbtn .nb').textContent(),'','history/open chat must not count as unread');
+  assert(!(await b.locator('#ph-chatpv').isVisible()),'history/open chat must not show preview');
   // The folded panel still receives real server messages; constrain the existing log
   // to a short viewport to make overflow deterministic without synthetic messages.
   await a.bringToFront();await chatInput.fill('접힌 채팅에 도착한 새 메시지');await a.locator('#mp-chat-send').click();
@@ -165,9 +166,15 @@ async function run(){
   await b.waitForFunction(()=>document.querySelector('#ph-chatbtn .nb').textContent==='1',null,{polling:100});
   assert.equal(await b.locator('#ph-chatbtn').getAttribute('aria-label'),'채팅 열기 (1)');
   await b.bringToFront();
+  const preview=b.locator('#ph-chatpv');
+  assert(await preview.isVisible(),'fresh real message must show donor preview');
+  assert((await preview.textContent()).includes('접힌 채팅에 도착한 새 메시지'),'preview must display actual message');
+  assert(await preview.locator(':scope > span').count()<=3,'preview max three rows');
+  assert.equal(await preview.locator('[data-peer]').count(),0,'preview must not duplicate peer identifiers');
   const log=b.locator('#mp-chat-log');
   const savedStyle=await log.evaluate(el=>{const old=el.getAttribute('style');for(const [k,v] of Object.entries({height:'16px','min-height':'0px','max-height':'16px',flex:'none'}))el.style.setProperty(k,v,'important');return old;});
-  await b.locator('#ph-chatbtn').click();
+  await preview.click();
+  assert(!(await preview.isVisible()),'opening chat must dismiss preview');
   await b.waitForFunction(()=>{const el=document.getElementById('mp-chat-log');return el.scrollHeight>el.clientHeight&&Math.abs(el.scrollHeight-el.clientHeight-el.scrollTop)<=1;},null,{polling:100});
   await log.evaluate((el,style)=>style===null?el.removeAttribute('style'):el.setAttribute('style',style),savedStyle);
   await b.waitForFunction(()=>document.activeElement===document.getElementById('mp-chat'),null,{polling:100});
@@ -176,6 +183,11 @@ async function run(){
   await b.locator('#hx-chat-fold').click();
   assert(!(await b.locator('#mp-chat').evaluate(el=>document.activeElement===el)),'folded authenticated chat retained focus');
   assert.equal(await b.locator('#ph-chatbtn').getAttribute('aria-expanded'),'false');
+  await a.bringToFront();await chatInput.fill('잠시 표시되는 채팅');await a.locator('#mp-chat-send').click();
+  await b.bringToFront();await preview.waitFor({state:'visible'});
+  assert((await preview.textContent()).includes('잠시 표시되는 채팅'),'second live preview missing');
+  await preview.waitFor({state:'hidden',timeout:12000});
+  assert.equal(await preview.textContent(),'','expired preview must clear message text');
   await b.setViewportSize({width:960,height:600});await a.bringToFront();activePage=a;
   stage='visit and persist on server';
   // Arrange a real mapped POI away from parked cars, then use the real E key.
