@@ -15,6 +15,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
+    outputs:
+      graduate_pilot: ${{ steps.graduate-pilot.outcome }}
     runs-on: ubuntu-24.04
     # Full map/Blender build plus desktop, mobile and both multiplayer transports.
     # A 45-minute run reached the Worker suite but was canceled at the job deadline.
@@ -145,6 +147,7 @@ jobs:
       # The final Pages tree must then pass an actual HTTP load, without route
       # interception. Any failed pilot audit blocks deployment.
       - name: Promote and verify graduate apartment 2 runtime pilot
+        id: graduate-pilot
         if: steps.blender-models.outcome == 'success'
         env:
           NODE_PATH: /tmp/postech-deps/node_modules
@@ -204,3 +207,43 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # Separate from deploy: a live CDN/renderer failure must not be confused
+  # with failure of the already-completed Pages deployment itself.
+  graduate-public-audit:
+    needs: [build, deploy]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.graduate_pilot == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the existing browser audit dependencies
+        run: |
+          npm install --prefix /tmp/postech-deps --no-save --ignore-scripts playwright@1.51.1
+          /tmp/postech-deps/node_modules/.bin/playwright install --with-deps chromium
+      - name: Wait for the exact public Pages build marker
+        run: |
+          rev="${GITHUB_SHA:0:12}"
+          for attempt in $(seq 1 12); do
+            if curl -fsS --max-time 15 "https://yj-yu.github.io/postech-rpg/?graduate-audit=$GITHUB_SHA" -o /tmp/postech-public.html && grep -Fq "id=\"build-version\">Build $rev</small>" /tmp/postech-public.html; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo '::error::The expected public Pages build did not become visible'
+          exit 1
+      - name: Verify actual public graduate pilot without intercepted requests
+        env:
+          NODE_PATH: /tmp/postech-deps/node_modules
+        run: node tests/graduate-published-browser.cjs --public "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graduate-public-audit-${{ github.sha }}
+          path: smoke-output/graduate-public-*
+          if-no-files-found: ignore
