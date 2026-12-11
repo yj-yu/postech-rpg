@@ -638,6 +638,15 @@ PRPG.hobbyStoryboardRecord=function(a,b){
  const valid=n=>Number.isInteger(n)&&n>=0&&n<=12?n:0;
  return Math.max(valid(a),valid(b));
 };
+// Adapt the existing Gwanak rpg-life.js bundleOk threshold pattern to a local
+// fictional festival tour. Reuse only already-earned activity records; no new save.
+PRPG.festivalHobbyTourProgress=function(hobbyReady,festivalReady,match,star,storyboard){
+ const counts={hobby:hobbyReady===true?1:0,festival:festivalReady===true?1:0,
+  match:PRPG.hobbyMatchRecord(0,match),star:Number.isInteger(star)&&star>=0&&star<=400?star:0,
+  storyboard:PRPG.hobbyStoryboardRecord(0,storyboard)};
+ const need={hobby:1,festival:1,match:5,star:380,storyboard:12};
+ return {counts,complete:Object.entries(need).every(([k,n])=>counts[k]>=n)};
+};
 PRPG.initCampusLexicon=function(w,hearRumor){
  const KEY="postech.lexicon.v1";
  const BROADCAST_KEY="postech.lexicon.broadcast.best.v1", broadcastIds=["pbs","bluepeanuts","zinnia"];
@@ -1244,6 +1253,25 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const met=Array.isArray(talks)&&talks.includes("club");
   return {words,met,best:hobbyBest,complete:words===3&&met&&hobbyBest===3};
  }
+ // The official festival includes booths and club performances. This tour,
+ // its club games and thresholds are fictional, not an actual event programme.
+ function festivalHobbyTourProgress(){
+  return PRPG.festivalHobbyTourProgress(hobbyProgress().complete,festivalProgress().complete,
+   read("postech.lexicon.hobby.match.best.v1"),read("postech.lexicon.hobby.star.best.v1"),read("postech.lexicon.hobby.storyboard.best.v1"));
+ }
+ function festivalHobbyTourCard(){
+  const owner=++reviewGeneration,{counts,complete}=festivalHobbyTourProgress();
+  const source=el("a","2026 해맞이한마당 공식 안내");source.href="https://sunrise.postech.ac.kr/sunrise/index.do";
+  const wiki=el("a","공개 동아리 위키 참고 (비공식)");wiki.href="https://d.namu.moe/w/포항공과대학교/동아리";
+  for(const a of [source,wiki]){a.target="_blank";a.rel="noopener noreferrer";}
+  const go=fn=>()=>{if(dialog.open&&owner===reviewGeneration)fn();};
+  root.replaceChildren(el("h3","해맞이 취미 체험 순례"),
+   el("p","창작 연계 의뢰 · 봄 축제의 부스와 공연 문화에서 착안했습니다. 실제 세 동아리의 축제 참가나 운영 방식이 아닙니다."),
+   el("p","취향 지도 배지 "+counts.hobby+"/1 · 봄 축제 취재 배지 "+counts.festival+"/1"),
+   el("p","BGM 조각 "+counts.match+"/5개 · 별사랑 관측 "+counts.star+"/380점 · MANIA 콘티 "+counts.storyboard+"/12컷"),
+   el("p",complete?"✓ 취미 체험 순례 완료 · 축제 탐험가 배지 (기존 기록으로 판정)":"진행 중 · 취향 지도에서 세 게임을 연습하고 봄 축제 부스 취재를 마치세요."),
+   source,wiki,button("취향 지도 열기",go(hobbyCard)),button("봄 축제 취재 열기",go(festivalCard)),button("사전으로",go(book)));
+ }
  function hobbyResult(score,total){
   const {words,met,best}=hobbyProgress();
   if(!met||words!==3||total!==3||!Number.isInteger(score)||score<0||score>3)return "유효하지 않은 복습 결과";
@@ -1581,6 +1609,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const fair=fairProgress();root.append(button(fair.complete?"동아리 박람회 순례 ✓":"동아리 박람회 순례",fairCard));
   const exhibit=exhibitionProgress();root.append(button(exhibit.complete?"전시분과 추억 액자 ✓":"전시분과 추억 액자",exhibitionCard));
   const hobby=hobbyProgress();root.append(button(hobby.complete?"취미분과 취재 ✓":"취미분과 취재",hobbyCard));
+  const tour=festivalHobbyTourProgress();root.append(button(tour.complete?"해맞이 취미 체험 순례 ✓":"해맞이 취미 체험 순례",festivalHobbyTourCard));
   const war=scienceWarProgress();root.append(button(war.complete?"포카전 취재 의뢰 ✓":"포카전 취재 의뢰",scienceWarCard));
   const spectator=spectatorProgress();root.append(button(spectator.complete?"포카전 응원석 취재 의뢰 ✓":"포카전 응원석 취재 의뢰",spectatorCard));
   const research=researchProgress();root.append(button(research.complete?"연구 생활 취재 의뢰 ✓":"연구 생활 취재 의뢰",researchCard));
