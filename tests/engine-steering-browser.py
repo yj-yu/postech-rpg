@@ -817,7 +817,7 @@ with sync_playwright() as p:
     const outside=mesh.localToWorld(entry.clone().add(new T.Vector3(Math.sign(entry.x)*.6,0,0)));
     const c={id:'avante',heading:Math.PI-mesh.rotation.y,visual:{mesh}};
     const live=src.getObjectByName('UpperLegL'),before=live.quaternion.clone(),active=w.activeVehicle;
-    let enter,leave;
+    let enter,leave,takeover;
     try{
      if(!door)throw Error('missing vehicle door');
      const rest=door.rotation.y;
@@ -837,9 +837,24 @@ with sync_playwright() as p:
      if(!leave.model.visible||Math.abs(door.rotation.y-rest)<.2)throw Error('missing exit motion');
      leave.dispose();leave.dispose();
      if(!leave.done||leave.model.parent||Math.abs(door.rotation.y-rest)>.0001)throw Error('exit cancellation cleanup');
+     const drop=mesh.localToWorld(entry.clone().add(new T.Vector3(Math.sign(entry.x)*2,0,0)));
+     takeover=PRPG.createStagedTrafficTakeover(w,c,drop);
+     if(!takeover||takeover.victim.model===takeover.entrant.model)throw Error('missing independent takeover actors');
+     const npcStart=takeover.victim.model.position.clone(),playerStart=takeover.entrant.model.position.clone();
+     takeover.step(.78);
+     const npcTravel=takeover.victim.model.position.distanceTo(npcStart),playerTravel=takeover.entrant.model.position.distanceTo(playerStart);
+     if(npcTravel<.1||playerTravel<.1||!takeover.victim.model.visible||Math.abs(door.rotation.y-rest)<.2)throw Error('missing donor takeover motion');
+     const takeoverFrame=w.renderer.info.render.frame;w.renderer.render(w.scene,w.camera);
+     if(w.renderer.info.render.frame<=takeoverFrame)throw Error('no takeover render');
+     takeover.step(1);
+     if(!takeover.done||!takeover.seatReady||takeover.victim.model.parent||takeover.entrant.model.parent||Math.abs(door.rotation.y-rest)>.0001)throw Error('takeover cleanup');
+     takeover=PRPG.createStagedTrafficTakeover(w,c,drop);
+     if(!takeover)throw Error('missing repeat takeover');
+     takeover.step(.4);takeover.dispose();takeover.dispose();
+     if(!takeover.done||takeover.victim.model.parent||takeover.entrant.model.parent||Math.abs(door.rotation.y-rest)>.0001)throw Error('takeover cancel cleanup');
      if(!live.quaternion.equals(before)||w.activeVehicle!==active||src.parent!==w.avatar)throw Error('changed live authority');
-     return {travel,opening,clean:true};
-    }finally{enter?.dispose();leave?.dispose();mesh.removeFromParent();}
+     return {travel,opening,npcTravel,playerTravel,clean:true};
+    }finally{enter?.dispose();leave?.dispose();takeover?.dispose();mesh.removeFromParent();}
    }""")
    assert seq['clean'] and seq['travel']>.1 and seq['opening']>.2,seq
    print('Staged donor vehicle doorway and skeletal motion',body,seq)
