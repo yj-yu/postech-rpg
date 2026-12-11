@@ -1967,15 +1967,23 @@ PRPG.initBlenderResidences=async function(w){
  const seen=new Set();let loader;
  for(const row of manifest.models){
   const id=row?.osm,assetURL=PRPG.blenderResidenceAssetURL(row);
-  if(!assetURL||!Number.isInteger(id)||!PRPG.residenceFacadeName(id)||row.file!==id+".glb"||seen.has(id))continue;
+  // One reviewed candidate only. Build artifacts keep their non-runtime scope;
+  // the browser pilot supplies a separate explicit opt-in, never a default.
+  const graduate=id===136243065&&row.scope==="graduate-runtime-pilot";
+  if(!assetURL||!Number.isInteger(id)||(!graduate&&!PRPG.residenceFacadeName(id))||row.file!==id+".glb"||seen.has(id))continue;
   if(row.status!=="reference-informed-schematic"||!Number.isInteger(row.triangles)||row.triangles<=0||row.triangles>300000||!Number.isInteger(row.bytes)||row.bytes<=20||row.bytes>=12000000)continue;
   const b=w.D.b.find(b=>b.osm===id);
   if(!b||JSON.stringify(b.p)!==JSON.stringify(row.ring)||JSON.stringify(b.c)!==JSON.stringify(row.center)||Math.max(2,Math.min(80,Number(b.h)||8))!==row.height)continue;
   let shell;w.scene.traverse(o=>{if(o.userData?.osmWayId===id)shell=o});
-  const fallback=shell?.getObjectByName(PRPG.residenceFacadeName(id));
+  const fallback=shell?.getObjectByName(graduate?"graduate-apartment-schematic-veranda-sills":PRPG.residenceFacadeName(id));
+  if(graduate&&(!PRPG.graduateApartmentReference(b)||!shell?.userData?.graduateApartmentReference?.estimated||
+   row.planVersion!=="graduate-veranda-grade-candidate-v4"||row.reference!==PRPG.graduateApartmentReference(b).source||
+   !Number.isFinite(row.gradeBaseY)||Math.abs(shell.position.y-row.gradeBaseY)>1e-6||
+   row.floors!==PRPG.facadeProfile(b).floors||row.triangles>55000||row.bytes>3500000||
+   !Number.isInteger(row.panels)||row.panels<=0||row.panels>6000))continue;
   // A cached GLB can retain the same footprint and height while the floor
   // count or facade plan changes. Do not hide the current procedural facade.
-  if(!fallback||!Number.isInteger(row.floors)||row.floors!==(id===136182168?6:b.fl)||!Number.isInteger(row.panels)||row.panels<=0||row.panels!==fallback.userData?.panelCount)continue;
+  if(!fallback||(!graduate&&(!Number.isInteger(row.floors)||row.floors!==(id===136182168?6:b.fl)||!Number.isInteger(row.panels)||row.panels<=0||row.panels!==fallback.userData?.panelCount)))continue;
   if((id===397201294||id===136961863||id===942763731||id===136189135||id===136961597||id===136186601||id===136961695||id===137110020||id===639992759)&&(!row.planVersion||row.planVersion!==fallback.userData.planVersion))continue;
   if((id===136187755||id===136188889||id===136179047||id===136186601)&&(row.frontage!==fallback.userData?.frontage||
    !Number.isFinite(row.portalBottom)||Math.abs(row.portalBottom-fallback.userData.portalBottom)>1e-7))continue;
@@ -1996,15 +2004,26 @@ PRPG.initBlenderResidences=async function(w){
     if(!pos||!normal||pos.count!==normal.count||!Number.isInteger(count)||count<=0||count%3!==0)throw Error("Invalid Blender mesh");
     triangles+=count/3;meshes++;
    });
-   if(!meshes||triangles!==row.triangles)throw Error("Blender mesh budget mismatch");
+   if(!meshes||triangles!==row.triangles||(graduate&&meshes!==4))throw Error("Blender mesh budget mismatch");
    detail.name="blender-residence-"+id;detail.position.set(b.c[0],0,b.c[1]);detail.visible=false;
    detail.userData={source:row.reference,schematicDimensions:true,triangles:row.triangles};shell.add(detail);
-   result.push({id,detail,fallback,c:b.c,near:false});
+   const entry={id,detail,fallback,c:b.c,near:false};
+   if(graduate)Object.assign(entry,{graduate:true,x0:Math.min(...b.p.map(p=>p[0])),x1:Math.max(...b.p.map(p=>p[0])),z0:Math.min(...b.p.map(p=>p[1])),z1:Math.max(...b.p.map(p=>p[1]))});
+   result.push(entry);
   }catch(e){console.warn("Optional Blender residence unavailable",id);}
  }
  if(!result.length)return result;
  const old=w.updateLandmarks;w.updateLandmarks=dt=>{old?.(dt);const p=w.avatar.position;
-  for(const o of result){const d=Math.hypot(p.x-o.c[0],p.z-o.c[1]),limit=w.options?.quality==="low"?60:115;
+  for(const o of result){
+   if(o.graduate){
+    // Same footprint distance and hysteresis as the existing veranda sills.
+    // The original landmark update owns fallback visibility; suppress sills
+    // only while the verified GLB is visible. Never hide the textured shell.
+    PRPG.updateGraduateVerandaLOD([o],p,w.options?.quality);
+    if(o.near)o.fallback.visible=false;
+    continue;
+   }
+   const d=Math.hypot(p.x-o.c[0],p.z-o.c[1]),limit=w.options?.quality==="low"?60:115;
    o.near=d<(o.near?limit+12:limit);o.detail.visible=o.near;o.fallback.visible=!o.near}
  };
  return result;

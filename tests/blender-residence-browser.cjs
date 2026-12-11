@@ -434,6 +434,7 @@ async function auditGraduateCandidates(page,name){
   assert.equal(plan.grade.source,'game-dem-not-survey');
   assert(Number.isFinite(plan.grade.baseY)&&Number.isInteger(plan.grade.raisedBays)&&Number.isInteger(plan.grade.omittedBays));
   assert.equal(row.status,'reference-informed-schematic');
+  assert.equal(row.scope,plan.scope);assert.equal(row.gradeBaseY,plan.grade.baseY);
   assert.equal(row.planVersion,plan.planVersion);assert.equal(row.height,plan.height);
   assert.equal(row.floors,plan.floors);assert.equal(row.panels,plan.panels.length);
   assert.deepEqual(row.ring,plan.ring);assert.deepEqual(row.center,plan.center);
@@ -532,6 +533,86 @@ async function auditGraduateCandidates(page,name){
  console.log('Graduate staged GLB pedestrian audit '+name+'; visual review required');
 }
 
+// Exercise the original runtime loader with the actual CI GLB, not manual
+// visibility toggles. The test intercepts only its manifest/asset requests;
+// the published site remains unchanged until a separate promotion.
+async function auditGraduateRuntimePilot(page,name){
+ const dir=path.join(output,'graduate-candidate'),id=136243065;
+ const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
+ const row=manifest.models.find(r=>r.osm===id);
+ assert(row&&row.scope==='graduate-candidate-not-runtime'&&Number.isFinite(row.gradeBaseY));
+ const raw=fs.readFileSync(path.join(dir,row.file));validateGLB(raw,row);
+ assert(!fs.existsSync(path.join(root,row.file)),'Pilot must not be published yet');
+ const manifestRoute='**/models/blender-buildings/manifest.json',assetRoute='**/models/blender-buildings/'+row.file+'*';
+ let mode='staged',requests=0;
+ await page.evaluate(async()=>{await __g.world.blenderResidencesReady;});
+ await page.route(manifestRoute,route=>route.fulfill({contentType:'application/json',body:JSON.stringify({schema:1,models:[{...row,scope:mode==='staged'?row.scope:'graduate-runtime-pilot',gradeBaseY:row.gradeBaseY+(mode==='stale'?1:0)}]})}));
+ await page.route(assetRoute,route=>{requests++;return mode==='missing'?route.fulfill({status:404,body:''}):route.fulfill({contentType:'model/gltf-binary',body:raw})});
+ try{
+  const report=await runPilotPhase(page,id,'staged');
+  assert.equal(report.loaded,0);assert.equal(requests,0);
+  const outcomes=[report];
+  // Each phase uses the same real loader and restores the world in finally.
+  for(const phase of ['stale','missing','success']){
+   mode=phase;
+   // Reuse the exact page evaluation body above via a local browser function
+   // defined by the test below rather than introducing production test hooks.
+   const result=await runPilotPhase(page,id,phase);
+   outcomes.push(result);
+  }
+  assert.equal(requests,2,'Only eligible pilot assets may be requested');
+  fs.writeFileSync(path.join(output,'graduate-runtime-pilot-'+name+'.json'),JSON.stringify({status:'test-only-not-published',outcomes},null,2));
+ }finally{await page.unroute(manifestRoute);await page.unroute(assetRoute)}
+}
+
+async function runPilotPhase(page,id,phase){
+ return page.evaluate(async ({id,phase})=>{
+   const w=__g.world;
+   let building;w.scene.traverse(o=>{if(o.isMesh&&o.userData?.osmWayId===id)building=o});
+   if(!building)throw Error('Pilot building missing');
+   const fallback=building.getObjectByName('graduate-apartment-schematic-veranda-sills');
+   const original={update:w.updateLandmarks,assets:w.blenderResidences,position:w.avatar.position.clone(),options:w.options};
+   let entries=[];
+   try{
+    const b=w.D.b.find(b=>b.osm===id),x1=Math.max(...b.p.map(p=>p[0])),z=b.c[1];
+    w.options={...original.options,quality:'low'};
+    w.avatar.position.x=x1+30;w.avatar.position.z=z;original.update(0);
+    if(!fallback.visible||!building.visible)throw Error('Missing baseline veranda');
+    entries=await PRPG.initBlenderResidences(w);
+    if(phase!=='success'){
+     if(entries.length||!fallback.visible||!building.visible)throw Error('Rejected pilot altered fallback');
+     return {phase,loaded:0};
+    }
+    if(entries.length!==1||!entries[0].graduate)throw Error('Pilot runtime load failed');
+    const e=entries[0],samples=[];
+    for(const quality of ['low','medium','high']){
+     w.options={...original.options,quality};const limit=quality==='low'?60:115;
+     for(const [d,near] of [[limit+20,false],[limit-1,true],[limit+5,true],[limit+13,false],[limit+5,false]]){
+      w.avatar.position.x=x1+d;w.updateLandmarks(0);
+      if(e.detail.visible!==near||e.near!==near||!building.visible||(near&&fallback.visible))throw Error('Graduate runtime LOD mismatch '+quality+' '+d);
+      samples.push({quality,d,near});
+     }
+    }
+    // Fixed pedestrian camera; synchronized software-render timings are
+    // diagnostic only, not hardware/mobile FPS claims.
+    const camera=w.camera.clone(),sides=PRPG.facadeGroundAudit(b.p,Math.max(2,Math.min(80,Number(b.h)||8)),building.position.y,w.ground);
+    const view=sides.flatMap(s=>s.candidates).find(v=>!v.terrainObstructed)||sides[0].candidates[0];
+    camera.position.set(...view.camera);camera.lookAt(...view.target);camera.updateMatrixWorld(true);
+    const frames=[];
+    for(const near of [false,true]){
+     w.avatar.position.x=x1+(near?15:150);w.updateLandmarks(0);
+     if(e.detail.visible!==near)throw Error('Pilot render LOD mismatch');
+     for(let i=0;i<3;i++){const t=performance.now();w.renderer.render(w.scene,camera);w.renderer.getContext().finish();frames.push({near,ms:performance.now()-t,triangles:w.renderer.info.render.triangles,calls:w.renderer.info.render.calls});}
+    }
+    return {phase,loaded:1,samples,frames};
+   }finally{
+    for(const e of entries){e.detail.removeFromParent();e.detail.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})}
+    w.updateLandmarks=original.update;w.blenderResidences=original.assets;w.options=original.options;
+    w.avatar.position.copy(original.position);original.update(0);w.renderer.render(w.scene,w.camera);
+   }
+  },{id,phase});
+}
+
 async function run(){
  fs.mkdirSync(output,{recursive:true});
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
@@ -559,6 +640,7 @@ async function run(){
    await auditStudentUnion(page,name);
    await auditGraduateApartments(page,name);
     await auditGraduateCandidates(page,name);
+    await auditGraduateRuntimePilot(page,name);
    const report=await page.evaluate(async rows=>{
     const w=__g.world,T=THREE,assets=await w.blenderResidencesReady,start=w.avatar.position.clone(),oldOptions=w.options;
     const results=[],shots=[];
