@@ -19,8 +19,10 @@ jobs:
       graduate_pilot: ${{ steps.graduate-pilot.outcome }}
     runs-on: ubuntu-24.04
     # Full map/Blender build plus desktop, mobile and both multiplayer transports.
-    # A 45-minute run reached the Worker suite but was canceled at the job deadline.
-    timeout-minutes: 65
+    # Runs 48726748348 and 48728059191 hit the 65-minute job deadline.
+    # Keep every browser assertion and the graduate HTTP promotion gate; allow
+    # the existing retry and both transports to complete before artifact upload.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
         with:
