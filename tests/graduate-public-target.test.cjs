@@ -23,18 +23,20 @@ function pilotRow(manifest){
 }
 function releaseRows(manifest){
  const pilot=pilotRow(manifest),rows=manifest.models.filter(r=>r.scope==='graduate-runtime-extension');
- assert.equal(rows.length,1,'Exactly one reviewed extension');
- const row=rows[0];
- assert.equal(row.osm,136243064);assert.equal(row.file,'136243064.glb');
- assert.equal(manifest.models.filter(r=>r.osm===row.osm).length,1);
- assert.equal(row.planVersion,pilot.planVersion);
- assert(Number.isInteger(row.bytes)&&row.bytes>20&&row.bytes<=3500000);
- assert(Number.isInteger(row.triangles)&&row.triangles>0&&row.triangles<=55000);
- assert.match(row.sha256,/^[a-f0-9]{64}$/);
- assert(pilot.triangles+row.triangles<=110000);
- assert(pilot.bytes+row.bytes<=7000000);
- assert(!manifest.models.some(r=>r.osm===136243081||r.osm===136243098),'Unreviewed graduate candidate published');
- return [pilot,row];
+ assert.deepEqual(rows.map(r=>r.osm).sort((a,b)=>a-b),[136243064,136243081],'Exactly the two reviewed extensions');
+ for(const row of rows){
+  assert.equal(row.file,row.osm+'.glb');
+  assert.equal(manifest.models.filter(r=>r.osm===row.osm).length,1);
+  assert.equal(row.planVersion,pilot.planVersion);
+  assert(Number.isInteger(row.bytes)&&row.bytes>20&&row.bytes<=3500000);
+  assert(Number.isInteger(row.triangles)&&row.triangles>0&&row.triangles<=55000);
+  assert.match(row.sha256,/^[a-f0-9]{64}$/);
+ }
+ const all=[pilot,...rows.sort((a,b)=>a.osm-b.osm)];
+ assert(all.reduce((n,r)=>n+r.triangles,0)<=150000);
+ assert(all.reduce((n,r)=>n+r.bytes,0)<=8200000);
+ assert(!manifest.models.some(r=>r.osm===136243098),'Unreviewed graduate candidate published');
+ return all;
 }
 function verifyBody(bytes,row){
  assert.equal(bytes.length,row.bytes,'GLB byte length');
@@ -81,19 +83,20 @@ if(require.main===module){
  const m={schema:1,models:[row]};assert.equal(pilotRow(m),row);verifyBody(raw,row);
  assert.throws(()=>pilotRow({...m,models:[] }));assert.throws(()=>pilotRow({...m,models:[row,row]}));assert.throws(()=>pilotRow({...m,models:[{...row,file:'../bad.glb'}]}));assert.throws(()=>pilotRow({...m,models:[{...row,planVersion:'old'}]}));
  const extension={...row,osm:136243064,file:'136243064.glb',scope:'graduate-runtime-extension'};
- assert.deepEqual(releaseRows({schema:1,models:[extension,row]}),[row,extension]);
- for(const models of [[row],[row,extension,extension],[row,{...extension,osm:136243081}],[row,{...extension,bytes:3500001}],[row,{...extension,triangles:55001}],[row,extension,{osm:136243098}],[row,{...extension,scope:'graduate-candidate-not-runtime'}]])assert.throws(()=>releaseRows({schema:1,models}));
+ const third={...extension,osm:136243081,file:'136243081.glb'};
+ assert.deepEqual(releaseRows({schema:1,models:[third,extension,row]}),[row,extension,third]);
+ for(const models of [[row],[row,extension],[row,extension,extension],[row,extension,{...third,osm:136243098}],[row,extension,{...third,bytes:3500001}],[row,extension,{...third,triangles:55001}],[row,extension,third,{osm:136243098}],[row,extension,{...third,scope:'graduate-candidate-not-runtime'}],[row,extension,{...third,file:'bad.glb'}],[row,extension,third,{...third,scope:'other'}],[row,extension,third].map(r=>({...r,triangles:51000})),[row,extension,third].map(r=>({...r,bytes:2800000}))])assert.throws(()=>releaseRows({schema:1,models}));
  const joint=['low','medium','high'].flatMap(quality=>['far','shared'].map(phase=>({
-  quality,phase,activeTriangles:phase==='shared'?2:0,
-  entries:[row,extension].map(r=>({id:r.osm,triangles:r.triangles,visible:phase==='shared',expected:phase==='shared',near:phase==='shared',shell:true,fallback:phase==='far'}))
+  quality,phase,activeTriangles:phase==='shared'?3:0,
+  entries:[row,extension,third].map(r=>({id:r.osm,triangles:r.triangles,visible:phase==='shared',expected:phase==='shared',near:phase==='shared',shell:true,fallback:phase==='far'}))
  })));
- assert.equal(verifyJointSamples(joint,[row,extension]),true);
+ assert.equal(verifyJointSamples(joint,[row,extension,third]),true);
  const broken=JSON.parse(JSON.stringify(joint));broken[1].entries[0].fallback=true;
- assert.throws(()=>verifyJointSamples(broken,[row,extension]));
- assert.throws(()=>verifyJointSamples(joint.slice(1),[row,extension]));
+ assert.throws(()=>verifyJointSamples(broken,[row,extension,third]));
+ assert.throws(()=>verifyJointSamples(joint.slice(1),[row,extension,third]));
  const noOverlap=JSON.parse(JSON.stringify(joint));
  for(const sample of noOverlap){sample.activeTriangles=0;for(const e of sample.entries){e.visible=e.near=e.expected=false;e.fallback=true;}}
- assert.equal(verifyJointSamples(noOverlap,[row,extension]),false);
+ assert.equal(verifyJointSamples(noOverlap,[row,extension,third]),false);
  const altered=Buffer.from(raw);altered[20]=1;assert.throws(()=>verifyBody(altered,row),/SHA-256/);
  assert.throws(()=>verifyBody(raw.subarray(0,20),row),/byte length/);
  const badHeader=Buffer.from(raw);badHeader.writeUInt32LE(1,4);assert.throws(()=>verifyBody(badHeader,row),/version/);
