@@ -84,8 +84,12 @@ function summarizeRenderFrames(frames){
  const summarize=near=>{
   const group=frames.filter(f=>f.near===near);
   assert.equal(group.length,3,'Expected three render samples per phase');
-  return {medianMs:median(group.map(f=>f.ms)),medianTriangles:median(group.map(f=>f.triangles)),medianCalls:median(group.map(f=>f.calls))};
+  const [first,...warm]=group.map(f=>f.ms);
+  const warmMeanMs=warm[0]/2+warm[1]/2;
+  return {medianMs:median(group.map(f=>f.ms)),medianTriangles:median(group.map(f=>f.triangles)),medianCalls:median(group.map(f=>f.calls)),firstMs:first,warmMinMs:Math.min(...warm),warmMaxMs:Math.max(...warm),warmMeanMs,firstMinusWarmMeanMs:first-warmMeanMs};
  };
+ // The first measured render may already follow scene setup; not a cold-start benchmark.
+ assert.deepEqual(frames.map(f=>f.near),[false,false,false,true,true,true],'Render phases must be ordered');
  const far=summarize(false),near=summarize(true);
  return {kind:'fixed-camera-scene-render-software-not-device-fps',far,near,delta:{medianMs:near.medianMs-far.medianMs,medianTriangles:near.medianTriangles-far.medianTriangles,medianCalls:near.medianCalls-far.medianCalls}};
 }
@@ -120,7 +124,12 @@ if(require.main===module){
  assert.throws(()=>verifyBody(raw.subarray(0,20),row),/byte length/);
  const badHeader=Buffer.from(raw);badHeader.writeUInt32LE(1,4);assert.throws(()=>verifyBody(badHeader,row),/version/);
  const renderFrames=[{near:false,ms:9,triangles:100,calls:10},{near:false,ms:3,triangles:110,calls:11},{near:false,ms:5,triangles:120,calls:12},{near:true,ms:12,triangles:220,calls:20},{near:true,ms:7,triangles:210,calls:19},{near:true,ms:8,triangles:200,calls:18}];
- assert.deepEqual(summarizeRenderFrames(renderFrames),{kind:'fixed-camera-scene-render-software-not-device-fps',far:{medianMs:5,medianTriangles:110,medianCalls:11},near:{medianMs:8,medianTriangles:210,medianCalls:19},delta:{medianMs:3,medianTriangles:100,medianCalls:8}});
+ assert.deepEqual(summarizeRenderFrames(renderFrames),{kind:'fixed-camera-scene-render-software-not-device-fps',far:{medianMs:5,medianTriangles:110,medianCalls:11,firstMs:9,warmMinMs:3,warmMaxMs:5,warmMeanMs:4,firstMinusWarmMeanMs:5},near:{medianMs:8,medianTriangles:210,medianCalls:19,firstMs:12,warmMinMs:7,warmMaxMs:8,warmMeanMs:7.5,firstMinusWarmMeanMs:4.5},delta:{medianMs:3,medianTriangles:100,medianCalls:8}});
+ const stalled=summarizeRenderFrames(renderFrames.map((f,i)=>i===0?{...f,ms:3500}:f));
+ assert.equal(stalled.far.firstMinusWarmMeanMs,3496);assert.equal(stalled.far.medianMs,5);
+ const fastFirst=summarizeRenderFrames(renderFrames.map((f,i)=>i===0?{...f,ms:0}:f));
+ assert.equal(fastFirst.far.firstMinusWarmMeanMs,-4);
+ assert.throws(()=>summarizeRenderFrames([renderFrames[3],renderFrames[1],renderFrames[2],renderFrames[0],...renderFrames.slice(4)]),/ordered/);
  for(const invalid of [renderFrames.slice(1),renderFrames.map(f=>({...f,near:true})),...['ms','triangles','calls','near'].map(key=>[{...renderFrames[0],[key]:NaN},...renderFrames.slice(1)]),[{...renderFrames[0],ms:-1},...renderFrames.slice(1)],[{...renderFrames[0],calls:0},...renderFrames.slice(1)],[{...renderFrames[0],triangles:1.5},...renderFrames.slice(1)]])assert.throws(()=>summarizeRenderFrames(invalid));
  console.log('Graduate release target, stale build, manifest, HTTP integrity and render metrics fixtures passed');
 }
