@@ -100,20 +100,32 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  // Keep the existing POSTECH form and real lobby button (including its disabled send state).
  const offlineHint=document.createElement("p");offlineHint.className="postech-chat-offline";offlineHint.textContent=L("함께하기에 들어가면 같은 채널 학생들과 채팅할 수 있어요.","Join Play Together to chat with students on your channel.");
  chat.querySelector(".postech-chat-body").prepend(offlineHint);
- let btn=null,unread=0;
+ let btn=null,pv=null,pvT=0,unread=0;
  function buildChat(){if(btn)return;
   btn=document.createElement("button");btn.type="button";btn.id="ph-chatbtn";btn.setAttribute("aria-label",L("채팅 열기","Open chat"));btn.title=L("채팅","Chat");btn.innerHTML=`<span aria-hidden="true">💬</span><span class="nb"></span>`;
   btn.setAttribute("aria-controls","net-box");
   btn.onclick=openChat;document.body.appendChild(btn);
+  // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: buildChat / preview.
+  // Native button uses the same existing chat action, with no second log or network subscription.
+  pv=document.createElement("button");pv.type="button";pv.id="ph-chatpv";pv.hidden=true;
+  pv.setAttribute("aria-label",L("채팅 열기","Open chat"));pv.setAttribute("aria-controls","net-box");
+  pv.onclick=openChat;document.body.appendChild(pv);
  }
  buildChat();
  function badge(){if(!btn)return;const online=!!w.multiplayer?.you;btn.querySelector(".nb").textContent=unread?String(unread):"";btn.classList.toggle("off",!online);offlineHint.hidden=online;$("mp-chat-log").dataset.empty=online?L("아직 대화가 없어요. 먼저 인사해 볼까요?","No messages yet. Why not say hi first?"):L("아직 대화가 없어요.","No messages yet.");btn.setAttribute("aria-label",L("채팅 열기","Open chat")+(unread?` (${unread})`:""));}
  badge();
- const resetUnread=()=>{unread=0;badge();};
+ const hidePreview=()=>{clearTimeout(pvT);pv.hidden=true;pv.replaceChildren();};
+ // Donor preview(): last three rows and a six-second lifetime. Adapt to the already
+ // escaped, blocked-user-filtered DOM log instead of interpolating remote HTML or IDs.
+ function preview(){if(!pv||!isOn())return;const last=[...$("mp-chat-log").children].slice(-3);if(!last.length)return;
+  pv.replaceChildren(...last.map(row=>{const line=document.createElement("span");line.className=row.className;line.append(...[...row.childNodes].map(n=>n.cloneNode(true)));return line;}));
+  pv.hidden=false;clearTimeout(pvT);pvT=setTimeout(hidePreview,6000);
+ }
+ const resetUnread=()=>{unread=0;badge();hidePreview();};
  $("mp-chat-log").addEventListener("postech-chat-reset",resetUnread);
  $("mp-chat-log").addEventListener("postech-chat-incoming",()=>{
   if(!isOn()||btn.getAttribute("aria-expanded")==="true")return;
-  unread=Math.min(99,unread+1);badge();
+  unread=Math.min(99,unread+1);badge();preview();
  });
  // Gwanak ui-phone.js (blob b49924e649dcdc4987b3600eadb317de8e3a1be2), chat(open):
  // btn.setAttribute("aria-expanded",String(!!open)). POSTECH has multiple existing open/close paths;
@@ -134,7 +146,7 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  $("hx-chat-fold").setAttribute("aria-controls","postech-chat-body");
  new MutationObserver(syncChatExpanded).observe(chat,{attributes:true,attributeFilter:["class","hidden"]});
  syncChatExpanded();
- addEventListener("resize",syncChatExpanded);
+ addEventListener("resize",()=>{syncChatExpanded();if(!isOn())hidePreview();});
  // Gwanak ui-phone.js @ 4aa3b18a96a00ee575c50075bc2ca1ae2c8d2cfa: keep the keyboard up when sending.
  // Reuse the existing POSTECH form submit handler; only suppress pointer focus transfer while composing.
  const chatInput=$("mp-chat"),send=$("mp-chat-send");chatInput.setAttribute("enterkeyhint","send");
@@ -149,6 +161,7 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  // POSTECH uses the existing authenticated session, single form and shared panel.
  function openChat(){
   const generation=++chatFocusGeneration,previous=document.activeElement;
+  hidePreview();
   chat.hidden=false;chat.classList.add("chat-requested");chat.classList.remove("chat-fold");window.Panels?.get("chat")?.open();scrollChatEnd();
   if(isOn()&&w.multiplayer?.you&&!send.disabled)setTimeout(()=>{
    if(generation!==chatFocusGeneration||!isOn()||!w.multiplayer?.you||send.disabled||
