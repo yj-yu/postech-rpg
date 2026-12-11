@@ -365,6 +365,14 @@ PRPG.spectatorFieldProgress=function(words,talks,score,clean){
  const b={need:{words:3,talk:1,best:8,clean:1}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Gwanak rpg-life.js bundleOk (f5e0367e943ad9b365d55ac5fa49f749eb8b82c9):
+// reuse existing POSTECH field adapters; no new save.
+PRPG.scienceWarExchangeProgress=function(words,talks,quiz,penalty,score,clean){
+ const science=PRPG.scienceWarFieldProgress(words,quiz,penalty),spectator=PRPG.spectatorFieldProgress(words,talks,score,clean);
+ const counts={science:science.complete?1:0,spectator:spectator.complete?1:0};
+ const b={need:{science:1,spectator:1}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 // Same Gwanak rpg-life.js bundleOk threshold check; only existing discoveries and scores.
 PRPG.researchFieldProgress=function(words,page8,reviewer){
  const seen=new Set(Array.isArray(words)?words:[]);
@@ -763,6 +771,10 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   syncWords();
   return PRPG.spectatorFieldProgress(S.w,read("postech.npc.talk.v1"),read("postech.spectator.best.v1"),read("postech.spectator.clean.v1"));
  }
+ function scienceWarExchangeProgress(){
+  syncWords();
+  return PRPG.scienceWarExchangeProgress(S.w,read("postech.npc.talk.v1"),read("postech.sciencewar.best.v1"),read("postech.penalty.best.v1"),read("postech.spectator.best.v1"),read("postech.spectator.clean.v1"));
+ }
  function researchProgress(){
   syncWords();
   return PRPG.researchFieldProgress(S.w,read("postech.research.page8.best.v1"),read("postech.research.reviewer.best.v1"));
@@ -967,6 +979,21 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   }
   appendLifeAction("spectator-open","관중 안내 연습 열기");
   root.append(button("사전으로",book));
+ }
+ // 2026 event schedule and public wiki agree on the seven disciplines.
+ // The supporter badge and practice requirements are fictional, not official standings.
+ function scienceWarExchangeCard(){
+  const owner=++reviewGeneration,{counts,complete}=scienceWarExchangeProgress();
+  const source=el("a","2026 포카전 공식 일정");source.href="https://pokawar.postech.ac.kr/pokawar/index.do";
+  const wiki=el("a","포카전 공개 위키 (비공식)");wiki.href="https://m.namu.moe/w/포카전";
+  for(const a of [source,wiki]){a.target="_blank";a.rel="noopener noreferrer";}
+  const go=fn=>()=>{if(dialog.open&&owner===reviewGeneration)fn();};
+  root.replaceChildren(el("h3","포카전 교류 취재 순례"),
+   el("p","창작 연계 의뢰 · 양교 친구들과 과학과 체육을 연습하고 관중을 배려하세요. 실제 경기 참가나 성적이 아닙니다."),
+   el("p","공식 2026년 9월 18~19일 종목: 과학퀴즈, AI, 해킹, 축구, 농구, 야구, 이스포츠."),
+   el("p","과학과 체육 취재 배지 "+counts.science+"/1 · 배려하는 응원단 배지 "+counts.spectator+"/1"),
+   el("p",complete?"✓ 교류 취재 순례 완료 · 함께하는 포카전 배지 (기존 기록으로 판정)":"진행 중 · 두 취재 의뢰를 완료하세요. 관중 안내는 농구 경기에서 착안한 창작 활동입니다."),
+   source,wiki,button("과학과 체육 취재 열기",go(scienceWarCard)),button("응원석 취재 열기",go(spectatorCard)),button("사전으로",go(book)));
  }
  function researchCard(){
   reviewGeneration++;
@@ -1612,6 +1639,7 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   const tour=festivalHobbyTourProgress();root.append(button(tour.complete?"해맞이 취미 체험 순례 ✓":"해맞이 취미 체험 순례",festivalHobbyTourCard));
   const war=scienceWarProgress();root.append(button(war.complete?"포카전 취재 의뢰 ✓":"포카전 취재 의뢰",scienceWarCard));
   const spectator=spectatorProgress();root.append(button(spectator.complete?"포카전 응원석 취재 의뢰 ✓":"포카전 응원석 취재 의뢰",spectatorCard));
+  const exchange=scienceWarExchangeProgress();root.append(button(exchange.complete?"포카전 교류 취재 순례 ✓":"포카전 교류 취재 순례",scienceWarExchangeCard));
   const research=researchProgress();root.append(button(research.complete?"연구 생활 취재 의뢰 ✓":"연구 생활 취재 의뢰",researchCard));
   const basics=researchBasicsProgress();root.append(button(basics.complete?"연구 기본기 취재 의뢰 ✓":"연구 기본기 취재 의뢰",researchBasicsCard));
   const festival=festivalProgress();root.append(button(festival.complete?"해맞이한마당 부스 취재 의뢰 ✓":"해맞이한마당 부스 취재 의뢰",festivalCard));
