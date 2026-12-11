@@ -128,49 +128,48 @@ class CampusArtifactTest(unittest.TestCase):
             self.assertNotIn('floor_source_url', b)
 
     def test_dorm_floor_targets(self):
-        """Audit the 19 ordinary dorms without treating midpoint estimates as facts."""
+        """Audit documented above-ground floors; preserve explicit OSM dimensions."""
         root = Path(os.environ.get("POSTECH_BUILD_DIR", Path(__file__).resolve().parents[1]))
         data = json.loads((root / "campus-real.json").read_text())
         buildings = {b["osm"]: b for b in data["b"] if b.get("osm")}
-        official_five = {136187759, 136242805}
-        estimated_four = {
-            136242985, 136242966, 136242986, 136242984, 136243002,
-            136243004, 136243003, 136243005, 136187758, 136187757,
-            136187756, 136188129, 136187868, 136187761, 136188127,
-            136242801, 136242803,
-        }
-        url = "https://postech.ac.kr/kor/college-life/dormitory.do"
+        groups = [
+            (3, 174, (136242985, 136242966, 136242986, 136242984, 136243002,
+                      136243004, 136243003, 136243005)),
+            (4, 174, (136187758,)),
+            (4, 175, (136187757, 136187756, 136188129, 136187868, 136187761,
+                      136188127, 136242801, 136242803, 136187755, 136187867,
+                      136242421, 136240952)),
+            (5, 175, (136187759, 136242805)),
+            (15, 175, (136243064, 136243065, 136243081, 136243098)),
+        ]
+        url = "https://postech.ac.kr/kor/newscenter/notice.do?articleNo=15699&attachNo=8823&mode=download"
         report = []
-        for osm_id in sorted(official_five | estimated_four):
-            b = buildings.get(osm_id, {})
-            exact = osm_id in official_five
-            report.append({
-                "osm": osm_id, "present": bool(b),
-                "fallback_floors": 5 if exact else 4,
-                "fallback_source": "official" if exact else "estimated_official_range",
-                "official_range": [3, 5], "document_url": url,
-                "generated": {k: b[k] for k in (
-                    "n", "en", "fl", "h", "hs", "floor_source", "floor_source_url", "floor_range"
-                ) if k in b},
-            })
+        for floors, page, ids in groups:
+            for osm_id in ids:
+                b = buildings.get(osm_id, {})
+                report.append({
+                    "osm": osm_id, "present": bool(b),
+                    "fallback_floors": floors, "fallback_source": "official",
+                    "document_url": url + f"#page={page}",
+                    "generated": {k: b[k] for k in (
+                        "n", "en", "fl", "h", "hs", "floor_source", "floor_source_url", "floor_range"
+                    ) if k in b},
+                })
         output = root / "smoke-output" / "dorm-floor-audit.json"
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         for row in report:
             osm_id = row["osm"]
             with self.subTest(osm=osm_id):
-                self.assertTrue(row["present"], "Known dorm way missing; review OSM identity")
+                self.assertTrue(row["present"], "Known housing way missing; review OSM identity")
                 b = buildings[osm_id]
                 self.assertIn(b["hs"], ("default", "levels", "height"))
                 if b["hs"] == "default":
                     self.assertEqual(b["fl"], row["fallback_floors"])
                     self.assertAlmostEqual(b["h"], b["fl"] * 3.7 + 1, places=1)
-                    self.assertEqual(b.get("floor_source"), row["fallback_source"])
-                    self.assertEqual(b.get("floor_source_url"), url)
-                    if osm_id in estimated_four:
-                        self.assertEqual(b.get("floor_range"), [3, 5])
-                    else:
-                        self.assertNotIn("floor_range", b)
+                    self.assertEqual(b.get("floor_source"), "official")
+                    self.assertEqual(b.get("floor_source_url"), row["document_url"])
+                    self.assertNotIn("floor_range", b)
                 else:
                     # Preserve explicit OSM measurements instead of overriding them.
                     for key in ("floor_source", "floor_source_url", "floor_range"):
