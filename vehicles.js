@@ -310,13 +310,13 @@ PRPG.initVehicles=function(w){
 // independent KAIST skinned actor adapter. No live seat/input authority yet.
 // Only use with a dedicated, stationary mesh until the interaction gate is wired.
 (function(){
- const T=THREE;
 const unit=n=>Math.max(0,Math.min(1,n));
 const smooth=n=>{n=unit(n);return n*n*(3-2*n);};
 
- const qa=new T.Quaternion(),qp=new T.Quaternion(),ax=new T.Vector3();
+ let qa,qp,ax;
  function bend(bone,angle,inst){
   if(!bone||!angle)return;
+  const T=THREE;qa??=new T.Quaternion();qp??=new T.Quaternion();ax??=new T.Vector3();
   inst.wrapper.getWorldQuaternion(qa);ax.set(1,0,0).applyQuaternion(qa);
   bone.parent.getWorldQuaternion(qp);ax.applyQuaternion(qp.invert());
   bone.quaternion.premultiply(qa.setFromAxisAngle(ax.normalize(),angle));bone.updateMatrixWorld(true);
