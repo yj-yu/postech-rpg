@@ -259,8 +259,23 @@ PRPG.initVehicles=function(w){
  }
  const traffic=PRPG.initTrafficFleet?.(w,cars,window.FleetModels,window.VehPose,bounce.isAirborne);w.trafficVehicles=traffic?.cars||[];const allCars=()=>cars.concat(w.trafficVehicles);for(const c of cars){c.visual.mesh.userData.wheelContact&&(c.g.userData.wheelContact=c.visual.mesh.userData.wheelContact);c.visual.mesh.rotation.y=0;VehPose.pose(c.g,c.g.position.x,c.g.position.z,Math.PI-c.heading,{...VehPose.CAR,wb:c.visual.spec.length*.6,tr:c.visual.spec.width*.85,y0:.2});}
  let active=null,boarding=null;w.activeVehicle=null;const old=PRPG.interact;
+ function finishExit(car,outside){
+  car.visual.update(0,0,0,false);
+  w.avatar.position.set(outside.x,(w.ground?.(outside.x,outside.z)??0)+1.1,outside.z);
+  w.avatar.visible=true;active=null;w.activeVehicle=null;
+ }
  function finishBoarding(cancel=false){
-  const {seq,car,outside}=boarding;boarding=null;seq.dispose();key.clear();
+  const {seq,car,outside,leaving}=boarding;boarding=null;seq.dispose();key.clear();
+  // Gwanak finishExit/stepTransition: release the local seat only after the
+  // reverse donor sequence and a still-clear landing. A new obstruction
+  // returns the actor to the same stationary seat instead of teleporting out.
+  if(leaving){
+   if(!cancel&&PRPG.vehicleEntryApproach(w,car,outside,allCars())&&!bounce.isAirborne(car.g)){
+    finishExit(car,outside);return;
+   }
+   document.getElementById('message').textContent='하차 공간이 막혔습니다. 다시 시도하세요.';
+   car.visual.update(0,0,0,true);w.avatar.position.copy(car.g.position);return;
+  }
   // If the approach became blocked, restore the player only to a still-safe
   // original position. Otherwise finish the already-claimed stationary seat.
   const solids=w.solids.concat(PRPG.vehicleObstacles(allCars()),w.campusPedestrianObstacles?.()||[]);
@@ -308,7 +323,13 @@ PRPG.initVehicles=function(w){
   // Gwanak vehicles.js @ 701a8599294798319ec997f2c26b587b4f870287, dismount(): D.alt>.4.
   // POSTECH lift is render-only; query the bounce state, not the ground-anchored mesh.
   if(bounce.heightAboveGround(active.g)>.4){document.getElementById('message').textContent='착지한 뒤에 내릴 수 있어요.';return;}
-  const q=PRPG.vehicleLanding(w,active,allCars(),(active.id==="shuttle"?[0,10]:[0]).map(i=>FleetModels.entry?.(active.visual.mesh,i)));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.sideV=0;active.spin=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){
+  const q=PRPG.vehicleLanding(w,active,allCars(),(active.id==="shuttle"?[0,10]:[0]).map(i=>FleetModels.entry?.(active.visual.mesh,i)));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}const car=active;
+  const animate=!car.traffic&&Math.abs(car.speed)<.01&&!bounce.isAirborne(car.g)&&PRPG.vehicleEntryApproach(w,car,q,allCars());
+  const seq=animate?PRPG.createStagedVehicleEntry(w,car,q,true):null;
+  car.speed=0;car.steer=0;car.sideV=0;car.spin=0;
+  if(seq){key.clear();car.visual.update(0,0,0,false);boarding={seq,car,outside:q,leaving:true};w.avatar.position.copy(car.g.position);}
+  else finishExit(car,q);
+  return;}const c=nearby();if(c){
   const outside={x:w.avatar.position.x,z:w.avatar.position.z};
   const animate=!c.traffic&&Math.abs(c.speed)<.01&&PRPG.vehicleEntryApproach(w,c,outside,allCars());
   if(c.traffic&&!traffic?.claim(c))return;
@@ -331,7 +352,7 @@ PRPG.initVehicles=function(w){
   }
   if(!dialogOpen&&!w.uiPaused)boarding.seq.step(dt);
   if(boarding.seq.done)finishBoarding();
-  hint.textContent=c.name+" · 탑승 중";return true;
+  hint.textContent=c.name+(boarding?.leaving?" · 하차 중":" · 탑승 중");return true;
  }
  if(dialogOpen){key.clear();c.speed=0;c.steer=0;c.sideV=0;c.spin=0;}
  const stick=dialogOpen?null:PRPG.touchStick;
@@ -357,7 +378,7 @@ PRPG.initVehicles=function(w){
 // Staged, local-only visual sequence. Gwanak vehicle-entry.js @ f5e0367e943ad9b365d55ac5fa49f749eb8b82c9:
 // direct stepTransition and smooth timing, with POSTECH ground/heading and
 // independent KAIST skinned actor adapter. Live use is limited to the
-// offline stationary driver-door boarding gate; exit remains immediate.
+// offline stationary driver-door boarding and exit gate; other exits remain immediate.
 (function(){
 const unit=n=>Math.max(0,Math.min(1,n));
 const smooth=n=>{n=unit(n);return n*n*(3-2*n);};
