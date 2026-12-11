@@ -1052,9 +1052,47 @@ with sync_playwright() as p:
     const q=window.__blockedExitAudit;
     if(q){PRPG.world.campusPedestrianObstacles=q.original;delete window.__blockedExitAudit;}
    }""")
-  # Releasing only the synthetic obstruction permits the real mobile exit.
-  page.locator('#action').tap()
-  page.wait_for_function("!PRPG.world.activeVehicle&&PRPG.world.avatar.visible&&PRPG.avatarBridge.avatar.clip==='Idle'",timeout=30000)
+  # The reverse donor sequence must retain the seat if a new obstruction
+  # appears after a valid initial landing. Append only synthetic envelopes;
+  # keep the actual renderer, collision and native action event.
+  page.evaluate("""()=>{
+   const w=PRPG.world,c=w.activeVehicle,original=PRPG.createStagedVehicleEntry,people=w.campusPedestrianObstacles;
+   const audit=window.__liveExitAudit={original,people,car:c,seq:null,block:true,starts:0};
+   PRPG.createStagedVehicleEntry=(...args)=>{
+    const seq=original(...args);
+    if(seq&&args[3]===true){audit.seq=seq;audit.starts++;audit.origin=c.g.position.clone();}
+    return seq;
+   };
+   w.campusPedestrianObstacles=()=>{
+    const p=audit.seq?.model?.position;
+    return people().concat(audit.block&&p?[{circle:true,x:audit.origin.x,z:audit.origin.z,radius:4}]:[]);
+   };
+   document.getElementById('message').textContent='';
+  }""")
+  try:
+   page.locator('#action').tap()
+   page.wait_for_function("""()=>window.__liveExitAudit.seq?.done&&
+    document.getElementById('message').textContent.includes('하차 공간이 막혔습니다')""",timeout=30000)
+   assert page.evaluate("""()=>{
+    const w=PRPG.world,q=window.__liveExitAudit;
+    return q.starts===1&&w.activeVehicle===q.car&&!w.avatar.visible&&
+     !q.seq.model.parent&&q.car.g.position.distanceTo(q.origin)<.01;
+   }"""),'Obstructed animated exit lost seat or moved car'
+   page.evaluate("""()=>{const q=window.__liveExitAudit;q.block=false;q.seq=null;}""")
+   page.locator('#action').tap()
+   page.wait_for_function("""()=>window.__liveExitAudit.seq?.done&&
+    !PRPG.world.activeVehicle&&PRPG.world.avatar.visible&&PRPG.avatarBridge.avatar.clip==='Idle'""",timeout=30000)
+   assert page.evaluate("""()=>{
+    const q=window.__liveExitAudit;
+    return q.starts===2&&q.seq.time>=.86&&!q.seq.model.parent&&
+     q.car.g.position.distanceTo(q.origin)<.01;
+   }"""),'Live mobile exit did not complete the donor animation'
+   print('Native mobile reverse door animation, interrupted landing and successful retry',selected)
+  finally:
+   page.evaluate("""()=>{
+    const q=window.__liveExitAudit;
+    PRPG.createStagedVehicleEntry=q.original;PRPG.world.campusPedestrianObstacles=q.people;delete window.__liveExitAudit;
+   }""")
   assert page.evaluate("""()=>{
    const P=PRPG,w=P.world,a=P.avatarBridge.avatar,q=window.__skeletalNativeAudit,p=w.avatar.position;
    return w.avatar===q.root&&w.student===q.student&&a.model===q.model&&
