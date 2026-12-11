@@ -95,8 +95,12 @@ async function run(){
   assert.equal(await a.locator('#mp-chat').getAttribute('placeholder'),'말하기');
   assert.equal(await a.locator('#mp-scope').getAttribute('aria-label'),'채팅 범위');
   await a.locator('#hx-chat-join').click();assert(await a.locator('#multiplayer').isVisible(),'chat join must open real lobby');
+  assert(await a.locator('#net-box').evaluate(el=>el.classList.contains('chat-fold')),'phone chat must fold before lobby opens');
+  assert.equal(await shortcut.getAttribute('aria-expanded'),'false');
   await a.locator('#multiplayer form[method=dialog] button').click();
-  await a.locator('#hx-chat-fold').click();await a.setViewportSize({width:960,height:600});
+  await shortcut.waitFor({state:'visible'});
+  assert(!(await a.locator('#mp-chat-form').isVisible()),'closing lobby must not reopen phone chat');
+  await a.setViewportSize({width:960,height:600});
   await create(a,'테스트가',code,'client A');
   assert(!(await shortcut.evaluate(el=>el.classList.contains('off'))),'authenticated shortcut still offline');
   assert(await offlineHint.evaluate(el=>el.hidden),'authenticated guidance not hidden');
