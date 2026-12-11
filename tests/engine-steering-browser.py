@@ -805,6 +805,43 @@ with sync_playwright() as p:
    }""")
    assert clone['skins']>=4 and clone['maxError']<=.002,clone
    print('Staged independent vehicle-entry skin clone',body,clone)
+   # Exercise the donor door/seat phase on an independent real fleet mesh.
+   # This is a staged visual sequence, not a live E/touch interaction yet.
+   seq=page.evaluate("""()=>{
+    const w=PRPG.world,T=THREE,src=w.student,mesh=FleetModels.create('avante');
+    const x=w.avatar.position.x+3,z=w.avatar.position.z;
+    mesh.position.set(x,w.ground(x,z)+.2,z);mesh.rotation.y=.63;w.scene.add(mesh);
+    const entry=FleetModels.entry(mesh,0),door=mesh.getObjectByName('door-0');
+    const outside=mesh.localToWorld(entry.clone().add(new T.Vector3(Math.sign(entry.x)*.6,0,0)));
+    const c={id:'avante',heading:Math.PI-mesh.rotation.y,visual:{mesh}};
+    const live=src.getObjectByName('UpperLegL'),before=live.quaternion.clone(),active=w.activeVehicle;
+    let enter,leave;
+    try{
+     if(!door)throw Error('missing vehicle door');
+     const rest=door.rotation.y;
+     enter=PRPG.createStagedVehicleEntry(w,c,outside);
+     if(!enter||!enter.model.visible)throw Error('missing staged entry actor');
+     const start=enter.model.position.clone();
+     enter.step(.43);
+     const travel=enter.model.position.distanceTo(start),opening=Math.abs(door.rotation.y-rest);
+     if(travel<.1||opening<.2||!enter.model.visible)throw Error('missing boarding motion');
+     const frame=w.renderer.info.render.frame;w.renderer.render(w.scene,w.camera);
+     if(w.renderer.info.render.frame<=frame)throw Error('no staged entry render');
+     enter.step(.5);
+     if(!enter.done||enter.model.parent||Math.abs(door.rotation.y-rest)>.0001)throw Error('boarding cleanup');
+     leave=PRPG.createStagedVehicleEntry(w,c,outside,true);
+     if(!leave||leave.model.visible)throw Error('missing staged exit actor');
+     leave.step(.43);
+     if(!leave.model.visible||Math.abs(door.rotation.y-rest)<.2)throw Error('missing exit motion');
+     leave.dispose();leave.dispose();
+     if(!leave.done||leave.model.parent||Math.abs(door.rotation.y-rest)>.0001)throw Error('exit cancellation cleanup');
+     if(!live.quaternion.equals(before)||w.activeVehicle!==active||src.parent!==w.avatar)throw Error('changed live authority');
+     return {travel,opening,clean:true};
+    }finally{enter?.dispose();leave?.dispose();mesh.removeFromParent();}
+   }""")
+   assert seq['clean'] and seq['travel']>.1 and seq['opening']>.2,seq
+   print('Staged donor vehicle doorway and skeletal motion',body,seq)
+
    # Sample the actual donor mixer and skinned GLBs through the production
    # bridge. Deterministic frame stepping isolates the rig from slow CI terrain.
    # This is not a native-input or pixel-level clothing seam assertion.
