@@ -1049,6 +1049,33 @@ async function captureBuildingAudits(page){
    console.log(name+': spectator dialog, abort/reopen'+(name==='desktop'?', real seat input, timer, score and replay':' via touch')+' passed');
   }finally{await page.evaluate(()=>{PRPG.createSpectatorGame=PRPG.__spectatorTestFactory;delete PRPG.__spectatorTestFactory;});}
  }
+ // Hoop practice: real click/tap, completed rounds only, no clock/RNG/save injection.
+ {
+  const hoop=page.locator('#hoop-practice'),entry=page.locator('#hoop-open');
+  const close=()=>activate(hoop.getByRole('button',{name:'캠퍼스로 돌아가기',exact:true}));
+  const start=()=>activate(hoop.getByRole('button',{name:'연습 시작',exact:true}));
+  const shot=()=>activate(hoop.getByRole('button',{name:'슛!',exact:true}));
+  const read=()=>page.evaluate(()=>localStorage.getItem('postech.hoop.best.v1'));
+  const before=await read();
+  if(!await entry.isVisible())await activate('#hx-life');
+  await activate(entry);await hoop.waitFor({state:'visible'});await start();await shot();
+  await close();await hoop.waitFor({state:'hidden'});assert.equal(await read(),before,'aborted hoop round saved');
+  if(!await entry.isVisible())await activate('#hx-life');
+  await activate(entry);await start();
+  for(let i=1;i<=5;i++){
+   assert.match(await hoop.locator('section > p').first().textContent(),new RegExp(i+'/5'));
+   await shot();
+   assert.match(await hoop.locator('section > p').first().textContent(),new RegExp('성공 [0-5]/'+i));
+   if(i<5)await activate(hoop.getByRole('button',{name:'다음 슛',exact:true}));
+  }
+  const score=Number((await hoop.locator('section > p').first().textContent()).match(/성공 ([0-5])\/5/)[1]);
+  assert.equal(JSON.parse(await read()),Math.max(Number(JSON.parse(before||'0')),score),'completed hoop best not saved');
+  await close();await hoop.waitFor({state:'hidden'});
+  if(!await entry.isVisible())await activate('#hx-life');
+  await activate(entry);assert.match(await hoop.locator('section > p').first().textContent(),new RegExp('최고 '+JSON.parse(await read())+'/5'));
+  await close();await hoop.waitFor({state:'hidden'});
+  console.log(name+': actual hoop practice shot, abort, full round and reopen passed');
+ }
  // Campus-life browser regression: use the actual generated map and real UI.
  // Test positions are moved directly (not a walking/navigation test), no saves are seeded.
  const originalPosition=await page.evaluate(()=>__g.world.avatar.position.toArray());
@@ -2393,12 +2420,15 @@ async function captureBuildingAudits(page){
    assert(contacts.includes(stories[i][0]),'reload fixture lacks genuine contact');
    assert(Number.isInteger(JSON.parse(earned[i+1]))&&JSON.parse(earned[i+1])>=stories[i][3],'reload fixture lacks genuine score');
   }
+  const hoopEarned=await page.evaluate(()=>localStorage.getItem('postech.hoop.best.v1'));
   await page.reload({waitUntil:'load'});
   await page.waitForFunction(()=>window.__g?.world?.renderer?.info?.render?.frame>0,{},{timeout:30000});
   await page.locator('#gm-title').waitFor({state:'visible'});
   await activate('#gm-title [data-a="play"]');
   await page.waitForFunction(()=>!document.getElementById('gm-title')&&!__g.world.uiPaused);
   assert.deepEqual(await snapshot(),earned,'document reload changed the earned story records');
+  assert.notEqual(hoopEarned,null,'hoop fixture lacks completed round');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('postech.hoop.best.v1')),hoopEarned,'document reload changed hoop best');
   const entry=page.locator('#side').getByRole('button',{name:'포스텍 생활 사전',exact:true});
   if(!await entry.isVisible())await activate('#hx-life');
   await activate(entry);await lex.waitFor({state:'visible'});
