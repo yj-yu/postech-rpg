@@ -80,7 +80,7 @@ jobs:
           node tools/export_student_union_plan.cjs campus-real.json smoke-output/student-union-upper-plan.json --upper-grade
           blender -b -t 2 --python-exit-code 1 --python tools/model_residence_blender.py -- smoke-output/student-union-upper-plan.json smoke-output/student-union-upper-candidate smoke-output/student-union-upper-candidate
           python tools/validate_student_union_candidate.py smoke-output/student-union-upper-plan.json smoke-output/student-union-upper-candidate
-      # Unpublished OSM-specific graduate residence candidates; never copied to _site.
+      # Four unpublished candidates; only reviewed building 2 may be promoted after browser audit.
       - name: Build staged graduate apartment facade candidates
         if: steps.blender-models.outcome == 'success'
         run: |
@@ -141,6 +141,20 @@ jobs:
           POSTECH_TEST_PARKING_CATALOG=1 node tests/multiplayer-browser.cjs || result=1
           POSTECH_TEST_PARKING_CATALOG=1 POSTECH_TEST_TRANSPORT=worker node tests/multiplayer-browser.cjs || result=1
           exit "$result"
+      # Promote only after all existing (including negative) browser tests pass.
+      # The final Pages tree must then pass an actual HTTP load, without route
+      # interception. Any failed pilot audit blocks deployment.
+      - name: Promote and verify graduate apartment 2 runtime pilot
+        if: steps.blender-models.outcome == 'success'
+        env:
+          NODE_PATH: /tmp/postech-deps/node_modules
+        run: |
+          node tools/promote_graduate_pilot.cjs
+          python -m http.server 8765 --directory _serve > /tmp/postech-pilot-http.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://localhost:8765/postech-rpg/ >/dev/null && break; sleep 1; done
+          node tests/graduate-published-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
