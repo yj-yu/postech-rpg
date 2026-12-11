@@ -222,7 +222,9 @@ body #ph-chatbtn.off{opacity:.7}
 @media (max-width:760px), (orientation:landscape) and (max-height:500px) and (pointer:coarse){
  html body #ui-map.ui-ov>.ui-sheet{margin-bottom:var(--ui-kb,0px)}
  html body #ui-map{grid-template-rows:minmax(0,1fr)}
- html body #ui-map>.ui-sheet{height:calc(100% - var(--ui-kb,0px));max-height:calc(100% - var(--ui-kb,0px))}
+ /* The donor polish layer sets height:92vh and max-height:88vh !important.
+    Keep its baseline cap but also constrain it to the visible keyboard-safe area. */
+ html body #ui-map>.ui-sheet{max-height:min(88vh,max(0px,calc(100dvh - var(--ui-kb,0px) - max(30px,env(safe-area-inset-top,0px)))))!important}
  /* Donor phone text-entry sizing, applied to the existing campus search. */
  html body #ui-search{font-size:16px}
 }
