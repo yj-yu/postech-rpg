@@ -1,13 +1,13 @@
 // Validate the promoted file over actual HTTP, locally or on the exact public Pages build; no request routing.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
-const {targetFor,verifyBuild,pilotRow,verifyBody}=require('./graduate-public-target.test.cjs');
-const id=136243065,root='_site/models/blender-buildings',out='smoke-output';
+const {targetFor,verifyBuild,releaseRows,verifyBody}=require('./graduate-public-target.test.cjs');
+const root='_site/models/blender-buildings',out='smoke-output';
 async function run(){
  const target=targetFor(process.argv.slice(2));
  fs.mkdirSync(out,{recursive:true});
  // Never leave an earlier success report behind when a new audit fails.
- fs.rmSync(path.join(out,target.prefix+'-audit.json'),{force:true});
+ for(const suffix of ['','-1'])fs.rmSync(path.join(out,target.prefix+suffix+'-audit.json'),{force:true});
  let manifest;
  if(target.expected){
   const url=new URL('models/blender-buildings/manifest.json',target.base);
@@ -15,7 +15,13 @@ async function run(){
   assert.equal(response.status,200,'Public manifest HTTP status');
   manifest=await response.json();
  }else manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
- const row=pilotRow(manifest);
+ const rows=releaseRows(manifest);
+ for(const row of rows){
+  await audit({...target,prefix:target.prefix+(row.osm===136243064?'-1':'')},manifest,row);
+ }
+}
+async function audit(target,manifest,row){
+ const id=row.osm;
  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
  const reports=[];
  try{
@@ -83,6 +89,6 @@ async function run(){
   }
  }finally{await browser.close()}
  fs.writeFileSync(path.join(out,target.prefix+'-audit.json'),JSON.stringify({status:target.status,base:target.base,expectedBuild:target.expected,sha256:row.sha256,bodyIntegrityVerified:true,softwareRendering:true,reports},null,2));
- console.log(target.status+': graduate 2 HTTP/LOD audit passed on PC and mobile emulation');
+ console.log(target.status+': graduate '+id+' HTTP/LOD audit passed on PC and mobile emulation');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
