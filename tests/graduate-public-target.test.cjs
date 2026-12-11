@@ -21,6 +21,21 @@ function pilotRow(manifest){
  assert.equal(manifest.models.filter(r=>r.osm===id).length,1);
  return row;
 }
+function releaseRows(manifest){
+ const pilot=pilotRow(manifest),rows=manifest.models.filter(r=>r.scope==='graduate-runtime-extension');
+ assert.equal(rows.length,1,'Exactly one reviewed extension');
+ const row=rows[0];
+ assert.equal(row.osm,136243064);assert.equal(row.file,'136243064.glb');
+ assert.equal(manifest.models.filter(r=>r.osm===row.osm).length,1);
+ assert.equal(row.planVersion,pilot.planVersion);
+ assert(Number.isInteger(row.bytes)&&row.bytes>20&&row.bytes<=3500000);
+ assert(Number.isInteger(row.triangles)&&row.triangles>0&&row.triangles<=55000);
+ assert.match(row.sha256,/^[a-f0-9]{64}$/);
+ assert(pilot.triangles+row.triangles<=110000);
+ assert(pilot.bytes+row.bytes<=7000000);
+ assert(!manifest.models.some(r=>r.osm===136243081||r.osm===136243098),'Unreviewed graduate candidate published');
+ return [pilot,row];
+}
 function verifyBody(bytes,row){
  assert.equal(bytes.length,row.bytes,'GLB byte length');
  assert.equal(bytes.toString('ascii',0,4),'glTF','GLB magic');
@@ -28,7 +43,7 @@ function verifyBody(bytes,row){
  assert.equal(bytes.readUInt32LE(8),bytes.length,'GLB header length');
  assert.equal(createHash('sha256').update(bytes).digest('hex'),row.sha256,'HTTP body SHA-256 mismatch');
 }
-module.exports={targetFor,verifyBuild,pilotRow,verifyBody};
+module.exports={targetFor,verifyBuild,pilotRow,releaseRows,verifyBody};
 if(require.main===module){
  const local=targetFor([]),live=targetFor(['--public','a'.repeat(40)]);
  assert.equal(local.expected,null);assert.equal(live.expected,'a'.repeat(12));
@@ -39,6 +54,9 @@ if(require.main===module){
  const row={osm:id,scope:'graduate-runtime-pilot',file:id+'.glb',planVersion:'graduate-veranda-grade-candidate-v4',bytes:raw.length,triangles:1,sha256:createHash('sha256').update(raw).digest('hex')};
  const m={schema:1,models:[row]};assert.equal(pilotRow(m),row);verifyBody(raw,row);
  assert.throws(()=>pilotRow({...m,models:[] }));assert.throws(()=>pilotRow({...m,models:[row,row]}));assert.throws(()=>pilotRow({...m,models:[{...row,file:'../bad.glb'}]}));assert.throws(()=>pilotRow({...m,models:[{...row,planVersion:'old'}]}));
+ const extension={...row,osm:136243064,file:'136243064.glb',scope:'graduate-runtime-extension'};
+ assert.deepEqual(releaseRows({schema:1,models:[extension,row]}),[row,extension]);
+ for(const models of [[row],[row,extension,extension],[row,{...extension,osm:136243081}],[row,{...extension,bytes:3500001}],[row,{...extension,triangles:55001}],[row,extension,{osm:136243098}],[row,{...extension,scope:'graduate-candidate-not-runtime'}]])assert.throws(()=>releaseRows({schema:1,models}));
  const altered=Buffer.from(raw);altered[20]=1;assert.throws(()=>verifyBody(altered,row),/SHA-256/);
  assert.throws(()=>verifyBody(raw.subarray(0,20),row),/byte length/);
  const badHeader=Buffer.from(raw);badHeader.writeUInt32LE(1,4);assert.throws(()=>verifyBody(badHeader,row),/version/);
