@@ -2355,7 +2355,33 @@ async function captureBuildingAudits(page){
   assert(state.display!=='none'&&state.hit,'folded chat shortcut must remain usable beside non-modal panels '+JSON.stringify(state));
  }
  await activate(name==='mobile'?'#ph-chatbtn':'#hx-chat-fold');assert(await page.locator('#mp-chat-form').isVisible(),'chat unfold failed');
- await activate('#hx-chat-join');assert(await page.locator('#multiplayer').evaluate(d=>d.open));await activate('#multiplayer form[method=dialog] button');
+ await activate('#hx-chat-join');assert(await page.locator('#multiplayer').evaluate(d=>d.open));
+ if(name==='mobile'){
+  // Gwanak lobby bottom sheet: emulate viewport inset, never enter or log credentials.
+  const lobbySamples=await page.evaluate(()=>{
+   const d=document.getElementById('multiplayer'),v=window.visualViewport;
+   const descriptors=['height','offsetTop'].map(k=>[k,Object.getOwnPropertyDescriptor(v,k)]);
+   const sample=()=>({bottom:d.getBoundingClientRect().bottom,width:d.getBoundingClientRect().width,height:innerHeight,viewportWidth:innerWidth,font:parseFloat(getComputedStyle(document.getElementById('mp-pin')).fontSize)});
+   const before=sample();
+   try{
+    Object.defineProperty(v,'height',{configurable:true,get:()=>innerHeight-140});
+    Object.defineProperty(v,'offsetTop',{configurable:true,get:()=>0});
+    v.dispatchEvent(new Event('resize'));
+    const inset=sample();
+    return {before,inset};
+   }finally{
+    for(const [k,desc] of descriptors){if(desc)Object.defineProperty(v,k,desc);else delete v[k];}
+    v.dispatchEvent(new Event('resize'));
+   }
+  });
+  assert(Math.abs(lobbySamples.before.bottom-lobbySamples.before.height)<=2,'phone lobby should align with bottom '+JSON.stringify(lobbySamples));
+  assert(Math.abs(lobbySamples.inset.bottom-(lobbySamples.inset.height-140))<=2,'phone lobby should stay above keyboard '+JSON.stringify(lobbySamples));
+  assert(Math.abs(lobbySamples.before.width-lobbySamples.before.viewportWidth)<=2&&lobbySamples.before.font>=16,'phone lobby width or input font '+JSON.stringify(lobbySamples));
+  const restored=await page.locator('#multiplayer').evaluate(d=>Math.abs(d.getBoundingClientRect().bottom-innerHeight)<=2);
+  assert(restored,'phone lobby did not restore after keyboard inset');
+ }
+ await activate('#multiplayer form[method=dialog] button');
+ assert(!(await page.locator('#multiplayer').evaluate(d=>d.open)),'native multiplayer dialog failed to close');
  await page.screenshot({path:'smoke-output/'+name+'.png'});assert.deepEqual(errors,[]);
  if(name==='desktop'){
   await captureBuildingAudits(page);
