@@ -1,7 +1,7 @@
 // Validate the promoted file over actual HTTP, locally or on the exact public Pages build; no request routing.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
-const {targetFor,verifyBuild,releaseRows,verifyBody,verifyJointSamples}=require('./graduate-public-target.test.cjs');
+const {targetFor,verifyBuild,releaseRows,verifyBody,verifyJointSamples,summarizeRenderFrames}=require('./graduate-public-target.test.cjs');
 const root='_site/models/blender-buildings',out='smoke-output';
 async function run(){
  const target=targetFor(process.argv.slice(2));
@@ -95,6 +95,7 @@ async function audit(target,manifest,row){
     verifyBody(await responses[0].body(),row);
     if(target.expected)verifyBuild(target,await page.locator('#build-version').textContent());
     report.sharedNearObserved=verifyJointSamples(report.joint,releaseRows(manifest));
+    report.renderMetrics=summarizeRenderFrames(report.frames);
     assert.equal(report.triangles,row.triangles);assert.equal(report.samples.length,15);
     // A public CDN may compress the wire representation; verify decoded bytes.
     assert.equal(report.resource.decodedBodySize,row.bytes);
