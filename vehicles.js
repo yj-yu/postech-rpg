@@ -303,3 +303,79 @@ PRPG.initVehicles=function(w){
  }
  }});if(c.visual.mesh!==c.g)c.visual.mesh.rotation.y=0;c.visual.update(c.speed,c.steer*.35,dt,true);w.avatar.position.copy(p);hint.textContent=c.name+" · "+Math.round(Math.abs(c.speed)*3.6)+" km/h · E 하차";return true;};
 };
+
+
+// Staged, local-only visual sequence. Gwanak vehicle-entry.js @ f5e0367e943ad9b365d55ac5fa49f749eb8b82c9:
+// direct stepTransition and smooth timing, with POSTECH ground/heading and
+// independent KAIST skinned actor adapter. No live seat/input authority yet.
+// Only use with a dedicated, stationary mesh until the interaction gate is wired.
+(function(){
+ const T=THREE;
+const unit=n=>Math.max(0,Math.min(1,n));
+const smooth=n=>{n=unit(n);return n*n*(3-2*n);};
+
+ const qa=new T.Quaternion(),qp=new T.Quaternion(),ax=new T.Vector3();
+ function bend(bone,angle,inst){
+  if(!bone||!angle)return;
+  inst.wrapper.getWorldQuaternion(qa);ax.set(1,0,0).applyQuaternion(qa);
+  bone.parent.getWorldQuaternion(qp);ax.applyQuaternion(qp.invert());
+  bone.quaternion.premultiply(qa.setFromAxisAngle(ax.normalize(),angle));bone.updateMatrixWorld(true);
+ }
+
+ function pose(actor,lean,reach,knee,stride=0){
+  // Restore the copied pose before applying the KAIST lateral-axis overlay.
+  // Never edit the live rig or accumulate rotations across rendered frames.
+  for(const [bone,q] of actor.joints.values())bone.quaternion.copy(q);
+  actor.model.rotation.x=lean;
+  actor.model.updateMatrixWorld(true);
+  for(const side of ["L","R"]){
+   const sign=side==="L"?1:-1;
+   bend(actor.joints.get("UpperArm"+side)[0],-reach+sign*stride,actor);
+   bend(actor.joints.get("UpperLeg"+side)[0],-knee-sign*stride,actor);
+   bend(actor.joints.get("LowerLeg"+side)[0],knee,actor);
+  }
+ }
+ function doorMotion(s,index,fraction){FleetModels.door(s.mesh,index,fraction);}
+function stepTransition(s,dt){
+  s.time+=dt;const t=s.time/.86;
+  if(t>=1){s.dispose();return;}
+  const f=smooth((t-.18)/.56),blend=s.leaving?1-f:f;
+  const inner=s.mesh.localToWorld(s.seat.clone()),sill=s.mesh.localToWorld(s.entry.clone()),m=s.person.model;
+  const floor=s.g.standingHeight(s.outside.x,s.outside.z);
+  // Step through the actual doorway before crossing the cabin to the seat.
+  m.position.set(s.outside.x,floor,s.outside.z).lerp(sill,smooth(blend/.4));
+  inner.y-=.6;
+  m.position.lerp(inner,smooth((blend-.4)/.6));
+  m.rotation.y=s.car.yaw;
+  pose(s.person,.25*blend,.83*blend,.95*blend,Math.sin(t*Math.PI)*.22);
+  m.visible=blend<.94;
+  doorMotion(s,s.index,smooth(t/.24)*(1-smooth((t-.7)/.30)));
+}
+
+ PRPG.createStagedVehicleEntry=function(w,c,outside,leaving=false,index=0){
+  const mesh=c?.visual?.mesh,source=w.student;
+  if(!mesh||!source||!source.getObjectByName("etaverse-avatar")||
+     !Number.isFinite(outside?.x)||!Number.isFinite(outside?.z)||
+     !Number.isFinite(c.heading)||c.id==="shuttle"||
+     FleetModels.doorKey(mesh,index)==null)return null;
+  const seat=FleetModels.seat(mesh,index),entry=FleetModels.entry(mesh,index);
+  if(!seat||!entry)return null;
+  const person=PRPG.copyVehicleActor(source);if(!person)return null;
+  person.wrapper=person.model.getObjectByName("etaverse-avatar");
+  person.joints=new Map();
+  for(const side of ["L","R"])for(const part of ["UpperArm","UpperLeg","LowerLeg"]){
+   const name=part+side,bone=person.parts.get(source.getObjectByName(name));
+   if(!bone){person.dispose();return null;}
+   person.joints.set(name,[bone,bone.quaternion.clone()]);
+  }
+  const floor=(x,z)=>w.ground?.(x,z)??0;
+  const s={g:{standingHeight:floor},car:{yaw:Math.PI-c.heading},mesh,index,person,seat,entry,
+   outside:{x:outside.x,z:outside.z},leaving:!!leaving,time:0,done:false,
+   model:person.model,step(dt){if(!s.done&&Number.isFinite(dt)&&dt>=0)stepTransition(s,dt);},
+   dispose(){if(s.done)return;s.done=true;doorMotion(s,index,0);person.dispose();person.joints.clear();}
+  };
+  person.model.name="staged-vehicle-entry-actor";
+  person.model.rotation.set(0,s.car.yaw,0,"YXZ");
+  w.scene.add(person.model);s.step(0);return s;
+ };
+})();
