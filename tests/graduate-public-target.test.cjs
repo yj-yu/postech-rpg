@@ -71,7 +71,25 @@ function verifyJointSamples(samples,rows){
  }
  return samples.some(s=>s.phase==='shared'&&s.entries.every(e=>e.visible));
 }
-module.exports={targetFor,verifyBuild,pilotRow,releaseRows,verifyBody,verifyJointSamples};
+// Summarize scene-level software-renderer samples, not real-device FPS or isolated GLB cost.
+function summarizeRenderFrames(frames){
+ assert(Array.isArray(frames)&&frames.length===6,'Expected six fixed-camera render samples');
+ for(const frame of frames){
+  assert.equal(typeof frame.near,'boolean','Invalid render phase');
+  assert(Number.isFinite(frame.ms)&&frame.ms>=0,'Invalid render duration');
+  assert(Number.isSafeInteger(frame.triangles)&&frame.triangles>0,'Invalid scene triangle count');
+  assert(Number.isSafeInteger(frame.calls)&&frame.calls>0,'Invalid scene draw call count');
+ }
+ const median=values=>values.slice().sort((a,b)=>a-b)[1];
+ const summarize=near=>{
+  const group=frames.filter(f=>f.near===near);
+  assert.equal(group.length,3,'Expected three render samples per phase');
+  return {medianMs:median(group.map(f=>f.ms)),medianTriangles:median(group.map(f=>f.triangles)),medianCalls:median(group.map(f=>f.calls))};
+ };
+ const far=summarize(false),near=summarize(true);
+ return {kind:'fixed-camera-scene-render-software-not-device-fps',far,near,delta:{medianMs:near.medianMs-far.medianMs,medianTriangles:near.medianTriangles-far.medianTriangles,medianCalls:near.medianCalls-far.medianCalls}};
+}
+module.exports={targetFor,verifyBuild,pilotRow,releaseRows,verifyBody,verifyJointSamples,summarizeRenderFrames};
 if(require.main===module){
  const local=targetFor([]),live=targetFor(['--public','a'.repeat(40)]);
  assert.equal(local.expected,null);assert.equal(live.expected,'a'.repeat(12));
@@ -100,5 +118,8 @@ if(require.main===module){
  const altered=Buffer.from(raw);altered[20]=1;assert.throws(()=>verifyBody(altered,row),/SHA-256/);
  assert.throws(()=>verifyBody(raw.subarray(0,20),row),/byte length/);
  const badHeader=Buffer.from(raw);badHeader.writeUInt32LE(1,4);assert.throws(()=>verifyBody(badHeader,row),/version/);
- console.log('Graduate release target, stale build, manifest and HTTP body integrity fixtures passed');
+ const renderFrames=[{near:false,ms:9,triangles:100,calls:10},{near:false,ms:3,triangles:110,calls:11},{near:false,ms:5,triangles:120,calls:12},{near:true,ms:12,triangles:220,calls:20},{near:true,ms:7,triangles:210,calls:19},{near:true,ms:8,triangles:200,calls:18}];
+ assert.deepEqual(summarizeRenderFrames(renderFrames),{kind:'fixed-camera-scene-render-software-not-device-fps',far:{medianMs:5,medianTriangles:110,medianCalls:11},near:{medianMs:8,medianTriangles:210,medianCalls:19},delta:{medianMs:3,medianTriangles:100,medianCalls:8}});
+ for(const invalid of [renderFrames.slice(1),renderFrames.map(f=>({...f,near:true})),...['ms','triangles','calls','near'].map(key=>[{...renderFrames[0],[key]:NaN},...renderFrames.slice(1)]),[{...renderFrames[0],ms:-1},...renderFrames.slice(1)],[{...renderFrames[0],calls:0},...renderFrames.slice(1)],[{...renderFrames[0],triangles:1.5},...renderFrames.slice(1)]])assert.throws(()=>summarizeRenderFrames(invalid));
+ console.log('Graduate release target, stale build, manifest, HTTP integrity and render metrics fixtures passed');
 }
