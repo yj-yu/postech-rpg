@@ -171,5 +171,9 @@ for plan in plans:
         grid_tris = sum(gltf["accessors"][p["indices"]]["count"]//3 for p in grid)
         assert grid_tris == count * 12, ("C5 grid triangles", grid_tris, count)
     manifest["models"].append({"osm":plan["id"],"name":plan["name"],"file":name+".glb","center":plan["center"],"ring":plan["ring"],"height":plan["height"],"floors":plan["floors"],"panels":len(plan["panels"]),"planVersion":plan.get("planVersion"),"towerBeams":len(plan.get("tower",[])),"frontage":plan.get("frontage"),"portalBottom":plan.get("portalBottom"),"triangles":tris,"bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),"reference":plan["reference"],"page":plan.get("page"),"status":"reference-informed-schematic"})
+    if graduate:
+        # Preserve the staged scope and DEM base for an explicit runtime pilot.
+        # This does not publish a model to the production manifest.
+        manifest["models"][-1].update(scope=plan["scope"],gradeBaseY=plan["grade"]["baseY"])
     print("BLENDER_MODEL",name,tris,len(raw),flush=True)
 (target/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
