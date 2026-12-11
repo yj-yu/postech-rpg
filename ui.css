@@ -114,7 +114,9 @@ dialog::backdrop{background:#0d151dcc}dialog h2,dialog h3,dialog a{color:var(--a
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed){box-sizing:border-box;left:0!important;right:0!important;top:auto!important;bottom:var(--ui-kb,0px)!important;width:auto!important;max-width:none!important;min-width:0!important;margin:0!important;max-height:calc(100dvh - var(--ui-kb,0px) - var(--ph-st) - 24px)!important;overflow:auto;transform:none!important;pointer-events:auto}
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) .postech-chat-body{display:flex;flex-direction:column;min-height:0;overflow:auto}
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-log{height:auto;max-height:42dvh;overflow:auto}
- html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form select{font-size:16px;min-width:0}
+ /* Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: original range selector and offline lobby touch target; keep the actual POSTECH form and header action. */
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form select{font:inherit;font-size:15px;min-height:40px;border-radius:10px;background:#0f1820;color:var(--ink,#f3ecd9);border:1px solid #ffffff2a;padding:0 6px;font-size:16px;min-width:0}
+ html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #hx-chat-join{min-height:46px;font-weight:600}
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form input{user-select:text;touch-action:manipulation}
  html body #net-box.chat-requested:not(.chat-fold):not(.pn-min):not(.pn-closed) #mp-chat-form button:disabled{opacity:.5}
 }
