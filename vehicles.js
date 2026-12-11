@@ -62,7 +62,8 @@ function endBouncePose(){
    try{return orig(sc,cam);}finally{if(bumped)endBouncePose();}
   };
  }
- return {bumpBody,stepBounce,clear:()=>bounces.clear(),isAirborne:mesh=>(bounces.get(mesh)?.height||0)>.01};
+ return {bumpBody,stepBounce,clear:()=>bounces.clear(),isAirborne:mesh=>(bounces.get(mesh)?.height||0)>.01,
+  heightAboveGround:mesh=>bounces.get(mesh)?.height||0};
 };
 // Gwanak vehicles.js @ 701a8599294798319ec997f2c26b587b4f870287, 1059–1065:
 // pedestrian look-ahead and automatic braking. Adapt +Z yaw to -Z heading,
@@ -266,7 +267,7 @@ PRPG.initVehicles=function(w){
    if(c.traffic&&!traffic?.canClaim(c))continue;
    // Long shuttle gates can be within reach even after a conservative collision-safe exit.
    // The exact gate distance and clear door path remain mandatory below.
-   if(skids.has(c)||Math.abs(q.y-foot)>2.2||Math.hypot(q.x-p.x,q.z-p.z)>Math.max(6.5,c.radius+(c.id==="shuttle"?4.8:1.3))||Math.abs(c.speed)>4)continue;
+   if(skids.has(c)||bounce.isAirborne(c.g)||Math.abs(q.y-foot)>2.2||Math.hypot(q.x-p.x,q.z-p.z)>Math.max(6.5,c.radius+(c.id==="shuttle"?4.8:1.3))||Math.abs(c.speed)>4)continue;
    const solids=w.solids.concat(PRPG.vehicleObstacles(allCars(),c),pedestrians);
    for(const [x,z] of PRPG.vehicleBoardingPoints(c,p,FleetModels.entry)){
     const d=Math.hypot(x-p.x,z-p.z);
@@ -275,7 +276,11 @@ PRPG.initVehicles=function(w){
    }
   }return best;
  }
- PRPG.interact=()=>{if(fleetGate.suspended()){if(!w.activeVehicle)old();return;}if(active){const q=PRPG.vehicleLanding(w,active,allCars(),(active.id==="shuttle"?[0,10]:[0]).map(i=>FleetModels.entry?.(active.visual.mesh,i)));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.sideV=0;active.spin=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){if(c.traffic&&!traffic?.claim(c))return;active=c;w.activeVehicle=c;c.steer=0;c.sideV=0;c.spin=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
+ PRPG.interact=()=>{if(fleetGate.suspended()){if(!w.activeVehicle)old();return;}if(active){
+  // Gwanak vehicles.js @ 701a8599294798319ec997f2c26b587b4f870287, dismount(): D.alt>.4.
+  // POSTECH lift is render-only; query the bounce state, not the ground-anchored mesh.
+  if(bounce.heightAboveGround(active.g)>.4){document.getElementById('message').textContent='착지한 뒤에 내릴 수 있어요.';return;}
+  const q=PRPG.vehicleLanding(w,active,allCars(),(active.id==="shuttle"?[0,10]:[0]).map(i=>FleetModels.entry?.(active.visual.mesh,i)));if(!q){document.getElementById('message').textContent='하차 공간이 없습니다. 차량을 조금 이동하세요.';return;}active.speed=0;active.steer=0;active.sideV=0;active.spin=0;active.visual.update(0,0,0,false);w.avatar.position.set(q.x,(w.ground?.(q.x,q.z)||0)+1.1,q.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;}const c=nearby();if(c){if(c.traffic&&!traffic?.claim(c))return;active=c;w.activeVehicle=c;c.steer=0;c.sideV=0;c.spin=0;c.visual.update(0,0,0,true);w.avatar.visible=false;return;}old();};
  document.getElementById("action").onclick=()=>PRPG.interact();
  return dt=>{if(fleetGate.suspended()){hint.textContent="";return !!w.activeVehicle;}const dialogOpen=Boolean(document.querySelector('dialog[open]'));if(!dialogOpen){bounce.stepBounce(dt);stepSkids(dt);traffic?.step(dt);}if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
  const c=active,p=c.g.position;
