@@ -353,6 +353,11 @@ with sync_playwright() as p:
   page.evaluate('w.avatar.position.set(4.5,1.1,14.28)')
   bus_action();assert page.evaluate('!w.activeVehicle && w.avatar.visible')
   page.evaluate('w.avatar.position.set(-4.5,1.1,14.28)')
+  # Occupied front gate: keep the production path sampler and native action.
+  # The rear gate is beyond interaction reach at this position.
+  page.evaluate("w.campusPedestrianObstacles=()=>[{circle:true,x:-3,z:14.28,radius:.4}]")
+  bus_action();assert page.evaluate('!w.activeVehicle && w.avatar.visible')
+  page.evaluate('delete w.campusPedestrianObstacles')
   bus_action();assert page.evaluate('w.activeVehicle?.id==="shuttle" && !w.avatar.visible')
   bus_action();assert page.evaluate('!w.activeVehicle && w.avatar.visible && w.avatar.position.x<0 && Math.abs(w.avatar.position.z-14.28)<1e-8')
   # Collision-safe front exit is outside the old centre-distance cutoff.
