@@ -43,7 +43,33 @@ function verifyBody(bytes,row){
  assert.equal(bytes.readUInt32LE(8),bytes.length,'GLB header length');
  assert.equal(createHash('sha256').update(bytes).digest('hex'),row.sha256,'HTTP body SHA-256 mismatch');
 }
-module.exports={targetFor,verifyBuild,pilotRow,releaseRows,verifyBody};
+// Validate all released graduate overlays in a single scene, not just the focus building.
+function verifyJointSamples(samples,rows){
+ assert.equal(samples.length,6,'Joint LOD samples missing');
+ const ids=rows.map(r=>r.osm).sort((a,b)=>a-b);
+ for(const quality of ['low','medium','high']){
+  const pair=samples.filter(s=>s.quality===quality);
+  assert.equal(pair.length,2);
+  const far=pair.find(s=>s.phase==='far'),shared=pair.find(s=>s.phase==='shared');
+  assert(far&&shared);
+  for(const sample of [far,shared]){
+   assert.deepEqual(sample.entries.map(e=>e.id).sort((a,b)=>a-b),ids);
+   let sum=0;
+   for(const entry of sample.entries){
+    const row=rows.find(r=>r.osm===entry.id);
+    assert.equal(entry.triangles,row.triangles);
+    assert.equal(entry.visible,entry.expected);
+    assert.equal(entry.near,entry.expected);
+    assert.equal(entry.shell,true);
+    if(entry.visible){assert.equal(entry.fallback,false);sum+=entry.triangles;}
+   }
+   assert.equal(sample.activeTriangles,sum);
+  }
+  assert.equal(far.activeTriangles,0);
+ }
+ return samples.some(s=>s.phase==='shared'&&s.entries.every(e=>e.visible));
+}
+module.exports={targetFor,verifyBuild,pilotRow,releaseRows,verifyBody,verifyJointSamples};
 if(require.main===module){
  const local=targetFor([]),live=targetFor(['--public','a'.repeat(40)]);
  assert.equal(local.expected,null);assert.equal(live.expected,'a'.repeat(12));
@@ -57,6 +83,17 @@ if(require.main===module){
  const extension={...row,osm:136243064,file:'136243064.glb',scope:'graduate-runtime-extension'};
  assert.deepEqual(releaseRows({schema:1,models:[extension,row]}),[row,extension]);
  for(const models of [[row],[row,extension,extension],[row,{...extension,osm:136243081}],[row,{...extension,bytes:3500001}],[row,{...extension,triangles:55001}],[row,extension,{osm:136243098}],[row,{...extension,scope:'graduate-candidate-not-runtime'}]])assert.throws(()=>releaseRows({schema:1,models}));
+ const joint=['low','medium','high'].flatMap(quality=>['far','shared'].map(phase=>({
+  quality,phase,activeTriangles:phase==='shared'?2:0,
+  entries:[row,extension].map(r=>({id:r.osm,triangles:r.triangles,visible:phase==='shared',expected:phase==='shared',near:phase==='shared',shell:true,fallback:phase==='far'}))
+ })));
+ assert.equal(verifyJointSamples(joint,[row,extension]),true);
+ const broken=JSON.parse(JSON.stringify(joint));broken[1].entries[0].fallback=true;
+ assert.throws(()=>verifyJointSamples(broken,[row,extension]));
+ assert.throws(()=>verifyJointSamples(joint.slice(1),[row,extension]));
+ const noOverlap=JSON.parse(JSON.stringify(joint));
+ for(const sample of noOverlap){sample.activeTriangles=0;for(const e of sample.entries){e.visible=e.near=e.expected=false;e.fallback=true;}}
+ assert.equal(verifyJointSamples(noOverlap,[row,extension]),false);
  const altered=Buffer.from(raw);altered[20]=1;assert.throws(()=>verifyBody(altered,row),/SHA-256/);
  assert.throws(()=>verifyBody(raw.subarray(0,20),row),/byte length/);
  const badHeader=Buffer.from(raw);badHeader.writeUInt32LE(1,4);assert.throws(()=>verifyBody(badHeader,row),/version/);
