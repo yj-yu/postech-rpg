@@ -1,0 +1,46 @@
+// Shared release-audit guards; standalone fixtures run in the normal unit suite.
+const assert=require('node:assert/strict');
+const {createHash}=require('node:crypto');
+const id=136243065;
+function targetFor(args){
+ if(args.length===0)return {base:'http://localhost:8765/postech-rpg/',expected:null,prefix:'graduate-published',status:'assembled-site-http-audit-passed'};
+ assert(args.length===2&&args[0]==='--public'&&/^(?:[a-f0-9]{12}|[a-f0-9]{40})$/.test(args[1]),'Usage: node tests/graduate-published-browser.cjs [--public <deployed commit SHA>]');
+ return {base:'https://yj-yu.github.io/postech-rpg/',expected:args[1].slice(0,12),prefix:'graduate-public',status:'public-pages-http-audit-passed'};
+}
+function verifyBuild(target,label){
+ if(target.expected)assert.equal(String(label).trim(),'Build '+target.expected,'Public Pages build is stale or different');
+}
+function pilotRow(manifest){
+ assert.equal(manifest.schema,1);
+ const rows=manifest.models.filter(r=>r.scope==='graduate-runtime-pilot');
+ assert.equal(rows.length,1);const row=rows[0];assert.equal(row.osm,id);
+ assert.equal(row.file,id+'.glb');assert.equal(row.planVersion,'graduate-veranda-grade-candidate-v4');
+ assert(Number.isInteger(row.bytes)&&row.bytes>20&&row.bytes<=3500000);
+ assert(Number.isInteger(row.triangles)&&row.triangles>0&&row.triangles<=55000);
+ assert.match(row.sha256,/^[a-f0-9]{64}$/);
+ assert.equal(manifest.models.filter(r=>r.osm===id).length,1);
+ return row;
+}
+function verifyBody(bytes,row){
+ assert.equal(bytes.length,row.bytes,'GLB byte length');
+ assert.equal(bytes.toString('ascii',0,4),'glTF','GLB magic');
+ assert.equal(bytes.readUInt32LE(4),2,'GLB version');
+ assert.equal(bytes.readUInt32LE(8),bytes.length,'GLB header length');
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),row.sha256,'HTTP body SHA-256 mismatch');
+}
+module.exports={targetFor,verifyBuild,pilotRow,verifyBody};
+if(require.main===module){
+ const local=targetFor([]),live=targetFor(['--public','a'.repeat(40)]);
+ assert.equal(local.expected,null);assert.equal(live.expected,'a'.repeat(12));
+ assert.equal(targetFor(['--public','a'.repeat(12)]).base,live.base);
+ for(const args of [['--public'],['--public','main'],['--public','https://example.com'],['--public','a'.repeat(40),'extra']])assert.throws(()=>targetFor(args),/Usage/);
+ verifyBuild(local,null);verifyBuild(live,'Build '+live.expected);assert.throws(()=>verifyBuild(live,'Build '+'b'.repeat(12)),/stale/);
+ const raw=Buffer.alloc(24);raw.write('glTF');raw.writeUInt32LE(2,4);raw.writeUInt32LE(raw.length,8);
+ const row={osm:id,scope:'graduate-runtime-pilot',file:id+'.glb',planVersion:'graduate-veranda-grade-candidate-v4',bytes:raw.length,triangles:1,sha256:createHash('sha256').update(raw).digest('hex')};
+ const m={schema:1,models:[row]};assert.equal(pilotRow(m),row);verifyBody(raw,row);
+ assert.throws(()=>pilotRow({...m,models:[] }));assert.throws(()=>pilotRow({...m,models:[row,row]}));assert.throws(()=>pilotRow({...m,models:[{...row,file:'../bad.glb'}]}));assert.throws(()=>pilotRow({...m,models:[{...row,planVersion:'old'}]}));
+ const altered=Buffer.from(raw);altered[20]=1;assert.throws(()=>verifyBody(altered,row),/SHA-256/);
+ assert.throws(()=>verifyBody(raw.subarray(0,20),row),/byte length/);
+ const badHeader=Buffer.from(raw);badHeader.writeUInt32LE(1,4);assert.throws(()=>verifyBody(badHeader,row),/version/);
+ console.log('Graduate release target, stale build, manifest and HTTP body integrity fixtures passed');
+}
