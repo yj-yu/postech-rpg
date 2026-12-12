@@ -181,6 +181,18 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  document.addEventListener("focusin",e=>{if(!isOn())return;const t=e.target;if(!t||!t.closest("#net-box,#multiplayer[open],#ui-map")||!/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;kb();setTimeout(()=>{kb();if(!isOn()||document.activeElement!==t||!t.getClientRects().length)return;try{t.scrollIntoView({block:"nearest"});}catch(_){}},350);});
  kb();
 
+ // Gwanak ui-phone.js @ f5e0367e943ad9b365d55ac5fa49f749eb8b82c9, tick():
+ // const cb=$("ph-chatbtn");if(cb&&joy){const bt=Math.round(H-joy.top+12);cb.style.bottom=bt+"px";}
+ // POSTECH uses #touch as the real joystick and keeps its existing minimum safe-area offset.
+ function layoutChatShortcut(){
+  const joy=$("touch"),r=isOn()&&joy?.getClientRects().length&&getComputedStyle(joy).visibility!=="hidden"?joy.getBoundingClientRect():null;
+  const bottom=r&&r.height?Math.max(0,Math.round(innerHeight-r.top+12))+"px":"";
+  const style=document.body.style,key="--postech-chat-pad-bottom";
+  if(style.getPropertyValue(key)!==bottom){if(bottom)style.setProperty(key,bottom);else style.removeProperty(key);}
+ }
+ if(window.ResizeObserver){const chatLayoutObserver=new ResizeObserver(layoutChatShortcut);chatLayoutObserver.observe($("touch"));chatLayoutObserver.observe($("hx-bar"));}
+ addEventListener("resize",layoutChatShortcut);layoutChatShortcut();
+
  // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2, long-press tooltip (450ms, 12px).
  // POSTECH: only discrete, existing buttons, not movement/hold controls or panel editing.
  const LP_SEL="#hx-bar>button,#ph-chatbtn,#pn-mini button:not(.pn-minb):not(.pn-xb),#hx-sug .hx-r";
@@ -221,7 +233,7 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  document.addEventListener("visibilitychange",()=>{if(document.hidden){skipClick=null;cancelHold();}});
 
  addEventListener("keydown",e=>{if(e.code==="Escape")$("hx-more-ov")?.remove()});
- let sig="",last=-Infinity;return t=>{updateRideControls();if(t-last<400)return;last=t;const v=PRPG.getVisited(),qs=PRPG.worldQuestProgress(w,v),next=qs.filter(q=>!q.complete&&!q.blocked).slice(0,3),k=next.map(q=>q.name+q.count).join("|");if(k!==sig){sig=k;const list=$("postech-target-list");list.replaceChildren();for(const [i,q] of next.entries()){const row=document.createElement("div");row.className="qr"+(i===0?" on":"");const ic=document.createElement("span");ic.className="ic";ic.textContent="📖";const tx=document.createElement("div");tx.className="tx";const title=document.createElement("div");title.className="t";title.textContent=q.name;const sub=document.createElement("div");sub.className="s";sub.textContent=q.story;const count=document.createElement("div");count.className="m";count.textContent=q.count+"/"+q.places.length+" · "+q.reward+" XP";tx.append(title,sub,count);const b=document.createElement("button");b.className="go";b.textContent="▶";b.onclick=()=>window.GameMenu.open("quests");row.append(ic,tx,b);list.append(row)}if(!next.length)list.textContent=qs.some(q=>q.blocked)?"현재 방문 가능한 탐험 목표 완료 · 추가 장소 준비 중":"탐험 목표 완료"}}
+ let sig="",last=-Infinity;return t=>{updateRideControls();if(t-last<400)return;last=t;layoutChatShortcut();const v=PRPG.getVisited(),qs=PRPG.worldQuestProgress(w,v),next=qs.filter(q=>!q.complete&&!q.blocked).slice(0,3),k=next.map(q=>q.name+q.count).join("|");if(k!==sig){sig=k;const list=$("postech-target-list");list.replaceChildren();for(const [i,q] of next.entries()){const row=document.createElement("div");row.className="qr"+(i===0?" on":"");const ic=document.createElement("span");ic.className="ic";ic.textContent="📖";const tx=document.createElement("div");tx.className="tx";const title=document.createElement("div");title.className="t";title.textContent=q.name;const sub=document.createElement("div");sub.className="s";sub.textContent=q.story;const count=document.createElement("div");count.className="m";count.textContent=q.count+"/"+q.places.length+" · "+q.reward+" XP";tx.append(title,sub,count);const b=document.createElement("button");b.className="go";b.textContent="▶";b.onclick=()=>window.GameMenu.open("quests");row.append(ic,tx,b);list.append(row)}if(!next.length)list.textContent=qs.some(q=>q.blocked)?"현재 방문 가능한 탐험 목표 완료 · 추가 장소 준비 중":"탐험 목표 완료"}}
 };
 // Gwanak vehicles.js @ cf860ea41a9c9d088c0c49df9fe13c69fdb3938f (nearby, passengerAvailable, toggleNearby, actionLabel).
 // Parking-only adapter: no take/theft, taxi, owned or traffic actions are supported.
