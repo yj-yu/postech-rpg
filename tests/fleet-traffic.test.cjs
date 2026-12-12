@@ -1109,3 +1109,33 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
  }
  console.log("Driver pedestrian brake: four headings, forward/reverse, clearance, resume and side-sweep passed");
 }
+
+/* A side-of-view boundary recycle must be conservative for any terrain height.
+ * Both old and new positions must be outside the padded diagonal cone. */
+{
+ P.isMotorRoad=t=>t==="primary";
+ const spec=c.FleetSpecs.avante,radius=Math.hypot(spec.length/2,spec.width/2)+.1;
+ const bounds=[-400,-40,400,120],player={x:350,z:90};
+ for(const dir of [1,-1]){
+  const p=dir===1?[[-200,0],[0,0]]:[[0,0],[-200,0]];
+  const original={t:"primary",p:dir===1?[[-200,0],[80,0]]:[[80,0],[-200,0]]};
+  const road={t:"primary",p},curve=P.trafficRoute(p);
+  const q={id:"avante",road,curve,x:0,z:2.2,yaw:Math.PI/2,radius,t:{s:dir===1?curve.len:0,dir,lane:2.2,v:11}};
+  const other={t:"primary",p:[[-260,50],[-100,50]]};
+  const entries=[{road,sourceRoad:original,dir,width:12},{road:other,dir:-1,width:12}];
+  const view={x:350,z:90,dx:0,dz:1,fov:55,aspect:1.6};
+  const replace=(cam=view,es=entries,solids=[],p=player)=>P.trafficBoundaryReplacement(q,es,c.FleetSpecs,solids,bounds,p,cam);
+  const before=JSON.stringify([q,entries]);
+  const seed=replace();assert(seed);assert.equal(seed.road,other);assert.equal(seed.t.v,11);
+  assert(P.canStand(seed.x,seed.z,seed.radius,[],bounds));
+  assert.equal(JSON.stringify([q,entries]),before);
+  assert.equal(replace({x:350,z:90,dx:0,dz:1}),null,"legacy side view remains ineligible");
+  assert.equal(replace({...view,dx:-1,dz:0}),null,"visible exit");
+  assert.equal(replace({...view,fov:180}),null);
+  assert.equal(replace({...view,aspect:0}),null);
+  assert.equal(replace({...view,dx:0,dz:.8,fov:100,aspect:3}),null,"cone reaches vertical");
+  assert.equal(replace(view,entries,[],{x:0,z:0}),null,"near player");
+  assert.equal(replace(view,entries,[{x0:-300,x1:-80,z0:30,z1:70}]),null,"blocked seed");
+ }
+ console.log("Perspective side boundary replacement: both orientations, collision/near/invalid/visible guards passed");
+}
