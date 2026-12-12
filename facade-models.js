@@ -111,11 +111,18 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
    if(profile.frontage==="graduate-veranda"){
      // Enclosed veranda impression; original atlas and shared wall UVs.
      // No source pixels and no claim that the facade matches an individual block.
+     // Match the existing Blender graduate-veranda-grade-candidate-v4 plan.
+     // Canvas Y is downward: a rail at 28% above the sill is at 72% from top.
+     // Repaint the pane instead of copying the generic bright centre mullion.
      paint.fillStyle="#454c51";paint.fillRect(x-4,y-3,W+8,H+6);
-     paint.drawImage(cv,x,y,W,H,x,y,W,H);
-     paint.fillStyle="#343b40";
+     paint.fillStyle="#526976";paint.fillRect(x,y,W,H);
+     const verandaLight=paint.createLinearGradient(x,y,x+W,y+H);
+     verandaLight.addColorStop(0,"#e1eef426");verandaLight.addColorStop(1,"#10222e33");
+     paint.fillStyle=verandaLight;paint.fillRect(x,y,W,H);
+     paint.fillStyle="#454c51";
      for(const f of [.25,.5,.75])paint.fillRect(x+W*f-2,y,4,H);
-     paint.fillStyle="#d7d6d2";paint.fillRect(0,y+H+8,256,Math.max(2,256-y-H-8));
+     paint.fillRect(x,y+H*.72-1.5,W,3);
+     paint.fillStyle="#d6d3cf";paint.fillRect(0,y+H+8,256,Math.max(2,256-y-H-8));
    }
    if(profile.frontage==="ribbon" || profile.frontage==="curtain"){
      paint.fillStyle="#546976";
