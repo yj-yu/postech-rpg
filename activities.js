@@ -13,6 +13,7 @@ PRPG.initActivities=function(w){
  PRPG.initPenaltyPractice(w);
  PRPG.initFestivalSnack(w);
  PRPG.initRelayPractice(w);
+ PRPG.initTugPractice(w);
  PRPG.initSpectatorPractice(w);
  PRPG.initHoopPractice(w);
  const games={festival:["축제 응원","응원 박수"],sports:["단합대회","계주 응원 박수"],marine:["가상 훈련장","체력 훈련 박수"],steel:["가상 물류 지구","안전 점검 확인"],pond:["연못 산책","추억 사진 기록"]};
@@ -779,4 +780,78 @@ PRPG.initHoopPractice=function(w){
  for(const type of ["keydown","keyup"])window.addEventListener(type,e=>{if(dialog.open){PRPG.keys.clear();if(type==="keydown"&&e.repeat&&(e.key===" "||e.key==="Enter"))e.preventDefault();e.stopImmediatePropagation();}},true);
  dialog.addEventListener("close",()=>{if(dialog.open)return;stop();phase="closed";game=null;PRPG.keys.clear();open.focus();});
 };
+})();
+
+/* Direct Gwanak sportsday.js tug() core, blob 18fe108c58a8f43735dd6ec1b09016e76c332385.
+ * Same-owner requested reuse; original timing thresholds, rope forces, streak
+ * and cursor travel copied below. Native dialog and isolated record adapter.
+ * Fictional practice, not an official POKAWAR event or real result.
+ * Historical inspiration: https://ai.postech.ac.kr/gallery/view/page/1/id/331
+ * Venue: https://www.postech.ac.kr/kor/college-life/stadium.do */
+(function(){
+ const L=(ko,en,n)=>n===undefined?ko:ko.replace("{#}",n);
+ PRPG.createTugPractice=function(){
+  const pow=1,foe=1.05,M={textContent:""};let rope=0,pos=0,dir=1,streak=0,used=false;
+  const state=()=>({rope,pos,dir,streak,used,message:M.textContent,over:rope<=-100||rope>=100,win:rope<=-100});
+  return {state,pull(){
+   if(used||state().over)return state();used=true;
+   const d=Math.abs(pos-50);if(d<=4){rope-=7*pow;streak++;M.textContent=L("완벽한 영차! 연속 {#}","Perfect heave! Streak {#}",streak);}else if(d<=10){rope-=4*pow;streak=0;M.textContent=L("영차!","Heave!");}else{rope+=3;streak=0;M.textContent=L("헛힘!","Wasted effort!");}if(streak>=3)rope-=2;
+   return state();
+  },tick(dt){
+   if(!Number.isFinite(dt)||dt<0||state().over)return state();
+   dt=Math.min(.05,dt);const prior=dir;
+   pos+=dir*dt*95;if(pos>100){pos=100;dir=-1;}if(pos<0){pos=0;dir=1;}
+    rope+=dt*foe*5.2;
+   if(prior!==dir)used=false;return state();
+  }};
+ };
+ PRPG.tugRecord=(a,b)=>a===1||b===1?1:0;
+ PRPG.initTugPractice=function(w){
+  const key="postech.tug.best.v1";
+  let best=0,game=null,raf=0,generation=0,last=null;
+  const el=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
+  const btn=(label,fn)=>{const e=el("button",label);e.type="button";e.onclick=fn;return e;};
+  const dialog=el("dialog");dialog.id="tug-practice";
+  const title=el("h2","친구들과 단합대회 · 줄다리기");title.id="tug-practice-title";dialog.setAttribute("aria-labelledby",title.id);
+  const intro=el("p","창작 팀워크 연습 · 2023년 CSE/AI 명랑운동회에서 줄다리기가 열린 기록은 있지만 이 게임은 실제 경기·포카전 종목·기록이 아닙니다.");
+  const source=el("a","학교 2023년 명랑운동회 기록");source.href="https://ai.postech.ac.kr/gallery/view/page/1/id/331";source.target="_blank";source.rel="noopener noreferrer";
+  const root=el("section");
+  function stop(){generation++;if(raf)cancelAnimationFrame(raf);raf=0;last=null;game=null;}
+  function sync(){best=PRPG.activityBestFromStorage(key,best,PRPG.tugRecord);}
+  const owned=(token,fn)=>()=>{if(dialog.open&&generation===token)fn();};
+  const close=btn("캠퍼스로 돌아가기",()=>{stop();dialog.close();});
+  dialog.append(title,intro,source,root,close);document.body.append(dialog);
+  const open=btn("단합대회 줄다리기",()=>{
+   if(!w.avatar.visible||w.activeVehicle){document.getElementById("message").textContent="차량에서 내려 연습하세요.";return;}
+   if(dialog.open)return;PRPG.keys.clear();menu();dialog.showModal();
+  });open.id="tug-practice-open";document.querySelector("aside").append(open);
+  function menu(){stop();sync();root.replaceChildren(el("p",best?"줄다리기 승리 도장 획득":"아직 승리 기록 없음"),el("p","초록 구간(40~60%)에 들어올 때 영차! 한 방향에 한 번만 당길 수 있어요."),btn("줄다리기 시작",owned(generation,start)));}
+  function start(){
+   stop();game=PRPG.createTugPractice();const token=generation;
+   const track=el("div"),zone=el("div"),cursor=el("span","💪");
+   track.style.cssText="position:relative;height:32px;background:#232830;border-radius:12px;overflow:hidden;margin:12px 0";
+   zone.style.cssText="position:absolute;top:0;bottom:0;left:40%;width:20%;background:#7ed95755";
+   cursor.style.cssText="position:absolute;top:3px;left:0%;transform:translateX(-50%);font-size:20px";track.append(zone,cursor);
+   const status=el("p","리본 중앙");status.setAttribute("role","status");
+   const feedback=el("p","초록 구간에 맞춰 당기세요.");
+   const pull=btn("영차!",owned(token,()=>{if(game&&!document.hidden){const st=game.pull();feedback.textContent=st.message;render(st);}}));
+   pull.style.cssText="min-height:48px;width:100%";root.replaceChildren(status,track,feedback,pull);pull.focus();
+   function render(st){
+    cursor.style.left=st.pos+"%";status.textContent="리본 "+Math.round(st.rope)+" · "+(st.rope<0?"우리 팀":st.rope>0?"상대 팀":"중앙");
+    if(st.over){stop();sync();if(st.win){best=1;try{localStorage.setItem(key,JSON.stringify(best));}catch{}}
+     root.replaceChildren(el("h3",st.win?"승리! 줄다리기 도장":"상대 팀 승리"),btn("다시 도전",owned(generation,start)),btn("연습 메뉴",owned(generation,menu)));
+    }
+   }
+   last=performance.now();
+   function loop(now){
+    if(!dialog.open||generation!==token||!game)return;
+    if(document.hidden)last=null;else{const dt=last===null?0:Math.max(0,(now-last)/1000);last=now;render(game.tick(dt));}
+    if(game&&generation===token)raf=requestAnimationFrame(loop);
+   }
+   raf=requestAnimationFrame(loop);
+  }
+  dialog.addEventListener("cancel",stop);
+  dialog.addEventListener("close",()=>{if(dialog.open)return;stop();PRPG.keys.clear();open.focus();});
+  document.addEventListener("visibilitychange",()=>{last=null;});
+ };
 })();
