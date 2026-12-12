@@ -369,7 +369,7 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  {
   const g=setup({[oldKey]:'["m1","m1","unknown"]'});
   g.open.click();g.find('캠퍼스 소문 수첩').click();
-  assert.ok(g.find('수집 1/15 · 현재 지도에서 남은 수집 6개'));
+  assert.ok(g.find('수집 1/16 · 현재 지도에서 남은 수집 6개'));
   assert.ok(g.find('78계단 최종 보스'));assert.equal(g.find('78공고의 추억'),undefined);
   assert.ok(g.find('미수집 · 현재 지도에 해당 장소 없음'));
   const stale=g.find('근처 소문 듣기');stale.click();
@@ -380,14 +380,14 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
   g.find('캠퍼스 소문 수첩').click();const act=g.find('근처 소문 듣기');
   g.w.activeVehicle={};act.click();assert.ok(g.find('차에서 내려 소문을 들어보세요.'));
   g.w.activeVehicle=null;act.click();
-  assert.ok(g.find('78공고의 추억'));assert.ok(g.find('수집 2/15 · 현재 지도에서 남은 수집 5개'));
+  assert.ok(g.find('78공고의 추억'));assert.ok(g.find('수집 2/16 · 현재 지도에서 남은 수집 5개'));
   assert.deepEqual(JSON.parse(g.data.get(oldKey)),['m1','unknown','m2']);
   act.click();assert.deepEqual(JSON.parse(g.data.get(oldKey)),['m1','unknown','m2']);
   g.find('근처 소문 듣기').click();assert.ok(g.find('폭풍의 언덕'));
   assert.deepEqual(JSON.parse(g.data.get(oldKey)),['m1','unknown','m2','storm-wind']);
   assert.deepEqual([...g.data.keys()],[oldKey]);
   g.dialog.close();g.open.click();g.find('캠퍼스 소문 수첩').click();
-  assert.ok(g.find('수집 3/15 · 현재 지도에서 남은 수집 4개'));
+  assert.ok(g.find('수집 3/16 · 현재 지도에서 남은 수집 4개'));
   assert.ok(g.find('폭풍의 언덕'));
   console.log('Rumor dex: historic saves, real collection, stale guards and unmapped hints passed');
  }
@@ -469,7 +469,7 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  assert.ok(g.find('✓ 무대 리허설 완료 · 공연 준비 배지 (기존 기록으로 판정)'));
  const h=setup({[oldKey]:'["festival-stage"]'},[],false,[map[1]]);
  h.open.click();h.find('캠퍼스 소문 수첩').click();
- assert.ok(h.find('수집 1/15 · 현재 지도에서 남은 수집 1개'));assert.ok(h.find('미수집 · 지곡회관'));
+ assert.ok(h.find('수집 1/16 · 현재 지도에서 남은 수집 1개'));assert.ok(h.find('미수집 · 지곡회관'));
  h.w.avatar.position={x:200,z:0};h.find('근처 소문 듣기').click();assert.ok(h.find('포뽕 충전'));
  const legacy=setup({[oldKey]:'["festival-stage"]'},[],false,[map[1],{id:'festival',n:'축제 장소',c:[400,0]}]);
  legacy.w.avatar.position={x:200,z:0};legacy.aside.children.find(e=>e.textContent==='캠퍼스 소문 듣기').click();
@@ -805,4 +805,35 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  const restored=setup(Object.fromEntries(saved),[],false,[]);restored.open.click();restored.find('포카전 교류 취재 순례 ✓').click();restored.find('농구 교류 추가 취재 ✓').click();assert.equal(restored.find('농구 슛 연습 열기'),undefined);assert.deepEqual([...restored.data.entries()],saved);
  restored.data.set(hoopKey,'malformed');restored.find('교류 순례로').click();restored.find('농구 교류 추가 취재').click();assert.ok(restored.find('농구 슛 최고 0/5 · 목표 3골'));
  console.log('Optional hoop exchange: old award, handoff, stale opener, reload and no new saves passed');
+ }
+
+ // Fictional lostball story: reuse actual location rumor and sports activity; no new save key.
+ {
+ const map=[{id:"sports",n:"대운동장",c:[0,0]},{id:"student",n:"학생회관",c:[100,0]}];
+ const talk="postech.npc.talk.v1",act="postech.activities.v1",rumor="tachyons-old-ball";
+ const g=setup({[oldKey]:'["legacy"]',[act]:'["legacy"]'},[],false,map,[],true);
+ g.open.click();g.find("타키온스의 낡은 야구공").click();
+ g.find("낡은 야구공 단서 듣기").click();assert.equal(g.data.get(oldKey),'["legacy"]');
+ const stale=g.find("낡은 야구공 단서 듣기");g.find("사전으로").click();
+ g.w.avatar.position={x:0,z:0};stale.click();assert.equal(g.data.get(oldKey),'["legacy"]');
+ g.dialog.close();g.open.click();g.find("타키온스의 낡은 야구공").click();
+ assert.ok(g.find("첫 장면: TACHYONS 생활 사전 1/1"));
+ g.w.activeVehicle={};g.find("낡은 야구공 단서 듣기").click();assert.equal(g.data.get(oldKey),'["legacy"]');
+ g.w.activeVehicle=null;g.find("낡은 야구공 단서 듣기").click();assert.deepEqual(JSON.parse(g.data.get(oldKey)),["legacy",rumor]);
+ assert.equal(g.find("낡은 야구공 단서 듣기").disabled,true);
+ g.w.avatar.position={x:100,z:0};g.find("단합대회 응원 박수").click();assert.equal(g.data.get(act),'["legacy"]');
+ g.w.avatar.position={x:0,z:0};for(let i=0;i<5;i++)g.find("단합대회 응원 박수").click();
+ assert.deepEqual(JSON.parse(g.data.get(act)),["legacy","sports"]);
+ assert.equal(g.find("✓ 야구공 이야기 완료 · 추억의 야구공 배지 (기존 기록으로 판정)"),undefined);
+ g.data.set(talk,'["club"]');g.find("사전으로").click();const saved=[...g.data.entries()];
+ g.find("타키온스의 낡은 야구공 ✓").click();
+ assert.ok(g.find("✓ 야구공 이야기 완료 · 추억의 야구공 배지 (기존 기록으로 판정)"));assert.deepEqual([...g.data.entries()],saved);
+ const restored=setup(Object.fromEntries(saved),[],false,[]);restored.open.click();restored.find("타키온스의 낡은 야구공 ✓").click();
+ assert.ok(restored.find("✓ 야구공 이야기 완료 · 추억의 야구공 배지 (기존 기록으로 판정)"));
+ assert.equal(restored.find("낡은 야구공 단서 듣기").disabled,true);
+ assert.deepEqual([...restored.data.entries()],saved);
+ const p=g.PRPG.baseballStoryProgress;
+ for(let mask=0;mask<16;mask++)assert.equal(p(mask&1?["sport-tachyons"]:[],mask&2?["club"]:[],mask&4?[rumor]:[],mask&8?["sports"]:[]).complete,mask===15);
+ assert.equal(p("sport-tachyons",["club"],[rumor],["sports"]).complete,false);
+ console.log("Baseball story: actual rumor/activity, proximity, stale and vehicle guards, historical reload, no extra save keys passed");
  }
