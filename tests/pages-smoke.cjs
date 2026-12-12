@@ -803,6 +803,22 @@ async function captureBuildingAudits(page){
    await page.waitForFunction(()=>{const b=document.getElementById('ph-chatbtn'),p=document.getElementById('touch'),r=b.getBoundingClientRect();return r.width>=40&&r.bottom<=p.getBoundingClientRect().top&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));},null,{polling:100,timeout:5000}).catch(()=>{});
   }
   assert(await chatAbovePad(),'chat shortcut overlaps joystick or is blocked '+JSON.stringify(await chatShortcutProbe()));
+  // Original donor long press: real CDP touch, not a synthetic click. A separate
+  // short tap immediately afterwards must open the same existing chat sheet.
+  const holdSession=await page.context().newCDPSession(page);
+  try{
+   const rect=await shortcut.boundingBox();assert(rect,'missing hold target');
+   const point={x:rect.x+rect.width/2,y:rect.y+rect.height/2,id:1};
+   await holdSession.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+   const tip=page.locator('#ph-tip');
+   await tip.waitFor({state:'visible',timeout:5000});
+   assert.equal(await tip.textContent(),'채팅 열기');
+   assert.equal(await shortcut.getAttribute('aria-expanded'),'false','hold opened chat');
+   await holdSession.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   // CDP touchEnd completes native event dispatch before the assertion.
+   assert.equal(await shortcut.getAttribute('aria-expanded'),'false','hold release opened chat');
+   assert(await shortcut.isVisible(),'hold release hid the chat shortcut');
+  }finally{await holdSession.detach();}
   await activate('#ph-chatbtn');
   assert(!(await shortcut.isVisible()),'shortcut should hide while sheet is open');
   assert.equal(await shortcut.getAttribute('aria-expanded'),'true','open mobile chat disclosure state');
