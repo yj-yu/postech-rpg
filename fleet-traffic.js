@@ -273,6 +273,26 @@ P.trafficCruiseStep=function(q,curve,dt,radius,solids,bounds,options={}){
  return result("driving",moved);
 };
 
+
+// Diagnostic for the POSTECH split-way adapter: classify the remaining
+// donor cruise target using the same conservative circle and swept collision.
+// Never mutates the route, relaxes collision or runs in ordinary frames.
+// Groups are caller-labelled obstacle snapshots, not network identities.
+P.trafficCruiseBlockers=function(q,radius,groups,bounds){
+ const target=q?.cruiseTarget;
+ if(!target||![q.x,q.z,target.x,target.z,radius].every(Number.isFinite)||radius<=0||
+    !Array.isArray(bounds)||bounds.length!==4||!bounds.every(Number.isFinite)||
+    !Array.isArray(groups)||!groups.every(g=>typeof g?.key==="string"&&Array.isArray(g.solids)))return null;
+ const clear=solids=>{
+  if(!P.canStand(q.x,q.z,radius,solids,bounds)||!P.canStand(target.x,target.z,radius,solids,bounds))return false;
+  const m=P.slideMove(q.x,q.z,target.x-q.x,target.z-q.z,radius,solids,bounds);
+  return Math.hypot(m.x-target.x,m.z-target.z)<=1e-7;
+ };
+ if(!clear([]))return {bounds:true,blockers:[],combined:true};
+ const blockers=groups.filter(g=>!clear(g.solids)).map(g=>g.key);
+ return {bounds:false,blockers,combined:!clear(groups.flatMap(g=>g.solids))};
+};
+
 // Gwanak ambient() advances arc length along a continuous donor route.
 // POSTECH OSM ways split that route at shared endpoints. Only continue
 // across an exactly connected, aligned, width-compatible lane. No invented
