@@ -1486,6 +1486,44 @@ async function captureBuildingAudits(page){
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    assert.deepEqual(await page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),sportsKeys),sportsSaved);
    console.log('desktop: sports club discovery, earned badge, native relay handoff and unchanged saves passed');
+   // Old-ball story uses the actual previously earned club discovery/contact and
+   // new native rumor/activity actions. Position is assisted, never saved rewards.
+   {
+    const title='타키온스의 낡은 야구공';
+    const keys=['postech.lexicon.v1','postech.npc.talk.v1','postech.memes.v1','postech.activities.v1'];
+    const snapshot=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
+    const has=(raw,id)=>JSON.parse(raw||'[]').includes(id);
+    const before=await snapshot();
+    assert(JSON.parse(before[0]).w.includes('sport-tachyons')&&has(before[1],'club'),'baseball story requires genuinely earned club discovery/contact');
+    assert(!has(before[2],'tachyons-old-ball'),'new clue must be unearned');
+    await page.evaluate(()=>{const w=__g.world,q=w.D.poi.find(p=>p.id==='sports');if(!q)throw Error('Missing mapped sports POI');const far=w.D.poi.find(p=>Math.hypot(p.c[0]-q.c[0],p.c[1]-q.c[1])>80);if(!far)throw Error('Missing distant sports fixture');w.avatar.position.set(far.c[0],w.ground(...far.c)+1.1,far.c[1]);});
+    await openMission(title);
+    const clue=lex.getByRole('button',{name:'낡은 야구공 단서 듣기',exact:true});
+    const cheer=lex.getByRole('button',{name:'단합대회 응원 박수',exact:true});
+    assert((await lex.textContent()).includes('첫 장면: TACHYONS 생활 사전 1/1'));
+    assert((await lex.textContent()).includes('세 번째 장면: 동아리 홍보왕과 대화 1/1'));
+    await activate(clue);
+    assert.equal((await snapshot())[2],before[2],'distant clue wrote a save');
+    if(!has(before[3],'sports')){
+     await activate(cheer);
+     assert.equal((await snapshot())[3],before[3],'distant cheer wrote a save');
+    }
+    await page.evaluate(()=>{const w=__g.world,q=w.D.poi.find(p=>p.id==='sports');w.avatar.position.set(q.c[0],w.ground(...q.c)+1.1,q.c[1]);});
+    await activate(clue);
+    assert(await clue.isDisabled(),'collected clue must disable action');
+    if(!has(before[3],'sports'))await cheer.evaluate(button=>{for(let i=0;i<5;i++)button.click();});
+    assert((await lex.textContent()).includes('✓ 야구공 이야기 완료 · 추억의 야구공 배지'));
+    assert(await cheer.isDisabled(),'completed cheer must disable action');
+    const earned=await snapshot();
+    assert(has(earned[2],'tachyons-old-ball')&&has(earned[3],'sports'));
+    for(let i=1;i<4;i++)assert(JSON.parse(before[i]||'[]').every(id=>has(earned[i],id)),'baseball story removed earlier records');
+    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+    await openMission(title+' ✓');
+    assert((await lex.textContent()).includes('창작 결말:'));
+    assert.deepEqual(await snapshot(),earned,'reopening completed baseball story mutated saves');
+    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+    console.log('desktop: baseball story mapped clue, genuine club records, cheer activity and saved badge passed');
+   }
    // Anniversary assignment: real mapped discoveries and original group-photo UI.
    // Use a fixed initial blink pattern only; native timer and score/save remain real.
    for(const id of ['stairs','pond','nobel']){
