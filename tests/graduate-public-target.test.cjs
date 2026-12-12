@@ -93,7 +93,22 @@ function summarizeRenderFrames(frames){
  const far=summarize(false),near=summarize(true);
  return {kind:'fixed-camera-scene-render-software-not-device-fps',far,near,delta:{medianMs:near.medianMs-far.medianMs,medianTriangles:near.medianTriangles-far.medianTriangles,medianCalls:near.medianCalls-far.medianCalls}};
 }
-module.exports={targetFor,verifyBuild,pilotRow,releaseRows,verifyBody,verifyJointSamples,summarizeRenderFrames};
+function summarizeRenderBreakdown(frames){
+ // The render call can itself block; finish measures only the remaining wait.
+ // Program/geometry counts are cache indicators, not measured compilation/upload durations.
+ summarizeRenderFrames(frames);
+ for(const f of frames){
+  for(const key of ['renderMs','finishMs'])assert(Number.isFinite(f[key])&&f[key]>=0,'Invalid '+key);
+  assert(Math.abs(f.ms-f.renderMs-f.finishMs)<=1e-6,'Render phase sum mismatch');
+  for(const key of ['programsBefore','programsAfter','geometriesBefore','geometriesAfter'])assert(Number.isSafeInteger(f[key])&&f[key]>=0,'Invalid '+key);
+ }
+ const summarize=near=>{
+  const group=frames.filter(f=>f.near===near),first=group[0],warm=group.slice(1);
+  return {firstRenderMs:first.renderMs,firstFinishMs:first.finishMs,warmRenderMeanMs:warm[0].renderMs/2+warm[1].renderMs/2,warmFinishMeanMs:warm[0].finishMs/2+warm[1].finishMs/2,firstProgramDelta:first.programsAfter-first.programsBefore,firstGeometryDelta:first.geometriesAfter-first.geometriesBefore};
+ };
+ return {kind:'render-call-and-remaining-finish-wait-not-isolated-gpu-timing',far:summarize(false),near:summarize(true)};
+}
+module.exports={targetFor,verifyBuild,pilotRow,releaseRows,verifyBody,verifyJointSamples,summarizeRenderFrames,summarizeRenderBreakdown};
 if(require.main===module){
  const local=targetFor([]),live=targetFor(['--public','a'.repeat(40)]);
  assert.equal(local.expected,null);assert.equal(live.expected,'a'.repeat(12));
@@ -131,5 +146,10 @@ if(require.main===module){
  assert.equal(fastFirst.far.firstMinusWarmMeanMs,-4);
  assert.throws(()=>summarizeRenderFrames([renderFrames[3],renderFrames[1],renderFrames[2],renderFrames[0],...renderFrames.slice(4)]),/ordered/);
  for(const invalid of [renderFrames.slice(1),renderFrames.map(f=>({...f,near:true})),...['ms','triangles','calls','near'].map(key=>[{...renderFrames[0],[key]:NaN},...renderFrames.slice(1)]),[{...renderFrames[0],ms:-1},...renderFrames.slice(1)],[{...renderFrames[0],calls:0},...renderFrames.slice(1)],[{...renderFrames[0],triangles:1.5},...renderFrames.slice(1)]])assert.throws(()=>summarizeRenderFrames(invalid));
+ const phased=renderFrames.map((f,i)=>({...f,renderMs:f.ms-1,finishMs:1,programsBefore:4,programsAfter:i===0?7:4,geometriesBefore:10,geometriesAfter:i===0?12:10}));
+ const split=summarizeRenderBreakdown(phased);
+ assert.deepEqual(split.far,{firstRenderMs:8,firstFinishMs:1,warmRenderMeanMs:3,warmFinishMeanMs:1,firstProgramDelta:3,firstGeometryDelta:2});
+ assert.equal(split.near.firstRenderMs,11);
+ for(const bad of [{renderMs:NaN},{finishMs:-1},{renderMs:1},{programsAfter:1.5},{geometriesBefore:-1}])assert.throws(()=>summarizeRenderBreakdown([{...phased[0],...bad},...phased.slice(1)]));
  console.log('Graduate release target, stale build, manifest, HTTP integrity and render metrics fixtures passed');
 }
