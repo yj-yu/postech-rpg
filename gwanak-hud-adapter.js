@@ -119,7 +119,7 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  // escaped, blocked-user-filtered DOM log instead of interpolating remote HTML or IDs.
  function preview(){if(!pv||!isOn())return;const last=[...$("mp-chat-log").children].filter(row=>!row.hidden).slice(-3);if(!last.length){hidePreview();return;}
   pv.replaceChildren(...last.map(row=>{const line=document.createElement("span");line.className=row.className;line.append(...[...row.childNodes].map(n=>n.cloneNode(true)));return line;}));
-  pv.hidden=false;clearTimeout(pvT);pvT=setTimeout(hidePreview,6000);
+  layoutChatShortcut();pv.hidden=false;clearTimeout(pvT);pvT=setTimeout(hidePreview,6000);
  }
  const resetUnread=()=>{unread=0;badge();hidePreview();};
  $("mp-chat-log").addEventListener("postech-chat-reset",resetUnread);
@@ -189,6 +189,13 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
   const bottom=r&&r.height?Math.max(0,Math.round(innerHeight-r.top+12))+"px":"";
   const style=document.body.style,key="--postech-chat-pad-bottom";
   if(style.getPropertyValue(key)!==bottom){if(bottom)style.setProperty(key,bottom);else style.removeProperty(key);}
+  // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2, tick():
+  // let lb=cbr?Math.round(H-cbr.top+8):200; ... if(pv)setS(pv,{bottom:lb});
+  // POSTECH has no separate nearby-student panel; stack above the real shortcut in portrait.
+  const cbr=isOn()&&btn?.getClientRects().length?btn.getBoundingClientRect():null;
+  const previewBottom=cbr?.height?Math.max(0,Math.round(innerHeight-cbr.top+8))+"px":"";
+  const previewKey="--postech-chat-preview-bottom";
+  if(style.getPropertyValue(previewKey)!==previewBottom){if(previewBottom)style.setProperty(previewKey,previewBottom);else style.removeProperty(previewKey);}
  }
  if(window.ResizeObserver){const chatLayoutObserver=new ResizeObserver(layoutChatShortcut);chatLayoutObserver.observe($("touch"));chatLayoutObserver.observe($("hx-bar"));}
  addEventListener("resize",layoutChatShortcut);layoutChatShortcut();
