@@ -419,6 +419,16 @@ PRPG.teamFieldProgress=function(words,relay){
  const b={need:{words:2,relay:1}};
  return {counts,time,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Optional fictional sports-day finale. Reuse Gwanak rpg-life.js bundleOk
+// threshold adapter and existing relay/tug/NPC records; no new save writes.
+// Historical inspiration: https://ai.postech.ac.kr/gallery/view/id/331
+PRPG.teamFinaleProgress=function(words,relay,tug,talks){
+ const team=PRPG.teamFieldProgress(words,relay);
+ const met=new Set(Array.isArray(talks)?talks:[]);
+ const counts={...team.counts,tug:tug===1?1:0,talk:met.has("runner")?1:0};
+ const b={need:{words:2,relay:1,tug:1,talk:1}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 // Gwanak rpg-life.js bundleOk pattern, reused with existing lexicon and photo record.
 // 2026-12-03 was POSTECH's 40th anniversary; the following assignment is fictional.
 // https://40th.postech.ac.kr/postech40/index.do
@@ -1171,9 +1181,10 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   }
   root.append(button("사전으로",book));
  }
- function teamCard(){
-  reviewGeneration++;
+ function teamCard(feedback=""){
+  const owner=++reviewGeneration;
   const {counts,time,complete}=teamProgress();
+  const finale=PRPG.teamFinaleProgress(S.w,time,read("postech.tug.best.v1"),read("postech.npc.talk.v1"));
   const source=el("a","학교 공식 대운동장 안내");source.href="https://www.postech.ac.kr/kor/college-life/stadium.do";source.target="_blank";source.rel="noopener noreferrer";
   const wiki=el("a","공개 캠퍼스 위키 참고 (비공식)");wiki.href="https://namu.moe/w/포항공과대학교/캠퍼스";wiki.target="_blank";wiki.rel="noopener noreferrer";
   const hints=[...new Set([...stadiumHints,...gymHints])].map(id=>w.D.poi.find(p=>p.id===id)?.n).filter(Boolean);
@@ -1186,7 +1197,24 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   appendLifeAction("relay-practice-open","계주 연습 열기");
   root.append(el("p",read("postech.tug.best.v1")===1?"선택 연습: 줄다리기 승리 도장 ✓":"선택 연습: 줄다리기 승리 도전 (기존 취재 배지 조건은 그대로)"));
   appendLifeAction("tug-practice-open","줄다리기 연습 열기");
-  root.append(button("사전으로",book));
+  root.append(el("h4","창작 후일담 · 명랑운동회 마지막 인사"),
+   el("p","2023년 CSE/AI 명랑운동회에서는 계주와 줄다리기가 실제로 열렸습니다. 아래는 가상의 친구들과 즐기는 별도 도전입니다. 기존 팀워크 취재 배지 조건은 바뀌지 않습니다."),
+   el("p","체육시설 사전 "+finale.counts.words+"/2 · 계주 "+finale.counts.relay+"/1 · 줄다리기 "+finale.counts.tug+"/1 · 운동 친구 대화 "+finale.counts.talk+"/1"),
+   el("p",finale.complete?"✓ 명랑운동회 완주 · 함께 달린 친구 배지":"추가 도전 진행 중 · 두 경기와 운동 친구와의 인사를 모두 마쳐요."));
+  if(finale.complete)root.append(el("p","창작 결말: 마지막 바통도, 줄도 내려놓고 서로에게 박수를 보냈다. 다음 운동회에도 함께하자는 약속을 남겼다."));
+  const status=el("p",typeof feedback==="string"?feedback:"");status.setAttribute("role","status");
+  root.append(status);
+  if(!finale.counts.talk&&typeof PRPG.talkCampusFriend==="function"){
+   const hint=PRPG.CAMPUS_CAST?.find(n=>n[0]==="runner");
+   const place=hint&&w.D.poi.find(p=>p.id===hint[2]);
+   root.append(el("p",place?"운동 친구 발견 힌트: "+place.n:"운동 친구와 가까이에서 대화하세요."),button("근처 친구와 대화",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=PRPG.talkCampusFriend(w);
+    if(result?.ok)teamCard(result.text);else if(result)status.textContent=result.text;
+   }));
+  }
+  const event=el("a","학교 2023년 명랑운동회 기록");event.href="https://ai.postech.ac.kr/gallery/view/id/331";event.target="_blank";event.rel="noopener noreferrer";
+  root.append(event,button("사전으로",book));
  }
  function sportsClubCard(){
   const owner=++reviewGeneration;

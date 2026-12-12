@@ -86,7 +86,7 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
  for(let bay=0;bay<4;bay++){
    paint.save();
    paint.translate(256*bay,0);
-   paint.drawImage(cv,0,0);
+   if(profile.frontage!=="graduate-veranda")paint.drawImage(cv,0,0);
    const glassX=x+4,glassY=y+5,glassWidth=W-8,glassHeight=H-10;
    // Warm blinds at different drops make rooms readable from the walkway.
    if(profile.frontage==="residential" || (profile.frontage==="classroom" && bay===2)){
@@ -109,20 +109,24 @@ PRPG.makeFacadeMaterial=function(T,profile,cache){
      paint.fillRect(x-5,y+H-4,W+10,10);
    }
    if(profile.frontage==="graduate-veranda"){
-     // Enclosed veranda impression; original atlas and shared wall UVs.
-     // No source pixels and no claim that the facade matches an individual block.
-     // Match the existing Blender graduate-veranda-grade-candidate-v4 plan.
-     // Canvas Y is downward: a rail at 28% above the sill is at 72% from top.
-     // Repaint the pane instead of copying the generic bright centre mullion.
-     paint.fillStyle="#454c51";paint.fillRect(x-4,y-3,W+8,H+6);
-     paint.fillStyle="#526976";paint.fillRect(x,y,W,H);
-     const verandaLight=paint.createLinearGradient(x,y,x+W,y+H);
+     // Match the existing v4 Blender plan's opaque frame rectangle. Do not
+     // inherit the generic sill shadow/bright border: those pixels extend
+     // beyond the grade-clipped GLB wall mask and can show through at its foot.
+     // Pixel widths are schematic approximations of the 55mm frame, 50mm
+     // mullions, 44mm rail and 65mm sill in the existing model plan.
+     paint.fillStyle=profile.wall;paint.fillRect(0,0,256,256);
+     const inset=4,px=x+inset,py=y+inset,pw=W-2*inset,ph=H-2*inset;
+     paint.fillStyle="#454c51";paint.fillRect(x,y,W,H);
+     paint.fillStyle="#526976";paint.fillRect(px,py,pw,ph);
+     const verandaLight=paint.createLinearGradient(px,py,px+pw,py+ph);
      verandaLight.addColorStop(0,"#e1eef426");verandaLight.addColorStop(1,"#10222e33");
-     paint.fillStyle=verandaLight;paint.fillRect(x,y,W,H);
+     paint.fillStyle=verandaLight;paint.fillRect(px,py,pw,ph);
      paint.fillStyle="#454c51";
-     for(const f of [.25,.5,.75])paint.fillRect(x+W*f-2,y,4,H);
-     paint.fillRect(x,y+H*.72-1.5,W,3);
-     paint.fillStyle="#d6d3cf";paint.fillRect(0,y+H+8,256,Math.max(2,256-y-H-8));
+     for(const f of [.25,.5,.75])paint.fillRect(x+W*f-2,py,4,ph);
+     paint.fillRect(px,py+ph*.72-1.5,pw,3);
+     // Keep the painted sill inside the same bay rectangle as the near wall
+     // mask. Its actual projecting edges remain in the close-range mesh.
+     paint.fillStyle="#adb4b1";paint.fillRect(x,y+H,W,4);
    }
    if(profile.frontage==="ribbon" || profile.frontage==="curtain"){
      paint.fillStyle="#546976";

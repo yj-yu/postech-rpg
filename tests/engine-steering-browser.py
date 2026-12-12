@@ -648,7 +648,7 @@ with sync_playwright() as p:
       if(n!==20&&n!==400)return;
       const groups=[{key:"map",solids:w.solids},
        ...w.vehicles.map((v,j)=>({key:"parked:"+j,solids:P.vehicleObstacles([v])})),
-       ...terrain.cars.flatMap((v,j)=>v===c?[]:[{key:"traffic:"+j,solids:P.vehicleObstacles([v])}]),
+       ...terrain.cars.flatMap((v,j)=>v===c?[]:[{key:"traffic:"+j,solids:P.trafficPeerObstacles([v],c)}]),
        {key:"player",solids:[{circle:true,x:position.x,z:position.z,radius:.65}]}];
       stallEvents.push({car:terrain.cars.indexOf(c),id:c.id,road:q.road.osm??null,
        dir:q.t.dir,s:q.t.s,state:event.state,atSeconds:(i+1)*.05,holdSeconds:n*.05,
