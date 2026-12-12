@@ -729,6 +729,33 @@ P.trafficBoundaryReplacement=function(q,entries,specs,solids,bounds,player,camer
  seed.t.v=t.v;
  return seed;
 };
+// Same-lane POSTECH adapter: the moving body uses a circumscribed circle,
+// but the stationary peer uses Gwanak's three bumper/tyre circles.
+// Unequal envelopes can allow a follower to enter a gap in which the leader
+// fails its own start check. Retain every donor obstacle and reserve the
+// stricter of the two directional clearances for ordinary same-lane cruise.
+// Never enlarge an opposing lane, parked body, skid or junction-turn envelope.
+P.trafficPeerObstacles=function(cars,c){
+ const obstacles=P.vehicleObstacles(cars,c),a=c?.traffic;
+ const regular=q=>q?.road&&q.t&&Number.isFinite(q.t.lane)&&
+  (q.t.dir===1||q.t.dir===-1)&&!q.t.taken&&!q.t.skidding&&!q.kick&&!q.rejoin&&!q.turn;
+ if(!regular(a)||!Number.isFinite(c.radius)||c.radius<=0)return obstacles;
+ const extent=v=>{
+  const p=v.g.position;
+  return Math.max(v.radius,...P.vehicleObstacles([v]).map(o=>Math.hypot(o.x-p.x,o.z-p.z)+o.radius));
+ };
+ const own=extent(c);
+ for(const peer of cars){
+  const b=peer.traffic;
+  if(peer===c||!regular(b)||b.road!==a.road||b.t.dir!==a.t.dir||
+     Math.abs(b.t.lane-a.t.lane)>1e-7||!Number.isFinite(peer.radius)||peer.radius<=0)continue;
+  const radius=Math.max(extent(peer),peer.radius+own-c.radius);
+  if(Number.isFinite(radius)&&radius>0){
+   const {x,z}=peer.g.position;obstacles.push({circle:true,x,z,radius});
+  }
+ }
+ return obstacles;
+};
 P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
  const cars=[];
  if(!w||w.D?.prototype||!Array.isArray(parked)||!Array.isArray(w.trafficRoads)||
@@ -758,7 +785,7 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
   // Use the same swept collision gate for cruise, turn, skid, rejoin and recycle.
   const pedestrians=w.campusPedestrianObstacles?.()||[];
   for(const c of cars){
-   const q=c.traffic,p=w.avatar.position,solids=w.solids.concat(P.vehicleObstacles(parked.concat(cars),c),pedestrians);
+   const q=c.traffic,p=w.avatar.position,solids=w.solids.concat(P.vehicleObstacles(parked,c),P.trafficPeerObstacles(cars,c),pedestrians);
    if(!w.activeVehicle)solids.push({circle:true,x:p.x,z:p.z,radius:.65});
    const x=q.x,z=q.z,yaw=q.yaw,road=q.road;
    let steering=false,state="skid";
