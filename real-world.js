@@ -1982,7 +1982,15 @@ PRPG.initBlenderResidences=async function(w){
    o.near=d<(o.near?limit+12:limit);o.detail.visible=o.near;o.fallback.visible=!o.near}
  };
 
- for(const row of manifest.models){
+ // Load nearby assets first using trusted OSM centres, not manifest positions.
+ // Retain sequential loading and stable tie order to bound peak memory on mobile.
+ const pending=manifest.models.slice(),p0=w.avatar?.position;
+ if(Number.isFinite(p0?.x)&&Number.isFinite(p0?.z)){
+  const distances=new Map(w.D.b.map(b=>[b.osm,Math.hypot(p0.x-b.c[0],p0.z-b.c[1])]));
+  const distance=row=>{const d=distances.get(row?.osm);return Number.isFinite(d)?d:Infinity};
+  pending.sort((a,b)=>{const da=distance(a),db=distance(b);return da===db?0:da<db?-1:1});
+ }
+ for(const row of pending){
   const id=row?.osm,assetURL=PRPG.blenderResidenceAssetURL(row);
   // Three individually reviewed schematic candidates; staged and unknown scopes never load.
   const graduate=(id===136243065&&row.scope==="graduate-runtime-pilot")||
