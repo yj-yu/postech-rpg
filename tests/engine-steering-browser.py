@@ -726,6 +726,73 @@ with sync_playwright() as p:
     const P=PRPG,w=P.world,p=w.avatar.position;
     return P.canStand(p.x,p.z,.65,w.solids.concat(P.vehicleObstacles(w.vehicles.concat(w.trafficVehicles))),w.bounds);
    }"""),'unsafe production exit'
+   # Stop one existing ambient vehicle at its current real-map position.
+   # This is a controlled stationary fixture, not a natural traffic observation.
+   # Keep the real collision providers and model, and use native E / touch.
+   page.wait_for_function("PRPG.world.student?.getObjectByName('etaverse-avatar')",timeout=60000)
+   takeover=page.evaluate("""()=>{
+    const P=PRPG,w=P.world,all=w.vehicles.concat(w.trafficVehicles);
+    const src=w.student?.getObjectByName('etaverse-avatar');
+    if(!src)throw Error('missing skeletal avatar');
+    const rejected={state:0,door:0,entry:0,plan:0,height:0};
+    for(const c of w.trafficVehicles){
+     const q=c.traffic,s=c.visual.spec,mesh=c.g;
+     if(!q||q.turn||q.kick||q.rejoin||q.t.skidding||c.id==='cybercab'){rejected.state++;continue;}
+     // Gwanak doorKey returns numeric 0 for the driver door, not a boolean.
+     if(FleetModels.doorKey?.(mesh,0)==null){rejected.door++;continue;}
+     const entry=FleetModels.entry(mesh,0);if(!entry){rejected.entry++;continue;}
+     const side=Math.sign(entry.x)||1,yaw=Math.PI-c.heading,origin=mesh.getWorldPosition(mesh.position.clone());
+     for(const off of [1.6,1.45,1.75]){
+      const sx=side*(s.width/2+off),sz=entry.z+.2;
+      const p={x:origin.x+Math.cos(yaw)*sx+Math.sin(yaw)*sz,
+       z:origin.z-Math.sin(yaw)*sx+Math.cos(yaw)*sz};
+      const plan=P.trafficTakeoverPlan(w,c,p,all);
+      if(!plan){rejected.plan++;continue;}
+      if(Math.abs(mesh.position.y-w.ground(p.x,p.z))>2.2){rejected.height++;continue;}
+      const original=P.createStagedTrafficTakeover;
+      const a=window.__liveTrafficEntry={car:c,route:q,mesh,origin:mesh.position.clone(),original,seq:null,steps:0,moving:false,anchor:true,stationary:true};
+      P.createStagedTrafficTakeover=(...args)=>{
+       const seq=original(...args);
+       if(seq&&args[1]===c){
+        a.seq=seq;a.origin=mesh.position.clone();const step=seq.step;
+        const victimStart=seq.victim.model.position.clone(),entrantStart=seq.entrant.model.position.clone();
+        seq.step=dt=>{
+         step(dt);a.steps++;
+         a.anchor=a.anchor&&w.avatar.position.distanceTo(mesh.position)<.01;
+         a.stationary=a.stationary&&mesh.position.distanceTo(a.origin)<.01;
+         if(!seq.done&&seq.victim.model.visible&&seq.entrant.model.visible&&
+            seq.victim.model.position.distanceTo(victimStart)>.1&&seq.entrant.model.position.distanceTo(entrantStart)>.1)a.moving=true;
+        };
+       }
+       return seq;
+      };
+      q.t.v=0;q.turnCheckedRoad=q.road;c.speed=0;
+      w.avatar.position.set(p.x,w.ground(p.x,p.z)+1.1,p.z);
+      return {id:c.id,x:origin.x,z:origin.z,rejected};
+     }
+    }
+    return {id:null,rejected,total:w.trafficVehicles.length};
+   }""")
+   assert takeover['id'],f'No safe stationary ambient driver-door fixture on real campus: {takeover}'
+   try:
+    if mobile:page.locator('#action').tap()
+    else:page.keyboard.press('e')
+    page.wait_for_function("""()=>window.__liveTrafficEntry.seq?.done""",timeout=30000)
+    traffic_entry=page.evaluate("""()=>{
+     const w=PRPG.world,a=window.__liveTrafficEntry,s=a.seq;
+     return {same:w.activeVehicle===a.car&&a.car.g===a.mesh,
+      retained:a.route.t.taken&&!a.car.traffic&&!w.trafficVehicles.includes(a.car)&&w.vehicles.filter(c=>c===a.car).length===1,
+      anchored:a.anchor&&w.avatar.position.distanceTo(a.mesh.position)<.01,
+      stationary:a.stationary,steps:a.steps,moving:a.moving,seatReady:s.seatReady,
+      clean:!s.victim.model.parent&&!s.entrant.model.parent&&!w.avatar.visible,
+      frame:w.renderer.info.render.frame};
+    }""")
+    assert all(traffic_entry[k] for k in ['same','retained','anchored','stationary','moving','seatReady','clean']),traffic_entry
+    assert traffic_entry['steps']>1 and traffic_entry['frame']>driven['frame'],traffic_entry
+    (ROOT/'smoke-output'/('traffic-entry-live-'+mode+'.json')).write_text(json.dumps(traffic_entry,indent=2)+'\n')
+    print('Controlled real-map native traffic boarding',mode,json.dumps(traffic_entry))
+   finally:
+    page.evaluate("""()=>{const a=window.__liveTrafficEntry;PRPG.createStagedTrafficTakeover=a.original;delete window.__liveTrafficEntry;}""")
    assert not page_errors,page_errors
    report=ROOT/'smoke-output'/('vehicle-live-'+mode+'.json')
    payload={'selected':selected,'start':start,'driven':driven,'status':'production-entry-drive-exit-observed'}
