@@ -813,7 +813,7 @@ async function captureBuildingAudits(page){
   }finally{
    await chatPad.evaluate((el,old)=>{if(old.value)el.style.setProperty('height',old.value,old.priority);else el.style.removeProperty('height');},oldHeight);
   }
-  await page.waitForFunction(top=>{const p=document.getElementById('touch').getBoundingClientRect(),b=document.getElementById('ph-chatbtn').getBoundingClientRect();return Math.abs(p.top-top)<2&&b.bottom<=p.top-11&&b.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));},oldHeight.top,{polling:100,timeout:10000});
+  await page.waitForFunction(top=>{const p=document.getElementById('touch').getBoundingClientRect(),b=document.getElementById('ph-chatbtn'),r=b.getBoundingClientRect();return Math.abs(p.top-top)<2&&r.bottom<=p.top-11&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));},oldHeight.top,{polling:100,timeout:10000});
   // Original donor long press: real CDP touch, not a synthetic click. A separate
   // short tap immediately afterwards must open the same existing chat sheet.
   const holdSession=await page.context().newCDPSession(page);
