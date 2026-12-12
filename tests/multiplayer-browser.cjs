@@ -202,7 +202,20 @@ async function run(){
   await b.waitForFunction(()=>{const el=document.getElementById('ph-chatpv');return el.hidden&&!el.textContent;});
   await blockedRow.evaluate(el=>{el.hidden=false;});await currentRow.evaluate(el=>{el.hidden=false;});
   console.log('mobile chat preview: hidden history excluded and active preview cleared on hidden-row change');
-  await b.setViewportSize({width:960,height:600});await a.bringToFront();activePage=a;
+  stage='receiver disconnect clears chat session';
+  await b.setViewportSize({width:960,height:600});await b.bringToFront();activePage=b;
+  assert((await log.textContent()).includes('브라우저 연결 검사'),'real received message required before disconnect');
+  await b.locator('#mp-chat').evaluate(el=>{el.value='보내지 않은 입력';});
+  await b.locator('#hx-online').click();await b.locator('#mp-disconnect').click();
+  await b.waitForFunction(()=>!__g.world.multiplayer.you);
+  assert.equal(await log.locator(':scope > *').count(),0,'disconnect must clear local chat history');
+  assert.equal(await b.locator('#mp-chat').inputValue(),'','disconnect must discard unsent draft');
+  assert.equal(await preview.textContent(),'','disconnect must clear preview text');
+  assert.equal(await b.locator('#ph-chatbtn .nb').textContent(),'','disconnect must clear unread badge');
+  await b.locator('#mp-connect').click();await b.waitForFunction(id=>__g.world.multiplayer.you?.id===id,other);
+  assert.equal(await b.locator('#ph-chatbtn .nb').textContent(),'','authorized history replay must not count as unread');
+  await b.locator('#multiplayer form[method=dialog] button').click();
+  await a.bringToFront();activePage=a;
   stage='visit and persist on server';
   // Arrange a real mapped POI away from parked cars, then use the real E key.
   const visit=await a.evaluate(()=>{const w=__g.world,q=w.D.poi.find(q=>q.c?.every(Number.isFinite)&&w.vehicles.every(c=>Math.hypot(c.g.position.x-q.c[0],c.g.position.z-q.c[1])>Math.max(5,c.radius+1.3)));if(!q)return null;w.avatar.position.set(q.c[0],w.ground(q.c[0],q.c[1])+1.1,q.c[1]);return q.id});
@@ -213,6 +226,7 @@ async function run(){
   await a.waitForFunction(()=>document.getElementById('mp-status').textContent==='서버 저장 완료');
   stage='explicit disconnect and token resume';
   await a.locator('#mp-disconnect').click();
+  assert.equal(await a.locator('#mp-chat-log > *').count(),0,'explicit disconnect must clear local history');
   assert(await shortcut.evaluate(el=>el.classList.contains('off')),'disconnected shortcut still online');
   assert(!(await offlineHint.evaluate(el=>el.hidden)),'disconnect did not restore guidance');
   assert(await a.locator('#mp-id').textContent()==='');assert(await a.evaluate(id=>!PRPG.getVisited().has(id),visit),'solo visits must be separate');
@@ -226,6 +240,8 @@ async function run(){
   await replacement.waitForFunction(id=>__g.world.multiplayer.you?.id===id,identity.id);
   await a.waitForFunction(()=>!__g.world.multiplayer.you&&document.getElementById('mp-status').textContent==='다른 기기에서 같은 캐릭터로 접속');
   assert(await a.locator('#mp-id').textContent()==='');assert(await a.locator('#mp-save').isDisabled());
+  assert.equal(await a.locator('#mp-chat-log > *').count(),0,'duplicate login must clear prior local history');
+  assert.equal(await a.locator('#ph-chatpv').textContent(),'','duplicate login must clear preview text');
   assert(await replacement.evaluate(id=>PRPG.getVisited().has(id),visit),'saved visit missing after PIN login');
   assert(errors.length===0,'client page errors occurred');
   console.log((useWorker?'Worker':'Node')+' two Chromium clients: v4 auth, clock, keyboard/remote pose, HUD chat, visit save, resume and duplicate login passed');

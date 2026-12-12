@@ -1965,6 +1965,23 @@ PRPG.initBlenderResidences=async function(w){
  // A missing optional asset must not strand previously loaded residences or
  // disable the other building's near LOD. Keep its procedural facade visible.
  const seen=new Set();let loader;
+ // Install the existing LOD updater as soon as the first verified asset arrives.
+ // Sequential downloads must not prevent an already-ready nearby facade from appearing.
+ const old=w.updateLandmarks;
+ const updateBlenderLandmarks=dt=>{old?.(dt);const p=w.avatar.position;
+  for(const o of result){
+   if(o.graduate){
+    // Same footprint distance and hysteresis as the existing veranda sills.
+    // The original landmark update owns fallback visibility; suppress sills
+    // only while the verified GLB is visible. Never hide the textured shell.
+    PRPG.updateGraduateVerandaLOD([o],p,w.options?.quality);
+    if(o.near)o.fallback.visible=false;
+    continue;
+   }
+   const d=Math.hypot(p.x-o.c[0],p.z-o.c[1]),limit=w.options?.quality==="low"?60:115;
+   o.near=d<(o.near?limit+12:limit);o.detail.visible=o.near;o.fallback.visible=!o.near}
+ };
+
  for(const row of manifest.models){
   const id=row?.osm,assetURL=PRPG.blenderResidenceAssetURL(row);
   // Three individually reviewed schematic candidates; staged and unknown scopes never load.
@@ -2010,22 +2027,9 @@ PRPG.initBlenderResidences=async function(w){
    const entry={id,detail,fallback,c:b.c,near:false};
    if(graduate)Object.assign(entry,{graduate:true,x0:Math.min(...b.p.map(p=>p[0])),x1:Math.max(...b.p.map(p=>p[0])),z0:Math.min(...b.p.map(p=>p[1])),z1:Math.max(...b.p.map(p=>p[1]))});
    result.push(entry);
+   if(result.length===1)w.updateLandmarks=updateBlenderLandmarks;
   }catch(e){console.warn("Optional Blender residence unavailable",id);}
  }
- if(!result.length)return result;
- const old=w.updateLandmarks;w.updateLandmarks=dt=>{old?.(dt);const p=w.avatar.position;
-  for(const o of result){
-   if(o.graduate){
-    // Same footprint distance and hysteresis as the existing veranda sills.
-    // The original landmark update owns fallback visibility; suppress sills
-    // only while the verified GLB is visible. Never hide the textured shell.
-    PRPG.updateGraduateVerandaLOD([o],p,w.options?.quality);
-    if(o.near)o.fallback.visible=false;
-    continue;
-   }
-   const d=Math.hypot(p.x-o.c[0],p.z-o.c[1]),limit=w.options?.quality==="low"?60:115;
-   o.near=d<(o.near?limit+12:limit);o.detail.visible=o.near;o.fallback.visible=!o.near}
- };
  return result;
 };
 
