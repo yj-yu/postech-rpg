@@ -149,3 +149,28 @@ console.log('NPC upstream routing, safe patrol and moving-vehicle avoidance pass
  }
  console.log('Moving campus NPC provider stops grounded and airborne parked skids without overlap');
 }
+
+// Conversation stops locomotion, retains the same patrol segment and yields
+// to a vehicle or a player walking away. The visual turn takes the short arc.
+{
+ const meshes=[],phases=[];
+ P.makeStudent=()=>({position:{set(x,y,z){Object.assign(this,{x,y,z});}},rotation:{},visible:true});
+ P.humanGait=(_g,phase)=>phases.push(phase);
+ const w=world([road([[0,0],[20,0]])]);
+ w.D.poi=[{id:'stairs',c:[-9,-7]}];
+ w.avatar={visible:true,position:{x:0,z:2}};w.scene={add:g=>meshes.push(g)};
+ const update=P.initCampusNPCs(w),g=meshes[0],p=w.avatar.position;
+ update(.1);
+ assert.ok(Math.abs(phases[0]-g.position.x*2*Math.PI/1.22)<1e-9);
+ p.x=g.position.x;assert.ok(P.talkCampusFriend(w).ok);
+ update(.05);assert.ok(g.rotation.y>0&&g.rotation.y<Math.PI/2);
+ for(let i=0;i<25;i++)update(.05);
+ assert.equal(g.position.x,p.x);assert.equal(phases.at(-1),phases[0]);assert.ok(Math.abs(g.rotation.y)<.001);
+ for(let i=0;i<40;i++)update(.05);
+ assert.ok(g.position.x>p.x&&g.position.z===0,'resumes same route');
+ assert.ok(P.talkCampusFriend(w).ok);p.x=g.position.x;w.activeVehicle={};update(.1);
+ assert.ok(g.position.x>p.x,'vehicle cancels hold');
+ w.activeVehicle=null;assert.ok(P.talkCampusFriend(w).ok);
+ const x=g.position.x;p.z=20;update(.1);assert.ok(g.position.x>x,'leaving cancels hold');
+ console.log('NPC conversation hold, smooth turn and route resumption passed');
+}

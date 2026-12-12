@@ -116,7 +116,7 @@ jobs:
           touch _site/.nojekyll
       - name: Install Chromium
         run: |
-          /tmp/postech-deps/node_modules/.bin/playwright install --with-deps chromium
+          /tmp/postech-deps/node_modules/.bin/playwright install chromium
           python -m pip install playwright==1.51.0
           npm ci --prefix server
       - name: Browser smoke test
@@ -227,7 +227,7 @@ jobs:
       - name: Install the existing browser audit dependencies
         run: |
           npm install --prefix /tmp/postech-deps --no-save --ignore-scripts playwright@1.51.1
-          /tmp/postech-deps/node_modules/.bin/playwright install --with-deps chromium
+          /tmp/postech-deps/node_modules/.bin/playwright install chromium
       - name: Wait for the exact public Pages build marker
         run: |
           rev="${GITHUB_SHA:0:12}"

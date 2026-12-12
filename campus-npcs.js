@@ -262,6 +262,73 @@ PRPG.advanceCampusNpc=function(n,dt,w,solids){
 // w.vehicles, so rebuild from the two live arrays before each NPC step.
 function npcSolids(w){return w.solids.concat(PRPG.vehicleObstacles((w.vehicles||[]).concat(w.trafficVehicles||[])));}
 PRPG.initCampusNPCs=function(w){
+ // Adapted from yj-yu/koreaworld-rpg public/npc/npc.js. Notice someone once
+ // per approach. Give a short nod at close range, then look back to the path.
+ // The outer radius keeps someone hovering near the inner edge from retriggering.
+ function pedestrianAttention(r,dt,dx,dz,yaw,seed,known,talking){
+  const d2=dx*dx+dz*dz,reach=known?7:4.5+(seed%5)*.4;
+  if(!(d2<81))r.noticed=false;
+  let target=0;
+  if(d2>.09&&d2<(talking?64:reach*reach)){
+   const delta=Math.atan2(dx,dz)-yaw,a=Math.atan2(Math.sin(delta),Math.cos(delta));
+   if(Math.abs(a)<1.75){
+    if(!r.noticed){r.noticed=true;r.noticeTime=0;}
+    if(r.noticeTime<1.25+(seed%7)*.14||talking){
+     target=Math.max(-.86,Math.min(.86,a));
+     if(d2<9&&r.nodTime==null&&(known||talking||seed%3===0))r.nodTime=0;
+    }
+   }
+  }
+  if(r.noticed)r.noticeTime+=dt;
+  r.gaze=(r.gaze||0)+(target-(r.gaze||0))*(-Math.expm1(-dt*7));
+  if(Math.abs(r.gaze)<.0005&&!target)r.gaze=0;
+  if(r.nodTime!=null)r.nodTime+=dt;
+  r.nod=r.nodTime!=null&&r.nodTime<.62 ? .14*Math.sin(Math.PI*r.nodTime/.62)**2 : 0;
+  if(!r.noticed&&!r.nod)r.nodTime=null;
+ }
+ // Keep collision headings exact. Smooth only the model, along the shortest arc.
+ function pedestrianFacing(r,yaw,dt){
+  if(r.facing==null)r.facing=yaw;
+  const a=yaw-r.facing;
+  return r.facing+=Math.atan2(Math.sin(a),Math.cos(a))*(-Math.expm1(-dt*12));
+ }
+ // The local student keeps the torso, hair, face details and limbs as siblings.
+ // Bind these pivots only to crowd copies. Player and vehicle rigs stay intact.
+ function bindNpcPose(g){
+  const r=g.userData;if(!r?.torso||!r.knees)return;
+  const head=new THREE.Group();head.name="npc head";head.position.y=1.52;
+  for(const part of [...r.torso.children])if(part.position.y>1.55){
+   part.position.y-=head.position.y;head.add(part);
+  }
+  r.torso.add(head);
+  const feet=r.knees.map(knee=>{
+   const shoe=knee.children.find(m=>m.position.y===-r.legLink);
+   const ankle=new THREE.Group();ankle.position.y=-r.legLink;
+   shoe.position.y=0;ankle.add(shoe);knee.add(ankle);return ankle;
+  });
+  return {head,feet};
+ }
+ // Each step covers half a cycle. The standing shoe travels backwards by the
+ // distance the body moved. Solve both .35 m links from hip to ankle in +Z.
+ const stride=1.22;
+ function poseNpc(n){
+  const rig=n.pose;if(!rig)return;
+  const r=n.g.userData,scale=n.g.scale.y,reach=.25*stride*n.amp/scale;
+  const t=(n.phase/(2*Math.PI)+.75)%1,u=(t*2)%1;
+  const planted=reach*(1-2*u),swing=-reach*Math.cos(Math.PI*u);
+  const link=r.legLink,down=Math.sqrt((2*link-.006)**2-planted**2);
+  // Preserve the original collision root +.1 and the shoe sole offset -.058.
+  r.figure.position.y=down+.058-.1/scale-r.legL.position.y-r.hipRestY;
+  r.legL.rotation.x=r.legR.rotation.x=0;
+  for(let i=0;i<2;i++){
+   const support=(t<.5)===(i===0),z=support?planted:swing;
+   const y=down-(support?0:.11*n.amp*Math.sin(Math.PI*u)**2);
+   const bend=Math.acos(Math.min(1,Math.hypot(z,y)/(2*link))),pitch=Math.atan2(z,y);
+   r.hips[i].rotation.x=-pitch-bend;r.knees[i].rotation.x=2*bend;
+   rig.feet[i].rotation.x=pitch-bend;
+  }
+  rig.head.rotation.y=n.gaze;rig.head.rotation.x=n.nod;
+ }
  const people=[],seen=new Set();
  // Preserve existing dialogue IDs when another tab has met a friend since startup.
  const key="postech.npc.talk.v1";
@@ -274,7 +341,8 @@ PRPG.initCampusNPCs=function(w){
   const route=PRPG.npcPatrol(graph,anchor,w,initial);if(!route)continue;
   const g=PRPG.makeStudent(color),[x,z]=route[0];
   g.position.set(x,(w.ground?.(x,z)??0)+.1,z);w.scene.add(g);
-  people.push({id,name,lines,g,route,x,z,way:1,dir:1,yaw:0,phase:people.length*1.7,amp:0,next:0});
+  people.push({id,name,lines,g,route,x,z,way:1,dir:1,yaw:0,phase:people.length*1.7,amp:0,next:0,
+    pose:bindNpcPose(g),index:people.length,chat:0});
  }
  // Gwanak vehicles.js people() (blob 258d9cb66f87448d32a3462dc60b6661291c3af7):
  // collect visible, outdoor NPC positions. All eight local actors are cheap
@@ -292,6 +360,7 @@ PRPG.initCampusNPCs=function(w){
   const n=closest();
   if(!n){out.textContent="학생 NPC 가까이에서 도보로 대화하세요.";return {ok:false,text:out.textContent};}
   const line=n.lines[n.next++%n.lines.length];
+  for(const person of people)person.chat=person===n?2.8:0;
   syncSeen();seen.add(n.id);
   try{localStorage.setItem(key,JSON.stringify([...seen]))}catch{}
   out.textContent=n.name+" : "+line+" · 만난 친구 "+people.filter(p=>seen.has(p.id)).length+"/"+people.length;
@@ -304,16 +373,24 @@ PRPG.initCampusNPCs=function(w){
   const solids=npcSolids(w);
   const rdt=Number.isFinite(dt)?Math.min(.1,Math.max(0,dt)):0;
   for(const n of people){
-   const moved=PRPG.advanceCampusNpc(n,dt,w,solids);
+   const p=w.avatar.position,available=w.avatar.visible&&!w.activeVehicle&&!n.inside&&n.g.visible;
+   if(!available||Math.hypot(p.x-n.x,p.z-n.z)>6.5)n.chat=0;
+   const talking=n.chat>0;
+   if(talking)n.chat=Math.max(0,n.chat-rdt);
+   const moved=talking?0:PRPG.advanceCampusNpc(n,rdt,w,solids);
    // Gwanak crowd.js @ a8990db0e09c6780740a1340b5c79fe0c5d5eb83:
    // copy near-walker ground interpolation and gait amplitude easing.
    // All eight local actors update each frame; keep collision X/Z exact.
    const h=(w.ground?.(n.x,n.z)??0)+.1,y=n.g.position.y;
    const height=Number.isFinite(h)?(Number.isFinite(y)&&Math.abs(h-y)<1.2?y+(h-y)*Math.min(1,rdt*24):h):y;
-   n.g.position.set(n.x,height,n.z);n.g.rotation.y=n.yaw;
+   const dx=p.x-n.x,dz=p.z-n.z,closeFloor=!Number.isFinite(p.y)||Math.abs(p.y-height)<2.4;
+   const face=talking&&dx*dx+dz*dz>.09?Math.atan2(dx,dz):n.yaw;
+   n.g.position.set(n.x,height,n.z);n.g.rotation.y=pedestrianFacing(n,face,rdt);
+   pedestrianAttention(n,rdt,available&&closeFloor?dx:Infinity,dz,n.facing,n.index,seen.has(n.id),talking);
    const mv=moved>1e-6;
    n.amp+=((mv?1:0)-n.amp)*Math.min(1,rdt*8);
-   n.phase+=moved*4;PRPG.humanGait(n.g,n.phase,false,false,n.amp);
+   n.phase+=moved*2*Math.PI/stride;
+   PRPG.humanGait(n.g,n.phase,false,false,n.amp);poseNpc(n);
   }
   const n=closest(),label=n?n.name+"와 대화":"학생과 대화";if(b.textContent!==label)b.textContent=label;
  };
