@@ -183,11 +183,25 @@ async function run(){
   await b.locator('#hx-chat-fold').click();
   assert(!(await b.locator('#mp-chat').evaluate(el=>document.activeElement===el)),'folded authenticated chat retained focus');
   assert.equal(await b.locator('#ph-chatbtn').getAttribute('aria-expanded'),'false');
+  // The v4 block handler sets hidden on real existing rows. Exercise that DOM
+  // contract without changing the test accounts' persistent block lists.
+  const blockedRow=log.locator(':scope > div').filter({hasText:'접힌 채팅에 도착한 새 메시지'});
+  assert.equal(await blockedRow.count(),1,'expected exactly one prior live row');
+  await blockedRow.evaluate(el=>{el.hidden=true;});
   await a.bringToFront();await chatInput.fill('잠시 표시되는 채팅');await a.locator('#mp-chat-send').click();
   await b.bringToFront();await preview.waitFor({state:'visible'});
   assert((await preview.textContent()).includes('잠시 표시되는 채팅'),'second live preview missing');
+  assert(!(await preview.textContent()).includes('접힌 채팅에 도착한 새 메시지'),'hidden blocked row leaked into new preview');
   await preview.waitFor({state:'hidden',timeout:12000});
   assert.equal(await preview.textContent(),'','expired preview must clear message text');
+  await a.bringToFront();await chatInput.fill('차단 즉시 숨김 확인');await a.locator('#mp-chat-send').click();
+  await b.bringToFront();await preview.waitFor({state:'visible'});
+  assert((await preview.textContent()).includes('차단 즉시 숨김 확인'),'third live preview missing');
+  const currentRow=log.locator(':scope > div').filter({hasText:'차단 즉시 숨김 확인'});
+  await currentRow.evaluate(el=>{el.hidden=true;});
+  await b.waitForFunction(()=>{const el=document.getElementById('ph-chatpv');return el.hidden&&!el.textContent;});
+  await blockedRow.evaluate(el=>{el.hidden=false;});await currentRow.evaluate(el=>{el.hidden=false;});
+  console.log('mobile chat preview: hidden history excluded and active preview cleared on hidden-row change');
   await b.setViewportSize({width:960,height:600});await a.bringToFront();activePage=a;
   stage='visit and persist on server';
   // Arrange a real mapped POI away from parked cars, then use the real E key.
