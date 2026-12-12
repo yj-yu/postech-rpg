@@ -694,10 +694,29 @@ P.trafficBoundaryReplacement=function(q,entries,specs,solids,bounds,player,camer
  }))return null;
  const norm=Math.hypot(camera.dx,camera.dz);
  if(norm<.8)return null; // steep/unknown views fail closed
+ // POSTECH camera adapter: the donor's continuous route needs no off-screen
+ // recycle. For split map exits, a symmetric perspective camera can prove
+ // that a distant body is outside even the diagonal viewing cone.
+ // Project that cone onto the horizontal plane, allowing any terrain height,
+ // the full body envelope, five metres of slack and ten degrees of margin.
+ // Unknown optics retain the existing rear-only policy; invalid supplied
+ // optics or a cone reaching the vertical axis fail closed.
+ let cone=null;
+ if(camera.fov!==undefined||camera.aspect!==undefined){
+  if(!Number.isFinite(camera.fov)||camera.fov<=0||camera.fov>=180||
+     !Number.isFinite(camera.aspect)||camera.aspect<=0||norm>1.000001)return null;
+  const diagonal=Math.atan(Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,camera.aspect));
+  const ratio=Math.sin(diagonal)/norm;
+  if(!(ratio<1))return null;
+  cone=Math.asin(ratio)+Math.PI/18;
+ }
  const hidden=(x,z,r)=>{
-  const dx=x-camera.x,dz=z-camera.z;
-  return Math.hypot(x-player.x,z-player.z)>100+r&&
-    (dx*camera.dx+dz*camera.dz)/norm< -Math.max(r+5,Math.hypot(dx,dz)*.5);
+  const dx=x-camera.x,dz=z-camera.z,d=Math.hypot(dx,dz),padding=r+5;
+  if(Math.hypot(x-player.x,z-player.z)<=100+r||d<=padding)return false;
+  const along=(dx*camera.dx+dz*camera.dz)/norm;
+  if(cone===null)return along< -Math.max(padding,d*.5);
+  const bearing=Math.acos(clamp(along/d,-1,1));
+  return bearing>cone+Math.asin(padding/d);
  };
  if(!hidden(q.x,q.z,q.radius))return null;
  // Reuse donor seed selection and existing width, bounds and swept collision
@@ -772,8 +791,11 @@ P.initTrafficFleet=function(w,parked,models,pose,isAirborne=()=>false){
       const cam=w.camera,pos=cam?.position;
       if(pos?.clone&&typeof cam.getWorldDirection==="function"){
        const dir=cam.getWorldDirection(pos.clone());
-       const seed=P.trafficBoundaryReplacement(q,w.trafficRoads,FleetSpecs,solids,w.bounds,p,
-        {x:pos.x,z:pos.z,dx:dir.x,dz:dir.z});
+       const view={x:pos.x,z:pos.z,dx:dir.x,dz:dir.z};
+       if(cam.isPerspectiveCamera&&!cam.view?.enabled&&!cam.filmOffset&&typeof cam.getEffectiveFOV==="function"){
+        view.fov=cam.getEffectiveFOV();view.aspect=cam.aspect;
+       }
+       const seed=P.trafficBoundaryReplacement(q,w.trafficRoads,FleetSpecs,solids,w.bounds,p,view);
        if(seed){
         c.traffic=seed;seed.vx=0;seed.vz=0;
         place(c,0,0);
