@@ -448,4 +448,97 @@ function stepTransition(s,dt){
   person.model.rotation.set(0,s.car.yaw,0,"YXZ");
   w.scene.add(person.model);s.step(0);return s;
  };
+
+ // Staged two-actor takeover: direct Gwanak vehicle-entry.js @
+ // f5e0367e943ad9b365d55ac5fa49f749eb8b82c9 (local, start geometry, animate).
+ // POSTECH owns the fixed drop, floor, KAIST rigs and lifetime. No traffic
+ // claim, NPC route, player visibility or live seat authority is changed here.
+ const mix=(a,b,t)=>a+(b-a)*t;
+function local(car,side,forward){
+  const c=Math.cos(car.yaw),s=Math.sin(car.yaw);
+  return {x:car.x+c*side+s*forward,z:car.z-s*side+c*forward};
+}
+ function poseClassic(actor,lean,reach,knee,stride=0){
+  const m=actor.model,r=m.userData;
+  m.rotation.x=lean;
+  r.armL.rotation.x=-reach+stride;r.armR.rotation.x=-reach-stride;
+  r.legL.rotation.x=-knee-stride;r.legR.rotation.x=-knee+stride;
+  for(const joint of r.knees)joint.rotation.x=knee;
+ }
+ function animateTakeover(s){
+  const {g,car,side,victim,entrant,mesh,seat,beside,contact,back,drop,walk,elapsed:t}=s;
+  const reach=smooth((t-.15)/.36),pull=smooth((t-.5)/.52),board=smooth((t-1.02)/.43),close=smooth((t-1.39)/.29);
+  const ground=(x,z)=>g.standingHeight(x,z);
+  if(mesh&&t<=1.72)doorMotion(s,0,smooth(t/.32)*(1-close));
+  const rise=smooth((t-1.08)/.55),stumble=Math.sin(pull*Math.PI*.5)*(1-rise);
+  const walking=s.body?0:smooth((t-1.72)/1.85);
+  const across=smooth(pull/.52),out=smooth((pull-.52)/.48);
+  const vx=mix(mix(mix(seat.x,contact.x,across),drop.x,out),walk.x,walking);
+  const vz=mix(mix(mix(seat.z,contact.z,across),drop.z,out),walk.z,walking);
+  const vm=victim.model;vm.visible=t>.23;
+  vm.position.set(vx,mix(mix(seat.y,contact.y,across),ground(vx,vz),out)+stumble*.25,vz);
+  vm.rotation.order="YXZ";vm.rotation.y=car.yaw+(walk.x!==drop.x||walk.z!==drop.z?
+    Math.atan2(Math.sin(Math.atan2(walk.x-drop.x,walk.z-drop.z)-car.yaw),Math.cos(Math.atan2(walk.x-drop.x,walk.z-drop.z)-car.yaw))*rise:0);
+  vm.rotation.z=-side*1.12*stumble;
+  poseClassic(victim,-.13*stumble,.55*(1-rise),.93*(1-pull),walking>0&&walking<1?Math.sin(t*10)*.48:0);
+  if(entrant){
+    const step=smooth(board/.42),sit=smooth((board-.42)/.58);
+    const ex=mix(mix(mix(mix(beside.x,contact.x,reach),back.x,pull),contact.x,step),seat.x,sit);
+    const ez=mix(mix(mix(mix(beside.z,contact.z,reach),back.z,pull),contact.z,step),seat.z,sit);
+    const m=entrant.model;m.visible=board<.95;m.rotation.order="YXZ";
+    m.position.set(ex,mix(mix(ground(ex,ez),contact.y,step),seat.y,sit),ez);const inside=car.yaw-side*Math.PI/2;
+    const faceVictim=Math.atan2(vx-ex,vz-ez),turn=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
+    const heading=inside+turn(inside,faceVictim)*smooth((t-.42)/.3);
+    m.rotation.y=heading+turn(heading,car.yaw)*board;
+    pose(entrant,.35*reach*(1-pull)-.19*pull+.28*board,1.55*reach*(1-.55*pull),.15*reach+.75*board);
+  }
+  if(t>=1.45)s.seatReady=true; // Caller owns occupancy; staged rendering never claims a seat.
+  if(t>=1.68)s.dispose(); // Staged fixed-drop sequence; no persistent NPC route yet.
+}
+ PRPG.createStagedTrafficTakeover=function(w,c,drop){
+  const mesh=c?.visual?.mesh,source=w.student;
+  if(!mesh?.localToWorld||!source?.getObjectByName("etaverse-avatar")||
+     !Number.isFinite(drop?.x)||!Number.isFinite(drop?.z)||
+     !Number.isFinite(c.heading)||!FleetSpecs[c.id]||c.id==="shuttle"||
+     FleetSpecs[c.id].kind==="moto"||FleetModels.doorKey(mesh,0)==null||
+     !FleetModels.entry(mesh,0)||!FleetModels.seat(mesh,0)||
+     typeof PRPG.makeStudent!=="function")return null;
+  const entrant=PRPG.copyVehicleActor(source);if(!entrant)return null;
+  entrant.wrapper=entrant.model.getObjectByName("etaverse-avatar");
+  entrant.joints=new Map();
+  for(const side of ["L","R"])for(const part of ["UpperArm","UpperLeg","LowerLeg"]){
+   const name=part+side,bone=entrant.parts.get(source.getObjectByName(name));
+   if(!bone){entrant.dispose();return null;}
+   entrant.joints.set(name,[bone,bone.quaternion.clone()]);
+  }
+  // Ambient drivers are merged silhouettes, not persisted people. Reuse the
+  // existing KAIST classic student as Gwanak actor()'s anonymous staff fallback.
+  const npc=PRPG.makeStudent("#43647c"),owned=new Set();
+  npc.traverse(o=>{if(o.geometry?.type==="CylinderGeometry")owned.add(o.geometry);});
+  const victim={model:npc,dispose(){npc.removeFromParent();for(const geo of owned)geo.dispose();owned.clear();}};
+  const g={standingHeight:(x,z)=>w.ground?.(x,z)??0};
+  // Donor local() takes world-space car coordinates; a retained fleet mesh
+  // may be parented under a pose group. Match the world-space seat and sill.
+  const origin=mesh.getWorldPosition(mesh.position.clone());
+  const car={x:origin.x,z:origin.z,yaw:Math.PI-c.heading,model:c.id};
+  const half=FleetSpecs[c.id].width/2;
+  let side=1;
+  const inside=mesh&&FleetModels.seat(mesh,0),opening=mesh&&FleetModels.entry(mesh,0);
+  side=opening?Math.sign(opening.x)||side:side;
+  const seat=inside?mesh.localToWorld(inside):local(car,side*half*.48,.23);
+  seat.y=(seat.y??g.standingHeight(car.x,car.z))-.6;
+  const forward=opening?.z??.37;
+  const beside=local(car,side*(half+.75),forward+.2);
+  const contact=opening?mesh.localToWorld(opening):local(car,side*(half+.12),forward);
+  contact.y??=g.standingHeight(contact.x,contact.z);
+  const back=local(car,side*(half+1.12),forward+.55);
+  const s={g,car,mesh,side,seat,beside,contact,back,drop:{x:drop.x,z:drop.z},
+   walk:{x:drop.x,z:drop.z},body:true,victim,entrant,elapsed:0,done:false,seatReady:false,
+   step(dt){if(s.done||!Number.isFinite(dt)||dt<0)return;s.elapsed+=dt;animateTakeover(s);},
+   dispose(){if(s.done)return;s.done=true;doorMotion(s,0,0);victim.dispose();entrant.dispose();entrant.joints.clear();}
+  };
+  victim.model.name="staged-traffic-victim";entrant.model.name="staged-traffic-entrant";
+  w.scene.add(victim.model,entrant.model);s.step(0);return s;
+ };
+
 })();

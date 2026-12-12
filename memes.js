@@ -1023,7 +1023,8 @@ PRPG.initCampusLexicon=function(w,hearRumor){
    el("p",complete?"✓ 농구 교류 추가 취재 완료 · 코트 교류 배지 (기존 기록으로 판정)":"진행 중 · 학생회관 또는 체육관에서 POBBA를 발견하고 기존 농구 연습에 도전하세요."),
    source,clubs,wiki);
   appendLifeAction("hoop-open","농구 슛 연습 열기");
-  root.append(button("교류 순례로",()=>{if(dialog.open&&owner===reviewGeneration)scienceWarExchangeCard();}));
+  root.append(button("교류 순례로",()=>{if(dialog.open&&owner===reviewGeneration)scienceWarExchangeCard();}),
+   button("체육 동아리 취재로",()=>{if(dialog.open&&owner===reviewGeneration)sportsClubCard();}));
  }
  function researchCard(){
   reviewGeneration++;
@@ -1154,7 +1155,10 @@ PRPG.initCampusLexicon=function(w,hearRumor){
   }
   appendLifeAction("club-recruit-open","리크루팅 연습 열기");
   appendLifeAction("relay-practice-open","계주 연습 열기");
-  root.append(button("사전으로",book));
+  // Optional link to the existing POBBA challenge; the original sports badge is unchanged.
+  root.append(button(hoopExchangeProgress().complete?"농구 교류 추가 취재 ✓":"농구 교류 추가 취재",()=>{
+   if(dialog.open&&owner===reviewGeneration)hoopExchangeCard();
+  }),button("사전으로",book));
  }
  function anniversaryCard(){
   reviewGeneration++;
