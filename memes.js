@@ -1184,6 +1184,8 @@ PRPG.initCampusLexicon=function(w,hearRumor){
    el("p","계주 최고 "+(time===null?"기록 없음":time.toFixed(2)+"초")+" · 목표 48초 이내"),
    el("p",complete?"✓ 단합대회 취재 완료 · 팀워크 취재 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·연습 기록이 자동 반영됩니다."),source,wiki);
   appendLifeAction("relay-practice-open","계주 연습 열기");
+  root.append(el("p",read("postech.tug.best.v1")===1?"선택 연습: 줄다리기 승리 도장 ✓":"선택 연습: 줄다리기 승리 도전 (기존 취재 배지 조건은 그대로)"));
+  appendLifeAction("tug-practice-open","줄다리기 연습 열기");
   root.append(button("사전으로",book));
  }
  function sportsClubCard(){

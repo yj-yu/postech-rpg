@@ -1499,6 +1499,71 @@ async function captureBuildingAudits(page){
    assert((await lex.textContent()).includes('단합대회 취재 완료 · 팀워크 취재 배지'));
    await activate(lex.getByRole('button',{name:'닫기',exact:true}));
    console.log('desktop: team field discovery, actual relay timer, detached controls, 47.20s save and assignment completion passed');
+
+   // Tug practice uses actual native dialog/buttons and Gwanak-derived core.
+   // Advance only its RAF callbacks within one synchronous browser task to
+   // avoid software WebGL frame-rate dependence; do not seed a saved win.
+   await openMission('친구들과 단합대회 취재 의뢰 ✓');
+   const tug=page.locator('#tug-practice');
+   const tugKey='postech.tug.best.v1';
+   const tugBefore=await page.evaluate(key=>localStorage.getItem(key),tugKey);
+   assert.equal(tugBefore,null,'tug victory must be unearned');
+   await activate(lex.getByRole('button',{name:'줄다리기 연습 열기',exact:true}));
+   await tug.waitFor({state:'visible'});assert.equal(await lex.evaluate(d=>d.open),false);
+   const tugResult=await tug.evaluate(d=>{
+    const section=d.querySelector('section');
+    const button=name=>[...d.querySelectorAll('button')].find(b=>b.textContent===name);
+    const key='postech.tug.best.v1';
+    const raf=window.requestAnimationFrame,caf=window.cancelAnimationFrame;
+    let now=performance.now(),id=0,steps=0,pulls=0;
+    const pending=new Map();
+    window.requestAnimationFrame=cb=>{pending.set(++id,cb);return id;};
+    window.cancelAnimationFrame=n=>{pending.delete(n);};
+    const advance=()=>{
+     const callbacks=[...pending.values()];pending.clear();now+=50;
+     for(const cb of callbacks)cb(now);
+    };
+    try{
+     const start=button('줄다리기 시작');if(!start)throw Error('Missing tug start');
+     start.click();
+     let lastPos=-1,dir=1,used=false,oldPull=button('영차!');
+     while(button('영차!')&&steps++<4000){
+      advance();
+      const pull=button('영차!'),cursor=section.querySelector('span');
+      if(!pull||!cursor)break;
+      const pos=parseFloat(cursor.style.left),next=Math.sign(pos-lastPos);
+      if(next&&next!==dir){dir=next;used=false;}
+      if(!used&&Math.abs(pos-50)<=4){pull.click();pulls++;used=true;}
+      lastPos=pos;
+     }
+     if(!section.textContent.includes('승리! 줄다리기 도장')||localStorage.getItem(key)!=='1')throw Error('Tug victory not earned');
+     const retry=button('다시 도전'),menu=button('연습 메뉴');
+     if(!retry||!menu)throw Error('Missing tug result actions');
+     retry.click();
+     const active=button('영차!'),before=section.textContent;
+     if(!active)throw Error('Tug replay did not reset');
+     for(const stale of [start,oldPull,retry,menu]){
+      if(stale.isConnected)throw Error('Expected detached tug action');
+      stale.click();
+      if(!active.isConnected||section.textContent!==before)throw Error('Detached tug action changed replay');
+     }
+     button('캠퍼스로 돌아가기').click();
+     if(d.open||pending.size)throw Error('Tug close left active animation');
+     if(localStorage.getItem(key)!=='1')throw Error('Tug replay erased earned record');
+     return {steps,pulls};
+    }finally{
+     if(d.open)button('캠퍼스로 돌아가기').click();
+     window.requestAnimationFrame=raf;window.cancelAnimationFrame=caf;
+    }
+   });
+   assert(tugResult.pulls>0&&tugResult.steps<4000);
+   await tug.waitFor({state:'hidden'});
+   await openMission('친구들과 단합대회 취재 의뢰 ✓');
+   assert((await lex.textContent()).includes('줄다리기 승리 도장 ✓'));
+   assert((await lex.textContent()).includes('단합대회 취재 완료 · 팀워크 취재 배지'));
+   await activate(lex.getByRole('button',{name:'닫기',exact:true}));
+   console.log('desktop: tug native handoff, controlled RAF victory, replay ownership, saved optional stamp passed');
+
    // All records above were earned through the actual game and NPC UI.
    await openMission('체육 동아리 교류 취재 ✓');
    assert((await lex.textContent()).includes('✓ 체육 동아리 교류 완료 · 스포츠 교류 배지'));
