@@ -171,6 +171,9 @@ async function run(){
   assert((await preview.textContent()).includes('접힌 채팅에 도착한 새 메시지'),'preview must display actual message');
   assert(await preview.locator(':scope > span').count()<=3,'preview max three rows');
   assert.equal(await preview.locator('[data-peer]').count(),0,'preview must not duplicate peer identifiers');
+  // Original donor tick(): preview above the actual mobile shortcut by 8px.
+  const stack=await b.evaluate(()=>{const p=document.getElementById('ph-chatpv'),c=document.getElementById('ph-chatbtn'),pr=p.getBoundingClientRect(),cr=c.getBoundingClientRect();return {gap:cr.top-pr.bottom,left:Math.abs(pr.left-cr.left),hit:p.contains(document.elementFromPoint(pr.left+pr.width/2,pr.top+pr.height/2))};});
+  assert(stack.gap>=7&&stack.gap<=9&&stack.left<=1&&stack.hit,'portrait preview stack '+JSON.stringify(stack));
   const log=b.locator('#mp-chat-log');
   const savedStyle=await log.evaluate(el=>{const old=el.getAttribute('style');for(const [k,v] of Object.entries({height:'16px','min-height':'0px','max-height':'16px',flex:'none'}))el.style.setProperty(k,v,'important');return old;});
   await preview.click();
