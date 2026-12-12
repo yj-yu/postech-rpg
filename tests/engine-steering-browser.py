@@ -734,18 +734,21 @@ with sync_playwright() as p:
     const P=PRPG,w=P.world,all=w.vehicles.concat(w.trafficVehicles);
     const src=w.student?.getObjectByName('etaverse-avatar');
     if(!src)throw Error('missing skeletal avatar');
+    const rejected={state:0,door:0,entry:0,plan:0,height:0};
     for(const c of w.trafficVehicles){
      const q=c.traffic,s=c.visual.spec,mesh=c.g;
-     if(!q||q.turn||q.kick||q.rejoin||q.t.skidding||c.id==='cybercab'||
-        !FleetModels.doorKey?.(mesh,0))continue;
-     const entry=FleetModels.entry(mesh,0);if(!entry)continue;
+     if(!q||q.turn||q.kick||q.rejoin||q.t.skidding||c.id==='cybercab'){rejected.state++;continue;}
+     // Gwanak doorKey returns numeric 0 for the driver door, not a boolean.
+     if(FleetModels.doorKey?.(mesh,0)==null){rejected.door++;continue;}
+     const entry=FleetModels.entry(mesh,0);if(!entry){rejected.entry++;continue;}
      const side=Math.sign(entry.x)||1,yaw=Math.PI-c.heading,origin=mesh.getWorldPosition(mesh.position.clone());
      for(const off of [1.6,1.45,1.75]){
       const sx=side*(s.width/2+off),sz=entry.z+.2;
       const p={x:origin.x+Math.cos(yaw)*sx+Math.sin(yaw)*sz,
        z:origin.z-Math.sin(yaw)*sx+Math.cos(yaw)*sz};
       const plan=P.trafficTakeoverPlan(w,c,p,all);
-      if(!plan||Math.abs(mesh.position.y-w.ground(p.x,p.z))>2.2)continue;
+      if(!plan){rejected.plan++;continue;}
+      if(Math.abs(mesh.position.y-w.ground(p.x,p.z))>2.2){rejected.height++;continue;}
       const original=P.createStagedTrafficTakeover;
       const a=window.__liveTrafficEntry={car:c,route:q,mesh,origin:mesh.position.clone(),original,seq:null,steps:0,moving:false,anchor:true,stationary:true};
       P.createStagedTrafficTakeover=(...args)=>{
@@ -765,12 +768,12 @@ with sync_playwright() as p:
       };
       q.t.v=0;q.turnCheckedRoad=q.road;c.speed=0;
       w.avatar.position.set(p.x,w.ground(p.x,p.z)+1.1,p.z);
-      return {id:c.id,x:origin.x,z:origin.z};
+      return {id:c.id,x:origin.x,z:origin.z,rejected};
      }
     }
-    return null;
+    return {id:null,rejected,total:w.trafficVehicles.length};
    }""")
-   assert takeover,'No safe stationary ambient driver-door fixture on real campus'
+   assert takeover['id'],f'No safe stationary ambient driver-door fixture on real campus: {takeover}'
    try:
     if mobile:page.locator('#action').tap()
     else:page.keyboard.press('e')
