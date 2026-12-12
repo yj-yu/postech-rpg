@@ -265,7 +265,7 @@ PRPG.initVehicles=function(w){
   w.avatar.visible=true;active=null;w.activeVehicle=null;
  }
  function finishBoarding(cancel=false){
-  const {seq,car,outside,leaving}=boarding;boarding=null;seq.dispose();key.clear();
+  const {seq,car,outside,leaving,takeover:boardingTakeover}=boarding;boarding=null;seq.dispose();key.clear();
   // Gwanak finishExit/stepTransition: release the local seat only after the
   // reverse donor sequence and a still-clear landing. A new obstruction
   // returns the actor to the same stationary seat instead of teleporting out.
@@ -279,7 +279,7 @@ PRPG.initVehicles=function(w){
   // If the approach became blocked, restore the player only to a still-safe
   // original position. Otherwise finish the already-claimed stationary seat.
   const solids=w.solids.concat(PRPG.vehicleObstacles(allCars()),w.campusPedestrianObstacles?.()||[]);
-  if(cancel&&PRPG.canStand(outside.x,outside.z,.65,solids,w.bounds||104)){
+  if(cancel&&!boardingTakeover&&PRPG.canStand(outside.x,outside.z,.65,solids,w.bounds||104)){
    car.visual.update(0,0,0,false);w.avatar.position.set(outside.x,(w.ground?.(outside.x,outside.z)??0)+1.1,outside.z);w.avatar.visible=true;active=null;w.activeVehicle=null;return;
   }
   car.visual.update(0,0,0,true);w.avatar.position.copy(car.g.position);
@@ -332,11 +332,16 @@ PRPG.initVehicles=function(w){
   return;}const c=nearby();if(c){
   const outside={x:w.avatar.position.x,z:w.avatar.position.z};
   const animate=!c.traffic&&Math.abs(c.speed)<.01&&PRPG.vehicleEntryApproach(w,c,outside,allCars());
+  // Reserve only a nearly stationary local traffic car with a clear donor
+  // doorway sequence. Unsupported or obstructed choreography keeps legacy
+  // immediate claim behavior; it never creates a temporary NPC in a wall.
+  const takeover=c.traffic&&Math.abs(c.speed)<=.5?PRPG.trafficTakeoverPlan(w,c,outside,allCars()):null;
   if(c.traffic&&!traffic?.claim(c))return;
-  const seq=animate?PRPG.createStagedVehicleEntry(w,c,outside):null;
+  const seq=takeover?PRPG.createStagedTrafficTakeover(w,c,takeover.drop):
+   animate?PRPG.createStagedVehicleEntry(w,c,outside):null;
   active=c;w.activeVehicle=c;c.steer=0;c.sideV=0;c.spin=0;
   if(seq){
-   c.speed=0;key.clear();c.visual.update(0,0,0,false);boarding={seq,car:c,outside};
+   c.speed=0;key.clear();c.visual.update(0,0,0,false);boarding={seq,car:c,outside,takeover};
   }else c.visual.update(0,0,0,true);
   w.avatar.visible=false;return;
  }old();};
@@ -347,7 +352,9 @@ PRPG.initVehicles=function(w){
   // The existing offline seat gate owns the car during the donor sequence.
   // No throttle, recoil or repeated action can move it until actor cleanup.
   key.clear();
-  if(!PRPG.vehicleEntryApproach(w,c,boarding.outside,allCars())||bounce.isAirborne(c.g)){
+  if(!(boarding.takeover?
+    PRPG.trafficTakeoverClear(w,c,boarding.outside,boarding.takeover,allCars()):
+    PRPG.vehicleEntryApproach(w,c,boarding.outside,allCars()))||bounce.isAirborne(c.g)){
    finishBoarding(true);return !!active;
   }
   if(!dialogOpen&&!w.uiPaused)boarding.seq.step(dt);
@@ -451,8 +458,8 @@ function stepTransition(s,dt){
 
  // Staged two-actor takeover: direct Gwanak vehicle-entry.js @
  // f5e0367e943ad9b365d55ac5fa49f749eb8b82c9 (local, start geometry, animate).
- // POSTECH owns the fixed drop, floor, KAIST rigs and lifetime. No traffic
- // claim, NPC route, player visibility or live seat authority is changed here.
+ // POSTECH owns the fixed drop, floor, KAIST rigs and lifetime. The caller
+ // retains the local seat authority; no persistent NPC route is created here.
  const mix=(a,b,t)=>a+(b-a)*t;
 function local(car,side,forward){
   const c=Math.cos(car.yaw),s=Math.sin(car.yaw);
@@ -495,14 +502,52 @@ function local(car,side,forward){
   if(t>=1.45)s.seatReady=true; // Caller owns occupancy; staged rendering never claims a seat.
   if(t>=1.68)s.dispose(); // Staged fixed-drop sequence; no persistent NPC route yet.
 }
- PRPG.createStagedTrafficTakeover=function(w,c,drop){
-  const mesh=c?.visual?.mesh,source=w.student;
-  if(!mesh?.localToWorld||!source?.getObjectByName("etaverse-avatar")||
-     !Number.isFinite(drop?.x)||!Number.isFinite(drop?.z)||
-     !Number.isFinite(c.heading)||!FleetSpecs[c.id]||c.id==="shuttle"||
-     FleetSpecs[c.id].kind==="moto"||FleetModels.doorKey(mesh,0)==null||
-     !FleetModels.entry(mesh,0)||!FleetModels.seat(mesh,0)||
+ // Shared donor start() geometry. Ambient cars expose their mesh as c.g
+ // until claim() installs the parked visual adapter on the same object.
+ function takeoverGeometry(c){
+  const mesh=c?.visual?.mesh||c?.g,spec=FleetSpecs[c?.id];
+  if(!mesh?.localToWorld||!mesh.getWorldPosition||!spec||c.id==="shuttle"||
+     spec.kind==="moto"||!Number.isFinite(c.heading)||
+     FleetModels.doorKey?.(mesh,0)==null)return null;
+  const inside=FleetModels.seat(mesh,0),opening=FleetModels.entry(mesh,0);
+  if(!inside||!opening)return null;
+  const origin=mesh.getWorldPosition(mesh.position.clone());
+  const car={x:origin.x,z:origin.z,yaw:Math.PI-c.heading,model:c.id};
+  const half=spec.width/2,side=Math.sign(opening.x)||1,forward=opening.z??.37;
+  const seat=mesh.localToWorld(inside.clone()),contact=mesh.localToWorld(opening.clone());
+  const beside=local(car,side*(half+.75),forward+.2);
+  const back=local(car,side*(half+1.12),forward+.55);
+  return {mesh,car,half,side,forward,seat,contact,beside,back};
+ }
+ // Reuse POSTECH's existing donor doorPath and conservative landing envelopes.
+ // The own car is excluded only for intentional contact with its doorway.
+ PRPG.trafficTakeoverClear=function(w,c,outside,plan,cars){
+  const {contact,beside,back,drop}=plan;
+  const others=w.solids.concat(PRPG.vehicleObstacles(cars,c),w.campusPedestrianObstacles?.()||[]);
+  const occupied=others.concat(PRPG.vehicleObstacles([c]));
+  const stand=q=>PRPG.canStand(q.x,q.z,.65,occupied,w.bounds||104);
+  const path=(a,b)=>PRPG.canStand(a.x,a.z,.65,others,w.bounds||104)&&
+   PRPG.vehicleDoorPath(w,a.x,a.z,b.x,b.z,others);
+  // Donor animate(): entrant beside -> contact -> back -> contact;
+  // victim contact -> drop. Check the whole segments, not just endpoints.
+  return stand(outside)&&stand(drop)&&path(outside,beside)&&path(beside,contact)&&
+   path(contact,back)&&path(contact,drop);
+ };
+ PRPG.trafficTakeoverPlan=function(w,c,outside,cars){
+  if(!w.student?.getObjectByName?.("etaverse-avatar")||
      typeof PRPG.makeStudent!=="function")return null;
+  const g=takeoverGeometry(c);
+  if(!g||Math.hypot(outside.x-g.beside.x,outside.z-g.beside.z)>1.05)return null;
+  const drop=local(g.car,g.side*(g.half+2.2),g.forward-1.4);
+  const plan={...g,drop};
+  return PRPG.trafficTakeoverClear(w,c,outside,plan,cars)?plan:null;
+ };
+ PRPG.createStagedTrafficTakeover=function(w,c,drop){
+  const geometry=takeoverGeometry(c),source=w.student;
+  if(!geometry||!source?.getObjectByName("etaverse-avatar")||
+     !Number.isFinite(drop?.x)||!Number.isFinite(drop?.z)||
+     typeof PRPG.makeStudent!=="function")return null;
+  const {mesh,car,side,seat,contact,beside,back}=geometry;
   const entrant=PRPG.copyVehicleActor(source);if(!entrant)return null;
   entrant.wrapper=entrant.model.getObjectByName("etaverse-avatar");
   entrant.joints=new Map();
@@ -517,21 +562,8 @@ function local(car,side,forward){
   npc.traverse(o=>{if(o.geometry?.type==="CylinderGeometry")owned.add(o.geometry);});
   const victim={model:npc,dispose(){npc.removeFromParent();for(const geo of owned)geo.dispose();owned.clear();}};
   const g={standingHeight:(x,z)=>w.ground?.(x,z)??0};
-  // Donor local() takes world-space car coordinates; a retained fleet mesh
-  // may be parented under a pose group. Match the world-space seat and sill.
-  const origin=mesh.getWorldPosition(mesh.position.clone());
-  const car={x:origin.x,z:origin.z,yaw:Math.PI-c.heading,model:c.id};
-  const half=FleetSpecs[c.id].width/2;
-  let side=1;
-  const inside=mesh&&FleetModels.seat(mesh,0),opening=mesh&&FleetModels.entry(mesh,0);
-  side=opening?Math.sign(opening.x)||side:side;
-  const seat=inside?mesh.localToWorld(inside):local(car,side*half*.48,.23);
   seat.y=(seat.y??g.standingHeight(car.x,car.z))-.6;
-  const forward=opening?.z??.37;
-  const beside=local(car,side*(half+.75),forward+.2);
-  const contact=opening?mesh.localToWorld(opening):local(car,side*(half+.12),forward);
   contact.y??=g.standingHeight(contact.x,contact.z);
-  const back=local(car,side*(half+1.12),forward+.55);
   const s={g,car,mesh,side,seat,beside,contact,back,drop:{x:drop.x,z:drop.z},
    walk:{x:drop.x,z:drop.z},body:true,victim,entrant,elapsed:0,done:false,seatReady:false,
    step(dt){if(s.done||!Number.isFinite(dt)||dt<0)return;s.elapsed+=dt;animateTakeover(s);},
