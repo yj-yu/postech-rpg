@@ -559,6 +559,12 @@ console.log('Rainy library assignment: discovery, thresholds, existing scores, s
  assert.ok(g.find('생활 사전: TACHYONS, POBBA, PASSING 3/3 · 학생회관 또는 각 체육시설에서 발견'));
  assert.ok(g.find('가상 동아리 홍보왕과 대화 1/1'));
  assert.ok(g.find('계주 48초 이내 기록 0/1'));
+ const staleHoop=g.find('농구 교류 추가 취재');staleHoop.click();
+ assert.ok(g.find('농구 슛 최고 0/5 · 목표 3골'));
+ assert.ok(g.find('함께하는 포카전 배지 0/1 · POBBA 생활 사전 1/1'));
+ g.find('체육 동아리 취재로').click();g.find('사전으로').click();staleHoop.click();
+ assert.ok(g.find('체육 동아리 교류 취재'));assert.equal(g.find('농구 슛 연습 열기'),undefined);
+ g.find('체육 동아리 교류 취재').click();
  const stale=g.find('리크루팅 연습 열기');g.find('사전으로').click();stale.click();assert.equal(g.launches,0);
  g.find('체육 동아리 교류 취재').click();g.find('리크루팅 연습 열기').click();assert.equal(g.launches,1);assert.equal(g.dialog.open,false);
  g.open.click();g.find('체육 동아리 교류 취재').click();g.find('계주 연습 열기').click();assert.equal(g.relayLaunches,1);assert.equal(g.dialog.open,false);
