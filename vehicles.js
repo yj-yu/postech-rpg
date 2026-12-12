@@ -343,7 +343,10 @@ PRPG.initVehicles=function(w){
   if(seq){
    c.speed=0;key.clear();c.visual.update(0,0,0,false);boarding={seq,car:c,outside,takeover};
   }else c.visual.update(0,0,0,true);
-  w.avatar.visible=false;return;
+  // The reverse entry adapter already anchors the hidden player to the car.
+  // Do the same at claim time so the chase camera follows the claimed mesh
+  // throughout both donor sequences, not the old roadside position.
+  w.avatar.position.copy(c.g.position);w.avatar.visible=false;return;
  }old();};
  document.getElementById("action").onclick=()=>PRPG.interact();
  return dt=>{if(fleetGate.suspended()){hint.textContent="";return !!w.activeVehicle;}const dialogOpen=Boolean(document.querySelector('dialog[open]'));if(!dialogOpen){bounce.stepBounce(dt);stepSkids(dt);traffic?.step(dt);}if(!active){const c=nearby();hint.textContent=c?"E · "+c.name+" 운전":"차량 "+cars.length+"대 · 자유 운전";return false;}
