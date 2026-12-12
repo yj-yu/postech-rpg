@@ -1139,3 +1139,24 @@ vm.runInContext(fs.readFileSync("fleet-adapter.js","utf8"),c);
  }
  console.log("Perspective side boundary replacement: both orientations, collision/near/invalid/visible guards passed");
 }
+
+
+// Inspect stalled cruise targets without changing traffic state or collision.
+{
+ const bounds=[-20,-20,100,20],q={x:20,z:0,cruiseTarget:{x:24,z:0,s:24,dir:1}};
+ const snapshot=JSON.stringify(q),groups=[
+  {key:"map",solids:[{x0:22,x1:22.5,z0:-1,z1:1}]},
+  {key:"traffic:0",solids:[{circle:true,x:24,z:0,radius:.5}]},
+  {key:"parked:0",solids:[{circle:true,x:24,z:8,radius:.5}]}
+ ];
+ const report=P.trafficCruiseBlockers(q,.5,groups,bounds);
+ assert.equal(report.bounds,false);assert.equal(report.combined,true);
+ assert.equal(JSON.stringify(report.blockers),JSON.stringify(["map","traffic:0"]));
+ assert.equal(JSON.stringify(q),snapshot);
+ assert.equal(P.trafficCruiseBlockers(q,.5,[],bounds).combined,false);
+ assert.equal(P.trafficCruiseBlockers({...q,cruiseTarget:{x:101,z:0}},.5,groups,bounds).bounds,true);
+ assert.equal(P.trafficCruiseBlockers({x:20,z:0},.5,groups,bounds),null);
+ assert.equal(P.trafficCruiseBlockers(q,NaN,groups,bounds),null);
+ assert.equal(P.trafficCruiseBlockers(q,.5,[{key:"bad"}],bounds),null);
+ console.log("Cruise blocker attribution: map, traffic, clear, bounds, invalid and no route mutation passed");
+}

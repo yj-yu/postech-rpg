@@ -632,7 +632,34 @@ with sync_playwright() as p:
      const cars=Array.from(stats,([c,s])=>({...s,longestStopSeconds:s.longestStop*.1,
       end:{x:c.traffic.x,z:c.traffic.z,s:c.traffic.t.s,dir:c.traffic.t.dir}}));
      if(cars.some(s=>s.samples!==600||!Number.isFinite(s.metres)))throw Error('traffic replay accounting');
-     return {simulatedSeconds:60,terrainSpeedMultiplier:1,cameraRecycling:false,rendered:false,cars};
+     // Replay actual donor terrain pose off-scene at a fixed simulated clock.
+     // Keep the original flat 60s replay for comparison. Report first and
+     // persistent holds without forcing a route change or weakening collision.
+     const terrainModels={create:()=>({position:{x:0,y:0,z:0,set(x,y,z){Object.assign(this,{x,y,z});}},
+      rotation:{set(x,y,z){Object.assign(this,{x,y,z});}},userData:{}})};
+     const terrainPose={CAR:VehPose.CAR,mul:VehPose.mul,pose(g,x,z,yaw,spec){
+      if(g.userData.vp)g.userData.vp.t=performance.now()-50;
+      VehPose.pose(g,x,z,yaw,spec);
+     }};
+     const terrain=P.initTrafficFleet(copy,w.vehicles,terrainModels,terrainPose),holds=new Map(),stallEvents=[];
+     for(let i=0;i<3600;i++)terrain.step(.05,(c,event)=>{
+      const q=c.traffic,n=event.distance<.001?(holds.get(c)||0)+1:0;
+      holds.set(c,n);
+      if(n!==20&&n!==400)return;
+      const groups=[{key:"map",solids:w.solids},
+       ...w.vehicles.map((v,j)=>({key:"parked:"+j,solids:P.vehicleObstacles([v])})),
+       ...terrain.cars.flatMap((v,j)=>v===c?[]:[{key:"traffic:"+j,solids:P.vehicleObstacles([v])}]),
+       {key:"player",solids:[{circle:true,x:position.x,z:position.z,radius:.65}]}];
+      stallEvents.push({car:terrain.cars.indexOf(c),id:c.id,road:q.road.osm??null,
+       dir:q.t.dir,s:q.t.s,state:event.state,atSeconds:(i+1)*.05,holdSeconds:n*.05,
+       target:q.cruiseTarget?{x:q.cruiseTarget.x,z:q.cruiseTarget.z}:null,
+       contact:P.trafficCruiseBlockers(q,c.radius,groups,w.bounds),
+       peers:terrain.cars.map(v=>({id:v.id,road:v.traffic.road.osm??null,
+        dir:v.traffic.t.dir,s:v.traffic.t.s,x:v.traffic.x,z:v.traffic.z,speed:v.speed}))});
+     });
+     if(!terrain.cars.length||!terrain.cars.every(c=>[c.traffic.x,c.traffic.z,c.traffic.t.s,c.speed].every(Number.isFinite)))throw Error('invalid terrain replay');
+     return {simulatedSeconds:60,terrainSpeedMultiplier:1,cameraRecycling:false,rendered:false,cars,
+      terrainStalls:{simulatedSeconds:180,poseClock:"off-scene 50ms approximation",stallEvents}};
     }""")
     print('Detached real-map traffic replay',json.dumps(replay))
    audit={'before':before,'after':after,'eightFrameWallSeconds':elapsed,'status':'production-motion-observed','detachedReplay':replay}
