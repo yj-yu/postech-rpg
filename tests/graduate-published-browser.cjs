@@ -1,7 +1,7 @@
 // Validate the promoted file over actual HTTP, locally or on the exact public Pages build; no request routing.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
-const {targetFor,verifyBuild,releaseRows,verifyBody,verifyJointSamples,summarizeRenderFrames}=require('./graduate-public-target.test.cjs');
+const {targetFor,verifyBuild,releaseRows,verifyBody,verifyJointSamples,summarizeRenderFrames,summarizeRenderBreakdown}=require('./graduate-public-target.test.cjs');
 const root='_site/models/blender-buildings',out='smoke-output';
 async function run(){
  const target=targetFor(process.argv.slice(2));
@@ -79,7 +79,13 @@ async function audit(target,manifest,row){
       for(const near of [false,true]){
        w.avatar.position.x=x1+(near?15:150);w.avatar.position.z=z;w.updateLandmarks(0);
        if(e.detail.visible!==near)throw Error('Published render LOD mismatch');
-       for(let i=0;i<3;i++){const t=performance.now();w.renderer.render(w.scene,camera);w.renderer.getContext().finish();frames.push({near,ms:performance.now()-t,triangles:w.renderer.info.render.triangles,calls:w.renderer.info.render.calls});}
+       for(let i=0;i<3;i++){
+        const info=w.renderer.info,programsBefore=info.programs.length,geometriesBefore=info.memory.geometries;
+        const t=performance.now();w.renderer.render(w.scene,camera);
+        const submitted=performance.now();w.renderer.getContext().finish();
+        const finished=performance.now();
+        frames.push({near,ms:finished-t,renderMs:submitted-t,finishMs:finished-submitted,programsBefore,programsAfter:info.programs.length,geometriesBefore,geometriesAfter:info.memory.geometries,triangles:info.render.triangles,calls:info.render.calls});
+       }
        shots.push({near,png:w.renderer.domElement.toDataURL('image/png').slice(22)});
       }
       const timing=performance.getEntriesByType('resource').find(r=>{const u=new URL(r.name);return u.pathname.endsWith('/'+id+'.glb')&&u.searchParams.get('v')===sha});
@@ -96,6 +102,7 @@ async function audit(target,manifest,row){
     if(target.expected)verifyBuild(target,await page.locator('#build-version').textContent());
     report.sharedNearObserved=verifyJointSamples(report.joint,releaseRows(manifest));
     report.renderMetrics=summarizeRenderFrames(report.frames);
+    report.renderBreakdown=summarizeRenderBreakdown(report.frames);
     assert.equal(report.triangles,row.triangles);assert.equal(report.samples.length,15);
     // A public CDN may compress the wire representation; verify decoded bytes.
     assert.equal(report.resource.decodedBodySize,row.bytes);
