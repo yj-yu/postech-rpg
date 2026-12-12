@@ -235,3 +235,7 @@ body #ph-chatbtn.off{opacity:.7}
  /* Donor phone text-entry sizing, applied to the existing campus search. */
  html body #ui-search{font-size:16px}
 }
+
+/* Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2: original touch tooltip. */
+#ph-tip{position:fixed;z-index:80;pointer-events:none;background:#17222cf5;color:var(--ink,#f3ecd9);border:1px solid var(--amber,#f0b33a);border-radius:10px;padding:6px 10px;font:600 13px/1.3 var(--body,system-ui);box-shadow:0 6px 18px #000a;max-width:min(260px,80vw);white-space:normal}
+#ph-tip[hidden]{display:none}

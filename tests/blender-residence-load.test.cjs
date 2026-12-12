@@ -39,6 +39,23 @@ async function run(){
   assert.equal(progressive.updates,2);
  }finally{release()}
  assert.equal((await ready).length,2);
+ // The nearest building is loaded first even if its manifest row comes later.
+ const nearSecond=fixture([rows[0],null,rows[1]]);
+ nearSecond.w.avatar.position.x=200;
+ assert.equal((await nearSecond.run()).length,2);
+ assert.deepEqual(nearSecond.loads,[ids[1],ids[0]]);
+ // Equal distances preserve source order; sorting never changes the manifest.
+ const reversed=[rows[1],rows[0]];
+ const tie=fixture(reversed);tie.w.avatar.position.x=100;
+ assert.equal((await tie.run()).length,2);
+ assert.deepEqual(tie.loads,[ids[1],ids[0]]);
+ const nearFirst=fixture(reversed);
+ assert.equal((await nearFirst.run()).length,2);
+ assert.deepEqual(nearFirst.loads,ids);
+ assert.deepEqual(reversed.map(r=>r.osm),[ids[1],ids[0]]);
+ const unknown=fixture(reversed);unknown.w.avatar.position.x=NaN;
+ assert.equal((await unknown.run()).length,2);
+ assert.deepEqual(unknown.loads,[ids[1],ids[0]]);
  const duplicate=fixture([rows[0],rows[0],rows[1]]),a=await duplicate.run();assert.equal(a.length,2);assert.deepEqual(duplicate.loads,ids);assert.deepEqual(duplicate.urls,rows.map(r=>'models/blender-buildings/'+r.file+'?v='+r.sha256));
  const missingDigest=fixture([{...rows[0],sha256:undefined},rows[1]]);assert.equal((await missingDigest.run()).length,1);assert.deepEqual(missingDigest.loads,[ids[1]]);assert.equal(missingDigest.shells[0].fallback.visible,true);
  const badDigest=fixture([{...rows[0],sha256:'bad'},{...rows[1],sha256:'a'.repeat(63)}]);assert.equal((await badDigest.run()).length,0);assert.equal(badDigest.constructors,0);assert.equal(badDigest.shells.every(s=>s.fallback.visible),true);

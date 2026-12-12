@@ -180,6 +180,46 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  if(window.visualViewport){visualViewport.addEventListener("resize",kb);visualViewport.addEventListener("scroll",kb);}
  document.addEventListener("focusin",e=>{if(!isOn())return;const t=e.target;if(!t||!t.closest("#net-box,#multiplayer[open],#ui-map")||!/INPUT|TEXTAREA|SELECT/.test(t.tagName))return;kb();setTimeout(()=>{kb();if(!isOn()||document.activeElement!==t||!t.getClientRects().length)return;try{t.scrollIntoView({block:"nearest"});}catch(_){}},350);});
  kb();
+
+ // Gwanak ui-phone.js blob b49924e649dcdc4987b3600eadb317de8e3a1be2, long-press tooltip (450ms, 12px).
+ // POSTECH: only discrete, existing buttons, not movement/hold controls or panel editing.
+ const LP_SEL="#hx-bar>button,#ph-chatbtn,#pn-mini button:not(.pn-minb):not(.pn-xb),#hx-sug .hx-r";
+ let lp=null,tipEl=null,skipClick=null,tipTimer=0;
+ function tipOf(b){let t=b.getAttribute("aria-label")||b.title||"";const s=b.querySelector(".tip");if(s&&s.textContent.trim())t=s.textContent.trim();return t||(b.textContent||"").trim();}
+ function showTip(b){const t=tipOf(b);if(!t)return;if(!tipEl){tipEl=document.createElement("div");tipEl.id="ph-tip";tipEl.setAttribute("role","tooltip");document.body.appendChild(tipEl);}
+   tipEl.textContent=t;tipEl.hidden=false;const r=b.getBoundingClientRect(),w=tipEl.offsetWidth,h=tipEl.offsetHeight;
+   let x=r.left+r.width/2-w/2,y=r.top-h-10;if(y<8)y=r.bottom+10;x=Math.max(8,Math.min(innerWidth-w-8,x));tipEl.style.left=x+"px";tipEl.style.top=y+"px";
+   try{navigator.vibrate&&navigator.vibrate(12);}catch(_){}}
+ function hideTip(){if(tipEl)tipEl.hidden=true;}
+ function cancelHold(){if(lp)clearTimeout(lp.t);lp=null;clearTimeout(tipTimer);hideTip();}
+ document.addEventListener("pointerdown",e=>{
+  skipClick=null;
+  if(lp){cancelHold();return;}
+  clearTimeout(tipTimer);hideTip();
+  if(!isOn()||e.pointerType==="mouse"||!e.isPrimary||window.Panels?.editing)return;
+  const b=e.target.closest?.(LP_SEL);if(!b||b.disabled)return;
+  const hold={b,x:e.clientX,y:e.clientY,id:e.pointerId,shown:false,t:0};
+  lp=hold;hold.t=setTimeout(()=>{if(lp===hold&&b.isConnected&&b.getClientRects().length&&isOn()){hold.shown=true;showTip(b);}},450);
+ },true);
+ document.addEventListener("pointermove",e=>{
+  if(lp&&e.pointerId===lp.id&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>12){if(lp.shown){clearTimeout(lp.t);hideTip();}else cancelHold();}
+ },true);
+ document.addEventListener("pointerup",e=>{
+  if(!lp||e.pointerId!==lp.id)return;
+  clearTimeout(lp.t);
+  if(lp.shown){skipClick={b:lp.b,until:performance.now()+400};tipTimer=setTimeout(hideTip,900);}
+  lp=null;
+ },true);
+ document.addEventListener("pointercancel",e=>{if(lp&&e.pointerId===lp.id)cancelHold();},true);
+ // Suppress only the released long-press button, never a later independent tap or keyboard activation.
+ document.addEventListener("click",e=>{
+  if(skipClick&&performance.now()<=skipClick.until&&e.detail!==0&&skipClick.b.contains(e.target)){skipClick=null;e.stopImmediatePropagation();e.preventDefault();}
+ },true);
+ document.addEventListener("contextmenu",e=>{if(isOn()&&e.target.closest?.(LP_SEL))e.preventDefault();},true);
+ addEventListener("blur",()=>{skipClick=null;cancelHold();});
+ addEventListener("resize",()=>{skipClick=null;cancelHold();});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){skipClick=null;cancelHold();}});
+
  addEventListener("keydown",e=>{if(e.code==="Escape")$("hx-more-ov")?.remove()});
  let sig="",last=-Infinity;return t=>{updateRideControls();if(t-last<400)return;last=t;const v=PRPG.getVisited(),qs=PRPG.worldQuestProgress(w,v),next=qs.filter(q=>!q.complete&&!q.blocked).slice(0,3),k=next.map(q=>q.name+q.count).join("|");if(k!==sig){sig=k;const list=$("postech-target-list");list.replaceChildren();for(const [i,q] of next.entries()){const row=document.createElement("div");row.className="qr"+(i===0?" on":"");const ic=document.createElement("span");ic.className="ic";ic.textContent="📖";const tx=document.createElement("div");tx.className="tx";const title=document.createElement("div");title.className="t";title.textContent=q.name;const sub=document.createElement("div");sub.className="s";sub.textContent=q.story;const count=document.createElement("div");count.className="m";count.textContent=q.count+"/"+q.places.length+" · "+q.reward+" XP";tx.append(title,sub,count);const b=document.createElement("button");b.className="go";b.textContent="▶";b.onclick=()=>window.GameMenu.open("quests");row.append(ic,tx,b);list.append(row)}if(!next.length)list.textContent=qs.some(q=>q.blocked)?"현재 방문 가능한 탐험 목표 완료 · 추가 장소 준비 중":"탐험 목표 완료"}}
 };
