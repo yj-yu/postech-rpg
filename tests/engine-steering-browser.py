@@ -817,7 +817,7 @@ with sync_playwright() as p:
     mesh.position.set(.4,0,-.2);carrier.add(mesh);w.scene.add(carrier);
     const entry=FleetModels.entry(mesh,0),door=mesh.getObjectByName('door-0');
     const outside=mesh.localToWorld(entry.clone().add(new T.Vector3(Math.sign(entry.x)*.6,0,0)));
-    const c={id:'avante',heading:Math.PI-carrier.rotation.y,g:carrier,visual:{mesh}};
+    const c={id:'avante',heading:Math.PI-carrier.rotation.y,g:carrier,radius:PRPG.vehicleRadius(FleetSpecs.avante),visual:{mesh,spec:FleetSpecs.avante}};
     const live=src.getObjectByName('UpperLegL'),before=live.quaternion.clone(),active=w.activeVehicle;
     let enter,leave,takeover;
     try{
@@ -840,6 +840,17 @@ with sync_playwright() as p:
      leave.dispose();leave.dispose();
      if(!leave.done||leave.model.parent||Math.abs(door.rotation.y-rest)>.0001)throw Error('exit cancellation cleanup');
      const drop=mesh.localToWorld(entry.clone().add(new T.Vector3(Math.sign(entry.x)*2,0,0)));
+     // Real donor mesh transforms, isolated collision fixture: accept a clear
+     // door approach, reject a blocked drop and reject a new mid-sequence NPC.
+     const safe=mesh.localToWorld(new T.Vector3(Math.sign(entry.x)*(FleetSpecs.avante.width/2+1.6),0,entry.z+.2));
+     const fixture={student:src,solids:[],bounds:1e6,ground:()=>0};
+     const plan=PRPG.trafficTakeoverPlan(fixture,c,safe,[c]);
+     if(!plan)throw Error('clear takeover plan rejected');
+     fixture.solids=[{circle:true,x:plan.drop.x,z:plan.drop.z,radius:.4}];
+     if(PRPG.trafficTakeoverPlan(fixture,c,safe,[c]))throw Error('blocked NPC drop accepted');
+     fixture.solids=[];
+     fixture.campusPedestrianObstacles=()=>[{circle:true,x:plan.contact.x,z:plan.contact.z,radius:.4}];
+     if(PRPG.trafficTakeoverClear(fixture,c,safe,plan,[c]))throw Error('new doorway obstruction accepted');
      takeover=PRPG.createStagedTrafficTakeover(w,c,drop);
      if(!takeover||takeover.victim.model===takeover.entrant.model)throw Error('missing independent takeover actors');
      const origin=mesh.getWorldPosition(new T.Vector3());
