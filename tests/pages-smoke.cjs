@@ -803,6 +803,17 @@ async function captureBuildingAudits(page){
    await page.waitForFunction(()=>{const b=document.getElementById('ph-chatbtn'),p=document.getElementById('touch'),r=b.getBoundingClientRect();return r.width>=40&&r.bottom<=p.getBoundingClientRect().top&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));},null,{polling:100,timeout:5000}).catch(()=>{});
   }
   assert(await chatAbovePad(),'chat shortcut overlaps joystick or is blocked '+JSON.stringify(await chatShortcutProbe()));
+  // Exercise the donor's measured joystick offset with an enlarged actual DOM pad.
+  // This is a geometry fixture, not a new game setting or a physical phone test.
+  const chatPad=page.locator('#touch');
+  const oldHeight=await chatPad.evaluate(el=>({value:el.style.getPropertyValue('height'),priority:el.style.getPropertyPriority('height'),top:el.getBoundingClientRect().top}));
+  try{
+   await chatPad.evaluate(el=>el.style.setProperty('height',Math.ceil(el.getBoundingClientRect().height+72)+'px','important'));
+   await page.waitForFunction(top=>{const p=document.getElementById('touch').getBoundingClientRect(),b=document.getElementById('ph-chatbtn').getBoundingClientRect();return p.top<top-40&&b.bottom<=p.top-11;},oldHeight.top,{polling:100,timeout:10000});
+  }finally{
+   await chatPad.evaluate((el,old)=>{if(old.value)el.style.setProperty('height',old.value,old.priority);else el.style.removeProperty('height');},oldHeight);
+  }
+  await page.waitForFunction(top=>{const p=document.getElementById('touch').getBoundingClientRect(),b=document.getElementById('ph-chatbtn').getBoundingClientRect();return Math.abs(p.top-top)<2&&b.bottom<=p.top-11&&b.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));},oldHeight.top,{polling:100,timeout:10000});
   // Original donor long press: real CDP touch, not a synthetic click. A separate
   // short tap immediately afterwards must open the same existing chat sheet.
   const holdSession=await page.context().newCDPSession(page);
