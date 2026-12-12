@@ -729,6 +729,7 @@ with sync_playwright() as p:
    # Stop one existing ambient vehicle at its current real-map position.
    # This is a controlled stationary fixture, not a natural traffic observation.
    # Keep the real collision providers and model, and use native E / touch.
+   page.wait_for_function("PRPG.world.student?.getObjectByName('etaverse-avatar')",timeout=60000)
    takeover=page.evaluate("""()=>{
     const P=PRPG,w=P.world,all=w.vehicles.concat(w.trafficVehicles);
     const src=w.student?.getObjectByName('etaverse-avatar');
@@ -736,7 +737,7 @@ with sync_playwright() as p:
     for(const c of w.trafficVehicles){
      const q=c.traffic,s=c.visual.spec,mesh=c.g;
      if(!q||q.turn||q.kick||q.rejoin||q.t.skidding||c.id==='cybercab'||
-        (q.t.dir===1?q.curve.len-q.t.s:q.t.s)<=25||!FleetModels.doorKey?.(mesh,0))continue;
+        !FleetModels.doorKey?.(mesh,0))continue;
      const entry=FleetModels.entry(mesh,0);if(!entry)continue;
      const side=Math.sign(entry.x)||1,yaw=Math.PI-c.heading,origin=mesh.getWorldPosition(mesh.position.clone());
      for(const off of [1.6,1.45,1.75]){
@@ -750,17 +751,19 @@ with sync_playwright() as p:
       P.createStagedTrafficTakeover=(...args)=>{
        const seq=original(...args);
        if(seq&&args[1]===c){
-        a.seq=seq;const step=seq.step;
+        a.seq=seq;a.origin=mesh.position.clone();const step=seq.step;
+        const victimStart=seq.victim.model.position.clone(),entrantStart=seq.entrant.model.position.clone();
         seq.step=dt=>{
          step(dt);a.steps++;
          a.anchor=a.anchor&&w.avatar.position.distanceTo(mesh.position)<.01;
          a.stationary=a.stationary&&mesh.position.distanceTo(a.origin)<.01;
-         if(!seq.done&&seq.victim.model.visible&&seq.entrant.model.visible&&seq.elapsed>.5)a.moving=true;
+         if(!seq.done&&seq.victim.model.visible&&seq.entrant.model.visible&&
+            seq.victim.model.position.distanceTo(victimStart)>.1&&seq.entrant.model.position.distanceTo(entrantStart)>.1)a.moving=true;
         };
        }
        return seq;
       };
-      q.t.v=0;c.speed=0;
+      q.t.v=0;q.turnCheckedRoad=q.road;c.speed=0;
       w.avatar.position.set(p.x,w.ground(p.x,p.z)+1.1,p.z);
       return {id:c.id,x:origin.x,z:origin.z};
      }
@@ -783,7 +786,7 @@ with sync_playwright() as p:
     }""")
     assert all(traffic_entry[k] for k in ['same','retained','anchored','stationary','moving','seatReady','clean']),traffic_entry
     assert traffic_entry['steps']>1 and traffic_entry['frame']>driven['frame'],traffic_entry
-    (ROOT/'smoke-output'/('traffic-entry-live-'+mode+'.json')).write_text(json.dumps(traffic_entry,indent=2)+'\\n')
+    (ROOT/'smoke-output'/('traffic-entry-live-'+mode+'.json')).write_text(json.dumps(traffic_entry,indent=2)+'\n')
     print('Controlled real-map native traffic boarding',mode,json.dumps(traffic_entry))
    finally:
     page.evaluate("""()=>{const a=window.__liveTrafficEntry;PRPG.createStagedTrafficTakeover=a.original;delete window.__liveTrafficEntry;}""")
