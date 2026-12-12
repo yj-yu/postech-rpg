@@ -79,6 +79,8 @@ PRPG.MEMES=[
   }
 ];
 PRPG.MEMES.push(...[{"id":"storm-wind","place":"stairs","title":"폭풍의 언덕","line":"친구: 언덕은 오르막인데 바람 저항까지 추가됐어.","source":"https://m.namu.moe/w/포항공과대학교/캠퍼스"},{"id":"festival-stage","place":"jigok","title":"축준위의 밤","line":"무대팀: 조명 테스트는 성공, 이제 케이블 이름표만 찾으면 된다.","source":"https://www.postech.ac.kr/kor/newscenter/postechian_list.do?articleNo=10130&mode=view"},{"id":"gpos-debug","place":"student","title":"게임 개발 동아리","line":"동아리원: 일단 재현 가능한 버그부터 잡자. 이번엔 진짜 마지막 수정!","source":"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"},{"id":"poscat-route","place":"student","title":"최단 경로","line":"동아리원: 최단 거리와 최소 경사, 목적함수를 둘로 나눠야겠다.","source":"https://www.postech.ac.kr/kor/college-life/student_organizations_and_clubs.do"}]);
+// Fictional clue inspired by Gwanak rpg-story.js lostball; no real lost property or people.
+PRPG.MEMES.push({id:"tachyons-old-ball",place:"sports",title:"낡은 야구공의 단서",line:"가상 친구: 연습용 공에 별 그림이 있네. 동아리 홍보왕에게 물어보자.",source:"https://www.postech.ac.kr/kor/newscenter/postechian_list.do?articleNo=10196&mode=view"});
 // Match the festival activity's real-map fallback without changing legacy rumor IDs.
 PRPG.rumorPlace=function(m,poi){
  return m.place==="festival"&&!poi.some(q=>q.id==="festival")?"jigok":m.place;
@@ -595,6 +597,16 @@ PRPG.pondPostcardProgress=function(words,talks,rumors,activities){
  const b={need:{word:1,talk:1,rumor:1,activity:1}};
  return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
 };
+// Adapt the already ported pondPostcardProgress / Gwanak bundleOk record pattern
+// to lostball's clue, conversation, and final activity (rpg-story.js blob a0c39462c77758f39a0b1fa1e44b52f247bffd35).
+// Original Gwanak story engine requires RPGX, dog/role/quest state; none imported.
+// All POSTECH story text is fictional; reuse existing records, no new save schema.
+PRPG.baseballStoryProgress=function(words,talks,rumors,activities){
+ const set=v=>new Set(Array.isArray(v)?v:[]);
+ const counts={word:set(words).has("sport-tachyons")?1:0,talk:set(talks).has("club")?1:0,rumor:set(rumors).has("tachyons-old-ball")?1:0,activity:set(activities).has("sports")?1:0};
+ const b={need:{word:1,talk:1,rumor:1,activity:1}};
+ return {counts,complete:Object.entries(b.need).every(([k,n])=>(counts[k]||0)>=n)};
+};
 // Reuse the existing Gwanak bundleOk adapter and directly ported group-photo game.
 // A fictional exhibition assignment, never a real club membership or photograph.
 PRPG.exhibitionProgress=function(words,talks,photo){
@@ -899,6 +911,48 @@ PRPG.initCampusLexicon=function(w,hearRumor){
     if(!result)return;
     if(result.completed)postcardCard(result.text);else status.textContent=result.text;
    });walk.disabled=!!counts.activity||!place;root.append(walk);
+  }
+  root.append(official,wiki,button("사전으로",book));
+ }
+ function baseballProgress(){
+  syncWords();
+  return PRPG.baseballStoryProgress(S.w,read("postech.npc.talk.v1"),read("postech.memes.v1"),read("postech.activities.v1"));
+ }
+ function baseballCard(feedback=""){
+  const owner=++reviewGeneration,{counts,complete}=baseballProgress();
+  const place=w.D.poi.find(p=>p.id==="sports");
+  const official=el("a","학교 공식 TACHYONS 소개 (2019)");official.href="https://www.postech.ac.kr/kor/newscenter/postechian_list.do?articleNo=10196&mode=view";
+  const wiki=el("a","공개 동아리 위키 (비공식)");wiki.href="https://d.namu.moe/w/포항공과대학교/동아리";
+  for(const a of [official,wiki]){a.target="_blank";a.rel="noopener noreferrer";}
+  root.replaceChildren(el("h3","타키온스의 낡은 야구공"),
+   el("p","창작 이야기 · TACHYONS는 학교 공식 안내에 소개된 야구 동아리입니다. 가상의 연습용 공에 얽힌 단서를 찾고 친구에게 돌려주세요. 실제 분실물, 학생, 경기 결과 또는 동아리 가입 기록이 아닙니다."),
+   el("p","첫 장면: TACHYONS 생활 사전 "+counts.word+"/1"),
+   el("p","두 번째 장면: 낡은 야구공의 단서 "+counts.rumor+"/1 · 대운동장 가까이에서 듣기"),
+   el("p","세 번째 장면: 동아리 홍보왕과 대화 "+counts.talk+"/1 · 학생회관 근처에서 대화"),
+   el("p","마지막 장면: 단합대회 활동 도장 "+counts.activity+"/1 · 대운동장 근처에서 7초 안에 응원 박수 다섯 번 (기존 활동, 야구 타격 게임 아님)"),
+   el("p","게임 내 장소: "+(place?.n||"현재 지도에 체육 장소가 표시되지 않음 · 이전 기록은 유지")),
+   el("p",complete?"✓ 야구공 이야기 완료 · 추억의 야구공 배지 (기존 기록으로 판정)":"진행 중 · 기존 발견·대화·소문·활동 기록이 자동 반영됩니다."));
+  if(complete)root.append(el("p","창작 결말: 동아리 친구는 공을 받아 들고 웃었다. 다음 연습도 함께하자는 약속으로 이야기가 끝난다."));
+  const status=el("p",typeof feedback==="string"?feedback:"");status.setAttribute("role","status");root.append(status);
+  if(typeof hearRumor==="function"){
+   const hear=button("낡은 야구공 단서 듣기",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=hearRumor("tachyons-old-ball",true);
+    if(result.ok)baseballCard(result.text);else status.textContent=result.text;
+   });hear.disabled=!!counts.rumor||!place;root.append(hear);
+  }
+  if(typeof PRPG.talkCampusFriend==="function")root.append(button("근처 친구와 대화",()=>{
+   if(!dialog.open||owner!==reviewGeneration)return;
+   const result=PRPG.talkCampusFriend(w);
+   if(result?.ok)baseballCard(result.text);else if(result)status.textContent=result.text;
+  }));
+  if(typeof PRPG.advanceCampusActivity==="function"){
+   const cheer=button("단합대회 응원 박수",()=>{
+    if(!dialog.open||owner!==reviewGeneration)return;
+    const result=PRPG.advanceCampusActivity(w,"sports");
+    if(!result)return;
+    if(result.completed)baseballCard(result.text);else status.textContent=result.text;
+   });cheer.disabled=!!counts.activity||!place;root.append(cheer);
   }
   root.append(official,wiki,button("사전으로",book));
  }
@@ -1692,6 +1746,7 @@ const broadcast=broadcastProgress();root.append(button(broadcast.complete?"캠�
   const rc=rcProgress();root.append(button(rc.complete?"RC 공동생활 취재 의뢰 ✓":"RC 공동생활 취재 의뢰",rcCard));
   const travel=travelProgress();root.append(button(travel.complete?"포항 귀향 길잡이 ✓":"포항 귀향 길잡이",travelCard));
   const postcard=postcardProgress();root.append(button(postcard.complete?"지곡연못에서 보내는 엽서 ✓":"지곡연못에서 보내는 엽서",postcardCard));
+  const baseball=baseballProgress();root.append(button(baseball.complete?"타키온스의 낡은 야구공 ✓":"타키온스의 낡은 야구공",baseballCard));
   const friends=PRPG.friendDexProgress(PRPG.CAMPUS_CAST,read("postech.npc.talk.v1"),w.D.poi);
   root.append(button(friends.complete?"캠퍼스 친구 수첩 ✓":"캠퍼스 친구 수첩",friendDexCard));
   root.append(button("캠퍼스 소문 수첩",rumorDexCard));
