@@ -117,12 +117,14 @@ function buildMini(){const mini=$("mini");if(!mini||$("pn-mini"))return;const bo
  const hidePreview=()=>{clearTimeout(pvT);pv.hidden=true;pv.replaceChildren();};
  // Donor preview(): last three rows and a six-second lifetime. Adapt to the already
  // escaped, blocked-user-filtered DOM log instead of interpolating remote HTML or IDs.
- function preview(){if(!pv||!isOn())return;const last=[...$("mp-chat-log").children].slice(-3);if(!last.length)return;
+ function preview(){if(!pv||!isOn())return;const last=[...$("mp-chat-log").children].filter(row=>!row.hidden).slice(-3);if(!last.length){hidePreview();return;}
   pv.replaceChildren(...last.map(row=>{const line=document.createElement("span");line.className=row.className;line.append(...[...row.childNodes].map(n=>n.cloneNode(true)));return line;}));
   pv.hidden=false;clearTimeout(pvT);pvT=setTimeout(hidePreview,6000);
  }
  const resetUnread=()=>{unread=0;badge();hidePreview();};
  $("mp-chat-log").addEventListener("postech-chat-reset",resetUnread);
+ // The v4 block handler hides existing rows in place; never retain their cloned text.
+ new MutationObserver(records=>{if(records.some(record=>record.target.parentElement===$("mp-chat-log")&&record.target.hidden))hidePreview();}).observe($("mp-chat-log"),{subtree:true,attributes:true,attributeFilter:["hidden"]});
  $("mp-chat-log").addEventListener("postech-chat-incoming",()=>{
   if(!isOn()||btn.getAttribute("aria-expanded")==="true")return;
   unread=Math.min(99,unread+1);badge();preview();
